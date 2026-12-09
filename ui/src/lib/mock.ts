@@ -1,0 +1,187 @@
+// Faux cœur pour développer l'interface dans un navigateur, sans l'app.
+// N'est jamais inclus dans l'app livrée (chargé seulement en développement).
+
+import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
+import type { Account, OwnedCharacter, Pull, PoolStats, Pool } from "./api";
+import type { Pack } from "./types";
+
+const pack: Pack = JSON.parse(packRaw);
+const now = () => Math.floor(Date.now() / 1000);
+const settings = new Map<string, string>();
+const accounts: Account[] = [];
+const characters = new Map<string, OwnedCharacter[]>();
+const achievements = new Map<string, Map<number, number>>();
+const pulls = new Map<string, Pull[]>();
+
+function makeAccount(uid: string): Account {
+  return {
+    id: crypto.randomUUID(),
+    uid,
+    server: uid.startsWith("7") ? "Europe" : "Autre",
+    nickname: "",
+    level: 0,
+    world_level: 0,
+    signature: "",
+    achievement_count: 0,
+    character_count: 0,
+    showcase_at: null,
+    showcase_next_at: null,
+    created_at: now(),
+    updated_at: now(),
+  };
+}
+
+function sampleCharacters(): OwnedCharacter[] {
+  const picks = pack.characters.filter((c) => c.rarity === 5).slice(0, 6);
+  return picks.map((c, i) => {
+    const lc = pack.light_cones.find((l) => l.path === c.path && l.rarity === 5);
+    const relics = pack.relics
+      .filter((r) => r.rarity === 5 && r.set_id === pack.relic_sets[i % 10].id)
+      .slice(0, 4)
+      .concat(pack.relics.filter((r) => r.rarity === 5 && r.set_id === 301 + i).slice(0, 2));
+    return {
+      id: crypto.randomUUID(),
+      character_id: c.id,
+      level: 80,
+      promotion: 6,
+      eidolon: i % 3,
+      light_cone: lc ? { id: lc.id, level: 80, promotion: 6, superimposition: 1 + (i % 2) } : null,
+      traces: [],
+      relics: relics.map((r, j) => ({
+        id: crypto.randomUUID(),
+        piece_id: r.id,
+        set_id: r.set_id,
+        slot: r.slot,
+        rarity: 5,
+        level: 15,
+        main: j === 0 ? { property: "HPDelta", value: 705.6 } : j === 1 ? { property: "AttackDelta", value: 352.8 } : { property: "CriticalDamageBase", value: 0.648 },
+        subs: [
+          { property: "CriticalChanceBase", value: 0.0907, rolls: 3, steps: 2, },
+          { property: "SpeedDelta", value: 6.9, rolls: 3, steps: 1 },
+          { property: "AttackAddedRatio", value: 0.0432, rolls: 1, steps: 2 },
+          { property: "BreakDamageAddedRatioBase", value: 0.0648, rolls: 1, steps: 0 },
+        ],
+        source: "enka",
+      })),
+      source: "enka",
+      updated_at: now(),
+    };
+  });
+}
+
+function samplePulls(): Pull[] {
+  const out: Pull[] = [];
+  let id = 1700000000000000000n;
+  const fours = pack.characters.filter((c) => c.rarity === 4);
+  const fives = pack.characters.filter((c) => c.rarity === 5);
+  for (const [type, n] of [[11, 143], [12, 61], [1, 52]] as const) {
+    for (let i = 1; i <= n; i++) {
+      id += 1n;
+      const rank = i % 74 === 0 ? 5 : i % 9 === 0 ? 4 : 3;
+      const item = rank === 5 ? (i === 74 && type === 11 ? { id: 1107, name: "Clara" } : fives[i % fives.length]) : rank === 4 ? fours[i % fours.length] : { id: 20000, name: "Flèches" };
+      out.push({ id: id.toString(), gacha_type: type, gacha_id: "1", item_id: item.id, name: item.name, item_type: "Personnage", rank, time: `2026-0${1 + (i % 9)}-1${i % 9} 12:00:00` });
+    }
+  }
+  return out;
+}
+
+function poolOf(t: number): Pool {
+  if (t === 11 || t === 21) return "character";
+  if (t === 12 || t === 22) return "light_cone";
+  if (t === 1) return "standard";
+  if (t === 2) return "departure";
+  return "other";
+}
+
+function stats(list: Pull[]): PoolStats[] {
+  const map = new Map<Pool, PoolStats>();
+  for (const p of list) {
+    const pool = poolOf(p.gacha_type);
+    let s = map.get(pool);
+    if (!s) {
+      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, average_pity: 0, first_time: p.time, last_time: p.time };
+      map.set(pool, s);
+    }
+    s.total++; s.pity5++; s.pity4++; s.last_time = p.time;
+    if (p.rank === 5) {
+      const lost = (pool === "character" || pool === "light_cone") && [1003, 1004, 1101, 1104, 1107, 1209, 1211].includes(p.item_id);
+      s.five_stars.push({ item_id: p.item_id, name: p.name, time: p.time, pity: s.pity5, lost_fifty_fifty: lost });
+      s.guaranteed = lost; s.pity5 = 0; s.pity4 = 0;
+    } else if (p.rank === 4) { s.four_star_count++; s.pity4 = 0; }
+  }
+  for (const s of map.values()) if (s.five_stars.length) s.average_pity = s.five_stars.reduce((a, f) => a + f.pity, 0) / s.five_stars.length;
+  return [...map.values()];
+}
+
+export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<unknown> {
+  await new Promise((r) => setTimeout(r, 60));
+  switch (cmd) {
+    case "app_info":
+      return { version: "0.1.0-dev", data_dir: "(navigateur)", schema_version: 1, catalogue: pack.info, catalogue_from_disk: false };
+    case "catalogue_pack":
+      return pack;
+    case "catalogue_update":
+      return { status: "up_to_date", info: pack.info };
+    case "setting_get":
+      return settings.get(a.key) ?? null;
+    case "setting_set":
+      settings.set(a.key, a.value);
+      return null;
+    case "accounts_list":
+      return accounts;
+    case "account_add": {
+      if (!/^\d{9,10}$/.test(a.uid)) throw "un UID se compose de 9 ou 10 chiffres";
+      let acc = accounts.find((x) => x.uid === a.uid);
+      if (!acc) { acc = makeAccount(a.uid); accounts.push(acc); }
+      return acc;
+    }
+    case "account_rename": {
+      const acc = accounts.find((x) => x.id === a.id)!; acc.nickname = a.nickname; return null;
+    }
+    case "account_delete":
+      accounts.splice(accounts.findIndex((x) => x.id === a.id), 1); return null;
+    case "account_import_showcase": {
+      const acc = accounts.find((x) => x.id === a.accountId)!;
+      Object.assign(acc, { nickname: "Voyageur", level: 70, world_level: 6, signature: "En route !", achievement_count: 812, character_count: 64, showcase_at: now(), showcase_next_at: now() + 60 });
+      const list = sampleCharacters();
+      characters.set(acc.id, list);
+      return { account: acc, report: { added: list.length, updated: 0, relics: list.length * 6, skipped: 0 } };
+    }
+    case "characters_list":
+      return characters.get(a.accountId) ?? [];
+    case "character_save": {
+      const list = characters.get(a.accountId) ?? [];
+      const i = list.findIndex((c) => c.character_id === a.input.character_id);
+      const c: OwnedCharacter = { id: crypto.randomUUID(), character_id: a.input.character_id, level: a.input.level, promotion: 0, eidolon: a.input.eidolon, light_cone: a.input.light_cone, traces: [], relics: i >= 0 ? list[i].relics : [], source: "manuel", updated_at: now() };
+      if (i >= 0) list[i] = c; else list.push(c);
+      characters.set(a.accountId, list);
+      return c.id;
+    }
+    case "character_delete": {
+      const list = characters.get(a.accountId) ?? [];
+      characters.set(a.accountId, list.filter((c) => c.character_id !== a.characterId));
+      return null;
+    }
+    case "warps_import": {
+      let acc = accounts[0] ?? makeAccount("700000001");
+      if (!accounts.length) accounts.push(acc);
+      const list = samplePulls();
+      pulls.set(acc.id, list);
+      return [{ uid: acc.uid, format: "SRGF", account: acc, report: { added: list.length, already_known: 0 } }];
+    }
+    case "warps_get": {
+      const list = pulls.get(a.accountId) ?? [];
+      return { stats: stats(list), pulls: list };
+    }
+    case "achievements_get":
+      return [...(achievements.get(a.accountId) ?? new Map()).entries()];
+    case "achievements_set": {
+      const m = achievements.get(a.accountId) ?? new Map<number, number>();
+      for (const id of a.ids) a.done ? m.set(id, now()) : m.delete(id);
+      achievements.set(a.accountId, m);
+      return null;
+    }
+    default:
+      return null;
+  }
+}
