@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Logo original de The Station : anneau orbital traversé par un rail, et une étoile. -->
+  <defs>
+    <radialGradient id="nuit" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#1d2547"/>
+      <stop offset="0.6" stop-color="#0e1330"/>
+      <stop offset="1" stop-color="#070915"/>
+    </radialGradient>
+    <linearGradient id="or" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="452" y2="452">
+      <stop offset="0" stop-color="#f6e2b0"/>
+      <stop offset="0.5" stop-color="#d9b56a"/>
+      <stop offset="1" stop-color="#a9823f"/>
+    </linearGradient>
+    <clipPath id="cadre"><path d="M64 16 H448 L496 64 V448 L448 496 H64 L16 448 V64 Z"/></clipPath>
+  </defs>
+  <path d="M64 16 H448 L496 64 V448 L448 496 H64 L16 448 V64 Z" fill="url(#nuit)"/>
+  <g clip-path="url(#cadre)">
+    <g fill="#ffffff" opacity="0.55">
+      <circle cx="96" cy="110" r="2"/><circle cx="410" cy="92" r="1.6"/><circle cx="380" cy="420" r="2"/>
+      <circle cx="120" cy="400" r="1.4"/><circle cx="446" cy="250" r="1.4"/><circle cx="70" cy="260" r="1.6"/>
+    </g>
+    <!-- Rail : deux files et des traverses, en diagonale. -->
+    <g transform="rotate(-32 256 256)" stroke="url(#or)" stroke-linecap="round">
+      <line x1="-40" y1="236" x2="552" y2="236" stroke-width="7"/>
+      <line x1="-40" y1="276" x2="552" y2="276" stroke-width="7"/>
+      <g stroke-width="6" opacity="0.8">
+        <line x1="40" y1="224" x2="40" y2="288"/><line x1="100" y1="224" x2="100" y2="288"/>
+        <line x1="160" y1="224" x2="160" y2="288"/><line x1="352" y1="224" x2="352" y2="288"/>
+        <line x1="412" y1="224" x2="412" y2="288"/><line x1="472" y1="224" x2="472" y2="288"/>
+      </g>
+    </g>
+  </g>
+  <!-- Anneau orbital. -->
+  <ellipse cx="256" cy="256" rx="176" ry="72" transform="rotate(18 256 256)" fill="none" stroke="url(#or)" stroke-width="12"/>
+  <circle cx="256" cy="256" r="92" fill="#0b1029" stroke="url(#or)" stroke-width="10"/>
+  <!-- Étoile à quatre branches. -->
+  <path d="M256 186 C262 238 274 250 326 256 C274 262 262 274 256 326 C250 274 238 262 186 256 C238 250 250 238 256 186 Z" fill="url(#or)"/>
+  <path d="M64 16 H448 L496 64 V448 L448 496 H64 L16 448 V64 Z" fill="none" stroke="#d9b56a" stroke-opacity="0.5" stroke-width="4"/>
+</svg>

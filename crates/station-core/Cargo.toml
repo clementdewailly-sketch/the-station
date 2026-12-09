@@ -1,0 +1,26 @@
+[package]
+name = "station-core"
+description = "Cœur de The Station : catalogue, base locale, imports, calculs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+default = ["db", "net"]
+# Base SQLite locale (absente de la future version WebAssembly).
+db = ["dep:rusqlite", "dep:uuid"]
+# Accès réseau (catalogue StarRailRes, vitrine Enka).
+net = ["dep:ureq"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"], optional = true }
+uuid = { version = "1", features = ["v7"], optional = true }
+ureq = { version = "3", optional = true, features = ["platform-verifier"] }
+
+[[bin]]
+name = "build-pack"
+required-features = ["net"]

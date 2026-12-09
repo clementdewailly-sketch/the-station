@@ -1,0 +1,43 @@
+<script lang="ts">
+  // Image de la source communautaire, avec repli lisible si elle ne charge pas.
+  import { catalogue } from "../lib/store.svelte";
+
+  let { path, alt, size = 48, round = false }: { path: string; alt: string; size?: number; round?: boolean } = $props();
+  let failed = $state(false);
+  const src = $derived(catalogue.asset(path));
+  const initials = $derived(
+    alt
+      .split(/[\s(]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join(""),
+  );
+  $effect(() => {
+    void src;
+    failed = false;
+  });
+</script>
+
+{#if src && !failed}
+  <img {src} {alt} width={size} height={size} class:round loading="lazy" decoding="async" onerror={() => (failed = true)} />
+{:else}
+  <span class="fallback" class:round style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.36}px" role="img" aria-label={alt}>{initials}</span>
+{/if}
+
+<style>
+  img, .fallback {
+    flex: none;
+    object-fit: cover;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    border-radius: var(--radius);
+  }
+  .round { border-radius: 50%; }
+  .fallback {
+    display: inline-grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    color: var(--text-dim);
+  }
+</style>
