@@ -8,12 +8,15 @@ use serde::Serialize;
 use station_core::catalogue::{Catalogue, PackInfo};
 use station_core::db::{Account, CharacterInput, Db, OwnedCharacter, PullImportReport, ShowcaseReport};
 use station_core::gacha::{self, PoolStats, Pull};
+use station_core::kits::{self, Build, Comparison, Kits, KitsInfo};
 use station_core::{enka, net, now_secs};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
 
 /// Paquet de secours embarqué dans l'exécutable (construit à la compilation).
 const EMBEDDED_PACK: &[u8] = include_bytes!("../catalogue/fr.json");
+/// Kits recommandés embarqués (construits par tools/kits).
+const EMBEDDED_KITS: &[u8] = include_bytes!("../catalogue/kits.json");
 const LANG: &str = "fr";
 /// Intervalle minimal entre deux vérifications automatiques du catalogue.
 const CATALOGUE_CHECK_EVERY: u64 = 24 * 3600;
@@ -25,15 +28,25 @@ struct Loaded {
     from_disk: bool,
 }
 
+struct LoadedKits {
+    kits: Arc<Kits>,
+    json: Arc<Vec<u8>>,
+}
+
 struct AppState {
     db: Mutex<Db>,
     loaded: RwLock<Loaded>,
+    kits: RwLock<LoadedKits>,
     data_dir: PathBuf,
 }
 
 impl AppState {
     fn pack_path(&self) -> PathBuf {
         self.data_dir.join("catalogue").join(format!("{LANG}.json"))
+    }
+
+    fn kits_path(&self) -> PathBuf {
+        self.data_dir.join("catalogue").join("kits.json")
     }
 }
 
@@ -69,6 +82,29 @@ fn load_catalogue(path: &std::path::Path) -> Loaded {
         }
     }
     Loaded { catalogue: Arc::new(embedded), json: Arc::new(EMBEDDED_PACK.to_vec()), from_disk: false }
+}
+
+/// Même règle que le catalogue pour les kits recommandés.
+fn load_kits(path: &std::path::Path) -> LoadedKits {
+    let embedded = Kits::from_json(EMBEDDED_KITS).expect("kits embarqués valides");
+    if let Ok(bytes) = std::fs::read(path) {
+        if let Ok(disk) = Kits::from_json(&bytes) {
+            if disk.pack.info.built_at >= embedded.pack.info.built_at {
+                return LoadedKits { kits: Arc::new(disk), json: Arc::new(bytes) };
+            }
+        }
+    }
+    LoadedKits { kits: Arc::new(embedded), json: Arc::new(EMBEDDED_KITS.to_vec()) }
+}
+
+/// Écrit un fichier d'un coup : en cas d'échec, l'ancien reste en place.
+fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("json.nouveau");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, path)
 }
 
 // ---------------------------------------------------------------------------
@@ -147,17 +183,66 @@ async fn catalogue_update(state: State<'_, AppState>, force: bool) -> Res<Catalo
 
     let bytes = serde_json::to_vec(&pack)?;
     let fresh = Catalogue::from_json(&bytes)?;
-    let path = state.pack_path();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("json.nouveau");
-    std::fs::write(&tmp, &bytes)?;
-    std::fs::rename(&tmp, &path)?;
+    write_atomic(&state.pack_path(), &bytes)?;
     let info = fresh.info().clone();
     let mut loaded = state.loaded.write().map_err(|_| UiError("catalogue indisponible".into()))?;
     *loaded = Loaded { catalogue: Arc::new(fresh), json: Arc::new(bytes), from_disk: true };
     Ok(CatalogueUpdate { status: "updated", info })
+}
+
+// ---------------------------------------------------------------------------
+// Kits recommandés
+// ---------------------------------------------------------------------------
+
+/// Le paquet des kits, en JSON brut.
+#[tauri::command]
+fn kits_pack(state: State<AppState>) -> Res<Response> {
+    let kits = state.kits.read().map_err(|_| UiError("kits indisponibles".into()))?;
+    Ok(Response::new(kits.json.as_ref().clone()))
+}
+
+#[derive(Serialize)]
+struct KitsUpdate {
+    /// « updated », « up_to_date » ou « skipped », comme pour le catalogue.
+    status: &'static str,
+    info: KitsInfo,
+}
+
+/// Télécharge les kits publiés s'ils sont plus récents que ceux de l'app.
+#[tauri::command]
+async fn kits_update(state: State<'_, AppState>, force: bool) -> Res<KitsUpdate> {
+    let current = state.kits.read().map_err(|_| UiError("kits indisponibles".into()))?.kits.pack.info.clone();
+    let last_check: u64 = lock_db(&state)?.setting("kits.checked_at")?.and_then(|v| v.parse().ok()).unwrap_or(0);
+    if !force && now_secs().saturating_sub(last_check) < CATALOGUE_CHECK_EVERY {
+        return Ok(KitsUpdate { status: "skipped", info: current });
+    }
+    let bytes = tauri::async_runtime::spawn_blocking(net::download_kits).await.map_err(|e| UiError(e.to_string()))??;
+    let fresh = Kits::from_json(&bytes)?;
+    lock_db(&state)?.set_setting("kits.checked_at", &now_secs().to_string())?;
+    let info = fresh.pack.info.clone();
+    if info.fingerprint == current.fingerprint || info.built_at <= current.built_at {
+        return Ok(KitsUpdate { status: "up_to_date", info: current });
+    }
+    write_atomic(&state.kits_path(), &bytes)?;
+    let mut kits = state.kits.write().map_err(|_| UiError("kits indisponibles".into()))?;
+    *kits = LoadedKits { kits: Arc::new(fresh), json: Arc::new(bytes) };
+    Ok(KitsUpdate { status: "updated", info })
+}
+
+/// Compare chaque personnage du compte à ses kits : (personnage, un résultat par niveau).
+#[tauri::command]
+fn kits_compare(state: State<AppState>, account_id: String) -> Res<Vec<(u32, Vec<Comparison>)>> {
+    let owned = lock_db(&state)?.characters(&account_id)?;
+    let cat = catalogue(&state);
+    let kits = state.kits.read().map_err(|_| UiError("kits indisponibles".into()))?.kits.clone();
+    Ok(owned
+        .iter()
+        .filter_map(|o| {
+            let build = Build::from(o);
+            let c = kits.character(o.character_id)?;
+            Some((c.id, c.kits.iter().map(|k| kits::compare(&cat, k, &build)).collect()))
+        })
+        .collect())
 }
 
 // ---------------------------------------------------------------------------
@@ -348,13 +433,22 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             let db = Db::open(&data_dir.join("joueur.sqlite"))?;
             let loaded = load_catalogue(&data_dir.join("catalogue").join(format!("{LANG}.json")));
-            app.manage(AppState { db: Mutex::new(db), loaded: RwLock::new(loaded), data_dir });
+            let kits = load_kits(&data_dir.join("catalogue").join("kits.json"));
+            app.manage(AppState {
+                db: Mutex::new(db),
+                loaded: RwLock::new(loaded),
+                kits: RwLock::new(kits),
+                data_dir,
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
             catalogue_pack,
             catalogue_update,
+            kits_pack,
+            kits_update,
+            kits_compare,
             setting_get,
             setting_set,
             accounts_list,

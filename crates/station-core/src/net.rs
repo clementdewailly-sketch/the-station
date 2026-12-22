@@ -89,6 +89,19 @@ pub fn download_pack(revision: &str, lang: &str) -> Result<Pack> {
     catalogue::build_pack(&files, lang, revision, crate::now_secs())
 }
 
+/// Dépôt de l'app, qui publie aussi le paquet des kits recommandés.
+pub const APP_REPO: &str = "clementdewailly-sketch/the-station";
+
+/// Télécharge le paquet des kits publié sur la branche principale de l'app.
+pub fn download_kits() -> Result<Vec<u8>> {
+    let url = format!("https://raw.githubusercontent.com/{APP_REPO}/main/src-tauri/catalogue/kits.json");
+    let (status, body) = get(&agent(), &url, None)?;
+    if status != 200 {
+        return Err(Error::Network(format!("téléchargement des kits refusé (code {status})")));
+    }
+    Ok(body)
+}
+
 /// Résultat brut d'une demande à Enka.
 pub enum EnkaReply {
     Ok(Vec<u8>),

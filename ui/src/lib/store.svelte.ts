@@ -2,9 +2,9 @@
 
 import { api, type Account, type AppInfo } from "./api";
 import { applyTheme, defaultTheme, sanitizeTheme, type ThemeSettings } from "./theme";
-import type { Achievement, Character, Element, LightCone, Pack, PathInfo, Property, RelicPiece, RelicSet } from "./types";
+import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, RelicPiece, RelicSet } from "./types";
 
-export type Page = "home" | "roster" | "warps" | "achievements" | "settings";
+export type Page = "home" | "roster" | "builds" | "warps" | "achievements" | "settings";
 
 export interface Prefs {
   /** Noms simples (« Vœux ») plutôt que les noms de gare (« Registre des vœux »). */
@@ -28,6 +28,16 @@ class Catalogue {
   paths = new Map<string, PathInfo>();
   elements = new Map<string, Element>();
   achievements = new Map<number, Achievement>();
+
+  kitPack = $state.raw<KitPack | null>(null);
+  kits = new Map<number, CharacterKits>();
+  coneEffects = new Map<number, KitPack["cone_effects"][number]>();
+
+  loadKits(p: KitPack) {
+    this.kits = new Map(p.characters.map((x) => [x.id, x]));
+    this.coneEffects = new Map(p.cone_effects.map((x) => [x.id, x]));
+    this.kitPack = p;
+  }
 
   load(p: Pack) {
     this.characters = new Map(p.characters.map((x) => [x.id, x]));
@@ -77,14 +87,16 @@ class AppState {
 
   async init() {
     try {
-      const [info, pack, accounts, prefs, theme] = await Promise.all([
+      const [info, pack, kits, accounts, prefs, theme] = await Promise.all([
         api.appInfo(),
         api.cataloguePack(),
+        api.kitsPack(),
         api.accounts(),
         api.settingGet("prefs"),
         api.settingGet("theme"),
       ]);
       catalogue.load(pack);
+      catalogue.loadKits(kits);
       this.info = info;
       this.accounts = accounts;
       if (prefs) this.prefs = { ...defaultPrefs, ...JSON.parse(prefs) };
@@ -120,6 +132,11 @@ class AppState {
   async reloadCatalogue() {
     catalogue.load(await api.cataloguePack());
     this.info = await api.appInfo();
+    this.revision++;
+  }
+
+  async reloadKits() {
+    catalogue.loadKits(await api.kitsPack());
     this.revision++;
   }
 
