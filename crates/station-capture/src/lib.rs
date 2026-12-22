@@ -1,10 +1,14 @@
 //! Image de la fenêtre du jeu, prise à l'écran.
 //!
-//! Règle absolue : ne jamais toucher au jeu. L'image est copiée depuis
-//! l'écran, telle que Windows l'affiche, comme le ferait une capture d'écran
-//! ordinaire. Aucun processus n'est ouvert, rien n'est injecté, aucun message
-//! ni aucune touche n'est envoyé à la fenêtre. On demande seulement à Windows
-//! où elle se trouve et si elle est visible.
+//! La lecture ne touche jamais au jeu. L'image est copiée depuis l'écran,
+//! telle que Windows l'affiche, comme le ferait une capture d'écran ordinaire.
+//! Aucun processus n'est ouvert, rien n'est injecté. On demande seulement à
+//! Windows où se trouve la fenêtre et si elle est visible.
+//!
+//! L'import automatique, lancé par l'utilisateur, déplace la souris et clique
+//! par les fonctions ordinaires de Windows ([`Capture::click`] et suivantes),
+//! seulement quand le jeu est au premier plan. Rien n'est fait pour masquer ces
+//! clics, et ils cessent dès que l'utilisateur bouge la souris.
 
 /// Capture au format BGRA, lignes de haut en bas.
 pub struct Frame<'a> {
@@ -21,6 +25,25 @@ pub enum Unavailable {
     Hidden,
     /// Windows a refusé la copie, ou système non pris en charge.
     Failed,
+}
+
+/// Pourquoi un geste n'a pas été fait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// Le jeu n'est plus au premier plan, ou le point visé est hors du jeu.
+    NotInFront,
+    /// L'utilisateur a repris la souris.
+    UserMoved,
+    /// Windows n'a pas accepté le geste.
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    /// E : relique suivante.
+    Next,
+    /// Échap : retour.
+    Back,
 }
 
 pub const SUPPORTED: bool = cfg!(windows);
@@ -41,6 +64,24 @@ impl Capture {
     pub fn grab(&mut self) -> Result<Frame<'_>, Unavailable> {
         Err(Unavailable::Failed)
     }
+
+    pub fn release_pointer(&mut self) {}
+
+    pub fn check_user(&self) -> Result<(), Refused> {
+        Err(Refused::Failed)
+    }
+
+    pub fn click(&mut self, _x: f32, _y: f32) -> Result<(), Refused> {
+        Err(Refused::Failed)
+    }
+
+    pub fn press(&mut self, _key: Key) -> Result<(), Refused> {
+        Err(Refused::Failed)
+    }
+
+    pub fn drag(&mut self, _from: (f32, f32), _to: (f32, f32)) -> Result<(), Refused> {
+        Err(Refused::Failed)
+    }
 }
 
 #[cfg(not(windows))]
@@ -49,6 +90,8 @@ pub fn lower_thread_priority() {}
 #[cfg(windows)]
 mod windows_impl {
     use std::ptr::{null, null_mut};
+    use std::thread::sleep;
+    use std::time::Duration;
 
     use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
@@ -60,10 +103,15 @@ mod windows_impl {
         GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetAncestor, GetClientRect, IsIconic, IsWindowVisible, WindowFromPoint, GA_ROOT,
+        FindWindowW, GetAncestor, GetClientRect, GetCursorPos, GetForegroundWindow, IsIconic, IsWindowVisible,
+        SetCursorPos, WindowFromPoint, GA_ROOT,
+    };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
+        MAPVK_VK_TO_VSC, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, VK_E, VK_ESCAPE,
     };
 
-    use super::{Frame, Unavailable};
+    use super::{Frame, Key, Refused, Unavailable};
 
     /// Titres de la fenêtre selon la version du jeu.
     const TITLES: [&str; 3] = ["Honkai: Star Rail", "崩坏：星穹铁道", "崩壞：星穹鐵道"];
@@ -171,6 +219,30 @@ mod windows_impl {
     #[derive(Default)]
     pub struct Capture {
         buffer: Option<Buffer>,
+        /// Fenêtre et position de la dernière image copiée.
+        last: Option<(HWND, (i32, i32, i32, i32))>,
+        /// Où l'import a laissé la souris.
+        pointer: Option<(i32, i32)>,
+    }
+
+    /// Écart de souris, en pixels, qui veut dire que l'utilisateur l'a prise.
+    const USER_MOVE: i32 = 12;
+
+    fn send(input: INPUT) -> Result<(), Refused> {
+        // SAFETY : une seule entrée, entièrement initialisée.
+        let sent = unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+        if sent == 1 { Ok(()) } else { Err(Refused::Failed) }
+    }
+
+    fn mouse(flags: u32) -> Result<(), Refused> {
+        let mi = MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 };
+        send(INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } })
+    }
+
+    fn cursor() -> Option<(i32, i32)> {
+        let mut p = POINT { x: 0, y: 0 };
+        // SAFETY : écrit seulement dans `p`.
+        (unsafe { GetCursorPos(&mut p) } != 0).then_some((p.x, p.y))
     }
 
     impl Capture {
@@ -182,6 +254,7 @@ mod windows_impl {
         pub fn grab(&mut self) -> Result<Frame<'_>, Unavailable> {
             let hwnd = find_window().ok_or(Unavailable::NotRunning)?;
             let (x, y, w, h) = visible_area(hwnd).ok_or(Unavailable::Hidden)?;
+            self.last = Some((hwnd, (x, y, w, h)));
             // SAFETY : le contexte d'écran est rendu avant de quitter le bloc,
             // et la copie reste dans les limites de la mémoire allouée.
             unsafe {
@@ -209,6 +282,97 @@ mod windows_impl {
                     _ => Err(Unavailable::Failed),
                 }
             }
+        }
+    }
+
+    // Gestes de l'import automatique. Les coordonnées sont en pixels de l'image.
+    impl Capture {
+        /// Oublie la position de la souris : un nouvel import peut commencer.
+        pub fn release_pointer(&mut self) {
+            self.pointer = None;
+        }
+
+        /// Vérifie que le jeu est devant et que l'utilisateur n'a pas repris la
+        /// souris.
+        pub fn check_user(&self) -> Result<(), Refused> {
+            let (hwnd, _) = self.last.ok_or(Refused::NotInFront)?;
+            // SAFETY : simple question posée à Windows.
+            if unsafe { GetForegroundWindow() } != hwnd {
+                return Err(Refused::NotInFront);
+            }
+            if let (Some((x, y)), Some((cx, cy))) = (self.pointer, cursor()) {
+                if (x - cx).abs() > USER_MOVE || (y - cy).abs() > USER_MOVE {
+                    return Err(Refused::UserMoved);
+                }
+            }
+            Ok(())
+        }
+
+        fn place(&mut self, x: f32, y: f32) -> Result<(), Refused> {
+            let (hwnd, (left, top, w, h)) = self.last.ok_or(Refused::NotInFront)?;
+            if !(0.0..w as f32).contains(&x) || !(0.0..h as f32).contains(&y) {
+                return Err(Refused::NotInFront);
+            }
+            let p = POINT { x: left + x as i32, y: top + y as i32 };
+            // SAFETY : questions posées à Windows, puis déplacement du curseur.
+            unsafe {
+                // Le point visé doit bien appartenir au jeu, pas à une fenêtre
+                // passée par-dessus.
+                if GetAncestor(WindowFromPoint(p), GA_ROOT) != hwnd {
+                    return Err(Refused::NotInFront);
+                }
+                if SetCursorPos(p.x, p.y) == 0 {
+                    return Err(Refused::Failed);
+                }
+            }
+            self.pointer = cursor();
+            Ok(())
+        }
+
+        pub fn click(&mut self, x: f32, y: f32) -> Result<(), Refused> {
+            self.check_user()?;
+            self.place(x, y)?;
+            sleep(Duration::from_millis(60));
+            mouse(MOUSEEVENTF_LEFTDOWN)?;
+            sleep(Duration::from_millis(60));
+            mouse(MOUSEEVENTF_LEFTUP)
+        }
+
+        pub fn press(&mut self, key: Key) -> Result<(), Refused> {
+            self.check_user()?;
+            let vk = match key {
+                Key::Next => VK_E,
+                Key::Back => VK_ESCAPE,
+            };
+            // SAFETY : simple table de correspondance de Windows.
+            let scan = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16;
+            let event = |flags| {
+                let ki = KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 };
+                send(INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } })
+            };
+            event(0)?;
+            sleep(Duration::from_millis(60));
+            event(KEYEVENTF_KEYUP)
+        }
+
+        pub fn drag(&mut self, from: (f32, f32), to: (f32, f32)) -> Result<(), Refused> {
+            const STEPS: i32 = 30;
+            self.check_user()?;
+            self.place(from.0, from.1)?;
+            sleep(Duration::from_millis(60));
+            mouse(MOUSEEVENTF_LEFTDOWN)?;
+            let mut moved = Ok(());
+            for i in 1..=STEPS {
+                sleep(Duration::from_millis(18));
+                let t = i as f32 / STEPS as f32;
+                moved = self.place(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+                if moved.is_err() {
+                    break;
+                }
+            }
+            sleep(Duration::from_millis(300));
+            // Le bouton est toujours relâché, même si le geste a été coupé.
+            mouse(MOUSEEVENTF_LEFTUP).and(moved)
         }
     }
 

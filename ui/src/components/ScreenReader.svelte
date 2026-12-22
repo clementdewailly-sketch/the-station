@@ -3,6 +3,7 @@
   import { api, inTauri } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { characterName, slotNames } from "../lib/format";
+  import Modal from "./Modal.svelte";
 
   const s = $derived(app.screen);
   const last = $derived(s?.last_character ? catalogue.characters.get(s.last_character) : undefined);
@@ -14,6 +15,35 @@
     { part: "traces", label: "Traces" },
     { part: "eidolon", label: "Eidolons" },
   ];
+
+  const next = $derived(s?.character_id && s.character_id === s.last_character ? steps.find((st) => !parts.has(st.part)) : undefined);
+  const tour = $derived(s?.tour ?? null);
+  let asking = $state(false);
+  let accepted = $state(false);
+  let minLevel = $state(60);
+
+  const ends: Record<string, string> = {
+    finished: "Import terminé.",
+    no_sheet: "Import annulé : aucune fiche de personnage n'a été ouverte dans le jeu.",
+    no_response: "Import arrêté : le jeu ne réagit pas aux clics. Windows les bloque quand le jeu est lancé en administrateur. Tu peux continuer en cliquant toi-même, la lecture reste active.",
+    lost: "Import arrêté : l'écran du jeu n'est pas celui attendu.",
+    user: "Import arrêté : tu as repris la main.",
+    not_in_front: "Import arrêté : le jeu n'est plus au premier plan.",
+    failed: "Import arrêté : Windows a refusé un clic.",
+  };
+
+  async function openTour() {
+    accepted = (await api.settingGet("screen.tour_accepted")) === "1";
+    asking = true;
+  }
+
+  async function startTour() {
+    asking = false;
+    await app.run(async () => {
+      await api.settingSet("screen.tour_accepted", "1");
+      await api.screenTourStart(minLevel);
+    });
+  }
 
   const phase = $derived.by(() => {
     switch (s?.phase) {
@@ -69,7 +99,7 @@
         puis met à jour son build. Tes équipes et tes résultats de fin de jeu sont notés aussi.
       </p>
       <p class="small dim">
-        L'app regarde seulement l'image de la fenêtre du jeu, comme une capture d'écran. Elle ne touche pas au jeu, ne garde aucune image et n'envoie rien.
+        L'app regarde seulement l'image de la fenêtre du jeu, comme une capture d'écran. Elle ne garde aucune image, n'envoie rien, et ne clique jamais sans que tu lances un import automatique.
       </p>
     {:else}
       <p role="status"><strong>{phase}</strong></p>
@@ -97,9 +127,28 @@
               <li class="tag" class:ok={parts.has(st.part)}>{parts.has(st.part) ? "✓" : "○"} {st.label}</li>
             {/each}
           </ul>
+          {#if next && !tour?.running}<p class="small dim">Prochain écran à ouvrir : <strong>{next.label}</strong></p>{/if}
           {#if s.needs_summary}<p class="notice">Personnage nouveau dans l'app : passe par son onglet Détails pour l'ajouter.</p>{/if}
         </div>
       {/if}
+
+      <div class="stack" style="gap: var(--s2)">
+        {#if tour?.running}
+          <div class="row notice" role="status">
+            <span class="grow">
+              {#if tour.started}Import automatique en cours : {tour.characters} personnage(s) parcouru(s). Bouge la souris pour l'arrêter.
+              {:else}Import prêt : passe dans le jeu et ouvre la fiche d'un personnage, puis lâche la souris.{/if}
+            </span>
+            <button class="danger" onclick={() => app.run(() => api.screenTourStop())}>Arrêter l'import</button>
+          </div>
+        {:else}
+          <div class="row">
+            <button class="primary" onclick={openTour}>Importer mes personnages…</button>
+            <span class="small dim grow">L'app ouvre elle-même chaque fiche, ou tu navigues à ton rythme.</span>
+          </div>
+          {#if tour?.end}<p class="notice" role="status">{ends[tour.end]} {tour.characters} personnage(s) parcouru(s).</p>{/if}
+        {/if}
+      </div>
 
       <details>
         <summary>Bien se faire lire</summary>
@@ -125,6 +174,35 @@
       </details>
     {/if}
   </section>
+{/if}
+
+{#if asking}
+  <Modal title="Importer mes personnages" onclose={() => (asking = false)}>
+    <p>
+      L'app déplace ta souris et clique dans le jeu pour ouvrir chaque fiche : détails, cône, reliques, traces, eidolons. Elle utilise aussi les touches E
+      (relique suivante) et Échap (retour). Elle ne vise jamais les boutons qui améliorent, changent ou retirent un objet.
+    </p>
+    <div class="notice">
+      <strong>Risque pour ton compte</strong>
+      <p>
+        HoYoverse interdit les outils externes qui nuisent à l'équité du jeu et peut geler un compte. Cet import ne donne aucun avantage en jeu, mais il reste un
+        programme qui clique à ta place : le risque n'est pas nul, et personne ne peut garantir le contraire. Sans clics automatiques, tu peux ouvrir les fiches toi-même et l'app lit tout pareil.
+      </p>
+    </div>
+    <label class="field">
+      <span>Lire l'équipement complet à partir du niveau</span>
+      <select bind:value={minLevel}>
+        {#each [1, 40, 60, 70, 80] as n}<option value={n}>{n === 1 ? "Tous les niveaux" : `Niveau ${n}`}</option>{/each}
+      </select>
+    </label>
+    <p class="small dim">Compte environ 20 à 30 secondes par personnage. Pour arrêter à tout moment, bouge la souris ou quitte le jeu avec Alt+Tab.</p>
+    <label><input type="checkbox" bind:checked={accepted} /> J'ai compris le risque et je veux que l'app clique à ma place</label>
+    <div class="row">
+      <span class="grow"></span>
+      <button onclick={() => (asking = false)}>Je préfère naviguer moi-même</button>
+      <button class="primary" disabled={!accepted} onclick={startTour}>Lancer l'import</button>
+    </div>
+  </Modal>
 {/if}
 
 <style>

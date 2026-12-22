@@ -10,6 +10,7 @@ use std::sync::Arc;
 use station_core::catalogue::Catalogue;
 use station_core::db::Db;
 use station_core::screen::{EndgameMode, Recorder};
+use station_ocr::tour::{Action, End, Tour};
 use station_ocr::{Event, Ocr, Watcher};
 
 #[test]
@@ -54,4 +55,54 @@ fn a_character_sheet_ends_up_in_the_database() {
     assert_eq!(db.lineups(&account.id).unwrap()[0].characters, [1310, 1225, 1303, 1301]);
     let runs = db.endgame_runs(&account.id).unwrap();
     assert_eq!((runs.len(), runs[0].result.mode, runs[0].result.score), (1, EndgameMode::PureFiction, Some(38452)));
+}
+
+/// L'import automatique et la lecture ensemble, sur un faux jeu qui affiche
+/// l'écran correspondant à chaque geste.
+#[test]
+fn the_automatic_tour_follows_what_is_read() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data = root.join("../../src-tauri/catalogue");
+    let cat = Arc::new(Catalogue::from_json(&std::fs::read(data.join("fr.json")).unwrap()).unwrap());
+    let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
+    let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat, &extra);
+    let screen = |name: &str| png_util::load(&root.join(format!("tests/ecrans/{name}.png")));
+    let (details, cone, relics, relic, traces) =
+        (screen("details"), screen("cone"), screen("reliques"), screen("relic"), screen("traces"));
+
+    let mut tour = Tour::new(60, 0.0);
+    let mut shown = &details;
+    let mut parts = Vec::new();
+    let mut nexts = 0;
+    for i in 0..1000 {
+        let now = i as f64 * 0.5;
+        for event in watcher.step(shown, now).unwrap() {
+            if let Event::Reading { reading, .. } = event {
+                parts.push(reading.part());
+            }
+        }
+        match tour.step(&watcher.view(), now) {
+            Action::Click(p) if p.x == 243.0 => {
+                shown = match p.y as u32 {
+                    155 => &details,
+                    248 => &cone,
+                    434 => &relics,
+                    342 => &traces,
+                    // Pas d'écran d'eidolons ici : l'onglet ne répond pas.
+                    _ => shown,
+                }
+            }
+            Action::Click(p) if p.y == 285.0 => shown = &relic,
+            Action::NextRelic => nexts += 1,
+            Action::Back => shown = &relics,
+            Action::Done(end) => {
+                assert_eq!(end, End::Finished);
+                assert_eq!(parts, ["summary", "light_cone", "relic:head", "traces"]);
+                assert_eq!((nexts, tour.visited()), (5, 1));
+                return;
+            }
+            _ => {}
+        }
+    }
+    panic!("le parcours ne se termine pas");
 }

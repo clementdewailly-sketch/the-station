@@ -122,6 +122,12 @@ export interface ScreenStatus {
   unknown_uid: string | null;
   unknown_name: { name: string; path: string } | null;
   samples_left: number;
+  tour: {
+    running: boolean;
+    started: boolean;
+    characters: number;
+    end: "finished" | "no_sheet" | "no_response" | "lost" | "user" | "not_in_front" | "failed" | null;
+  } | null;
 }
 
 export interface CharacterInput {
@@ -250,6 +256,8 @@ export const api = {
 
   screenStatus: () => call<ScreenStatus>("screen_status"),
   screenSamples: () => call<void>("screen_samples"),
+  screenTourStart: (minLevel: number) => call<void>("screen_tour_start", { minLevel }),
+  screenTourStop: () => call<void>("screen_tour_stop"),
   screenSamplesDir: () => call<string>("screen_samples_dir"),
   builds: (accountId: string, characterId: number) => call<BuildEntry[]>("builds_list", { accountId, characterId }),
   buildDelete: (accountId: string, id: string) => call<void>("build_delete", { accountId, id }),

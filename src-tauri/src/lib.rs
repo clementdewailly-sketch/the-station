@@ -300,6 +300,18 @@ fn screen_samples(reader: State<Screen>) {
     reader.send(Command::Samples);
 }
 
+/// Import automatique : l'app parcourt les fiches des personnages en cliquant.
+/// Lancé seulement par l'utilisateur, averti du risque pour son compte.
+#[tauri::command]
+fn screen_tour_start(reader: State<Screen>, min_level: u32) {
+    reader.send(Command::StartTour { min_level });
+}
+
+#[tauri::command]
+fn screen_tour_stop(reader: State<Screen>) {
+    reader.send(Command::StopTour);
+}
+
 /// Dossier des captures de test, créé au besoin.
 #[tauri::command]
 fn screen_samples_dir(state: State<AppState>) -> Res<String> {
@@ -456,6 +468,8 @@ pub fn run() {
             character_delete,
             screen_status,
             screen_samples,
+            screen_tour_start,
+            screen_tour_stop,
             screen_samples_dir,
             builds_list,
             build_delete,

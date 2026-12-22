@@ -11,9 +11,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use station_capture::{Capture, Unavailable};
+use station_capture::{Capture, Key, Refused, Unavailable};
 use station_core::catalogue::Catalogue;
-use station_core::screen::{ExtraNames, Recorder, Target};
+use station_core::screen::{ExtraNames, Recorder, Target, Viewport, Zone};
+use station_ocr::tour::{Action, End, Point, Tour};
 use station_ocr::{Event, Image, Ocr, Page, Rect, Watcher};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -25,6 +26,8 @@ pub const ENABLED: &str = "screen.enabled";
 pub const NICKNAMES: &str = "screen.nicknames";
 
 const TICK: Duration = Duration::from_millis(450);
+/// Pendant un import automatique, l'écran change plus vite.
+const TOUR_TICK: Duration = Duration::from_millis(150);
 /// Attente quand le jeu n'est pas lancé ou pas visible.
 const IDLE: Duration = Duration::from_millis(2500);
 /// Écran noir plus long qu'un chargement : le mode d'affichage bloque la copie.
@@ -52,6 +55,18 @@ pub struct UnknownName {
     path: String,
 }
 
+/// Import automatique : en cours, ou comment il s'est terminé.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TourStatus {
+    running: bool,
+    /// Faux tant qu'aucune fiche n'est ouverte dans le jeu.
+    started: bool,
+    characters: usize,
+    /// « finished », « no_sheet », « no_response », « lost », « user »,
+    /// « not_in_front », « failed ».
+    end: Option<&'static str>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
     supported: bool,
@@ -70,6 +85,7 @@ pub struct Status {
     unknown_name: Option<UnknownName>,
     /// Captures de test encore à prendre.
     samples_left: u32,
+    tour: Option<TourStatus>,
 }
 
 impl Status {
@@ -86,6 +102,7 @@ impl Status {
             unknown_uid: None,
             unknown_name: None,
             samples_left: 0,
+            tour: None,
         }
     }
 }
@@ -94,6 +111,9 @@ pub enum Command {
     /// Un réglage ou des données ont changé : tout relire.
     Refresh,
     Samples,
+    /// Lance l'import automatique ; niveau minimal pour lire tout l'équipement.
+    StartTour { min_level: u32 },
+    StopTour,
 }
 
 pub struct Screen {
@@ -250,6 +270,7 @@ impl Worker {
         let mut sampler = Sampler::default();
         let mut game_running = false;
         let mut black_since: Option<Instant> = None;
+        let mut tour: Option<Tour> = None;
         let start = Instant::now();
 
         loop {
@@ -286,6 +307,19 @@ impl Worker {
                         if let Some(w) = &mut watcher {
                             let events = w.step(&img, start.elapsed().as_secs_f64()).map_err(|e| e.to_string())?;
                             self.handle(state, w, &mut recorder, &settings, events, &mut status)?;
+                            if let Some(t) = &mut tour {
+                                let view = Viewport::new(img.width, img.height);
+                                let end = play(t, w, &mut capture, &view, start.elapsed().as_secs_f64());
+                                status.tour = Some(TourStatus {
+                                    running: end.is_none(),
+                                    started: t.started(),
+                                    characters: t.visited(),
+                                    end,
+                                });
+                                if end.is_some() {
+                                    tour = None;
+                                }
+                            }
                         }
                     }
                 }
@@ -305,9 +339,17 @@ impl Worker {
                 }
                 Err(Unavailable::Failed) => return Err("Windows a refusé la capture de l'écran".into()),
             }
+            // Le jeu n'est plus visible : on ne clique pas à l'aveugle.
+            if status.phase != Phase::Watching && tour.as_ref().is_some_and(Tour::started) {
+                tour = None;
+                if let Some(t) = &mut status.tour {
+                    (t.running, t.end) = (false, Some("not_in_front"));
+                }
+            }
             self.publish(status.clone());
 
             let wait = match status.phase {
+                Phase::Watching if tour.is_some() => TOUR_TICK.saturating_sub(began.elapsed()),
                 Phase::Watching => TICK.saturating_sub(began.elapsed()).max(Duration::from_millis(80)),
                 _ => IDLE,
             };
@@ -318,6 +360,18 @@ impl Worker {
                     self.samples = SAMPLES;
                     status.samples_left = SAMPLES;
                     sampler = Sampler::default();
+                }
+                Ok(Command::StartTour { min_level }) => {
+                    capture.release_pointer();
+                    tour = Some(Tour::new(min_level, start.elapsed().as_secs_f64()));
+                    status.tour = Some(TourStatus { running: true, started: false, characters: 0, end: None });
+                }
+                Ok(Command::StopTour) => {
+                    if tour.take().is_some() {
+                        if let Some(t) = &mut status.tour {
+                            (t.running, t.end) = (false, Some("user"));
+                        }
+                    }
                 }
                 Ok(Command::Refresh) => {
                     settings = self.settings()?;
@@ -391,6 +445,46 @@ impl Worker {
         }
         Ok(())
     }
+}
+
+/// Fait avancer l'import d'un geste. Renvoie la raison de l'arrêt, s'il s'arrête.
+fn play(tour: &mut Tour, watcher: &Watcher, capture: &mut Capture, view: &Viewport, now: f64) -> Option<&'static str> {
+    let refused = |r: Refused| match r {
+        Refused::NotInFront => "not_in_front",
+        Refused::UserMoved => "user",
+        Refused::Failed => "failed",
+    };
+    if tour.started() {
+        if let Err(r) = capture.check_user() {
+            return Some(refused(r));
+        }
+    } else if capture.check_user().is_err() {
+        // L'utilisateur n'est pas encore passé dans le jeu.
+        return None;
+    }
+    let pixels = |p: Point| {
+        let (x, y, _, _) = view.to_pixels(Zone { x: p.x, y: p.y, w: 0.0, h: 0.0, anchor: p.anchor });
+        (x, y)
+    };
+    let done = match tour.step(&watcher.view(), now) {
+        Action::Wait => Ok(()),
+        Action::Click(p) => {
+            let (x, y) = pixels(p);
+            capture.click(x, y)
+        }
+        Action::NextRelic => capture.press(Key::Next),
+        Action::Back => capture.press(Key::Back),
+        Action::Drag(a, b) => capture.drag(pixels(a), pixels(b)),
+        Action::Done(end) => {
+            return Some(match end {
+                End::Finished => "finished",
+                End::NoSheet => "no_sheet",
+                End::NoResponse => "no_response",
+                End::Lost => "lost",
+            })
+        }
+    };
+    done.err().map(refused)
 }
 
 /// Miniature servant à repérer les écrans noirs et les changements d'écran.

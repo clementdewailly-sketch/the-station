@@ -75,7 +75,7 @@ const screenStatus = (): ScreenStatus => ({
   supported: true, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
   character_id: pack.characters[0].id, last_character: pack.characters.find((c) => c.rarity === 5)!.id,
   parts: ["summary", "light_cone", "relic:head", "relic:hands"], needs_summary: false,
-  account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0,
+  account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0, tour: null,
 });
 
 function sampleBuilds(o: OwnedCharacter): BuildEntry[] {

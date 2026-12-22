@@ -23,9 +23,11 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 
 ## Sécurité du compte
 
-The Station ne lit jamais la mémoire du jeu, n'intercepte aucun échange réseau et ne pilote pas le jeu. Elle utilise uniquement des sources publiques (StarRailRes, Enka), les fichiers que tu importes, ce que tu saisis et, si tu l'actives, la lecture à l'écran.
+The Station ne lit jamais la mémoire du jeu et n'intercepte aucun échange réseau. Elle utilise uniquement des sources publiques (StarRailRes, Enka), les fichiers que tu importes, ce que tu saisis et, si tu l'actives, la lecture à l'écran.
 
 La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fenêtre du jeu, comme une capture d'écran, et seulement quand cette fenêtre est visible. Le texte est reconnu sur ton ordinateur. Aucune image n'est gardée ni envoyée, sauf les captures de test que tu demandes, qui restent dans un dossier local. Tes données restent sur ton ordinateur.
+
+**Import automatique (facultatif).** Si tu le lances, l'app déplace la souris et clique dans le jeu pour ouvrir les fiches de tes personnages. HoYoverse interdit les outils externes qui nuisent à l'équité du jeu : cet import ne donne aucun avantage, mais le risque pour le compte n'est pas nul. L'app te le rappelle avant de commencer, ne masque pas ses clics, ne vise jamais un bouton qui modifie quelque chose, et s'arrête dès que tu bouges la souris ou que le jeu ne réagit pas.
 
 ## Organisation du code
 

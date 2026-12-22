@@ -7,6 +7,7 @@
 //! ce qui permet de se passer des boîtes inclinées.
 
 mod image;
+pub mod tour;
 mod watcher;
 
 use std::path::Path;

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use station_core::catalogue::Catalogue;
 use station_core::screen::{self, *};
 
+use crate::tour::{Shown, View};
 use crate::{Image, Ocr, OcrError, Rect};
 
 /// Ce que le jeu affiche, pour l'interface.
@@ -102,6 +103,7 @@ pub struct Watcher {
     settled_at: Option<f64>,
     /// Lectures vides de suite sans en-tête : la fiche a été quittée.
     blanks: u32,
+    blank_since: f64,
     uid: Option<String>,
     /// UID lu une fois, à confirmer.
     uid_seen: Option<String>,
@@ -115,6 +117,7 @@ pub struct Watcher {
 
     next_team: f64,
     team: Option<(Lineup, u32)>,
+    view: View,
     /// Équipes vues depuis l'ouverture du mode de fin de jeu en cours.
     run_teams: Vec<Lineup>,
 }
@@ -135,6 +138,7 @@ impl Watcher {
             tries: 0,
             settled_at: None,
             blanks: 0,
+            blank_since: 0.0,
             uid: None,
             uid_seen: None,
             uid_tries: 0,
@@ -145,6 +149,7 @@ impl Watcher {
             unknown_sent: None,
             next_team: 0.0,
             team: None,
+            view: View::default(),
             run_teams: Vec::new(),
         }
     }
@@ -173,6 +178,22 @@ impl Watcher {
         (self.result, self.result_sent, self.unknown_sent) = (None, false, None);
         self.team = None;
         self.run_teams.clear();
+    }
+
+    /// Ce que montre l'écran, pour l'import automatique.
+    pub fn view(&self) -> View {
+        View {
+            header: self.header.is_some(),
+            tab: self.header.as_ref().and_then(|h| h.tab),
+            character: self.context.as_ref().map(|c| c.id),
+            ..self.view.clone()
+        }
+    }
+
+    /// Le panneau a changé : ce qui y avait été lu ne vaut plus.
+    fn renew(&mut self) {
+        self.view.shown = Shown::Nothing;
+        self.view.seq += 1;
     }
 
     /// Faux tant que l'UID de l'écran est en cours de lecture : on ne sait pas
@@ -252,6 +273,10 @@ impl Watcher {
         if self.context.is_none() {
             (self.uid_seen, self.uid_tries) = (None, 0);
         }
+        self.renew();
+        if self.context.as_ref().map(|c| c.id) != known {
+            self.view.level = None;
+        }
         self.context = known.and_then(|id| {
             let path = self.catalogue.character(id)?.path.clone();
             Some(Context { id, path })
@@ -279,6 +304,7 @@ impl Watcher {
         if change > CHANGED {
             let moving = change > MOVING;
             self.panel_sig = sig;
+            self.renew();
             self.settled_at = None;
             self.tries = 0;
             if moving {
@@ -313,17 +339,28 @@ impl Watcher {
 
         let outcome = self.read_page(img, view)?;
         match outcome {
-            Seen::NotWorn => self.blanks = 0,
+            Seen::NotWorn => {
+                self.blanks = 0;
+                self.view.shown = Shown::NotWorn;
+            }
             Seen::Reading(reading) => {
                 self.blanks = 0;
+                let part = reading.part();
+                if let Reading::Summary { level, .. } = &reading {
+                    self.view.level = Some(*level);
+                }
                 if self.push(reading, events) {
+                    self.view.shown = Shown::Read(part);
                     self.settled_at = Some(now);
                     self.tries = 0;
                 }
             }
             Seen::Nothing if self.header.is_none() => {
+                if self.blanks == 0 {
+                    self.blank_since = now;
+                }
                 self.blanks += 1;
-                if self.blanks >= 3 {
+                if self.blanks >= 3 && now - self.blank_since >= 1.5 {
                     self.context = None;
                 }
             }

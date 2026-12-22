@@ -12,6 +12,7 @@ export const releases: Release[] = [
     date: "décembre 2026",
     notes: [
       "Lecture à l'écran : ouvre la fiche d'un personnage dans le jeu, The Station lit ses stats, son cône, ses reliques et ses traces, et met à jour son build. À activer dans « Compte et personnages ».",
+      "Import automatique (facultatif) : l'app ouvre elle-même les fiches de tes personnages et lit leur équipement. Bouge la souris pour l'arrêter.",
       "Historique des builds : chaque changement est daté, avec ce qui a bougé.",
       "Équipes : l'app reconnaît l'équipe affichée pendant l'exploration, garde la liste de tes équipes et les relie à tes résultats de fin de jeu.",
       "Fin de jeu : les résultats affichés par le jeu sont notés, à relire et compléter, ou à saisir à la main.",
