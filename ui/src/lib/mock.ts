@@ -2,7 +2,7 @@
 // N'est jamais inclus dans l'app livrée (chargé seulement en développement).
 
 import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
-import type { Account, OwnedCharacter, Pull, PoolStats, Pool } from "./api";
+import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool } from "./api";
 import type { Pack } from "./types";
 
 const pack: Pack = JSON.parse(packRaw);
@@ -46,7 +46,7 @@ function sampleCharacters(): OwnedCharacter[] {
       promotion: 6,
       eidolon: i % 3,
       light_cone: lc ? { id: lc.id, level: 80, promotion: 6, superimposition: 1 + (i % 2) } : null,
-      traces: [],
+      traces: i === 0 ? [[c.id * 1000 + 1, 6], [c.id * 1000 + 2, 10], [c.id * 1000 + 3, 10], [c.id * 1000 + 4, 8]] : [],
       relics: relics.map((r, j) => ({
         id: crypto.randomUUID(),
         piece_id: r.id,
@@ -63,11 +63,36 @@ function sampleCharacters(): OwnedCharacter[] {
         ],
         source: "enka",
       })),
-      source: "enka",
+      source: i === 0 ? "ecran" : "enka",
       updated_at: now(),
+      stats: i === 0 ? { MaxHP: 3025, Attack: 2968, Defence: 1101, Speed: 134, CriticalChance: 0.811, CriticalDamage: 1.802, SPRatio: 1.194 } : null,
+      stats_at: i === 0 ? now() : null,
     };
   });
 }
+
+const screenStatus = (): ScreenStatus => ({
+  supported: true, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
+  character_id: pack.characters[0].id, last_character: pack.characters.find((c) => c.rarity === 5)!.id,
+  parts: ["summary", "light_cone", "relic:head", "relic:hands"], needs_summary: false,
+  account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0,
+});
+
+function sampleBuilds(o: OwnedCharacter): BuildEntry[] {
+  const data = { level: o.level, eidolon: o.eidolon, light_cone: o.light_cone, traces: o.traces, relics: o.relics, stats: o.stats };
+  const older = { ...data, level: 70, relics: o.relics.map((r, i) => (i === 0 ? { ...r, level: 9 } : r)), stats: o.stats && { ...o.stats, Speed: 121, CriticalChance: 0.702 } };
+  const first = { ...older, light_cone: null, relics: older.relics.slice(0, 4), stats: null };
+  return [
+    { id: "3", started_at: now() - 600, updated_at: now() - 60, source: "ecran", data },
+    { id: "2", started_at: now() - 5 * 86400, updated_at: now() - 5 * 86400, source: "ecran", data: older },
+    { id: "1", started_at: now() - 20 * 86400, updated_at: now() - 20 * 86400, source: "enka", data: first },
+  ];
+}
+
+let runs: EndgameRun[] = [
+  { id: "a", at: now() - 3600, source: "ecran", checked: false, mode: "pure_fiction", success: true, stage: 4, cycles: null, score: 38452, nodes: [20000, 18452], stars: null },
+  { id: "b", at: now() - 9 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 7, score: null, nodes: [3, 4], stars: 3 },
+];
 
 function samplePulls(): Pull[] {
   const out: Pull[] = [];
@@ -152,7 +177,7 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     case "character_save": {
       const list = characters.get(a.accountId) ?? [];
       const i = list.findIndex((c) => c.character_id === a.input.character_id);
-      const c: OwnedCharacter = { id: crypto.randomUUID(), character_id: a.input.character_id, level: a.input.level, promotion: 0, eidolon: a.input.eidolon, light_cone: a.input.light_cone, traces: [], relics: i >= 0 ? list[i].relics : [], source: "manuel", updated_at: now() };
+      const c: OwnedCharacter = { id: crypto.randomUUID(), character_id: a.input.character_id, level: a.input.level, promotion: 0, eidolon: a.input.eidolon, light_cone: a.input.light_cone, traces: [], relics: i >= 0 ? list[i].relics : [], source: "manuel", updated_at: now(), stats: null, stats_at: null };
       if (i >= 0) list[i] = c; else list.push(c);
       characters.set(a.accountId, list);
       return c.id;
@@ -162,6 +187,22 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       characters.set(a.accountId, list.filter((c) => c.character_id !== a.characterId));
       return null;
     }
+    case "screen_status":
+      return screenStatus();
+    case "builds_list": {
+      const o = (characters.get(a.accountId) ?? []).find((c) => c.character_id === a.characterId);
+      return o ? sampleBuilds(o) : [];
+    }
+    case "endgame_list":
+      return [...runs].sort((x, y) => y.at - x.at);
+    case "endgame_save": {
+      const run = { ...a.run, id: a.run.id || crypto.randomUUID(), at: a.run.at || now(), checked: true };
+      runs = [...runs.filter((r) => r.id !== run.id), run];
+      return run.id;
+    }
+    case "endgame_delete":
+      runs = runs.filter((r) => r.id !== a.id);
+      return null;
     case "warps_import": {
       let acc = accounts[0] ?? makeAccount("700000001");
       if (!accounts.length) accounts.push(acc);

@@ -214,6 +214,7 @@
       <p class="small dim">
         Projet de fan non officiel, sans lien avec HoYoverse. Honkai: Star Rail et ses images appartiennent à HoYoverse.
         Données du jeu : StarRailRes (Mar-7th, licence AGPL-3.0). Vitrine des joueurs : Enka.Network.
+        Lecture du texte à l'écran : PaddleOCR (licence Apache 2.0), exécuté sur cet ordinateur.
         The Station ne lit jamais la mémoire du jeu, n'intercepte rien et ne pilote pas le jeu.
       </p>
     </section>

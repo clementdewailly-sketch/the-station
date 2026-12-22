@@ -92,6 +92,52 @@ export const slotNames: Record<string, string> = {
   rope: "Corde de liaison",
 };
 
+/** D'où viennent les données d'un personnage. */
+export const sourceNames: Record<string, { short: string; long: string }> = {
+  enka: { short: "Vitrine", long: "Lu depuis la vitrine" },
+  ecran: { short: "Écran", long: "Lu à l'écran" },
+  manuel: { short: "Manuel", long: "Saisi à la main" },
+};
+export const sourceName = (s: string) => sourceNames[s] ?? sourceNames.manuel;
+
+/** Traces améliorables, par fin d'identifiant. */
+export const traceNames: Record<number, string> = {
+  1: "Attaque normale",
+  2: "Compétence",
+  3: "Ultime",
+  4: "Talent",
+  301: "Compétence du mnémesprit",
+  302: "Talent du mnémesprit",
+  420: "Comicompétence",
+};
+
+/** Stats finales, dans l'ordre du jeu. */
+export const finalStats: [string, string, boolean][] = [
+  ["MaxHP", "PV", false],
+  ["Attack", "ATQ", false],
+  ["Defence", "DÉF", false],
+  ["Speed", "VIT", false],
+  ["CriticalChance", "Taux CRIT", true],
+  ["CriticalDamage", "DGT CRIT", true],
+  ["BreakDamageAddedRatio", "Effet de Rupture", true],
+  ["HealRatio", "Bonus de soins", true],
+  ["SPRatio", "Récup. d'énergie", true],
+  ["StatusProbability", "Application d'effets", true],
+  ["StatusResistance", "RÉS aux effets", true],
+];
+
+export function finalStat(value: number, percent: boolean): string {
+  if (percent) return `${nf1.format(value * 100)} %`;
+  return Number.isInteger(value) ? nf0.format(value) : nf1.format(value);
+}
+
+export const endgameNames: Record<string, string> = {
+  memory_of_chaos: "Mémoire du chaos",
+  pure_fiction: "Pure fiction",
+  apocalyptic_shadow: "Fantômes de l'apocalypse",
+  anomaly_arbitration: "Arbitre de l'instable",
+};
+
 export const poolNames: Record<string, string> = {
   character: "Personnage (événement)",
   light_cone: "Cône de lumière (événement)",
@@ -111,6 +157,8 @@ export const glossary: Record<string, string> = {
   "50/50": "Sur une bannière d'événement, le premier 5★ a une chance sur deux (trois sur quatre pour les cônes) d'être l'objet mis en avant. S'il ne l'est pas, le suivant l'est forcément : c'est la garantie.",
   Garantie: "Ton prochain 5★ sur cette bannière sera l'objet mis en avant, car tu as perdu le dernier 50/50.",
   Jet: "Chaque amélioration d'une relique (+3, +6, +9, +12, +15) ajoute un jet à l'une des sous-stats.",
+  Traces: "Les niveaux des compétences du personnage. The Station note le niveau de base, sans les bonus des eidolons.",
+  Cycles: "Nombre de tours de 100 points d'action utilisés pour finir un étage de Mémoire du chaos. Moins il y en a, mieux c'est.",
   Ornement: "Sphère planaire et corde de liaison : les deux emplacements d'ornements, avec leurs propres ensembles.",
   SRGF: "Format d'échange de l'historique de vœux, produit par les outils d'export communautaires. UIGF v4 est sa version plus récente.",
 };
@@ -119,6 +167,7 @@ export const glossary: Record<string, string> = {
 export const pageNames = {
   home: { station: "Tableau des départs", plain: "Accueil", hint: "Résumé de ton compte" },
   roster: { station: "Quai des voyageurs", plain: "Compte et personnages", hint: "Comptes, vitrine, personnages" },
+  endgame: { station: "Quai Fin de jeu", plain: "Fin de jeu", hint: "Tes résultats par mode" },
   warps: { station: "Registre des vœux", plain: "Vœux", hint: "Historique et pitié" },
   achievements: { station: "Archives des succès", plain: "Succès", hint: "Progression des succès" },
   settings: { station: "Salle des machines", plain: "Réglages", hint: "Thème, mises à jour, données" },

@@ -1,0 +1,107 @@
+//! Range les lectures dans la base, sur le bon compte.
+//!
+//! Une lecture n'est jamais écrite au hasard : on attend de savoir quel compte
+//! est à l'écran (son UID est affiché en bas du jeu) et, pour un personnage
+//! inconnu, d'avoir vu son niveau.
+
+use crate::db::{Account, Db, ReadingEffect};
+use crate::error::Result;
+
+use super::{EndgameResult, Reading};
+
+/// Compte concerné par ce qui est à l'écran.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Account(String),
+    /// UID lu à l'écran, mais absent de l'app : rien n'est écrit.
+    UnknownUid(String),
+    /// Aucun compte dans l'app.
+    NoAccount,
+}
+
+/// Au-delà, les lectures en attente les plus anciennes sont oubliées.
+const MAX_PENDING: usize = 200;
+
+#[derive(Default)]
+pub struct Recorder {
+    uid: Option<String>,
+    pending: Vec<(u32, Reading)>,
+    runs: Vec<EndgameResult>,
+    /// Vrai s'il y a quelque chose de nouveau à essayer d'écrire.
+    dirty: bool,
+    last_target: Option<Target>,
+}
+
+impl Recorder {
+    /// UID affiché par le jeu. Ce qui attendait encore est relu à l'écran si le
+    /// compte change : on ne mélange jamais deux comptes.
+    pub fn set_uid(&mut self, uid: String) {
+        if self.uid.as_ref().is_some_and(|u| *u != uid) {
+            self.pending.clear();
+            self.runs.clear();
+        }
+        self.uid = Some(uid);
+        self.dirty = true;
+    }
+
+    pub fn push(&mut self, character_id: u32, reading: Reading) {
+        self.pending.retain(|(id, r)| *id != character_id || r.key() != reading.key());
+        self.pending.push((character_id, reading));
+        if self.pending.len() > MAX_PENDING {
+            self.pending.remove(0);
+        }
+        self.dirty = true;
+    }
+
+    pub fn push_run(&mut self, run: EndgameResult) {
+        self.runs.push(run);
+        self.dirty = true;
+    }
+
+    /// Le personnage attend que son niveau soit lu (onglet Détails).
+    pub fn waits_for_summary(&self, character_id: u32) -> bool {
+        self.pending.iter().any(|(id, _)| *id == character_id)
+    }
+
+    /// `active` : compte choisi dans l'app, utilisé si l'UID est illisible.
+    pub fn target(&self, accounts: &[Account], active: &str) -> Target {
+        if let Some(uid) = &self.uid {
+            return match accounts.iter().find(|a| a.uid == *uid) {
+                Some(a) => Target::Account(a.id.clone()),
+                None => Target::UnknownUid(uid.clone()),
+            };
+        }
+        match accounts.iter().find(|a| a.id == active).or(accounts.first()) {
+            Some(a) => Target::Account(a.id.clone()),
+            None => Target::NoAccount,
+        }
+    }
+
+    /// Écrit ce qui peut l'être. Renvoie vrai si la base a changé.
+    pub fn flush(&mut self, db: &mut Db, target: &Target) -> Result<bool> {
+        if self.last_target.as_ref() != Some(target) {
+            self.last_target = Some(target.clone());
+            self.dirty = true;
+        }
+        let Target::Account(account) = target else { return Ok(false) };
+        if !self.dirty {
+            return Ok(false);
+        }
+        self.dirty = false;
+        let mut changed = false;
+        for run in std::mem::take(&mut self.runs) {
+            changed |= db.add_endgame_run(account, &run)?.is_some();
+        }
+        // Le résumé d'abord : c'est lui qui crée un personnage inconnu.
+        let mut queue = std::mem::take(&mut self.pending);
+        queue.sort_by_key(|(id, r)| (*id, r.key()));
+        for (id, reading) in queue {
+            match db.apply_reading(account, id, &reading)? {
+                ReadingEffect::Added | ReadingEffect::Updated => changed = true,
+                ReadingEffect::Unchanged => {}
+                ReadingEffect::NeedsSummary => self.pending.push((id, reading)),
+            }
+        }
+        Ok(changed)
+    }
+}

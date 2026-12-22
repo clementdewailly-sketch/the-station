@@ -1,16 +1,22 @@
 //! Coquille de bureau : expose le cœur Rust à l'interface par des commandes.
 //! Aucune logique métier ici, seulement du câblage.
 
+mod screen;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use serde::Serialize;
 use station_core::catalogue::{Catalogue, PackInfo};
-use station_core::db::{Account, CharacterInput, Db, OwnedCharacter, PullImportReport, ShowcaseReport};
+use station_core::db::{
+    Account, BuildEntry, CharacterInput, Db, EndgameRun, OwnedCharacter, PullImportReport, ShowcaseReport,
+};
 use station_core::gacha::{self, PoolStats, Pull};
 use station_core::{enka, net, now_secs};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
+
+use screen::{Command, Screen};
 
 /// Paquet de secours embarqué dans l'exécutable (construit à la compilation).
 const EMBEDDED_PACK: &[u8] = include_bytes!("../catalogue/fr.json");
@@ -170,8 +176,12 @@ fn setting_get(state: State<AppState>, key: String) -> Res<Option<String>> {
 }
 
 #[tauri::command]
-fn setting_set(state: State<AppState>, key: String, value: String) -> Res<()> {
-    Ok(lock_db(&state)?.set_setting(&key, &value)?)
+fn setting_set(state: State<AppState>, reader: State<Screen>, key: String, value: String) -> Res<()> {
+    lock_db(&state)?.set_setting(&key, &value)?;
+    if key == "prefs" || key.starts_with("screen.") {
+        reader.send(Command::Refresh);
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +216,11 @@ struct ShowcaseResult {
 
 /// Importe la vitrine publique d'un compte depuis Enka.
 #[tauri::command]
-async fn account_import_showcase(state: State<'_, AppState>, account_id: String) -> Res<ShowcaseResult> {
+async fn account_import_showcase(
+    state: State<'_, AppState>,
+    reader: State<'_, Screen>,
+    account_id: String,
+) -> Res<ShowcaseResult> {
     let account = lock_db(&state)?.account(&account_id)?;
     if let Some(next) = account.showcase_next_at {
         let now = now_secs();
@@ -229,6 +243,7 @@ async fn account_import_showcase(state: State<'_, AppState>, account_id: String)
     let showcase = enka::interpret(&cat, &account.uid, &body)?;
     let mut db = lock_db(&state)?;
     let report = db.apply_showcase(&account_id, &showcase)?;
+    reader.send(Command::Refresh);
     Ok(ShowcaseResult { account: db.account(&account_id)?, report })
 }
 
@@ -238,7 +253,12 @@ fn characters_list(state: State<AppState>, account_id: String) -> Res<Vec<OwnedC
 }
 
 #[tauri::command]
-fn character_save(state: State<AppState>, account_id: String, input: CharacterInput) -> Res<String> {
+fn character_save(
+    state: State<AppState>,
+    reader: State<Screen>,
+    account_id: String,
+    input: CharacterInput,
+) -> Res<String> {
     if catalogue(&state).character(input.character_id).is_none() {
         return Err(UiError("personnage inconnu du catalogue".into()));
     }
@@ -247,12 +267,69 @@ fn character_save(state: State<AppState>, account_id: String, input: CharacterIn
             return Err(UiError("cône de lumière inconnu du catalogue".into()));
         }
     }
-    Ok(lock_db(&state)?.save_character(&account_id, &input)?)
+    let id = lock_db(&state)?.save_character(&account_id, &input)?;
+    reader.send(Command::Refresh);
+    Ok(id)
 }
 
 #[tauri::command]
-fn character_delete(state: State<AppState>, account_id: String, character_id: u32) -> Res<()> {
-    Ok(lock_db(&state)?.delete_character(&account_id, character_id)?)
+fn character_delete(
+    state: State<AppState>,
+    reader: State<Screen>,
+    account_id: String,
+    character_id: u32,
+) -> Res<()> {
+    lock_db(&state)?.delete_character(&account_id, character_id)?;
+    reader.send(Command::Refresh);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Lecture à l'écran, historique des builds, fin de jeu
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn screen_status(reader: State<Screen>) -> screen::Status {
+    reader.status()
+}
+
+/// Enregistre les prochains écrans du jeu, pour vérifier la lecture.
+#[tauri::command]
+fn screen_samples(reader: State<Screen>) {
+    reader.send(Command::Samples);
+}
+
+/// Dossier des captures de test, créé au besoin.
+#[tauri::command]
+fn screen_samples_dir(state: State<AppState>) -> Res<String> {
+    let dir = screen::samples_dir(&state);
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn builds_list(state: State<AppState>, account_id: String, character_id: u32) -> Res<Vec<BuildEntry>> {
+    Ok(lock_db(&state)?.builds(&account_id, character_id)?)
+}
+
+#[tauri::command]
+fn build_delete(state: State<AppState>, account_id: String, id: String) -> Res<()> {
+    Ok(lock_db(&state)?.delete_build(&account_id, &id)?)
+}
+
+#[tauri::command]
+fn endgame_list(state: State<AppState>, account_id: String) -> Res<Vec<EndgameRun>> {
+    Ok(lock_db(&state)?.endgame_runs(&account_id)?)
+}
+
+#[tauri::command]
+fn endgame_save(state: State<AppState>, account_id: String, run: EndgameRun) -> Res<String> {
+    Ok(lock_db(&state)?.save_endgame_run(&account_id, &run)?)
+}
+
+#[tauri::command]
+fn endgame_delete(state: State<AppState>, account_id: String, id: String) -> Res<()> {
+    Ok(lock_db(&state)?.delete_endgame_run(&account_id, &id)?)
 }
 
 // ---------------------------------------------------------------------------
@@ -349,6 +426,7 @@ pub fn run() {
             let db = Db::open(&data_dir.join("joueur.sqlite"))?;
             let loaded = load_catalogue(&data_dir.join("catalogue").join(format!("{LANG}.json")));
             app.manage(AppState { db: Mutex::new(db), loaded: RwLock::new(loaded), data_dir });
+            app.manage(Screen::start(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -365,6 +443,14 @@ pub fn run() {
             characters_list,
             character_save,
             character_delete,
+            screen_status,
+            screen_samples,
+            screen_samples_dir,
+            builds_list,
+            build_delete,
+            endgame_list,
+            endgame_save,
+            endgame_delete,
             warps_import,
             warps_get,
             achievements_get,

@@ -5,12 +5,12 @@
   const items: { page: Page; glyph: string }[] = [
     { page: "home", glyph: "◈" },
     { page: "roster", glyph: "◎" },
+    { page: "endgame", glyph: "⚔︎" },
     { page: "warps", glyph: "✦" },
     { page: "achievements", glyph: "✧" },
   ];
   // Quais prévus aux étapes suivantes, affichés pour situer la feuille de route.
   const soon = [
-    { station: "Quai Fin de jeu", plain: "Fin de jeu", hint: "Étape 2" },
     { station: "Atelier des builds", plain: "Builds et équipes", hint: "Étape 2" },
   ];
   const s = pageNames.settings;
