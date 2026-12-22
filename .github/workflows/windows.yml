@@ -1,8 +1,11 @@
 # Construit The Station pour Windows à chaque modification.
 # - Sur une branche ou une pull request : programme d'installation disponible
 #   dans l'onglet « Actions » (rubrique Artifacts).
-# - Sur une étiquette de version (v0.1.0, v0.2.0…) : publication d'une version
-#   (« Release ») que l'app installée détecte et installe seule.
+# - Sur main, quand le numéro de version de package.json n'a pas encore été
+#   publié : publication d'une version (« Release »), étiquette comprise, que
+#   l'app installée détecte et installe seule. Pour publier, il suffit donc de
+#   changer ce numéro (même numéro dans Cargo.toml).
+# - Sur une étiquette de version posée à la main (v0.1.0…) : même publication.
 
 name: Windows
 
@@ -18,7 +21,8 @@ permissions:
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  # Une publication en cours n'est jamais interrompue à moitié.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
@@ -30,6 +34,26 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Version à publier ?
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [ "$GITHUB_REF_NAME" != "$version" ]; then
+              echo "::error::L'étiquette $GITHUB_REF_NAME ne correspond pas à la version $version de package.json"
+              exit 1
+            fi
+            publier=oui
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            existe="$(git ls-remote --tags origin "refs/tags/$version")"
+            if [ -z "$existe" ]; then publier=oui; else publier=non; fi
+          else
+            publier=non
+          fi
+          echo "Version $version, publication : $publier"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "PUBLIER=$publier" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
@@ -52,7 +76,7 @@ jobs:
         run: |
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             node tools/verifier-signature.mjs
-          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          elif [ "$PUBLIER" = oui ]; then
             echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent : version non publiée"
             exit 1
           else
@@ -90,12 +114,12 @@ jobs:
           fi
 
       - name: Construction du programme Windows
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ env.PUBLIER != 'oui' }}
         shell: bash
         run: npx tauri build $TAURI_EXTRA
 
       - name: Programme d'installation (Artifacts)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ env.PUBLIER != 'oui' }}
         uses: actions/upload-artifact@v4
         with:
           name: The-Station-Windows
@@ -104,13 +128,14 @@ jobs:
           retention-days: 30
 
       - name: Publication de la version
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ env.PUBLIER == 'oui' }}
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "The Station ${{ github.ref_name }}"
+          tagName: ${{ env.VERSION }}
+          releaseCommitish: ${{ github.sha }}
+          releaseName: "The Station ${{ env.VERSION }}"
           releaseBody: "Télécharge le fichier .exe ci-dessous et lance-le. Les versions suivantes s'installeront toutes seules."
           releaseDraft: false
           prerelease: false
