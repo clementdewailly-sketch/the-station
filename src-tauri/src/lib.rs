@@ -1,0 +1,379 @@
+//! Coquille de bureau : expose le cœur Rust à l'interface par des commandes.
+//! Aucune logique métier ici, seulement du câblage.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, RwLock};
+
+use serde::Serialize;
+use station_core::catalogue::{Catalogue, PackInfo};
+use station_core::db::{Account, CharacterInput, Db, OwnedCharacter, PullImportReport, ShowcaseReport};
+use station_core::gacha::{self, PoolStats, Pull};
+use station_core::{enka, net, now_secs};
+use tauri::ipc::Response;
+use tauri::{Manager, State};
+
+/// Paquet de secours embarqué dans l'exécutable (construit à la compilation).
+const EMBEDDED_PACK: &[u8] = include_bytes!("../catalogue/fr.json");
+const LANG: &str = "fr";
+/// Intervalle minimal entre deux vérifications automatiques du catalogue.
+const CATALOGUE_CHECK_EVERY: u64 = 24 * 3600;
+
+struct Loaded {
+    catalogue: Arc<Catalogue>,
+    /// Paquet déjà sérialisé, envoyé tel quel à l'interface.
+    json: Arc<Vec<u8>>,
+    from_disk: bool,
+}
+
+struct AppState {
+    db: Mutex<Db>,
+    loaded: RwLock<Loaded>,
+    data_dir: PathBuf,
+}
+
+impl AppState {
+    fn pack_path(&self) -> PathBuf {
+        self.data_dir.join("catalogue").join(format!("{LANG}.json"))
+    }
+}
+
+/// Erreur renvoyée à l'interface : un simple message en français.
+#[derive(Debug, Serialize)]
+struct UiError(String);
+
+impl<E: std::fmt::Display> From<E> for UiError {
+    fn from(e: E) -> Self {
+        UiError(e.to_string())
+    }
+}
+
+type Res<T> = Result<T, UiError>;
+
+fn lock_db(state: &AppState) -> Res<std::sync::MutexGuard<'_, Db>> {
+    state.db.lock().map_err(|_| UiError("base locale indisponible, relance l'app".into()))
+}
+
+fn catalogue(state: &AppState) -> Arc<Catalogue> {
+    state.loaded.read().map(|l| l.catalogue.clone()).unwrap_or_else(|p| p.into_inner().catalogue.clone())
+}
+
+/// Charge le catalogue : celui téléchargé s'il est valide et au moins aussi
+/// récent que celui embarqué, sinon celui embarqué.
+fn load_catalogue(path: &std::path::Path) -> Loaded {
+    let embedded = Catalogue::from_json(EMBEDDED_PACK).expect("paquet embarqué valide");
+    if let Ok(bytes) = std::fs::read(path) {
+        if let Ok(disk) = Catalogue::from_json(&bytes) {
+            if disk.info().built_at >= embedded.info().built_at {
+                return Loaded { catalogue: Arc::new(disk), json: Arc::new(bytes), from_disk: true };
+            }
+        }
+    }
+    Loaded { catalogue: Arc::new(embedded), json: Arc::new(EMBEDDED_PACK.to_vec()), from_disk: false }
+}
+
+// ---------------------------------------------------------------------------
+// App et catalogue
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct AppInfo {
+    version: String,
+    data_dir: String,
+    schema_version: u32,
+    catalogue: PackInfo,
+    catalogue_from_disk: bool,
+}
+
+#[tauri::command]
+fn app_info(app: tauri::AppHandle, state: State<AppState>) -> Res<AppInfo> {
+    let schema_version = lock_db(&state)?.schema_version()?;
+    let loaded = state.loaded.read().map_err(|_| UiError("catalogue indisponible".into()))?;
+    Ok(AppInfo {
+        version: app.package_info().version.to_string(),
+        data_dir: state.data_dir.to_string_lossy().to_string(),
+        schema_version,
+        catalogue: loaded.catalogue.info().clone(),
+        catalogue_from_disk: loaded.from_disk,
+    })
+}
+
+/// Le paquet complet, en JSON brut (évite une resérialisation).
+#[tauri::command]
+fn catalogue_pack(state: State<AppState>) -> Res<Response> {
+    let loaded = state.loaded.read().map_err(|_| UiError("catalogue indisponible".into()))?;
+    Ok(Response::new(loaded.json.as_ref().clone()))
+}
+
+#[derive(Serialize)]
+struct CatalogueUpdate {
+    /// « updated », « up_to_date » ou « skipped » (vérifié il y a moins de 24 h).
+    status: &'static str,
+    info: PackInfo,
+}
+
+/// Vérifie et installe un nouveau catalogue. Le nouveau paquet est validé,
+/// écrit dans un fichier temporaire puis mis en place d'un coup : en cas
+/// d'échec, l'ancien reste en service.
+#[tauri::command]
+async fn catalogue_update(state: State<'_, AppState>, force: bool) -> Res<CatalogueUpdate> {
+    let current = catalogue(&state).info().clone();
+    let last_check: u64 = lock_db(&state)?
+        .setting("catalogue.checked_at")?
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    if !force && now_secs().saturating_sub(last_check) < CATALOGUE_CHECK_EVERY {
+        return Ok(CatalogueUpdate { status: "skipped", info: current });
+    }
+
+    let cur = current.clone();
+    let pack = tauri::async_runtime::spawn_blocking(move || -> station_core::Result<Option<_>> {
+        let revision = net::latest_revision_or_branch();
+        if revision == cur.revision && revision != net::FALLBACK_REVISION {
+            return Ok(None);
+        }
+        let pack = net::download_pack(&revision, LANG)?;
+        if pack.info.fingerprint == cur.fingerprint {
+            return Ok(None);
+        }
+        Ok(Some(pack))
+    })
+    .await
+    .map_err(|e| UiError(e.to_string()))??;
+
+    lock_db(&state)?.set_setting("catalogue.checked_at", &now_secs().to_string())?;
+    let Some(pack) = pack else {
+        return Ok(CatalogueUpdate { status: "up_to_date", info: current });
+    };
+
+    let bytes = serde_json::to_vec(&pack)?;
+    let fresh = Catalogue::from_json(&bytes)?;
+    let path = state.pack_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("json.nouveau");
+    std::fs::write(&tmp, &bytes)?;
+    std::fs::rename(&tmp, &path)?;
+    let info = fresh.info().clone();
+    let mut loaded = state.loaded.write().map_err(|_| UiError("catalogue indisponible".into()))?;
+    *loaded = Loaded { catalogue: Arc::new(fresh), json: Arc::new(bytes), from_disk: true };
+    Ok(CatalogueUpdate { status: "updated", info })
+}
+
+// ---------------------------------------------------------------------------
+// Réglages
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn setting_get(state: State<AppState>, key: String) -> Res<Option<String>> {
+    Ok(lock_db(&state)?.setting(&key)?)
+}
+
+#[tauri::command]
+fn setting_set(state: State<AppState>, key: String, value: String) -> Res<()> {
+    Ok(lock_db(&state)?.set_setting(&key, &value)?)
+}
+
+// ---------------------------------------------------------------------------
+// Comptes et personnages
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn accounts_list(state: State<AppState>) -> Res<Vec<Account>> {
+    Ok(lock_db(&state)?.accounts()?)
+}
+
+#[tauri::command]
+fn account_add(state: State<AppState>, uid: String) -> Res<Account> {
+    Ok(lock_db(&state)?.ensure_account(uid.trim())?)
+}
+
+#[tauri::command]
+fn account_rename(state: State<AppState>, id: String, nickname: String) -> Res<()> {
+    Ok(lock_db(&state)?.rename_account(&id, &nickname)?)
+}
+
+#[tauri::command]
+fn account_delete(state: State<AppState>, id: String) -> Res<()> {
+    Ok(lock_db(&state)?.delete_account(&id)?)
+}
+
+#[derive(Serialize)]
+struct ShowcaseResult {
+    account: Account,
+    report: ShowcaseReport,
+}
+
+/// Importe la vitrine publique d'un compte depuis Enka.
+#[tauri::command]
+async fn account_import_showcase(state: State<'_, AppState>, account_id: String) -> Res<ShowcaseResult> {
+    let account = lock_db(&state)?.account(&account_id)?;
+    if let Some(next) = account.showcase_next_at {
+        let now = now_secs();
+        if next > now {
+            return Err(UiError(format!(
+                "Enka demande d'attendre encore {} s avant une nouvelle lecture de ce profil.",
+                next - now
+            )));
+        }
+    }
+    let uid = account.uid.clone();
+    let body = tauri::async_runtime::spawn_blocking(move || net::fetch_enka(&uid))
+        .await
+        .map_err(|e| UiError(e.to_string()))??;
+    let body = match body {
+        net::EnkaReply::Ok(b) => b,
+        net::EnkaReply::Failed { message, .. } => return Err(UiError(message)),
+    };
+    let cat = catalogue(&state);
+    let showcase = enka::interpret(&cat, &account.uid, &body)?;
+    let mut db = lock_db(&state)?;
+    let report = db.apply_showcase(&account_id, &showcase)?;
+    Ok(ShowcaseResult { account: db.account(&account_id)?, report })
+}
+
+#[tauri::command]
+fn characters_list(state: State<AppState>, account_id: String) -> Res<Vec<OwnedCharacter>> {
+    Ok(lock_db(&state)?.characters(&account_id)?)
+}
+
+#[tauri::command]
+fn character_save(state: State<AppState>, account_id: String, input: CharacterInput) -> Res<String> {
+    if catalogue(&state).character(input.character_id).is_none() {
+        return Err(UiError("personnage inconnu du catalogue".into()));
+    }
+    if let Some(lc) = &input.light_cone {
+        if catalogue(&state).light_cone(lc.id).is_none() {
+            return Err(UiError("cône de lumière inconnu du catalogue".into()));
+        }
+    }
+    Ok(lock_db(&state)?.save_character(&account_id, &input)?)
+}
+
+#[tauri::command]
+fn character_delete(state: State<AppState>, account_id: String, character_id: u32) -> Res<()> {
+    Ok(lock_db(&state)?.delete_character(&account_id, character_id)?)
+}
+
+// ---------------------------------------------------------------------------
+// Vœux
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct WarpImport {
+    uid: String,
+    format: &'static str,
+    account: Account,
+    report: PullImportReport,
+}
+
+/// Importe un fichier SRGF ou UIGF. Chaque UID du fichier est rattaché à son
+/// compte, créé au besoin.
+#[tauri::command]
+fn warps_import(state: State<AppState>, path: String) -> Res<Vec<WarpImport>> {
+    let bytes = std::fs::read(&path).map_err(|e| UiError(format!("lecture du fichier impossible : {e}")))?;
+    let files = gacha::parse_file(&bytes)?;
+    let mut db = lock_db(&state)?;
+    let mut out = Vec::with_capacity(files.len());
+    for f in files {
+        let account = db.ensure_account(&f.uid)?;
+        let report = db.import_pulls(&account.id, &f.pulls)?;
+        out.push(WarpImport { uid: f.uid, format: f.format, account: db.account(&account.id)?, report });
+    }
+    Ok(out)
+}
+
+#[derive(Serialize)]
+struct Warps {
+    stats: Vec<PoolStats>,
+    pulls: Vec<Pull>,
+}
+
+#[tauri::command]
+fn warps_get(state: State<AppState>, account_id: String) -> Res<Warps> {
+    let pulls = lock_db(&state)?.pulls(&account_id)?;
+    Ok(Warps { stats: gacha::stats(&pulls), pulls })
+}
+
+// ---------------------------------------------------------------------------
+// Succès
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn achievements_get(state: State<AppState>, account_id: String) -> Res<Vec<(u32, u64)>> {
+    Ok(lock_db(&state)?.achievements(&account_id)?)
+}
+
+#[tauri::command]
+fn achievements_set(state: State<AppState>, account_id: String, ids: Vec<u32>, done: bool) -> Res<()> {
+    Ok(lock_db(&state)?.set_achievements(&account_id, &ids, done)?)
+}
+
+// ---------------------------------------------------------------------------
+// Sauvegarde et fichiers
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn backup_save(state: State<AppState>, path: String) -> Res<()> {
+    Ok(lock_db(&state)?.backup_to(std::path::Path::new(&path))?)
+}
+
+#[tauri::command]
+fn text_file_write(path: String, contents: String) -> Res<()> {
+    Ok(std::fs::write(path, contents)?)
+}
+
+#[tauri::command]
+fn text_file_read(path: String) -> Res<String> {
+    let bytes = std::fs::read(&path)?;
+    if bytes.len() > 1024 * 1024 {
+        return Err(UiError("fichier trop gros pour un thème (1 Mo maximum)".into()));
+    }
+    Ok(String::from_utf8(bytes).map_err(|_| UiError("le fichier n'est pas du texte".into()))?)
+}
+
+#[tauri::command]
+fn data_dir_open(state: State<AppState>) -> Res<String> {
+    Ok(state.data_dir.to_string_lossy().to_string())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let db = Db::open(&data_dir.join("joueur.sqlite"))?;
+            let loaded = load_catalogue(&data_dir.join("catalogue").join(format!("{LANG}.json")));
+            app.manage(AppState { db: Mutex::new(db), loaded: RwLock::new(loaded), data_dir });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            catalogue_pack,
+            catalogue_update,
+            setting_get,
+            setting_set,
+            accounts_list,
+            account_add,
+            account_rename,
+            account_delete,
+            account_import_showcase,
+            characters_list,
+            character_save,
+            character_delete,
+            warps_import,
+            warps_get,
+            achievements_get,
+            achievements_set,
+            backup_save,
+            text_file_write,
+            text_file_read,
+            data_dir_open,
+        ])
+        .run(tauri::generate_context!())
+        .expect("impossible de démarrer The Station");
+}

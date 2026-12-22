@@ -1,0 +1,108 @@
+//! Accès réseau : uniquement des sources publiques en lecture
+//! (StarRailRes sur GitHub, vitrine Enka). Jamais les serveurs du jeu.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use crate::catalogue::{self, Pack, SOURCE_FILES, SOURCE_REPO};
+use crate::enka;
+use crate::error::{Error, Result};
+
+/// User-Agent identifiable, demandé par Enka et poli envers GitHub.
+pub fn user_agent() -> String {
+    format!("TheStation/{} (private tracker app)", env!("CARGO_PKG_VERSION"))
+}
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(30)))
+        .user_agent(user_agent())
+        .http_status_as_error(false)
+        // Certificats du système (Windows, macOS…) plutôt qu'une liste figée :
+        // fonctionne aussi derrière un antivirus ou un proxy d'entreprise.
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .into()
+}
+
+fn get(agent: &ureq::Agent, url: &str, accept: Option<&str>) -> Result<(u16, Vec<u8>)> {
+    let mut req = agent.get(url);
+    if let Some(a) = accept {
+        req = req.header("Accept", a);
+    }
+    let mut resp = req
+        .call()
+        .map_err(|e| Error::Network(format!("connexion impossible ({e})")))?;
+    let status = resp.status().as_u16();
+    let body = resp
+        .body_mut()
+        .with_config()
+        .limit(32 * 1024 * 1024)
+        .read_to_vec()
+        .map_err(|e| Error::Network(format!("lecture interrompue ({e})")))?;
+    Ok((status, body))
+}
+
+/// Branche suivie quand l'API de GitHub ne répond pas (limite de requêtes).
+pub const FALLBACK_REVISION: &str = "master";
+
+/// Révision (commit) la plus récente de la source du catalogue, ou la
+/// branche principale si GitHub ne donne pas l'information.
+pub fn latest_revision_or_branch() -> String {
+    latest_revision().unwrap_or_else(|_| FALLBACK_REVISION.to_string())
+}
+
+/// Révision (commit) la plus récente de la source du catalogue.
+pub fn latest_revision() -> Result<String> {
+    let url = format!("https://api.github.com/repos/{SOURCE_REPO}/commits/HEAD");
+    let (status, body) = get(&agent(), &url, Some("application/vnd.github.sha"))?;
+    if status != 200 {
+        return Err(Error::Network(format!(
+            "GitHub n'a pas donné la dernière version des données (code {status})"
+        )));
+    }
+    let sha = String::from_utf8_lossy(&body).trim().to_string();
+    if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Error::Network("réponse inattendue de GitHub".into()));
+    }
+    Ok(sha)
+}
+
+/// Télécharge les fichiers source d'une révision et construit le paquet.
+pub fn download_pack(revision: &str, lang: &str) -> Result<Pack> {
+    let agent = agent();
+    let mut files = HashMap::with_capacity(SOURCE_FILES.len());
+    for name in SOURCE_FILES {
+        let url = catalogue::source_url(revision, lang, name);
+        let (status, body) = get(&agent, &url, None)?;
+        if status != 200 {
+            return Err(Error::Network(format!(
+                "téléchargement de {name}.json refusé (code {status})"
+            )));
+        }
+        files.insert((*name).to_string(), body);
+    }
+    catalogue::build_pack(&files, lang, revision, crate::now_secs())
+}
+
+/// Résultat brut d'une demande à Enka.
+pub enum EnkaReply {
+    Ok(Vec<u8>),
+    Failed { status: u16, message: String },
+}
+
+/// Demande la vitrine d'un UID à Enka.
+pub fn fetch_enka(uid: &str) -> Result<EnkaReply> {
+    enka::validate_uid(uid)?;
+    let url = format!("{}{}", enka::API_BASE, uid);
+    let (status, body) = get(&agent(), &url, Some("application/json"))?;
+    if status == 200 {
+        Ok(EnkaReply::Ok(body))
+    } else {
+        Ok(EnkaReply::Failed { status, message: enka::http_error_message(status) })
+    }
+}

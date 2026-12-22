@@ -1,0 +1,25 @@
+//! The Station : cœur partagé par toutes les plateformes.
+//!
+//! Tout ce qui compte (catalogue, base locale, imports, calculs à venir) vit
+//! ici, sans dépendance à l'interface. L'app de bureau (Tauri) n'est qu'une
+//! coquille fine autour.
+
+pub mod catalogue;
+pub mod enka;
+pub mod error;
+pub mod gacha;
+
+#[cfg(feature = "db")]
+pub mod db;
+#[cfg(feature = "net")]
+pub mod net;
+
+pub use error::{Error, Result};
+
+/// Heure actuelle en secondes depuis 1970 (UTC).
+pub fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}

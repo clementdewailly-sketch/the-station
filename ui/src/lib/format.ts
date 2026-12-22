@@ -1,0 +1,129 @@
+// Mise en forme lisible : stats avec unité, noms du jeu, dates, glossaire.
+
+import { app, catalogue } from "./store.svelte";
+import type { Character } from "./types";
+
+const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+export const int = (n: number) => nf0.format(n);
+
+/** Le jeu affiche certaines stats en pourcentage même quand la source ne le marque pas. */
+function isPercent(property: string): boolean {
+  const p = catalogue.properties.get(property);
+  if (p?.percent) return true;
+  return /Ratio|Base$|Probability|Resistance|Chance|Damage/.test(property) && !/Delta$/.test(property);
+}
+
+/** Noms courts utilisés en jeu sur les reliques. */
+const shortStat: Record<string, string> = {
+  CriticalChanceBase: "Taux CRIT",
+  CriticalChance: "Taux CRIT",
+  CriticalDamageBase: "DGT CRIT",
+  CriticalDamage: "DGT CRIT",
+  StatusProbabilityBase: "Chances d'app. effets",
+  StatusResistanceBase: "RÉS effets",
+  SPRatioBase: "Régén. d'énergie",
+  HealRatioBase: "Soins prodigués",
+  BreakDamageAddedRatioBase: "Effet de Rupture",
+};
+
+export function statName(property: string): string {
+  if (shortStat[property]) return shortStat[property];
+  const p = catalogue.properties.get(property);
+  const name = p?.name || property;
+  // Les PV/ATQ/DÉF existent en valeur fixe et en pourcentage : on précise.
+  if (/AddedRatio$/.test(property) && /^(HP|Attack|Defence|Speed)/.test(property)) return `${name} %`;
+  return name;
+}
+
+export function statValue(property: string, value: number): string {
+  if (isPercent(property)) return `${nf1.format(value * 100)} %`;
+  if (property === "SpeedDelta") return nf1.format(value);
+  return nf0.format(value);
+}
+
+/** Résout les marques de genre du jeu : {M#Pionnier}{F#Pionnière}. */
+export function gendered(text: string): string {
+  const g = app.prefs.trailblazer;
+  return text
+    .replace(/\{M#([^}]*)\}\{F#([^}]*)\}/g, (_, m, f) => (g === "F" ? f : m))
+    .replace(/\{F#([^}]*)\}\{M#([^}]*)\}/g, (_, f, m) => (g === "F" ? f : m))
+    .replace(/\{(M|F)#([^}]*)\}/g, (_, k, v) => (k === g ? v : ""))
+    .replace(/\{NICKNAME\}/g, g === "F" ? "Pionnière" : "Pionnier")
+    .replace(/<\/?[^>]+>/g, "")
+    .replace(/\\n/g, " ");
+}
+
+export function characterName(c: Character | undefined | null): string {
+  if (!c) return "Personnage inconnu";
+  if (c.name === "{NICKNAME}" || c.id >= 8000) {
+    const el = catalogue.elements.get(c.element)?.name ?? c.element;
+    return `${app.prefs.trailblazer === "F" ? "Pionnière" : "Pionnier"} (${el})`;
+  }
+  return gendered(c.name);
+}
+
+const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export const date = (secs: number) => dateFmt.format(new Date(secs * 1000));
+export const dateTime = (secs: number) => dateTimeFmt.format(new Date(secs * 1000));
+
+/** Date au format du jeu « AAAA-MM-JJ hh:mm:ss » → affichage court. */
+export function gameDate(s: string): string {
+  const d = new Date(s.replace(" ", "T"));
+  return isNaN(d.getTime()) ? s : dateTimeFmt.format(d);
+}
+
+export function ago(secs: number): string {
+  const d = Math.max(0, Math.floor(Date.now() / 1000) - secs);
+  if (d < 60) return "à l'instant";
+  if (d < 3600) return `il y a ${Math.floor(d / 60)} min`;
+  if (d < 86400) return `il y a ${Math.floor(d / 3600)} h`;
+  return `il y a ${Math.floor(d / 86400)} j`;
+}
+
+export const slotNames: Record<string, string> = {
+  head: "Tête",
+  hands: "Mains",
+  body: "Torse",
+  feet: "Pieds",
+  sphere: "Sphère planaire",
+  rope: "Corde de liaison",
+};
+
+export const poolNames: Record<string, string> = {
+  character: "Personnage (événement)",
+  light_cone: "Cône de lumière (événement)",
+  standard: "Permanente",
+  departure: "Départ",
+  other: "Autre",
+};
+
+/** Définitions affichées en info-bulle sur les termes du jeu. */
+export const glossary: Record<string, string> = {
+  UID: "Numéro unique de ton compte, affiché en bas à gauche de l'écran en jeu.",
+  Vitrine: "Les personnages que tu choisis d'afficher dans ton profil en jeu (jusqu'à 8). Ce sont les seuls lisibles par UID.",
+  Eidolon: "Copie supplémentaire d'un personnage : de E0 (aucune) à E6 (toutes).",
+  Superposition: "Copie supplémentaire d'un cône de lumière : de S1 à S5.",
+  "Cône de lumière": "L'équipement principal d'un personnage, l'équivalent d'une arme.",
+  Pitié: "Nombre de sauts depuis le dernier objet de cette rareté. Le jeu garantit un 5★ au plus tard à 90 sauts (80 pour les cônes).",
+  "50/50": "Sur une bannière d'événement, le premier 5★ a une chance sur deux (trois sur quatre pour les cônes) d'être l'objet mis en avant. S'il ne l'est pas, le suivant l'est forcément : c'est la garantie.",
+  Garantie: "Ton prochain 5★ sur cette bannière sera l'objet mis en avant, car tu as perdu le dernier 50/50.",
+  Jet: "Chaque amélioration d'une relique (+3, +6, +9, +12, +15) ajoute un jet à l'une des sous-stats.",
+  Ornement: "Sphère planaire et corde de liaison : les deux emplacements d'ornements, avec leurs propres ensembles.",
+  SRGF: "Format d'échange de l'historique de vœux, produit par les outils d'export communautaires. UIGF v4 est sa version plus récente.",
+};
+
+/** Noms de navigation : version « gare » ou version simple, au choix. */
+export const pageNames = {
+  home: { station: "Tableau des départs", plain: "Accueil", hint: "Résumé de ton compte" },
+  roster: { station: "Quai des voyageurs", plain: "Compte et personnages", hint: "Comptes, vitrine, personnages" },
+  warps: { station: "Registre des vœux", plain: "Vœux", hint: "Historique et pitié" },
+  achievements: { station: "Archives des succès", plain: "Succès", hint: "Progression des succès" },
+  settings: { station: "Salle des machines", plain: "Réglages", hint: "Thème, mises à jour, données" },
+} as const;
+
+export function pageTitle(p: keyof typeof pageNames): string {
+  return app.prefs.plainNames ? pageNames[p].plain : pageNames[p].station;
+}
