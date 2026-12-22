@@ -8,6 +8,7 @@ pub mod catalogue;
 pub mod enka;
 pub mod error;
 pub mod gacha;
+pub mod kits;
 
 #[cfg(feature = "db")]
 pub mod db;

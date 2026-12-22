@@ -2,7 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
-import type { Pack, PackInfo } from "./types";
+import type { Comparison, KitPack, Pack, PackInfo } from "./types";
 
 export interface Account {
   id: string;
@@ -161,14 +161,20 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
 }
 
+/** Paquet envoyé en JSON brut par le cœur (déjà un objet avec le faux cœur). */
+async function callPack<T>(cmd: string): Promise<T> {
+  const raw = await call<ArrayBuffer | T>(cmd);
+  return raw instanceof ArrayBuffer ? (JSON.parse(new TextDecoder().decode(raw)) as T) : raw;
+}
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
-  async cataloguePack(): Promise<Pack> {
-    const raw = await call<ArrayBuffer | Pack>("catalogue_pack");
-    if (raw instanceof ArrayBuffer) return JSON.parse(new TextDecoder().decode(raw)) as Pack;
-    return raw;
-  },
+  cataloguePack: () => callPack<Pack>("catalogue_pack"),
   catalogueUpdate: (force: boolean) => call<CatalogueUpdate>("catalogue_update", { force }),
+
+  kitsPack: () => callPack<KitPack>("kits_pack"),
+  kitsUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"]; info: KitPack["info"] }>("kits_update", { force }),
+  kitsCompare: (accountId: string) => call<[number, Comparison[]][]>("kits_compare", { accountId }),
 
   settingGet: (key: string) => call<string | null>("setting_get", { key }),
   settingSet: (key: string, value: string) => call<void>("setting_set", { key, value }),

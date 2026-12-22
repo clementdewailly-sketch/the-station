@@ -11,6 +11,8 @@ export const releases: Release[] = [
     version: "0.1.0",
     date: "décembre 2026",
     notes: [
+      "Atelier des builds : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats et équipes.",
+      "Comparaison de ton build avec chaque kit, et liste de ce qu'il faut améliorer en premier.",
       "Première version de The Station : les fondations.",
       "Ajout de comptes par UID et lecture de la vitrine publique (via Enka) : personnages, cônes, reliques.",
       "Saisie manuelle des personnages qui ne sont pas dans ta vitrine.",
