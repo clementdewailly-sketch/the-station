@@ -3,7 +3,7 @@
   import { api } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { statName, statValue } from "../lib/format";
-  import { effortNames, improvementText, isAccessible, nameOf, setName, sourceNames, subPriority, tiers } from "../lib/kits";
+  import { effortNames, either, improvementText, isAccessible, nameOf, setChoices, setName, sourceNames, subPriority, targetText, tiers, traceGroup } from "../lib/kits";
   import type { Comparison, Tier } from "../lib/types";
   import GameImage from "./GameImage.svelte";
   import Stars from "./Stars.svelte";
@@ -37,6 +37,10 @@
   const kit = $derived(data?.kits.find((k) => k.tier === current) ?? data?.kits[0]);
   const cmp = $derived(comparisons.find((c) => c.tier === kit?.tier));
   const shown = $derived(showAll ? (cmp?.improvements ?? []) : (cmp?.improvements ?? []).slice(0, 5));
+  function openGuide(e: MouseEvent) {
+    e.preventDefault();
+    if (kit?.guide) void app.run(() => api.openLink(kit.guide!.url));
+  }
   const slots = [
     ["body", "Torse"],
     ["feet", "Pieds"],
@@ -131,19 +135,23 @@
       <section class="stack">
         <h4>Reliques</h4>
         <ul class="plain">
-          {#each kit.sets as s, i}
+          {#each setChoices(kit.sets) as s, i}
             <li class="item">
-              {#if s.length === 1}
-                <GameImage path={catalogue.relicSets.get(s[0])?.icon ?? ""} alt="" size={36} />
+              {#if !s.free}
+                <GameImage path={catalogue.relicSets.get(s.base)?.icon ?? ""} alt="" size={36} />
               {/if}
               <div class="grow">
                 <div class="row tight">
-                  <Term word={s.length === 1 ? "4 pièces" : "2 + 2 pièces"} />
-                  <strong>{s.length === 1 ? setName(s[0]) : `au choix parmi ${s.map(setName).join(", ")}`}</strong>
+                  <Term word={s.with.length ? "2 + 2 pièces" : "4 pièces"} />
+                  <strong>{!s.with.length
+                    ? setName(s.base)
+                    : s.free
+                      ? `au choix parmi ${[s.base, ...s.with].map(setName).join(", ")}`
+                      : `${setName(s.base)}, avec ${either(s.with.map(setName))}`}</strong>
                   {#if i === 0}<span class="tag accent">1er choix</span>{/if}
                 </div>
-                {#if s.length === 1}
-                  <details class="small"><summary>Effets</summary>{#each catalogue.relicSets.get(s[0])?.desc ?? [] as d, n}<p class="dim">{n === 0 ? "2 pièces" : "4 pièces"} : {d}</p>{/each}</details>
+                {#if !s.with.length}
+                  <details class="small"><summary>Effets</summary>{#each catalogue.relicSets.get(s.base)?.desc ?? [] as d, n}<p class="dim">{n === 0 ? "2 pièces" : "4 pièces"} : {d}</p>{/each}</details>
                 {/if}
               </div>
             </li>
@@ -164,6 +172,15 @@
       </section>
 
       <section class="stack">
+        {#if kit.targets?.length}
+          <h4>Stats visées en fin de jeu</h4>
+          <dl>
+            {#each kit.targets as t}
+              <dt>{statName(t.property)}</dt>
+              <dd><strong class="num">{targetText(t)}</strong>{t.combat ? " en combat" : ""}{#if t.note}<span class="small dim">{" "}({t.note})</span>{/if}</dd>
+            {/each}
+          </dl>
+        {/if}
         <h4>Stats principales</h4>
         <dl>
           {#each slots as [slot, label]}
@@ -177,6 +194,10 @@
             <li><span>{statName(s.property)}</span><span class="bar"><i style:width="{Math.min(1, s.weight) * 100}%"></i></span><span class="num small dim">{Math.round(s.weight * 100)} %</span></li>
           {/each}
         </ul>
+        {#if kit.traces?.length}
+          <h4>Traces à monter dans l'ordre</h4>
+          <ol>{#each kit.traces as g}<li>{traceGroup(g)}</li>{/each}</ol>
+        {/if}
         {#if kit.thresholds.length}
           <h4>Seuils de stats visés par Fribbels</h4>
           <ul>
@@ -211,7 +232,9 @@
     {/if}
 
     <p class="small dim">
-      Source : {sourceNames[kit.source]}. Les objectifs de niveau et de jets sont des repères de The Station.
+      Source : {sourceNames[kit.source]}.
+      {#if kit.guide}<a href={kit.guide.url} onclick={openGuide}>Lire le guide sur Prydwen</a> (relevé le {new Date(kit.guide.checked).toLocaleDateString("fr-FR")}).{/if}
+      Les objectifs de niveau et de jets sont des repères de The Station.
       {#if data.enhanced && kit.tier === "expert"}Ce kit vise la version renforcée du personnage.{/if}
     </p>
   {/if}
@@ -234,7 +257,7 @@
   .sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s5); }
   .sheet section { min-width: 0; }
   h4 { font-size: 1.02rem; color: var(--accent); }
-  ul { margin: 0; padding-left: 1.2rem; }
+  ul, .sheet ol { margin: 0; padding-left: 1.2rem; }
   .plain, .subs, .team { list-style: none; padding: 0; }
   .plain { display: flex; flex-direction: column; gap: var(--s3); }
   .item { display: flex; gap: var(--s3); align-items: flex-start; }

@@ -77,10 +77,37 @@ pub struct Threshold {
     pub hard: bool,
 }
 
+/// Stat visée en fin de jeu d'après un guide d'experts, sur la fiche du
+/// personnage (ou en combat si `combat`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Target {
+    pub property: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    /// Autres paliers utiles (vitesse surtout).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<f64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub combat: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// Guide d'où viennent les repères du kit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Guide {
+    pub url: String,
+    /// Date du relevé, AAAA-MM-JJ.
+    pub checked: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Kit {
     pub tier: Tier,
-    /// « game » (conseils du jeu), « fribbels » ou « mixed » (les deux).
+    /// « game » (conseils du jeu), « guide » (guide d'experts), « fribbels »
+    /// ou « mixed » (jeu et Fribbels).
     pub source: String,
     /// Du meilleur au plus accessible.
     pub cones: Vec<u32>,
@@ -91,6 +118,13 @@ pub struct Kit {
     /// Intérêt de chaque sous-stat, de 0 à 1.
     pub weights: BTreeMap<String, f64>,
     pub thresholds: Vec<Threshold>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<Target>,
+    /// Traces à monter, de la plus à la moins prioritaire ; à égalité dans un groupe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub traces: Vec<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guide: Option<Guide>,
     pub goals: Goals,
 }
 
@@ -301,6 +335,24 @@ pub fn useful_rolls(weights: &BTreeMap<String, f64>, subs: &[(String, f64)]) -> 
         .sum()
 }
 
+/// Points de l'attaque normale, de la compétence, de l'ultime et du talent :
+/// répartis selon les priorités du kit quand il en donne, total inchangé.
+fn trace_points(priorities: &[Vec<String>]) -> [f64; 4] {
+    const NAMES: [&str; 4] = ["basic", "skill", "ult", "talent"];
+    let rank = NAMES.map(|n| priorities.iter().position(|g| g.iter().any(|t| t == n)));
+    if rank.contains(&None) {
+        return P_TRACE;
+    }
+    // Une trace pèse 2, plus 1 par trace moins prioritaire (0,5 à égalité).
+    let raw = rank.map(|r| {
+        let below = rank.iter().filter(|o| **o > r).count() as f64;
+        let ties = rank.iter().filter(|o| **o == r).count() as f64 - 1.0;
+        2.0 + below + ties / 2.0
+    });
+    let scale = P_TRACE.iter().sum::<f64>() / raw.iter().sum::<f64>();
+    raw.map(|p| p * scale)
+}
+
 /// Meilleure combinaison de l'équipement actuel face aux ensembles conseillés :
 /// (pièces en place, ensembles visés).
 fn best_set<'a>(count: &HashMap<u32, u32>, sets: &'a [Vec<u32>]) -> (u32, &'a [u32]) {
@@ -378,7 +430,7 @@ pub fn compare(cat: &Catalogue, kit: &Kit, build: &Build) -> Comparison {
 
     let traces_known = !build.traces.is_empty();
     if traces_known {
-        for (i, max) in P_TRACE.into_iter().enumerate() {
+        for (i, max) in trace_points(&kit.traces).into_iter().enumerate() {
             let index = i as u32 + 1;
             let id = build.character_id * 1000 + index;
             let from = build.traces.iter().find(|t| t.0 == id).map_or(1, |t| t.1);

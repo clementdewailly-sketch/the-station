@@ -2,7 +2,7 @@
 
 import { characterName, slotNames, statName } from "./format";
 import { catalogue } from "./store.svelte";
-import type { Improvement, Kit, LightCone, Tier } from "./types";
+import type { Improvement, Kit, LightCone, Target, Tier, TraceName } from "./types";
 
 export const tiers: { id: Tier; name: string; hint: string }[] = [
   { id: "casual", name: "Casu", hint: "Sans vœux limités, objectifs modérés" },
@@ -14,6 +14,7 @@ export const tierName = (t: Tier) => tiers.find((x) => x.id === t)!.name;
 
 export const sourceNames: Record<Kit["source"], string> = {
   game: "Conseils du jeu",
+  guide: "guide Prydwen, poids des sous-stats et équipes de Fribbels hsr-optimizer",
   fribbels: "Fribbels hsr-optimizer",
   mixed: "Sous-stats de Fribbels, reliques conseillées par le jeu",
 };
@@ -72,6 +73,40 @@ export function subPriority(kit: Kit): { property: string; weight: number }[] {
     .filter(([p]) => !(flat[p] && kit.weights[flat[p]]))
     .map(([property, weight]) => ({ property, weight }))
     .sort((a, b) => b.weight - a.weight);
+}
+
+const traceLabels: Record<TraceName, string> = {
+  basic: "attaque normale", skill: "compétence", ult: "ultime", talent: "talent",
+  memo_skill: "compétence du mémosprite", memo_talent: "talent du mémosprite", elation: "compétence d'Exaltation",
+};
+
+/** « A, B ou C » */
+export const either = (items: string[]) => new Intl.ListFormat("fr", { type: "disjunction" }).format(items);
+
+/** Un groupe de traces à égalité : « Ultime et compétence ». */
+export const traceGroup = (g: TraceName[]) => {
+  const s = new Intl.ListFormat("fr", { type: "conjunction" }).format(g.map((t) => traceLabels[t]));
+  return s[0].toUpperCase() + s.slice(1);
+};
+
+/** Valeur d'une stat visée : « 2 500 à 2 900 », « 134 ou plus, puis 160 », « moins de 95 ». */
+export function targetText(t: Target): string {
+  const v = (x: number) => (/Delta$/.test(t.property) ? nf1.format(x) : `${nf1.format(x * 100)} %`);
+  if (t.min === undefined) return `moins de ${v(t.max!)}`;
+  if (t.max !== undefined) return `${v(t.min)} à ${v(t.max)}`;
+  const also = t.also?.length ? `, autres paliers : ${t.also.map(v).join(", ")}` : "";
+  return `${v(t.min)}${t.also?.length ? also : " ou plus"}`;
+}
+
+/** Regroupe « 2 X + 2 Y » et « 2 X + 2 Z » en une seule ligne : 2 X + 2 pièces parmi Y, Z. */
+export function setChoices(sets: number[][]): { base: number; with: number[]; free?: boolean }[] {
+  const out: { base: number; with: number[]; free?: boolean }[] = [];
+  for (const s of sets) {
+    const last = out.at(-1);
+    if (s.length === 2 && last?.base === s[0] && last.with.length && !last.free) last.with.push(s[1]);
+    else out.push({ base: s[0], with: s.slice(1), free: s.length > 2 });
+  }
+  return out;
 }
 
 export const nameOf = (id: number) => characterName(catalogue.characters.get(id));

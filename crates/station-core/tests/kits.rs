@@ -110,6 +110,43 @@ fn points_explain_the_missing_progress() {
     assert!(has(|s| matches!(s, Step::Set { planar: true, have: 1, need: 2, .. })));
 }
 
+/// Les kits Expert suivent les repères relevés dans les guides d'experts.
+#[test]
+fn expert_kits_follow_the_guides() {
+    let (cat, kits) = (catalogue(), kits());
+    let guided = kits.pack.characters.iter().filter(|c| c.kits.iter().any(|k| k.guide.is_some())).count();
+    assert!(guided * 10 >= cat.pack.characters.len() * 9, "{guided} personnages avec guide");
+    for c in &kits.pack.characters {
+        for k in c.kits.iter().filter(|k| k.guide.is_some()) {
+            assert_eq!(k.tier, Tier::Expert);
+            assert!(k.guide.as_ref().unwrap().url.starts_with("https://www.prydwen.gg/star-rail/characters/"));
+            assert!(!k.targets.is_empty() && !k.traces.is_empty(), "{}", c.id);
+            for t in &k.targets {
+                assert!(t.min.or(t.max).is_some_and(|v| v > 0.0), "{} {}", c.id, t.property);
+            }
+        }
+    }
+    let castorice = kit(&kits, CASTORICE, Tier::Expert);
+    let speed = castorice.targets.iter().find(|t| t.property == "SpeedDelta").unwrap();
+    assert_eq!((speed.min, speed.max), (None, Some(95.0)));
+}
+
+#[test]
+fn trace_priorities_order_the_improvements() {
+    let (cat, kits) = (catalogue(), kits());
+    // Achéron : ultime d'abord, attaque normale en dernier.
+    let k = kit(&kits, 1308, Tier::Expert);
+    let mut b = perfect(1308, k);
+    b.traces = (1..=4).map(|i| (1_308_000 + i, 1)).collect();
+    let c = compare(&cat, k, &b);
+    let order: Vec<u32> = c
+        .improvements
+        .iter()
+        .filter_map(|i| if let Step::Trace { index, .. } = i.step { Some(index) } else { None })
+        .collect();
+    assert_eq!((order[0], order[3]), (3, 1));
+}
+
 #[test]
 fn unknown_relics_and_traces_are_not_counted_as_missing() {
     let (cat, kits) = (catalogue(), kits());

@@ -2,9 +2,12 @@
 //
 // Usage : node tools/kits/construire.mjs [sortie] [--fribbels dossier-du-dépôt]
 //
-// Trois sources publiques, assemblées puis contrôlées :
+// Sources, assemblées puis contrôlées :
 // - recommandations affichées en jeu (TurnBasedGameData) → « casu » et « recommandé » ;
-// - fiches de Fribbels hsr-optimizer (licence MIT) → « expert » et équipes ;
+// - tools/kits/expert.json : repères des guides d'experts, relevés à la main sur
+//   Prydwen (reliques, stats visées, priorités), avec le lien de chaque guide → « expert » ;
+// - fiches de Fribbels hsr-optimizer (licence MIT) → poids des sous-stats, équipes,
+//   et kit « expert » des personnages qui n'ont pas encore de guide relevé ;
 // - StarRailRes → liste des personnages sortis, effets des cônes.
 // Un personnage absent de StarRailRes n'est pas encore sorti : il est ignoré.
 
@@ -62,9 +65,35 @@ const stat = (s) => {
 /** Un jet de PV/ATQ/DÉF fixe vaut environ 40 % d'un jet en pourcentage. */
 const PART_FIXE = 0.4;
 const FIXES = { HPDelta: "HPAddedRatio", AttackDelta: "AttackAddedRatio", DefenceDelta: "DefenceAddedRatio" };
+const PROPRIETES = new Set(Object.values(STATS));
+const TRACES = ["basic", "skill", "ult", "talent", "memo_skill", "memo_talent", "elation"];
 const EMPLACEMENTS = [["Body", "body"], ["Feet", "feet"], ["PlanarSphere", "sphere"], ["LinkRope", "rope"]];
 
 const unique = (l) => [...new Set(l)];
+
+// ---------------------------------------------------------------------------
+// Guides d'experts
+// ---------------------------------------------------------------------------
+
+const GUIDES = JSON.parse(readFileSync(new URL("./expert.json", import.meta.url), "utf8"));
+
+/**
+ * Poids des sous-stats : ceux de Fribbels, ajustés pour respecter l'ordre du guide.
+ * Une stat citée par le guide seul reçoit 0,5 ; aucune stat ne pèse moins qu'une
+ * stat classée après elle ; ce que le guide ne cite pas passe en dernier.
+ */
+function poidsSelonGuide(groupes, base) {
+  const w = {};
+  let plancher = 0;
+  for (const g of [...groupes].reverse()) {
+    for (const s of g) w[s] = Math.max(base[s] ?? 0.5, plancher);
+    plancher = Math.max(...g.map((s) => w[s]));
+  }
+  const dernier = Math.min(...Object.values(w));
+  for (const [s, v] of Object.entries(base)) if (!(s in w) && !FIXES[s]) w[s] = Math.min(v, dernier);
+  for (const [fixe, pct] of Object.entries(FIXES)) if (w[pct]) w[fixe] = Math.round(w[pct] * PART_FIXE * 100) / 100;
+  return w;
+}
 
 // ---------------------------------------------------------------------------
 // Fribbels
@@ -245,6 +274,7 @@ async function main() {
 
   const characters = [];
   const manques = [];
+  const sansGuide = [];
   for (const cle of Object.keys(persosRes).sort((a, b) => a - b)) {
     const id = Number(cle);
     const voie = persosRes[cle].path;
@@ -285,6 +315,28 @@ async function main() {
         goals: OBJECTIFS.expert,
       });
     }
+    const g = GUIDES.characters[cle];
+    if (g) {
+      const element = `${persosRes[cle].element}AddedRatio`;
+      const jeu = kits[1];
+      const fiche = f && kits.pop();
+      const reperes = Object.fromEntries(Object.entries(g.mains).map(([e, l]) => [e, l.map((s) => (s === "element" ? element : s))]));
+      kits.push({
+        tier: "expert",
+        source: "guide",
+        cones: fiche?.cones ?? c,
+        sets: g.sets,
+        ornaments: g.ornaments,
+        // Emplacement où le guide accepte toute stat : on garde celles de Fribbels ou du jeu.
+        mains: { ...(fiche ?? jeu)?.mains, ...reperes },
+        weights: poidsSelonGuide(g.subs, f?.poids ?? {}),
+        thresholds: (fiche?.thresholds ?? []).filter((t) => !g.targets.some((x) => x.property === t.property)),
+        targets: g.targets,
+        traces: g.traces,
+        guide: { url: `https://www.prydwen.gg/star-rail/characters/${g.slug}`, checked: GUIDES.checked },
+        goals: OBJECTIFS.expert,
+      });
+    } else sansGuide.push(id);
     if (kits.length < 3) manques.push(`${id} (${kits.map((k) => k.tier).join(", ") || "aucun kit"})`);
     const teams = (equipes.get(id) ?? [])
       .sort((a, b) => b.propre - a.propre || b.poids - a.poids)
@@ -303,6 +355,11 @@ async function main() {
     if (!k.sets.length || !k.ornaments.length) erreurs.push(`${ou} : aucun ensemble`);
     if (!Object.keys(k.weights).length) erreurs.push(`${ou} : aucune sous-stat`);
     for (const [e, l] of Object.entries(k.mains)) if (!l.length) erreurs.push(`${ou} : aucune stat principale (${e})`);
+    for (const [e, l] of Object.entries(k.mains)) for (const s of l) if (!PROPRIETES.has(s)) erreurs.push(`${ou} : stat ${s} inconnue (${e})`);
+    for (const t of k.targets ?? []) {
+      if (!PROPRIETES.has(t.property) || !(t.min > 0 || t.max > 0) || t.min > t.max) erreurs.push(`${ou} : stat visée invalide (${t.property})`);
+    }
+    for (const t of (k.traces ?? []).flat()) if (!TRACES.includes(t)) erreurs.push(`${ou} : trace ${t} inconnue`);
     for (const s of [...k.sets.flat(), ...k.ornaments]) if (!setsRes[s]) erreurs.push(`${ou} : ensemble ${s} inconnu`);
     for (const x of k.cones) if (cone(x).path !== voie(p.id)) erreurs.push(`${ou} : cône ${x} d'une autre voie`);
   }
@@ -323,10 +380,11 @@ async function main() {
   }
   const info = {
     format: FORMAT, lang: "fr", fingerprint, built_at: Math.floor(Date.now() / 1000),
-    sources: [JEU, revision ? `${FRIBBELS}@${revision.slice(0, 7)}` : FRIBBELS, RES],
+    sources: [JEU, revision ? `${FRIBBELS}@${revision.slice(0, 7)}` : FRIBBELS, RES, `prydwen.gg (${GUIDES.checked})`],
   };
   writeFileSync(sortie, JSON.stringify({ info, ...contenu }));
   console.log(`Kits écrits : ${characters.length} personnages, ${complets} fiches complètes, ${characters.filter((p) => p.teams.length).length} avec équipes.`);
+  if (sansGuide.length) console.log(`Sans guide d'expert relevé (Fribbels seul) : ${sansGuide.join(", ")}`);
   if (manques.length) console.log(`Fiches partielles : ${manques.join(" ; ")}`);
 }
 

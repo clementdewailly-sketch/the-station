@@ -41,7 +41,8 @@ Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue : `car
 ## Crédits
 
 - Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0). Images et noms : © HoYoverse.
-- Kits expert, poids des sous-stats et équipes : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
+- Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
+- Poids des sous-stats et équipes : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
 - Conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Vitrine des joueurs : [Enka.Network](https://enka.network).
 - Polices : Barlow et Barlow Condensed (SIL Open Font License).

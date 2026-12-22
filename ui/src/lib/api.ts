@@ -174,6 +174,11 @@ export const api = {
 
   kitsPack: () => callPack<KitPack>("kits_pack"),
   kitsUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"]; info: KitPack["info"] }>("kits_update", { force }),
+  /** Ouvre un lien dans le navigateur par défaut. */
+  openLink: async (url: string) => {
+    if (inTauri) await (await import("@tauri-apps/plugin-opener")).openUrl(url);
+    else window.open(url, "_blank", "noopener");
+  },
   kitsCompare: (accountId: string) => call<[number, Comparison[]][]>("kits_compare", { accountId }),
 
   settingGet: (key: string) => call<string | null>("setting_get", { key }),

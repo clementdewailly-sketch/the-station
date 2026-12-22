@@ -104,9 +104,12 @@ export interface Pack {
 export type Tier = "casual" | "recommended" | "expert";
 export type SlotId = "head" | "hands" | "body" | "feet" | "sphere" | "rope";
 
+export type TraceName = "basic" | "skill" | "ult" | "talent" | "memo_skill" | "memo_talent" | "elation";
+export interface Target { property: string; min?: number; max?: number; also?: number[]; combat?: boolean; note?: string }
+
 export interface Kit {
   tier: Tier;
-  source: "game" | "fribbels" | "mixed";
+  source: "game" | "guide" | "fribbels" | "mixed";
   cones: number[];
   /** Un seul ensemble : 4 pièces. Plusieurs : 2 + 2 pièces au choix. */
   sets: number[][];
@@ -114,6 +117,11 @@ export interface Kit {
   mains: Record<"body" | "feet" | "sphere" | "rope", string[]>;
   weights: Record<string, number>;
   thresholds: { property: string; value: number; hard: boolean }[];
+  /** Stats visées en fin de jeu ; `also` : autres paliers utiles. */
+  targets?: Target[];
+  /** De la plus à la moins prioritaire ; à égalité dans un groupe. */
+  traces?: TraceName[][];
+  guide?: { url: string; checked: string };
   goals: { level: number; cone_level: number; relic_level: number; relic_rarity: number; basic: number; skills: number; rolls: number };
 }
 
