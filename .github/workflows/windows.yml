@@ -45,6 +45,20 @@ jobs:
       - name: Dépendances de l'interface
         run: npm ci
 
+      - name: Vérification de la clé de signature
+        shell: bash
+        # Une version publiée doit pouvoir se mettre à jour : sans clé valide,
+        # la publication s'arrête ici.
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            node tools/verifier-signature.mjs
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent : version non publiée"
+            exit 1
+          else
+            echo "Pas de clé de signature"
+          fi
+
       - name: Catalogue du jeu le plus récent (StarRailRes)
         shell: bash
         # En cas d'échec réseau, le paquet déjà présent dans le dépôt est gardé.
