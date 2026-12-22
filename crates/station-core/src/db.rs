@@ -138,6 +138,15 @@ const MIGRATIONS: &[&str] = &[
         data       TEXT NOT NULL
     );
     CREATE INDEX endgame_by_date ON endgame_runs (account_id, at);
+
+    CREATE TABLE lineups (
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        members    TEXT NOT NULL,
+        characters TEXT NOT NULL,
+        first_at   INTEGER NOT NULL,
+        last_at    INTEGER NOT NULL,
+        PRIMARY KEY (account_id, members)
+    ) WITHOUT ROWID;
     "#,
 ];
 
@@ -256,6 +265,9 @@ pub struct EndgameRun {
     pub result: EndgameResult,
     /// Étoiles obtenues : elles ne sont pas lues à l'écran.
     pub stars: Option<u32>,
+    /// Équipes jouées, dans l'ordre des nœuds.
+    #[serde(default)]
+    pub teams: Vec<Vec<u32>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -263,6 +275,18 @@ struct RunData {
     #[serde(flatten)]
     result: EndgameResult,
     stars: Option<u32>,
+    #[serde(default)]
+    teams: Vec<Vec<u32>>,
+}
+
+/// Équipe vue en jeu.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct SeenLineup {
+    pub id: String,
+    /// Dans l'ordre de l'écran.
+    pub characters: Vec<u32>,
+    pub first_at: u64,
+    pub last_at: u64,
 }
 
 /// Effet d'une lecture à l'écran.
@@ -845,6 +869,69 @@ impl Db {
         Ok(())
     }
 
+    // -- Équipes -------------------------------------------------------------
+
+    /// Tranche entre les personnages de même nom : celui que le compte possède
+    /// et qui a été vu le plus récemment, sinon le premier.
+    pub fn resolve_lineup(&self, account_id: &str, team: &[Vec<u32>]) -> Result<Vec<u32>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT updated_at FROM characters WHERE account_id = ?1 AND character_id = ?2")?;
+        let mut out = Vec::with_capacity(team.len());
+        for candidates in team {
+            let mut chosen: Option<(u32, Option<u64>)> = None;
+            for id in candidates {
+                let seen: Option<u64> = st.query_row(params![account_id, id], |r| r.get(0)).optional()?;
+                if chosen.is_none_or(|(_, best)| seen > best) {
+                    chosen = Some((*id, seen));
+                }
+            }
+            out.extend(chosen.map(|c| c.0));
+        }
+        Ok(out)
+    }
+
+    /// Note une équipe vue en jeu. Renvoie vrai si elle est nouvelle.
+    pub fn record_lineup(&mut self, account_id: &str, team: &[u32]) -> Result<bool> {
+        let now = now_secs();
+        let mut members = team.to_vec();
+        members.sort_unstable();
+        let members = serde_json::to_string(&members)?;
+        let updated = self.conn.execute(
+            "UPDATE lineups SET last_at = ?3, characters = ?4 WHERE account_id = ?1 AND members = ?2",
+            params![account_id, members, now, serde_json::to_string(team)?],
+        )?;
+        if updated > 0 {
+            return Ok(false);
+        }
+        self.conn.execute(
+            "INSERT INTO lineups (account_id, members, characters, first_at, last_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+            params![account_id, members, serde_json::to_string(team)?, now],
+        )?;
+        Ok(true)
+    }
+
+    /// Équipes vues en jeu, de la plus récente à la plus ancienne.
+    pub fn lineups(&self, account_id: &str) -> Result<Vec<SeenLineup>> {
+        let mut st = self.conn.prepare(
+            "SELECT members, characters, first_at, last_at FROM lineups WHERE account_id = ?1
+             ORDER BY last_at DESC, members",
+        )?;
+        let rows = st.query_map(params![account_id], |r| {
+            Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get(3)?))
+        })?;
+        rows.map(|row| {
+            let (id, characters, first_at, last_at) = row?;
+            Ok(SeenLineup { id, characters: serde_json::from_str(&characters)?, first_at, last_at })
+        })
+        .collect()
+    }
+
+    pub fn delete_lineup(&mut self, account_id: &str, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM lineups WHERE account_id = ?1 AND members = ?2", params![account_id, id])?;
+        Ok(())
+    }
+
     // -- Fin de jeu ----------------------------------------------------------
 
     pub fn endgame_runs(&self, account_id: &str) -> Result<Vec<EndgameRun>> {
@@ -857,15 +944,20 @@ impl Db {
         })?;
         rows.map(|row| {
             let (id, at, source, checked, data) = row?;
-            let RunData { result, stars } = serde_json::from_str(&data)?;
-            Ok(EndgameRun { id, at, source, checked, result, stars })
+            let RunData { result, stars, teams } = serde_json::from_str(&data)?;
+            Ok(EndgameRun { id, at, source, checked, result, stars, teams })
         })
         .collect()
     }
 
     /// Ajoute un résultat lu à l'écran. Renvoie `None` s'il vient d'être
     /// enregistré (même écran affiché deux fois).
-    pub fn add_endgame_run(&mut self, account_id: &str, result: &EndgameResult) -> Result<Option<String>> {
+    pub fn add_endgame_run(
+        &mut self,
+        account_id: &str,
+        result: &EndgameResult,
+        teams: Vec<Vec<u32>>,
+    ) -> Result<Option<String>> {
         let now = now_secs();
         let recent = self.endgame_runs(account_id)?;
         if recent.iter().any(|r| now.saturating_sub(r.at) < 120 && r.result == *result) {
@@ -878,6 +970,7 @@ impl Db {
             checked: false,
             result: result.clone(),
             stars: None,
+            teams,
         };
         self.write_run(account_id, &run)?;
         Ok(Some(run.id))
@@ -902,7 +995,11 @@ impl Db {
     }
 
     fn write_run(&mut self, account_id: &str, run: &EndgameRun) -> Result<()> {
-        let data = serde_json::to_string(&RunData { result: run.result.clone(), stars: run.stars })?;
+        let data = serde_json::to_string(&RunData {
+            result: run.result.clone(),
+            stars: run.stars,
+            teams: run.teams.clone(),
+        })?;
         let tx = self.conn.transaction()?;
         tx.execute(
             "INSERT INTO endgame_runs (id, account_id, at, mode, source, checked, data)

@@ -119,10 +119,11 @@ fn endgame_runs_are_not_doubled_and_can_be_corrected() {
         score: Some(38452),
         nodes: vec![20000, 18452],
     };
-    let id = db.add_endgame_run(&a.id, &r).unwrap().unwrap();
-    assert_eq!(db.add_endgame_run(&a.id, &r).unwrap(), None);
+    let id = db.add_endgame_run(&a.id, &r, vec![vec![1310, 1006, 1303, 1225]]).unwrap().unwrap();
+    assert_eq!(db.add_endgame_run(&a.id, &r, vec![]).unwrap(), None);
     let run = db.endgame_runs(&a.id).unwrap().pop().unwrap();
     assert!(!run.checked);
+    assert_eq!(run.teams, [[1310, 1006, 1303, 1225]]);
     db.save_endgame_run(&a.id, &EndgameRun { stars: Some(3), ..run }).unwrap();
     let run = db.endgame_runs(&a.id).unwrap().pop().unwrap();
     assert_eq!((run.id.as_str(), run.stars, run.checked, run.source.as_str()), (id.as_str(), Some(3), true, "ecran"));
@@ -195,4 +196,22 @@ fn readings_go_to_the_account_shown_on_screen() {
     assert!(rec.flush(&mut db, &target).unwrap());
     assert_eq!(db.characters(&c.id).unwrap()[0].level, 70);
     assert_eq!(db.characters(&b.id).unwrap()[0].level, 80);
+}
+
+#[test]
+fn lineups_are_kept_once_and_shared_names_follow_the_account() {
+    let (mut db, a) = setup();
+    let seen = vec![vec![FIREFLY], vec![1001, 1224], vec![1006], vec![1303]];
+    assert_eq!(db.resolve_lineup(&a.id, &seen).unwrap(), [FIREFLY, 1001, 1006, 1303]);
+    db.apply_reading(&a.id, 1224, &summary(80, 120.0)).unwrap();
+    let team = db.resolve_lineup(&a.id, &seen).unwrap();
+    assert_eq!(team, [FIREFLY, 1224, 1006, 1303]);
+
+    assert!(db.record_lineup(&a.id, &team).unwrap());
+    // Même équipe dans un autre ordre : pas de doublon.
+    assert!(!db.record_lineup(&a.id, &[1303, 1224, 1006, FIREFLY]).unwrap());
+    let all = db.lineups(&a.id).unwrap();
+    assert_eq!((all.len(), all[0].characters.as_slice()), (1, [1303, 1224, 1006, FIREFLY].as_slice()));
+    db.delete_lineup(&a.id, &all[0].id).unwrap();
+    assert!(db.lineups(&a.id).unwrap().is_empty());
 }

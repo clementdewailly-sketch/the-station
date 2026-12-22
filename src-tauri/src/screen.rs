@@ -359,7 +359,8 @@ impl Worker {
                 }
                 Event::UnknownName { name, path } => status.unknown_name = Some(UnknownName { name, path }),
                 Event::Uid(uid) => recorder.set_uid(uid),
-                Event::Endgame(run) => recorder.push_run(run),
+                Event::Endgame { result, teams } => recorder.push_run(result, teams),
+                Event::Lineup(team) => recorder.push_lineup(team),
             }
         }
         status.character_id = match watcher.page() {

@@ -90,8 +90,8 @@ function sampleBuilds(o: OwnedCharacter): BuildEntry[] {
 }
 
 let runs: EndgameRun[] = [
-  { id: "a", at: now() - 3600, source: "ecran", checked: false, mode: "pure_fiction", success: true, stage: 4, cycles: null, score: 38452, nodes: [20000, 18452], stars: null },
-  { id: "b", at: now() - 9 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 7, score: null, nodes: [3, 4], stars: 3 },
+  { id: "a", at: now() - 3600, source: "ecran", checked: false, mode: "pure_fiction", success: true, stage: 4, cycles: null, score: 38452, nodes: [20000, 18452], stars: null, teams: [[1310, 1225, 1303, 1301], [1006, 1213, 1203, 1208]] },
+  { id: "b", at: now() - 9 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 7, score: null, nodes: [3, 4], stars: 3, teams: [] },
 ];
 
 function samplePulls(): Pull[] {
@@ -193,6 +193,12 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       const o = (characters.get(a.accountId) ?? []).find((c) => c.character_id === a.characterId);
       return o ? sampleBuilds(o) : [];
     }
+    case "lineups_list":
+      return [
+        { id: "x", characters: [1006, 1213, 1203, 1208], first_at: now() - 86400, last_at: now() - 1800 },
+        { id: "y", characters: [1310, 1225, 1303, 1301], first_at: now() - 9 * 86400, last_at: now() - 7200 },
+        { id: "z", characters: [1003, 1005, 1006, 1004], first_at: now() - 9 * 86400, last_at: now() - 5 * 86400 },
+      ];
     case "endgame_list":
       return [...runs].sort((x, y) => y.at - x.at);
     case "endgame_save": {

@@ -1,14 +1,17 @@
 <script lang="ts">
   // Traces, stats finales et historique d'un build (bas de la fiche).
-  import { api, type BuildEntry, type OwnedCharacter } from "../lib/api";
+  import { api, type BuildEntry, type OwnedCharacter, type SeenLineup } from "../lib/api";
   import { app } from "../lib/store.svelte";
   import { dateTime, finalStat, finalStats, sourceName, traceNames } from "../lib/format";
   import { changes } from "../lib/history";
   import { ask } from "../lib/dialogs";
+  import Team from "./Team.svelte";
   import Term from "./Term.svelte";
 
   let { owned }: { owned: OwnedCharacter } = $props();
   let history = $state.raw<BuildEntry[]>([]);
+
+  let lineups = $state.raw<SeenLineup[]>([]);
 
   const traces = $derived(owned.traces.filter(([id]) => traceNames[id % 1000]).sort((a, b) => a[0] - b[0]));
   const stats = $derived(finalStats.filter(([key]) => owned.stats?.[key] !== undefined));
@@ -16,7 +19,11 @@
 
   async function load() {
     const acc = app.account;
-    history = acc ? await api.builds(acc.id, owned.character_id) : [];
+    const id = owned.character_id;
+    if (!acc) return;
+    const [builds, teams] = await Promise.all([api.builds(acc.id, id), api.lineups(acc.id)]);
+    history = builds;
+    lineups = teams.filter((t) => t.characters.includes(id)).slice(0, 5);
   }
   $effect(() => {
     void app.revision;
@@ -54,6 +61,13 @@
       {/each}
     </dl>
     {#if owned.stats_at}<p class="small dim">Telles qu'affichées en jeu le {dateTime(owned.stats_at)}.</p>{/if}
+  </section>
+{/if}
+
+{#if lineups.length}
+  <section class="stack">
+    <h3>Tes équipes avec ce personnage</h3>
+    {#each lineups as l (l.id)}<Team ids={l.characters} size={40} names />{/each}
   </section>
 {/if}
 

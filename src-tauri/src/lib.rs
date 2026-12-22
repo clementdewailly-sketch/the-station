@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex, RwLock};
 use serde::Serialize;
 use station_core::catalogue::{Catalogue, PackInfo};
 use station_core::db::{
-    Account, BuildEntry, CharacterInput, Db, EndgameRun, OwnedCharacter, PullImportReport, ShowcaseReport,
+    Account, BuildEntry, CharacterInput, Db, EndgameRun, OwnedCharacter, PullImportReport, SeenLineup,
+    ShowcaseReport,
 };
 use station_core::gacha::{self, PoolStats, Pull};
 use station_core::{enka, net, now_secs};
@@ -318,6 +319,16 @@ fn build_delete(state: State<AppState>, account_id: String, id: String) -> Res<(
 }
 
 #[tauri::command]
+fn lineups_list(state: State<AppState>, account_id: String) -> Res<Vec<SeenLineup>> {
+    Ok(lock_db(&state)?.lineups(&account_id)?)
+}
+
+#[tauri::command]
+fn lineup_delete(state: State<AppState>, account_id: String, id: String) -> Res<()> {
+    Ok(lock_db(&state)?.delete_lineup(&account_id, &id)?)
+}
+
+#[tauri::command]
 fn endgame_list(state: State<AppState>, account_id: String) -> Res<Vec<EndgameRun>> {
     Ok(lock_db(&state)?.endgame_runs(&account_id)?)
 }
@@ -448,6 +459,8 @@ pub fn run() {
             screen_samples_dir,
             builds_list,
             build_delete,
+            lineups_list,
+            lineup_delete,
             endgame_list,
             endgame_save,
             endgame_delete,

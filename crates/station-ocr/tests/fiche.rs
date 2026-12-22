@@ -25,7 +25,7 @@ fn a_character_sheet_ends_up_in_the_database() {
     let mut recorder = Recorder::default();
     let mut now = 0.0;
     // Cinq images de suite par écran, comme quand on le regarde deux secondes.
-    for name in ["details", "cone", "relic", "traces", "result"] {
+    for name in ["details", "cone", "relic", "traces", "equipe", "result"] {
         let img = png_util::load(&root.join(format!("tests/ecrans/{name}.png")));
         for _ in 0..5 {
             now += 0.9;
@@ -33,7 +33,8 @@ fn a_character_sheet_ends_up_in_the_database() {
                 match event {
                     Event::Reading { character_id, reading } => recorder.push(character_id, reading),
                     Event::Uid(uid) => recorder.set_uid(uid),
-                    Event::Endgame(run) => recorder.push_run(run),
+                    Event::Endgame { result, teams } => recorder.push_run(result, teams),
+                    Event::Lineup(team) => recorder.push_lineup(team),
                     Event::UnknownName { name, .. } => panic!("nom non reconnu : {name}"),
                 }
             }
@@ -50,6 +51,7 @@ fn a_character_sheet_ends_up_in_the_database() {
     assert_eq!(c.light_cone.as_ref().map(|l| (l.id, l.level, l.superimposition)), Some((23025, 80, 1)));
     assert_eq!((c.relics.len(), c.relics[0].piece_id, c.relics[0].level), (1, 61191, 15));
     assert_eq!(c.traces, [(1310001, 6), (1310002, 10), (1310003, 10), (1310004, 8)]);
+    assert_eq!(db.lineups(&account.id).unwrap()[0].characters, [1310, 1225, 1303, 1301]);
     let runs = db.endgame_runs(&account.id).unwrap();
     assert_eq!((runs.len(), runs[0].result.mode, runs[0].result.score), (1, EndgameMode::PureFiction, Some(38452)));
 }

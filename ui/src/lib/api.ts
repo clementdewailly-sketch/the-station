@@ -98,6 +98,16 @@ export interface EndgameRun {
   score: number | null;
   nodes: number[];
   stars: number | null;
+  /** Équipes jouées, dans l'ordre des nœuds. */
+  teams: number[][];
+}
+
+/** Équipe vue en jeu. */
+export interface SeenLineup {
+  id: string;
+  characters: number[];
+  first_at: number;
+  last_at: number;
 }
 
 export interface ScreenStatus {
@@ -243,6 +253,8 @@ export const api = {
   screenSamplesDir: () => call<string>("screen_samples_dir"),
   builds: (accountId: string, characterId: number) => call<BuildEntry[]>("builds_list", { accountId, characterId }),
   buildDelete: (accountId: string, id: string) => call<void>("build_delete", { accountId, id }),
+  lineups: (accountId: string) => call<SeenLineup[]>("lineups_list", { accountId }),
+  lineupDelete: (accountId: string, id: string) => call<void>("lineup_delete", { accountId, id }),
   endgame: (accountId: string) => call<EndgameRun[]>("endgame_list", { accountId }),
   endgameSave: (accountId: string, run: EndgameRun) => call<string>("endgame_save", { accountId, run }),
   endgameDelete: (accountId: string, id: string) => call<void>("endgame_delete", { accountId, id }),

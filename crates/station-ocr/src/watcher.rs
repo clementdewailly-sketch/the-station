@@ -28,7 +28,9 @@ pub enum Event {
     /// UID affiché en bas de l'écran.
     Uid(String),
     /// Résultat d'un défi de fin de jeu.
-    Endgame(EndgameResult),
+    Endgame { result: EndgameResult, teams: Vec<Lineup> },
+    /// Équipe affichée pendant l'exploration.
+    Lineup(Lineup),
 }
 
 /// Image réduite en niveaux de gris, pour savoir si une zone a changé.
@@ -63,6 +65,9 @@ const UID_TRIES: u32 = 6;
 const RECHECK: f64 = 8.0;
 /// Intervalle de recherche d'un écran de résultat.
 const RESULT_EVERY: f64 = 2.0;
+/// Recherche de l'équipe : souvent tant qu'elle n'est pas confirmée, puis moins.
+const TEAM_EVERY: f64 = 3.0;
+const TEAM_KNOWN: f64 = 12.0;
 /// Durée pendant laquelle le dernier mode de fin de jeu ouvert reste valable.
 const MODE_MEMORY: f64 = 40.0 * 60.0;
 
@@ -107,6 +112,11 @@ pub struct Watcher {
     result_sent: bool,
     last_mode: Option<(EndgameMode, f64)>,
     unknown_sent: Option<String>,
+
+    next_team: f64,
+    team: Option<(Lineup, u32)>,
+    /// Équipes vues depuis l'ouverture du mode de fin de jeu en cours.
+    run_teams: Vec<Lineup>,
 }
 
 impl Watcher {
@@ -133,6 +143,9 @@ impl Watcher {
             result_sent: false,
             last_mode: None,
             unknown_sent: None,
+            next_team: 0.0,
+            team: None,
+            run_teams: Vec::new(),
         }
     }
 
@@ -158,6 +171,8 @@ impl Watcher {
         self.header_sig = Signature::default();
         (self.header, self.context, self.uid, self.last_mode) = (None, None, None, None);
         (self.result, self.result_sent, self.unknown_sent) = (None, false, None);
+        self.team = None;
+        self.run_teams.clear();
     }
 
     /// Faux tant que l'UID de l'écran est en cours de lecture : on ne sait pas
@@ -206,6 +221,9 @@ impl Watcher {
             self.next_result = now + RESULT_EVERY;
             self.read_result(img, &view, now, &mut events)?;
         }
+        if self.header.is_none() && self.context.is_none() && self.result.is_none() && now >= self.next_team {
+            self.read_team(img, &view, now, &mut events)?;
+        }
         Ok(events)
     }
 
@@ -213,6 +231,10 @@ impl Watcher {
         let lines = self.read(img, view, HEADER, 1.0)?;
         self.header = parse_header(&self.names, &lines);
         if let Some(mode) = mode_on_screen(&lines) {
+            // Nouveau défi : les équipes vues avant n'en font pas partie.
+            if self.last_mode.is_none_or(|(m, t)| m != mode || now - t >= MODE_MEMORY) {
+                self.run_teams.clear();
+            }
             self.last_mode = Some((mode, now));
         }
         let Some(header) = &self.header else { return Ok(()) };
@@ -364,6 +386,39 @@ impl Watcher {
         }
     }
 
+    fn read_team(&mut self, img: &Image, view: &Viewport, now: f64, events: &mut Vec<Event>) -> Result<(), OcrError> {
+        self.next_team = now + TEAM_EVERY;
+        let lines = self.read(img, view, TEAM, 0.9)?;
+        let Some(team) = parse_lineup(&self.names, &lines, self.female) else { return Ok(()) };
+        let same = match &self.team {
+            Some((prev, n)) if *prev == team => n + 1,
+            _ => 1,
+        };
+        if same == 1 {
+            // À confirmer sans attendre.
+            self.next_team = now + 0.4;
+        } else {
+            self.next_team = now + TEAM_KNOWN;
+        }
+        if same == 2 {
+            events.push(Event::Lineup(team.clone()));
+        }
+        if same >= 2 && self.run_teams.last() != Some(&team) {
+            self.run_teams.push(team.clone());
+        }
+        self.team = Some((team, same));
+        Ok(())
+    }
+
+    /// Résultat accompagné des équipes vues pendant le défi.
+    fn endgame(&mut self, result: EndgameResult) -> Event {
+        // Deux nœuds, sauf si l'écran en montre un autre nombre.
+        let nodes = if result.nodes.is_empty() { 2 } else { result.nodes.len() };
+        let teams = if self.last_mode.is_some() { teams_of_run(&self.run_teams, nodes) } else { Vec::new() };
+        self.run_teams.clear();
+        Event::Endgame { result, teams }
+    }
+
     fn read_result(&mut self, img: &Image, view: &Viewport, now: f64, events: &mut Vec<Event>) -> Result<(), OcrError> {
         let zone = Self::rect(view, RESULT_TITLE);
         let mut boxes = self.ocr.detect(img, zone, 0.4 / view.scale)?;
@@ -378,7 +433,7 @@ impl Watcher {
         if result_title(&lines).is_none() {
             // Écran quitté : le dernier résultat lu est le bon.
             if let (Some((r, _)), false) = (self.result.take(), self.result_sent) {
-                events.push(Event::Endgame(r));
+                events.push(self.endgame(r));
             }
             self.result_sent = false;
             return Ok(());
@@ -395,7 +450,7 @@ impl Watcher {
                 _ => 1,
             };
             if same >= 3 {
-                events.push(Event::Endgame(r.clone()));
+                events.push(self.endgame(r.clone()));
                 self.result_sent = true;
             }
             self.result = Some((r, same));

@@ -17,7 +17,7 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
-- **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les écrans de résultat de fin de jeu sont notés aussi.
+- **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Thème** : 7 ambiances, accent libre, taille du texte, densité, coins, fond, animations ; export et import de thèmes ; contraste lisible garanti (WCAG AA).
 - **Mises à jour** : catalogue du jeu vérifié toutes les 24 h, app mise à jour automatiquement.
 

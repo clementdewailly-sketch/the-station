@@ -10,6 +10,7 @@
 //! 1920 × 1080 ; voir [`Viewport`] pour le passage aux pixels réels.
 
 mod endgame;
+mod lineup;
 mod names;
 mod relic;
 #[cfg(feature = "db")]
@@ -19,6 +20,7 @@ mod sheet;
 mod text;
 
 pub use endgame::{mode_on_screen, parse_result, result_title, EndgameMode, EndgameResult};
+pub use lineup::{parse_lineup, teams_of_run, Lineup};
 pub use names::{ExtraNames, Names, Who};
 pub use relic::{parse_relic, RelicError};
 #[cfg(feature = "db")]
@@ -92,6 +94,8 @@ pub const RESULT_TITLE: Zone = zone(560.0, 60.0, 800.0, 430.0, Anchor::Center);
 pub const FULL: Zone = zone(0.0, 0.0, 1920.0, 1080.0, Anchor::Center);
 /// UID, en bas à gauche.
 pub const UID: Zone = zone(20.0, 1030.0, 230.0, 46.0, Anchor::Left);
+/// Noms des quatre membres de l'équipe, à droite pendant l'exploration.
+pub const TEAM: Zone = zone(1480.0, 190.0, 430.0, 550.0, Anchor::Right);
 /// Centres des six nœuds d'eidolon, de E1 à E6.
 pub const EIDOLON_NODES: [(f32, f32); 6] =
     [(669.0, 232.0), (1065.0, 219.0), (1538.0, 425.0), (1320.0, 902.0), (841.0, 870.0), (394.0, 783.0)];

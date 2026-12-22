@@ -293,3 +293,47 @@ fn session_wants_two_identical_readings() {
     assert_eq!(s.push(1, r(3)), Pending::Known);
     assert_eq!(s.push(2, r(3)), Pending::Wait);
 }
+
+/// Ligne à partir de son bord droit, comme les noms de l'équipe.
+fn r(text: &str, right: f32, y: f32) -> Line {
+    l(text, right - text.chars().count() as f32 * 11.0, y)
+}
+
+#[test]
+fn lineup_from_the_exploration_screen() {
+    let mut n = names();
+    // Positions relevées sur une vraie capture (en anglais).
+    let mut lines = vec![
+        r("Silver Wolf", 1727.0, 266.0),
+        r("Dan Heng •", 1727.0, 336.0),
+        r("Imbibitor", 1727.0, 361.0),
+        r("Lunae", 1727.0, 385.0),
+        r("Luocha", 1727.0, 500.0),
+        r("Fu Xuan", 1727.0, 617.0),
+        r("3", 1890.0, 500.0),
+    ];
+    let team = parse_lineup(&n, &lines, false).unwrap();
+    assert_eq!(team, [vec![1006], vec![1213], vec![1203], vec![1208]]);
+
+    // Deux March 7th possibles, et le Pionnier reconnu à son pseudo.
+    lines[0].text = "March 7th".into();
+    lines[4].text = "Bébou".into();
+    assert_eq!(parse_lineup(&n, &lines, false), None);
+    n.nicknames = vec!["bebou".into()];
+    let team = parse_lineup(&n, &lines, true).unwrap();
+    assert_eq!(team[0], [1001, 1224]);
+    assert!(team[2].len() > 3 && team[2].iter().all(|id| *id >= 8000 && id % 2 == 0));
+
+    // Un nom manquant : on ne devine pas.
+    lines.remove(5);
+    assert_eq!(parse_lineup(&n, &lines, true), None);
+}
+
+#[test]
+fn a_run_keeps_its_last_separate_teams() {
+    let t = |ids: [u32; 4]| ids.map(|i| vec![i]).to_vec();
+    let (old, first, second) = (t([1, 2, 3, 9]), t([1, 2, 3, 4]), t([5, 6, 7, 8]));
+    let seen = [old.clone(), first.clone(), second.clone()];
+    assert_eq!(teams_of_run(&seen, 2), [first.clone(), second.clone()]);
+    assert_eq!(teams_of_run(&[old, first.clone()], 2), [first]);
+}

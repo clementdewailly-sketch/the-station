@@ -66,7 +66,7 @@
     {#if s.phase === "off"}
       <p>
         Quand tu regardes la fiche d'un personnage dans Star Rail, The Station lit ses stats, son cône, ses reliques et ses traces,
-        puis met à jour son build. Les résultats de fin de jeu sont notés aussi.
+        puis met à jour son build. Tes équipes et tes résultats de fin de jeu sont notés aussi.
       </p>
       <p class="small dim">
         L'app regarde seulement l'image de la fenêtre du jeu, comme une capture d'écran. Elle ne touche pas au jeu, ne garde aucune image et n'envoie rien.
@@ -106,6 +106,7 @@
         <ol>
           <li>Commence par l'onglet Détails du personnage, puis le cône, les reliques, les traces et les eidolons.</li>
           <li>Laisse chaque écran affiché une à deux secondes, sans le recouvrir. Pour les reliques, clique sur chacune.</li>
+          <li>Ton équipe est lue pendant l'exploration, grâce aux quatre noms affichés à droite. Pour la relier à un résultat de fin de jeu, attends deux secondes avant d'engager chaque combat.</li>
           <li>Seul ce que le personnage porte est retenu : tu peux parcourir ton inventaire sans rien changer.</li>
         </ol>
       </details>

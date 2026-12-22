@@ -7,7 +7,7 @@
 use crate::db::{Account, Db, ReadingEffect};
 use crate::error::Result;
 
-use super::{EndgameResult, Reading};
+use super::{EndgameResult, Lineup, Reading};
 
 /// Compte concerné par ce qui est à l'écran.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,7 +26,8 @@ const MAX_PENDING: usize = 200;
 pub struct Recorder {
     uid: Option<String>,
     pending: Vec<(u32, Reading)>,
-    runs: Vec<EndgameResult>,
+    lineups: Vec<Lineup>,
+    runs: Vec<(EndgameResult, Vec<Lineup>)>,
     /// Vrai s'il y a quelque chose de nouveau à essayer d'écrire.
     dirty: bool,
     last_target: Option<Target>,
@@ -38,6 +39,7 @@ impl Recorder {
     pub fn set_uid(&mut self, uid: String) {
         if self.uid.as_ref().is_some_and(|u| *u != uid) {
             self.pending.clear();
+            self.lineups.clear();
             self.runs.clear();
         }
         self.uid = Some(uid);
@@ -53,8 +55,15 @@ impl Recorder {
         self.dirty = true;
     }
 
-    pub fn push_run(&mut self, run: EndgameResult) {
-        self.runs.push(run);
+    pub fn push_lineup(&mut self, team: Lineup) {
+        self.lineups.retain(|t| *t != team);
+        self.lineups.push(team);
+        self.dirty = true;
+    }
+
+    /// `teams` : équipes vues pendant le défi, dans l'ordre des nœuds.
+    pub fn push_run(&mut self, run: EndgameResult, teams: Vec<Lineup>) {
+        self.runs.push((run, teams));
         self.dirty = true;
     }
 
@@ -89,8 +98,13 @@ impl Recorder {
         }
         self.dirty = false;
         let mut changed = false;
-        for run in std::mem::take(&mut self.runs) {
-            changed |= db.add_endgame_run(account, &run)?.is_some();
+        for team in std::mem::take(&mut self.lineups) {
+            let team = db.resolve_lineup(account, &team)?;
+            changed |= db.record_lineup(account, &team)?;
+        }
+        for (run, teams) in std::mem::take(&mut self.runs) {
+            let teams = teams.iter().map(|t| db.resolve_lineup(account, t)).collect::<Result<_>>()?;
+            changed |= db.add_endgame_run(account, &run, teams)?.is_some();
         }
         // Le résumé d'abord : c'est lui qui crée un personnage inconnu.
         let mut queue = std::mem::take(&mut self.pending);

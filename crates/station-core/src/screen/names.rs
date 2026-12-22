@@ -148,6 +148,22 @@ impl Names {
             .then(|| Who::MaybeTrailblazer { name: name.trim().to_string(), path: path.to_string() })
     }
 
+    /// Personnages qui portent ce nom dans la liste de l'équipe, où la voie
+    /// n'est pas indiquée.
+    pub fn on_team(&self, name: &str, female: bool) -> Option<Vec<u32>> {
+        if self.nicknames.contains(&normalize(name)) {
+            return Some(self.trailblazers.iter().filter(|(id, _)| (id % 2 == 0) == female).map(|t| t.0).collect());
+        }
+        // Un même nom peut désigner plusieurs personnages (March 7th) : ils ne
+        // se font pas concurrence.
+        let first = |n: &str| self.characters.iter().find(|c| c.0 == n).map_or(0, |c| c.1);
+        let id = best(name, self.characters.iter().map(|(n, _, _)| (n.as_str(), first(n))), 0.8)?;
+        let key = &self.characters.iter().find(|c| c.1 == id)?.0;
+        let mut ids: Vec<u32> = self.characters.iter().filter(|c| c.0 == *key).map(|c| c.1).collect();
+        ids.dedup();
+        Some(ids)
+    }
+
     /// Identifiant du Pionnier pour une voie. Les identifiants impairs sont le
     /// Pionnier, les pairs la Pionnière.
     pub fn trailblazer_id(&self, path: &str, female: bool) -> Option<u32> {
