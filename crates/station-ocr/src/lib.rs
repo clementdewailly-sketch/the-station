@@ -93,7 +93,8 @@ impl Ocr {
         let mut latin: Vec<(usize, char)> = Vec::new();
         let mut classes = 1;
         for line in alphabet.split('\n') {
-            let mut chars = line.chars();
+            // Git peut convertir les fins de ligne sous Windows.
+            let mut chars = line.trim_end_matches('\r').chars();
             if let (Some(c), None) = (chars.next(), chars.next()) {
                 if is_latin(c) {
                     latin.push((classes, c));

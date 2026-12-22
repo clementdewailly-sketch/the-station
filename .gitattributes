@@ -1,0 +1,4 @@
+# Fichiers livrés tels quels : pas de conversion des fins de ligne.
+crates/station-ocr/modeles/* -text
+*.onnx binary
+*.sqlite binary
