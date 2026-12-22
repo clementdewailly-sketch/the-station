@@ -20,9 +20,26 @@ export async function checkCatalogue(force = false) {
   }
 }
 
+/** Vérifie les kits recommandés, au même rythme que le catalogue. */
+export async function checkKits(force = false) {
+  try {
+    const r = await api.kitsUpdate(force);
+    if (r.status === "updated") {
+      await app.reloadKits();
+      app.toast("ok", "Kits recommandés mis à jour.");
+    } else if (force) {
+      app.toast("info", "Les kits recommandés sont déjà à jour.");
+    }
+  } catch (e) {
+    if (force) app.toast("error", `Mise à jour des kits impossible : ${e instanceof Error ? e.message : e}`);
+  }
+}
+
 export function scheduleCatalogueChecks() {
-  void checkCatalogue();
-  setInterval(() => void checkCatalogue(), HOUR);
+  // Le catalogue d'abord : les kits peuvent citer un personnage tout juste sorti.
+  const run = () => void checkCatalogue().then(() => checkKits());
+  run();
+  setInterval(run, HOUR);
 }
 
 /** Vérifie s'il existe une nouvelle version de l'app. */

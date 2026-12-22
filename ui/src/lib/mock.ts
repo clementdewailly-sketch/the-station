@@ -2,10 +2,12 @@
 // N'est jamais inclus dans l'app livrée (chargé seulement en développement).
 
 import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
+import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
 import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool } from "./api";
-import type { Pack } from "./types";
+import type { Comparison, KitPack, Pack } from "./types";
 
 const pack: Pack = JSON.parse(packRaw);
+const kits: KitPack = JSON.parse(kitsRaw);
 const now = () => Math.floor(Date.now() / 1000);
 const settings = new Map<string, string>();
 const accounts: Account[] = [];
@@ -69,6 +71,30 @@ function sampleCharacters(): OwnedCharacter[] {
       stats_at: i === 0 ? now() : null,
     };
   });
+}
+
+/** Exemple de comparaison, au format du cœur. Les chiffres sont fictifs. */
+function sampleComparison(o: OwnedCharacter): [number, Comparison[]] | null {
+  const k = kits.characters.find((c) => c.id === o.character_id);
+  if (!k) return null;
+  return [
+    o.character_id,
+    k.kits.map((kit, i) => ({
+      tier: kit.tier,
+      progress: 82 - i * 17,
+      improvements: [
+        { kind: "trace", index: 2, from: 5, to: kit.goals.skills, effort: "materials", points: 4 },
+        { kind: "main_stat", slot: "body", from: "HPAddedRatio", to: kit.mains.body, effort: "farm", points: 6 },
+        { kind: "set", planar: false, to: kit.sets[0], have: 2, need: 4, effort: "farm", points: 5 },
+        { kind: "cone", from: o.light_cone?.id ?? null, to: kit.cones, effort: "cone", points: 4.2 },
+        { kind: "relic_level", slot: "head", from: 9, to: kit.goals.relic_level, effort: "materials", points: 1.2 },
+        { kind: "sub_stats", slot: "feet", rolls: 1.6, goal: kit.goals.rolls, effort: "farm", points: 0.9 },
+      ],
+      relics: [],
+      relics_known: o.relics.length > 0,
+      traces_known: true,
+    })),
+  ];
 }
 
 const screenStatus = (): ScreenStatus => ({
@@ -147,6 +173,12 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return pack;
     case "catalogue_update":
       return { status: "up_to_date", info: pack.info };
+    case "kits_pack":
+      return kits;
+    case "kits_update":
+      return { status: "up_to_date", info: kits.info };
+    case "kits_compare":
+      return (characters.get(a.accountId) ?? []).map(sampleComparison).filter(Boolean);
     case "setting_get":
       return settings.get(a.key) ?? null;
     case "setting_set":

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
+  let { title, wide = false, onclose, children }: { title: string; wide?: boolean; onclose: () => void; children: Snippet } = $props();
   let dialog: HTMLDialogElement;
   $effect(() => {
     dialog.showModal();
@@ -9,7 +9,7 @@
   });
 </script>
 
-<dialog bind:this={dialog} onclose={onclose} aria-label={title}>
+<dialog bind:this={dialog} class:wide onclose={onclose} aria-label={title}>
   <div class="panel inner rise">
     <header class="row">
       <h2 class="grow">{title}</h2>
@@ -29,6 +29,7 @@
     max-height: calc(100vh - 48px);
     overflow-y: auto;
   }
+  dialog.wide { width: min(1080px, calc(100vw - 48px)); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); }
   .inner {
     background: var(--panel-strong);

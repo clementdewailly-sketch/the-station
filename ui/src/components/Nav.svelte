@@ -5,13 +5,10 @@
   const items: { page: Page; glyph: string }[] = [
     { page: "home", glyph: "◈" },
     { page: "roster", glyph: "◎" },
+    { page: "builds", glyph: "⬡" },
     { page: "endgame", glyph: "⚔︎" },
     { page: "warps", glyph: "✦" },
     { page: "achievements", glyph: "✧" },
-  ];
-  // Quais prévus aux étapes suivantes, affichés pour situer la feuille de route.
-  const soon = [
-    { station: "Atelier des builds", plain: "Builds et équipes", hint: "Étape 2" },
   ];
   const s = pageNames.settings;
 </script>
@@ -36,21 +33,6 @@
             <span class="hint">{app.prefs.plainNames ? n.hint : n.plain}</span>
           </span>
         </button>
-      </li>
-    {/each}
-  </ul>
-
-  <div class="caps dim section">Bientôt</div>
-  <ul>
-    {#each soon as next (next.station)}
-      <li>
-        <div class="item disabled" aria-disabled="true">
-          <span class="glyph" aria-hidden="true">◇</span>
-          <span class="labels">
-            <span class="title">{app.prefs.plainNames ? next.plain : next.station}</span>
-            <span class="hint">{next.hint}</span>
-          </span>
-        </div>
       </li>
     {/each}
   </ul>
@@ -94,7 +76,6 @@
   .name { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; letter-spacing: 0.06em; color: var(--accent); }
   .tagline { font-size: 0.7rem; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-  .section { padding: var(--s4) var(--s2) var(--s1); font-size: 0.7rem; }
   .item {
     width: 100%;
     display: flex;
@@ -109,10 +90,9 @@
     clip-path: none;
     border-radius: var(--radius);
   }
-  .item:hover:not(.disabled) { background: var(--accent-soft); border-color: transparent; border-left-color: var(--accent); }
+  .item:hover { background: var(--accent-soft); border-color: transparent; border-left-color: var(--accent); }
   .item.active { background: var(--accent-soft); border-left-color: var(--accent); }
   .item.active .title { color: var(--accent); }
-  .item.disabled { opacity: 0.55; cursor: default; }
   .glyph { width: 1.2rem; text-align: center; color: var(--accent); }
   .labels { display: flex; flex-direction: column; line-height: 1.2; }
   .title { font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; letter-spacing: 0.03em; }

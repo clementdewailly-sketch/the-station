@@ -126,6 +126,11 @@ export const finalStats: [string, string, boolean][] = [
   ["StatusResistance", "RÉS aux effets", true],
 ];
 
+/** Stat finale correspondant à une propriété du catalogue (« SpeedDelta » → « Speed »). */
+export function finalStatKey(property: string): string {
+  return property === "HPDelta" ? "MaxHP" : property.replace(/(Delta|Base)$/, "");
+}
+
 export function finalStat(value: number, percent: boolean): string {
   if (percent) return `${nf1.format(value * 100)} %`;
   return Number.isInteger(value) ? nf0.format(value) : nf1.format(value);
@@ -157,6 +162,9 @@ export const glossary: Record<string, string> = {
   "50/50": "Sur une bannière d'événement, le premier 5★ a une chance sur deux (trois sur quatre pour les cônes) d'être l'objet mis en avant. S'il ne l'est pas, le suivant l'est forcément : c'est la garantie.",
   Garantie: "Ton prochain 5★ sur cette bannière sera l'objet mis en avant, car tu as perdu le dernier 50/50.",
   Jet: "Chaque amélioration d'une relique (+3, +6, +9, +12, +15) ajoute un jet à l'une des sous-stats.",
+  "Jet utile": "Un jet tombé sur une sous-stat qui sert au personnage. Il compte entièrement pour une stat essentielle, en partie pour une stat secondaire.",
+  "4 pièces": "Quatre reliques du même ensemble (tête, mains, torse, pieds) pour activer ses deux effets.",
+  "2 + 2 pièces": "Deux pièces d'un ensemble et deux d'un autre : on active seulement le premier effet de chacun.",
   Traces: "Les niveaux des compétences du personnage. The Station note le niveau de base, sans les bonus des eidolons.",
   Cycles: "Nombre de tours de 100 points d'action utilisés pour finir un étage de Mémoire du chaos. Moins il y en a, mieux c'est.",
   Ornement: "Sphère planaire et corde de liaison : les deux emplacements d'ornements, avec leurs propres ensembles.",
@@ -167,6 +175,7 @@ export const glossary: Record<string, string> = {
 export const pageNames = {
   home: { station: "Tableau des départs", plain: "Accueil", hint: "Résumé de ton compte" },
   roster: { station: "Quai des voyageurs", plain: "Compte et personnages", hint: "Comptes, vitrine, personnages" },
+  builds: { station: "Atelier des builds", plain: "Kits et builds", hint: "Kits conseillés, quoi améliorer" },
   endgame: { station: "Quai Fin de jeu", plain: "Fin de jeu", hint: "Tes résultats par mode" },
   warps: { station: "Registre des vœux", plain: "Vœux", hint: "Historique et pitié" },
   achievements: { station: "Archives des succès", plain: "Succès", hint: "Progression des succès" },

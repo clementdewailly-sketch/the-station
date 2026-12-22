@@ -7,6 +7,7 @@
   import Stars from "./Stars.svelte";
   import ElementBadge from "./ElementBadge.svelte";
   import Term from "./Term.svelte";
+  import KitPanel from "./KitPanel.svelte";
   import BuildExtras from "./BuildExtras.svelte";
 
   let { owned, onclose, onedit }: { owned: OwnedCharacter; onclose: () => void; onedit: () => void } = $props();
@@ -33,6 +34,13 @@
     </div>
     <button onclick={onedit}>Modifier</button>
   </div>
+
+  {#if catalogue.kits.has(owned.character_id)}
+    <section class="stack">
+      <h3>Quoi améliorer</h3>
+      <KitPanel characterId={owned.character_id} collapsed />
+    </section>
+  {/if}
 
   <section class="stack">
     <h3><Term word="Cône de lumière" /></h3>

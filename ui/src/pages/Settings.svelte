@@ -3,7 +3,7 @@
   import { app, catalogue } from "../lib/store.svelte";
   import { date, pageTitle } from "../lib/format";
   import { defaultTheme, elementColors, palettes, sanitizeTheme, type BaseTheme, type ThemeSettings } from "../lib/theme";
-  import { checkApp, checkCatalogue } from "../lib/updates";
+  import { checkApp, checkCatalogue, checkKits } from "../lib/updates";
   import { openFile, saveFile } from "../lib/dialogs";
 
   // Toute modification est appliquée et enregistrée immédiatement.
@@ -59,6 +59,7 @@
   async function forceCatalogue() {
     checking = true;
     await checkCatalogue(true);
+    await checkKits(true);
     checking = false;
   }
 
@@ -197,9 +198,10 @@
       <p class="small dim">
         Catalogue du jeu : données du {info ? date(info.catalogue.built_at) : "?"}
         (révision <span class="num">{info?.catalogue.revision.slice(0, 7)}</span>{info?.catalogue_from_disk ? ", téléchargée" : ", intégrée à l'app"}).
+        Kits recommandés : version du {catalogue.kitPack ? date(catalogue.kitPack.info.built_at) : "?"}.
         Vérifié automatiquement toutes les 24 h ; tes données ne sont jamais touchées.
       </p>
-      <div class="row"><button disabled={checking} onclick={forceCatalogue}>{checking ? "Vérification…" : "Vérifier le catalogue maintenant"}</button></div>
+      <div class="row"><button disabled={checking} onclick={forceCatalogue}>{checking ? "Vérification…" : "Vérifier le catalogue et les kits maintenant"}</button></div>
     </section>
 
     <section class="panel stack">

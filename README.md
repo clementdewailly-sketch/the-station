@@ -17,9 +17,10 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
+- **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Thème** : 7 ambiances, accent libre, taille du texte, densité, coins, fond, animations ; export et import de thèmes ; contraste lisible garanti (WCAG AA).
-- **Mises à jour** : catalogue du jeu vérifié toutes les 24 h, app mise à jour automatiquement.
+- **Mises à jour** : catalogue du jeu et kits vérifiés toutes les 24 h, app mise à jour automatiquement.
 
 ## Sécurité du compte
 
@@ -38,14 +39,18 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `crates/station-ocr` | Lecture du texte (modèles PP-OCRv6 dans `modeles`) et suivi des écrans. `cargo run --release -p station-ocr --example suivre -- dossier/*.png` rejoue des captures. |
 | `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`). |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
+| `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. |
 | `design` | Logo original (SVG). |
-| `.github/workflows` | Construction Windows et publication des versions. |
+| `.github/workflows` | Construction Windows et publication des versions ; mise à jour hebdomadaire des kits. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`.
 
 ## Crédits
 
 - Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0). Images et noms : © HoYoverse.
+- Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
+- Poids des sous-stats et équipes : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
+- Conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Vitrine des joueurs : [Enka.Network](https://enka.network).
 - Reconnaissance de texte : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (modèles PP-OCRv6, Apache 2.0), exécutés par [rten](https://github.com/robertknight/rten).
 - Polices : Barlow et Barlow Condensed (SIL Open Font License).
