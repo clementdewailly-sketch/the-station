@@ -11,6 +11,7 @@
   import Home from "./pages/Home.svelte";
   import Roster from "./pages/Roster.svelte";
   import Builds from "./pages/Builds.svelte";
+  import Endgame from "./pages/Endgame.svelte";
   import Warps from "./pages/Warps.svelte";
   import Achievements from "./pages/Achievements.svelte";
   import Settings from "./pages/Settings.svelte";
@@ -55,6 +56,7 @@
           {#if app.page === "home"}<Home />
           {:else if app.page === "roster"}<Roster />
           {:else if app.page === "builds"}<Builds />
+          {:else if app.page === "endgame"}<Endgame />
           {:else if app.page === "warps"}<Warps />
           {:else if app.page === "achievements"}<Achievements />
           {:else}<Settings />{/if}

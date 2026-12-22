@@ -1,13 +1,14 @@
 <script lang="ts">
   import { api, type OwnedCharacter } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
-  import { ago, characterName, pageTitle } from "../lib/format";
+  import { ago, characterName, pageTitle, sourceName } from "../lib/format";
   import { ask } from "../lib/dialogs";
   import Term from "../components/Term.svelte";
   import GameImage from "../components/GameImage.svelte";
   import Stars from "../components/Stars.svelte";
   import ElementBadge from "../components/ElementBadge.svelte";
   import CharacterDetail from "../components/CharacterDetail.svelte";
+  import ScreenReader from "../components/ScreenReader.svelte";
   import CharacterEditor from "../components/CharacterEditor.svelte";
 
   let uid = $state("");
@@ -29,6 +30,8 @@
   async function load() {
     const acc = app.account;
     characters = acc ? await api.characters(acc.id) : [];
+    // La fiche ouverte suit ce qui vient d'être lu à l'écran.
+    if (detail) detail = characters.find((c) => c.id === detail?.id) ?? null;
   }
   $effect(() => {
     void app.revision;
@@ -148,7 +151,7 @@
     </div>
     <p class="small dim">
       {#if acc.showcase_at}Vitrine lue {ago(acc.showcase_at)}.{:else}Vitrine jamais lue.{/if}
-      Seuls les personnages affichés dans ton profil en jeu sont lisibles ; pour les autres, ajoute-les à la main.
+      Seuls les personnages affichés dans ton profil en jeu sont lisibles ; pour les autres, active la lecture à l'écran ou ajoute-les à la main.
     </p>
   {/if}
   <form class="row" onsubmit={addAccount}>
@@ -159,6 +162,8 @@
     <button type="submit" class="primary" style="align-self: end" disabled={busy || !/^\d{9,10}$/.test(uid.trim())}>Ajouter et lire la vitrine</button>
   </form>
 </section>
+
+<ScreenReader />
 
 {#if app.account}
   <section class="stack" style="margin-top: var(--s5)">
@@ -206,7 +211,7 @@
             <span><Term word="Eidolon"><span class="dim small">E</span></Term><strong class="num">{o.eidolon}</strong></span>
             <span><span class="dim small">Reliques</span> <strong class="num">{o.relics.length}</strong>/6</span>
             <span class="grow"></span>
-            <span class="tag" title={o.source === "enka" ? "Lu depuis la vitrine" : "Saisi à la main"}>{o.source === "enka" ? "Vitrine" : "Manuel"}</span>
+            <span class="tag" title={sourceName(o.source).long}>{sourceName(o.source).short}</span>
           </div>
           <div class="lc row">
             {#if lc && o.light_cone}

@@ -60,6 +60,74 @@ export interface OwnedCharacter {
   relics: OwnedRelic[];
   source: string;
   updated_at: number;
+  /** Stats finales affichées en jeu, connues seulement par la lecture à l'écran. */
+  stats: Record<string, number> | null;
+  stats_at: number | null;
+}
+
+/** État d'un build à une date donnée. */
+export interface BuildData {
+  level: number;
+  eidolon: number;
+  light_cone: OwnedLightCone | null;
+  traces: [number, number][];
+  relics: Omit<OwnedRelic, "id" | "source">[];
+  stats: Record<string, number> | null;
+}
+
+export interface BuildEntry {
+  id: string;
+  started_at: number;
+  updated_at: number;
+  source: string;
+  data: BuildData;
+}
+
+export type EndgameMode = "memory_of_chaos" | "pure_fiction" | "apocalyptic_shadow" | "anomaly_arbitration";
+
+export interface EndgameRun {
+  id: string;
+  at: number;
+  source: string;
+  /** Faux tant qu'un résultat lu à l'écran n'a pas été relu par le joueur. */
+  checked: boolean;
+  mode: EndgameMode;
+  success: boolean;
+  stage: number | null;
+  cycles: number | null;
+  score: number | null;
+  nodes: number[];
+  stars: number | null;
+  /** Équipes jouées, dans l'ordre des nœuds. */
+  teams: number[][];
+}
+
+/** Équipe vue en jeu. */
+export interface SeenLineup {
+  id: string;
+  characters: number[];
+  first_at: number;
+  last_at: number;
+}
+
+export interface ScreenStatus {
+  supported: boolean;
+  phase: "off" | "loading" | "no_game" | "hidden" | "black" | "watching" | "error";
+  message: string | null;
+  character_id: number | null;
+  last_character: number | null;
+  parts: string[];
+  needs_summary: boolean;
+  account_id: string | null;
+  unknown_uid: string | null;
+  unknown_name: { name: string; path: string } | null;
+  samples_left: number;
+  tour: {
+    running: boolean;
+    started: boolean;
+    characters: number;
+    end: "finished" | "no_sheet" | "no_response" | "lost" | "user" | "not_in_front" | "failed" | null;
+  } | null;
 }
 
 export interface CharacterInput {
@@ -196,6 +264,19 @@ export const api = {
     call<string>("character_save", { accountId, input }),
   characterDelete: (accountId: string, characterId: number) =>
     call<void>("character_delete", { accountId, characterId }),
+
+  screenStatus: () => call<ScreenStatus>("screen_status"),
+  screenSamples: () => call<void>("screen_samples"),
+  screenTourStart: (minLevel: number) => call<void>("screen_tour_start", { minLevel }),
+  screenTourStop: () => call<void>("screen_tour_stop"),
+  screenSamplesDir: () => call<string>("screen_samples_dir"),
+  builds: (accountId: string, characterId: number) => call<BuildEntry[]>("builds_list", { accountId, characterId }),
+  buildDelete: (accountId: string, id: string) => call<void>("build_delete", { accountId, id }),
+  lineups: (accountId: string) => call<SeenLineup[]>("lineups_list", { accountId }),
+  lineupDelete: (accountId: string, id: string) => call<void>("lineup_delete", { accountId, id }),
+  endgame: (accountId: string) => call<EndgameRun[]>("endgame_list", { accountId }),
+  endgameSave: (accountId: string, run: EndgameRun) => call<string>("endgame_save", { accountId, run }),
+  endgameDelete: (accountId: string, id: string) => call<void>("endgame_delete", { accountId, id }),
 
   warpsImport: (path: string) => call<WarpImport[]>("warps_import", { path }),
   warps: (accountId: string) => call<{ stats: PoolStats[]; pulls: Pull[] }>("warps_get", { accountId }),

@@ -9,6 +9,7 @@ pub mod enka;
 pub mod error;
 pub mod gacha;
 pub mod kits;
+pub mod screen;
 
 #[cfg(feature = "db")]
 pub mod db;

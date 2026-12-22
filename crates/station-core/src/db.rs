@@ -16,6 +16,7 @@ use crate::enka::{Relic, Showcase, Stat, SubStat};
 use crate::error::{Error, Result};
 use crate::gacha::{sort_pulls, Pull};
 use crate::now_secs;
+use crate::screen::{EndgameResult, Reading, Stats};
 
 fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
@@ -110,6 +111,43 @@ const MIGRATIONS: &[&str] = &[
         data      TEXT
     );
     "#,
+    // v2 : lecture à l'écran, historique des builds, résultats de fin de jeu.
+    r#"
+    ALTER TABLE characters ADD COLUMN stats TEXT;
+    ALTER TABLE characters ADD COLUMN stats_at INTEGER;
+
+    CREATE TABLE builds (
+        id           TEXT PRIMARY KEY,
+        account_id   TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        character_id INTEGER NOT NULL,
+        started_at   INTEGER NOT NULL,
+        updated_at   INTEGER NOT NULL,
+        source       TEXT NOT NULL,
+        changed      INTEGER NOT NULL,
+        data         TEXT NOT NULL
+    );
+    CREATE INDEX builds_by_character ON builds (account_id, character_id, started_at);
+
+    CREATE TABLE endgame_runs (
+        id         TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        at         INTEGER NOT NULL,
+        mode       TEXT NOT NULL,
+        source     TEXT NOT NULL,
+        checked    INTEGER NOT NULL,
+        data       TEXT NOT NULL
+    );
+    CREATE INDEX endgame_by_date ON endgame_runs (account_id, at);
+
+    CREATE TABLE lineups (
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        members    TEXT NOT NULL,
+        characters TEXT NOT NULL,
+        first_at   INTEGER NOT NULL,
+        last_at    INTEGER NOT NULL,
+        PRIMARY KEY (account_id, members)
+    ) WITHOUT ROWID;
+    "#,
 ];
 
 pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;
@@ -173,6 +211,95 @@ pub struct OwnedCharacter {
     pub relics: Vec<OwnedRelic>,
     pub source: String,
     pub updated_at: u64,
+    /// Stats finales vues sur la fiche en jeu (propriété → valeur, les
+    /// pourcentages en fraction), et date de cette lecture.
+    pub stats: Option<Stats>,
+    pub stats_at: Option<u64>,
+}
+
+/// Build d'un personnage à un moment donné : ce qui se compare dans le temps.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BuildData {
+    pub level: u32,
+    pub eidolon: u32,
+    pub light_cone: Option<OwnedLightCone>,
+    /// Triées par identifiant de point.
+    pub traces: Vec<(u32, u32)>,
+    /// Dans l'ordre des emplacements.
+    pub relics: Vec<BuildRelic>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stats: Option<Stats>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BuildRelic {
+    pub piece_id: u32,
+    pub set_id: u32,
+    pub slot: String,
+    pub rarity: u8,
+    pub level: u32,
+    pub main: Stat,
+    pub subs: Vec<SubStat>,
+}
+
+/// Étape de l'historique des builds.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BuildEntry {
+    pub id: String,
+    pub started_at: u64,
+    pub updated_at: u64,
+    pub source: String,
+    pub data: BuildData,
+}
+
+/// Résultat d'un défi de fin de jeu enregistré.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EndgameRun {
+    pub id: String,
+    pub at: u64,
+    /// « ecran » ou « manuel ».
+    pub source: String,
+    /// Relu par le joueur (toujours vrai pour une saisie manuelle).
+    pub checked: bool,
+    #[serde(flatten)]
+    pub result: EndgameResult,
+    /// Étoiles obtenues : elles ne sont pas lues à l'écran.
+    pub stars: Option<u32>,
+    /// Équipes jouées, dans l'ordre des nœuds.
+    #[serde(default)]
+    pub teams: Vec<Vec<u32>>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct RunData {
+    #[serde(flatten)]
+    result: EndgameResult,
+    stars: Option<u32>,
+    #[serde(default)]
+    teams: Vec<Vec<u32>>,
+}
+
+/// Équipe vue en jeu.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct SeenLineup {
+    pub id: String,
+    /// Dans l'ordre de l'écran.
+    pub characters: Vec<u32>,
+    pub first_at: u64,
+    pub last_at: u64,
+}
+
+/// Effet d'une lecture à l'écran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadingEffect {
+    /// Personnage ajouté au compte.
+    Added,
+    Updated,
+    /// Rien de nouveau par rapport à ce qui est enregistré.
+    Unchanged,
+    /// Personnage pas encore connu : il faut d'abord voir l'onglet Détails.
+    NeedsSummary,
 }
 
 /// Saisie manuelle d'un personnage.
@@ -421,6 +548,8 @@ impl Db {
             ],
         )?;
         for c in &sc.characters {
+            keep_first_build(&tx, account_id, c.id)?;
+            let before = load_characters(&tx, account_id, Some(c.id))?.pop();
             let existing: Option<String> = tx
                 .query_row(
                     "SELECT id FROM characters WHERE account_id = ?1 AND character_id = ?2",
@@ -489,6 +618,10 @@ impl Db {
                 insert_relic(&tx, account_id, Some(c.id), r, "enka", now)?;
                 report.relics += 1;
             }
+            if let Some(before) = &before {
+                drop_stale_stats(&tx, account_id, before)?;
+            }
+            record_build(&tx, account_id, c.id, "enka", now)?;
         }
         tx.commit()?;
         Ok(report)
@@ -497,70 +630,7 @@ impl Db {
     // -- Personnages ---------------------------------------------------------
 
     pub fn characters(&self, account_id: &str) -> Result<Vec<OwnedCharacter>> {
-        let mut st = self.conn.prepare(
-            "SELECT id, character_id, level, promotion, eidolon, lc_id, lc_level, lc_promotion,
-                    lc_superimposition, traces, source, updated_at
-             FROM characters WHERE account_id = ?1",
-        )?;
-        let rows = st.query_map(params![account_id], |r| {
-            let lc_id: Option<u32> = r.get(5)?;
-            let traces: String = r.get(9)?;
-            Ok(OwnedCharacter {
-                id: r.get(0)?,
-                character_id: r.get(1)?,
-                level: r.get(2)?,
-                promotion: r.get(3)?,
-                eidolon: r.get(4)?,
-                light_cone: match lc_id {
-                    Some(id) => Some(OwnedLightCone {
-                        id,
-                        level: r.get::<_, Option<u32>>(6)?.unwrap_or(1),
-                        promotion: r.get::<_, Option<u32>>(7)?.unwrap_or(0),
-                        superimposition: r.get::<_, Option<u32>>(8)?.unwrap_or(1),
-                    }),
-                    None => None,
-                },
-                traces: serde_json::from_str(&traces).unwrap_or_default(),
-                relics: Vec::new(),
-                source: r.get(10)?,
-                updated_at: r.get(11)?,
-            })
-        })?;
-        let mut list: Vec<OwnedCharacter> = rows.collect::<rusqlite::Result<_>>()?;
-
-        // Une seule requête pour toutes les reliques équipées, puis répartition.
-        let mut st = self.conn.prepare(
-            "SELECT id, equipped_by, piece_id, set_id, slot, rarity, level, main_property,
-                    main_value, subs, source
-             FROM relics WHERE account_id = ?1 AND equipped_by IS NOT NULL",
-        )?;
-        let relics = st.query_map(params![account_id], |r| {
-            let subs: String = r.get(9)?;
-            Ok((
-                r.get::<_, u32>(1)?,
-                OwnedRelic {
-                    id: r.get(0)?,
-                    piece_id: r.get(2)?,
-                    set_id: r.get(3)?,
-                    slot: r.get(4)?,
-                    rarity: r.get(5)?,
-                    level: r.get(6)?,
-                    main: Stat { property: r.get(7)?, value: r.get(8)? },
-                    subs: serde_json::from_str(&subs).unwrap_or_default(),
-                    source: r.get(10)?,
-                },
-            ))
-        })?;
-        for row in relics {
-            let (owner, relic) = row?;
-            if let Some(c) = list.iter_mut().find(|c| c.character_id == owner) {
-                c.relics.push(relic);
-            }
-        }
-        for c in &mut list {
-            c.relics.sort_by_key(|r| slot_order(&r.slot));
-        }
-        Ok(list)
+        load_characters(&self.conn, account_id, None)
     }
 
     /// Ajoute ou modifie un personnage à la main.
@@ -583,6 +653,8 @@ impl Db {
         let lc = input.light_cone.as_ref();
         let lc_promotion = lc.map(|l| promotion_for_level(l.level));
         let tx = self.conn.transaction()?;
+        keep_first_build(&tx, account_id, input.character_id)?;
+        let before = load_characters(&tx, account_id, Some(input.character_id))?.pop();
         let existing: Option<String> = tx
             .query_row(
                 "SELECT id FROM characters WHERE account_id = ?1 AND character_id = ?2",
@@ -635,6 +707,10 @@ impl Db {
             }
         };
         journal(&tx, "character", &id, "save", Some(serde_json::to_string(input)?))?;
+        if let Some(before) = &before {
+            drop_stale_stats(&tx, account_id, before)?;
+        }
+        record_build(&tx, account_id, input.character_id, "manuel", now)?;
         tx.commit()?;
         Ok(id)
     }
@@ -649,7 +725,299 @@ impl Db {
             "DELETE FROM characters WHERE account_id = ?1 AND character_id = ?2",
             params![account_id, character_id],
         )?;
+        tx.execute(
+            "DELETE FROM builds WHERE account_id = ?1 AND character_id = ?2",
+            params![account_id, character_id],
+        )?;
         journal(&tx, "character", &character_id.to_string(), "delete", Some(account_id.to_string()))?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    // -- Lecture à l'écran ---------------------------------------------------
+
+    /// Enregistre une lecture confirmée. Seul ce qui a été vu est modifié.
+    pub fn apply_reading(&mut self, account_id: &str, character_id: u32, reading: &Reading) -> Result<ReadingEffect> {
+        let now = now_secs();
+        let tx = self.conn.transaction()?;
+        let current = load_characters(&tx, account_id, Some(character_id))?.pop();
+        let Some(current) = current else {
+            // Un personnage n'est ajouté que si son niveau est connu.
+            let Reading::Summary { level, promotion, stats } = reading else {
+                return Ok(ReadingEffect::NeedsSummary);
+            };
+            let id = new_id();
+            tx.execute(
+                "INSERT INTO characters (id, account_id, character_id, level, promotion, eidolon, source,
+                     updated_at, stats, stats_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 0, 'ecran', ?6, ?7, ?6)",
+                params![id, account_id, character_id, level, promotion, now, serde_json::to_string(stats)?],
+            )?;
+            journal(&tx, "character", &id, "screen", Some(serde_json::to_string(reading)?))?;
+            record_build(&tx, account_id, character_id, "ecran", now)?;
+            tx.commit()?;
+            return Ok(ReadingEffect::Added);
+        };
+
+        keep_first_build(&tx, account_id, character_id)?;
+        let id = &current.id;
+        let changed = match reading {
+            Reading::Summary { level, promotion, stats } => {
+                // Les stats du résumé remplacent les précédentes ; celles qui ne
+                // viennent que de la fenêtre détaillée ne valent plus si l'une
+                // des autres a bougé.
+                let known = current.stats.clone().unwrap_or_default();
+                let same = stats.iter().all(|(k, v)| known.get(k) == Some(v));
+                if !same {
+                    save_stats(&tx, id, stats, now)?;
+                }
+                let raised = (current.level, current.promotion) != (*level, *promotion);
+                if raised {
+                    tx.execute(
+                        "UPDATE characters SET level = ?2, promotion = ?3 WHERE id = ?1",
+                        params![id, level, promotion],
+                    )?;
+                }
+                raised || !same
+            }
+            Reading::Stats { stats } => {
+                let mut merged = current.stats.clone().unwrap_or_default();
+                merged.extend(stats.iter().map(|(k, v)| (k.clone(), *v)));
+                let new = current.stats.as_ref() != Some(&merged);
+                if new {
+                    save_stats(&tx, id, &merged, now)?;
+                }
+                new
+            }
+            Reading::LightCone { light_cone } => {
+                let new = light_cone.as_ref().map(|l| OwnedLightCone {
+                    id: l.id,
+                    level: l.level,
+                    promotion: l.promotion,
+                    superimposition: l.superimposition,
+                });
+                let lc = new.as_ref();
+                tx.execute(
+                    "UPDATE characters SET lc_id = ?2, lc_level = ?3, lc_promotion = ?4,
+                         lc_superimposition = ?5
+                     WHERE id = ?1",
+                    params![
+                        id,
+                        lc.map(|l| l.id),
+                        lc.map(|l| l.level),
+                        lc.map(|l| l.promotion),
+                        lc.map(|l| l.superimposition)
+                    ],
+                )?;
+                current.light_cone != new
+            }
+            Reading::Eidolon { eidolon } => {
+                tx.execute("UPDATE characters SET eidolon = ?2 WHERE id = ?1", params![id, eidolon])?;
+                current.eidolon != *eidolon
+            }
+            Reading::Traces { traces } => {
+                // La vitrine donne aussi les petites traces : on les garde.
+                let mut merged = current.traces.clone();
+                for (point, level) in traces {
+                    match merged.iter_mut().find(|t| t.0 == *point) {
+                        Some(t) => t.1 = *level,
+                        None => merged.push((*point, *level)),
+                    }
+                }
+                tx.execute(
+                    "UPDATE characters SET traces = ?2 WHERE id = ?1",
+                    params![id, serde_json::to_string(&merged)?],
+                )?;
+                current.traces != merged
+            }
+            Reading::Relic { relic } => equip_relic(&tx, account_id, &current, relic, now)?,
+        };
+        if !changed {
+            return Ok(ReadingEffect::Unchanged);
+        }
+        tx.execute(
+            "UPDATE characters SET source = 'ecran', updated_at = ?2 WHERE id = ?1",
+            params![id, now],
+        )?;
+        journal(&tx, "character", id, "screen", Some(serde_json::to_string(reading)?))?;
+        if !matches!(reading, Reading::Summary { .. } | Reading::Stats { .. }) {
+            drop_stale_stats(&tx, account_id, &current)?;
+        }
+        record_build(&tx, account_id, character_id, "ecran", now)?;
+        tx.commit()?;
+        Ok(ReadingEffect::Updated)
+    }
+
+    /// Historique des builds d'un personnage, du plus récent au plus ancien.
+    pub fn builds(&self, account_id: &str, character_id: u32) -> Result<Vec<BuildEntry>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, started_at, updated_at, source, data FROM builds
+             WHERE account_id = ?1 AND character_id = ?2 ORDER BY started_at DESC, id DESC",
+        )?;
+        let rows = st.query_map(params![account_id, character_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, String>(4)?))
+        })?;
+        rows.map(|row| {
+            let (id, started_at, updated_at, source, data) = row?;
+            Ok(BuildEntry { id, started_at, updated_at, source, data: serde_json::from_str(&data)? })
+        })
+        .collect()
+    }
+
+    pub fn delete_build(&mut self, account_id: &str, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM builds WHERE account_id = ?1 AND id = ?2", params![account_id, id])?;
+        Ok(())
+    }
+
+    // -- Équipes -------------------------------------------------------------
+
+    /// Tranche entre les personnages de même nom : celui que le compte possède
+    /// et qui a été vu le plus récemment, sinon le premier.
+    pub fn resolve_lineup(&self, account_id: &str, team: &[Vec<u32>]) -> Result<Vec<u32>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT updated_at FROM characters WHERE account_id = ?1 AND character_id = ?2")?;
+        let mut out = Vec::with_capacity(team.len());
+        for candidates in team {
+            let mut chosen: Option<(u32, Option<u64>)> = None;
+            for id in candidates {
+                let seen: Option<u64> = st.query_row(params![account_id, id], |r| r.get(0)).optional()?;
+                if chosen.is_none_or(|(_, best)| seen > best) {
+                    chosen = Some((*id, seen));
+                }
+            }
+            out.extend(chosen.map(|c| c.0));
+        }
+        Ok(out)
+    }
+
+    /// Note une équipe vue en jeu. Renvoie vrai si elle est nouvelle.
+    pub fn record_lineup(&mut self, account_id: &str, team: &[u32]) -> Result<bool> {
+        let now = now_secs();
+        let mut members = team.to_vec();
+        members.sort_unstable();
+        let members = serde_json::to_string(&members)?;
+        let updated = self.conn.execute(
+            "UPDATE lineups SET last_at = ?3, characters = ?4 WHERE account_id = ?1 AND members = ?2",
+            params![account_id, members, now, serde_json::to_string(team)?],
+        )?;
+        if updated > 0 {
+            return Ok(false);
+        }
+        self.conn.execute(
+            "INSERT INTO lineups (account_id, members, characters, first_at, last_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+            params![account_id, members, serde_json::to_string(team)?, now],
+        )?;
+        Ok(true)
+    }
+
+    /// Équipes vues en jeu, de la plus récente à la plus ancienne.
+    pub fn lineups(&self, account_id: &str) -> Result<Vec<SeenLineup>> {
+        let mut st = self.conn.prepare(
+            "SELECT members, characters, first_at, last_at FROM lineups WHERE account_id = ?1
+             ORDER BY last_at DESC, members",
+        )?;
+        let rows = st.query_map(params![account_id], |r| {
+            Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get(3)?))
+        })?;
+        rows.map(|row| {
+            let (id, characters, first_at, last_at) = row?;
+            Ok(SeenLineup { id, characters: serde_json::from_str(&characters)?, first_at, last_at })
+        })
+        .collect()
+    }
+
+    pub fn delete_lineup(&mut self, account_id: &str, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM lineups WHERE account_id = ?1 AND members = ?2", params![account_id, id])?;
+        Ok(())
+    }
+
+    // -- Fin de jeu ----------------------------------------------------------
+
+    pub fn endgame_runs(&self, account_id: &str) -> Result<Vec<EndgameRun>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, at, source, checked, data FROM endgame_runs WHERE account_id = ?1
+             ORDER BY at DESC, id DESC",
+        )?;
+        let rows = st.query_map(params![account_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, String>(4)?))
+        })?;
+        rows.map(|row| {
+            let (id, at, source, checked, data) = row?;
+            let RunData { result, stars, teams } = serde_json::from_str(&data)?;
+            Ok(EndgameRun { id, at, source, checked, result, stars, teams })
+        })
+        .collect()
+    }
+
+    /// Ajoute un résultat lu à l'écran. Renvoie `None` s'il vient d'être
+    /// enregistré (même écran affiché deux fois).
+    pub fn add_endgame_run(
+        &mut self,
+        account_id: &str,
+        result: &EndgameResult,
+        teams: Vec<Vec<u32>>,
+    ) -> Result<Option<String>> {
+        let now = now_secs();
+        let recent = self.endgame_runs(account_id)?;
+        if recent.iter().any(|r| now.saturating_sub(r.at) < 120 && r.result == *result) {
+            return Ok(None);
+        }
+        let run = EndgameRun {
+            id: new_id(),
+            at: now,
+            source: "ecran".into(),
+            checked: false,
+            result: result.clone(),
+            stars: None,
+            teams,
+        };
+        self.write_run(account_id, &run)?;
+        Ok(Some(run.id))
+    }
+
+    /// Ajoute (identifiant vide) ou corrige un résultat à la main.
+    pub fn save_endgame_run(&mut self, account_id: &str, run: &EndgameRun) -> Result<String> {
+        if run.stars.is_some_and(|s| s > 9) || run.result.stage.is_some_and(|s| s > 99) || run.result.nodes.len() > 6 {
+            return Err(Error::Invalid("résultat de fin de jeu : étoiles, étage ou nœuds hors limites".into()));
+        }
+        let mut run = run.clone();
+        run.checked = true;
+        if run.id.is_empty() {
+            run.id = new_id();
+            run.source = "manuel".into();
+        }
+        if run.at == 0 {
+            run.at = now_secs();
+        }
+        self.write_run(account_id, &run)?;
+        Ok(run.id)
+    }
+
+    fn write_run(&mut self, account_id: &str, run: &EndgameRun) -> Result<()> {
+        let data = serde_json::to_string(&RunData {
+            result: run.result.clone(),
+            stars: run.stars,
+            teams: run.teams.clone(),
+        })?;
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO endgame_runs (id, account_id, at, mode, source, checked, data)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (id) DO UPDATE SET at = excluded.at, mode = excluded.mode,
+                 checked = excluded.checked, data = excluded.data
+             WHERE account_id = excluded.account_id",
+            params![run.id, account_id, run.at, run.result.mode.as_str(), run.source, run.checked, data],
+        )?;
+        journal(&tx, "endgame", &run.id, "save", Some(data))?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn delete_endgame_run(&mut self, account_id: &str, id: &str) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM endgame_runs WHERE account_id = ?1 AND id = ?2", params![account_id, id])?;
+        journal(&tx, "endgame", id, "delete", None)?;
         tx.commit()?;
         Ok(())
     }
@@ -787,4 +1155,265 @@ fn insert_relic(
         ],
     )?;
     Ok(())
+}
+
+/// Personnages d'un compte (ou un seul), avec leurs reliques.
+fn load_characters(conn: &Connection, account_id: &str, only: Option<u32>) -> Result<Vec<OwnedCharacter>> {
+    let mut st = conn.prepare(
+        "SELECT id, character_id, level, promotion, eidolon, lc_id, lc_level, lc_promotion,
+                lc_superimposition, traces, source, updated_at, stats, stats_at
+         FROM characters WHERE account_id = ?1 AND (?2 IS NULL OR character_id = ?2)",
+    )?;
+    let rows = st.query_map(params![account_id, only], |r| {
+        let lc_id: Option<u32> = r.get(5)?;
+        let traces: String = r.get(9)?;
+        Ok(OwnedCharacter {
+            id: r.get(0)?,
+            character_id: r.get(1)?,
+            level: r.get(2)?,
+            promotion: r.get(3)?,
+            eidolon: r.get(4)?,
+            light_cone: match lc_id {
+                Some(id) => Some(OwnedLightCone {
+                    id,
+                    level: r.get::<_, Option<u32>>(6)?.unwrap_or(1),
+                    promotion: r.get::<_, Option<u32>>(7)?.unwrap_or(0),
+                    superimposition: r.get::<_, Option<u32>>(8)?.unwrap_or(1),
+                }),
+                None => None,
+            },
+            traces: serde_json::from_str(&traces).unwrap_or_default(),
+            relics: Vec::new(),
+            source: r.get(10)?,
+            updated_at: r.get(11)?,
+            stats: r.get::<_, Option<String>>(12)?.and_then(|s| serde_json::from_str(&s).ok()),
+            stats_at: r.get(13)?,
+        })
+    })?;
+    let mut list: Vec<OwnedCharacter> = rows.collect::<rusqlite::Result<_>>()?;
+
+    // Une seule requête pour toutes les reliques équipées, puis répartition.
+    let mut st = conn.prepare(
+        "SELECT id, equipped_by, piece_id, set_id, slot, rarity, level, main_property,
+                main_value, subs, source
+         FROM relics WHERE account_id = ?1 AND equipped_by IS NOT NULL
+             AND (?2 IS NULL OR equipped_by = ?2)",
+    )?;
+    let relics = st.query_map(params![account_id, only], |r| {
+        let subs: String = r.get(9)?;
+        Ok((
+            r.get::<_, u32>(1)?,
+            OwnedRelic {
+                id: r.get(0)?,
+                piece_id: r.get(2)?,
+                set_id: r.get(3)?,
+                slot: r.get(4)?,
+                rarity: r.get(5)?,
+                level: r.get(6)?,
+                main: Stat { property: r.get(7)?, value: r.get(8)? },
+                subs: serde_json::from_str(&subs).unwrap_or_default(),
+                source: r.get(10)?,
+            },
+        ))
+    })?;
+    for row in relics {
+        let (owner, relic) = row?;
+        if let Some(c) = list.iter_mut().find(|c| c.character_id == owner) {
+            c.relics.push(relic);
+        }
+    }
+    for c in &mut list {
+        c.relics.sort_by_key(|r| slot_order(&r.slot));
+    }
+    Ok(list)
+}
+
+fn save_stats(tx: &Transaction, id: &str, stats: &Stats, now: u64) -> Result<()> {
+    tx.execute(
+        "UPDATE characters SET stats = ?2, stats_at = ?3 WHERE id = ?1",
+        params![id, serde_json::to_string(stats)?, now],
+    )?;
+    Ok(())
+}
+
+/// Même relique, aux décimales que le jeu n'affiche pas près : la vitrine
+/// donne les paliers exacts, l'écran des valeurs tronquées.
+fn same_relic(owned: &OwnedRelic, seen: &Relic) -> bool {
+    let near = |property: &str, a: f64, b: f64| {
+        let unit = if matches!(property, "HPDelta" | "AttackDelta" | "DefenceDelta" | "SpeedDelta") { 1.0 } else { 0.001 };
+        (a - b).abs() < unit
+    };
+    owned.piece_id == seen.piece_id
+        && owned.level == seen.level
+        && owned.main.property == seen.main.property
+        && owned.subs.len() == seen.subs.len()
+        && seen.subs.iter().all(|s| {
+            owned.subs.iter().any(|o| o.property == s.property && near(&s.property, o.value, s.value))
+        })
+}
+
+/// Équipe une relique vue à l'écran ; faux si elle y était déjà.
+fn equip_relic(tx: &Transaction, account_id: &str, c: &OwnedCharacter, relic: &Relic, now: u64) -> Result<bool> {
+    let slot = relic.slot.as_str();
+    if c.relics.iter().any(|r| r.slot == slot && same_relic(r, relic)) {
+        return Ok(false);
+    }
+    tx.execute(
+        "DELETE FROM relics WHERE account_id = ?1 AND equipped_by = ?2 AND slot = ?3",
+        params![account_id, c.character_id, slot],
+    )?;
+    // La même relique ne peut pas être portée par deux personnages : si elle
+    // vient d'un autre, elle le quitte (avec ses valeurs exactes).
+    for other in load_characters(tx, account_id, None)? {
+        if other.character_id == c.character_id {
+            continue;
+        }
+        if let Some(r) = other.relics.iter().find(|r| r.slot == slot && same_relic(r, relic)) {
+            keep_first_build(tx, account_id, other.character_id)?;
+            tx.execute(
+                "UPDATE characters SET stats = NULL, stats_at = NULL WHERE id = ?1",
+                params![other.id],
+            )?;
+            tx.execute(
+                "UPDATE relics SET equipped_by = ?2, updated_at = ?3 WHERE id = ?1",
+                params![r.id, c.character_id, now],
+            )?;
+            record_build(tx, account_id, other.character_id, "ecran", now)?;
+            return Ok(true);
+        }
+    }
+    insert_relic(tx, account_id, Some(c.character_id), relic, "ecran", now)?;
+    Ok(true)
+}
+
+// ---------------------------------------------------------------------------
+// Historique des builds
+// ---------------------------------------------------------------------------
+
+/// Durée d'une séance : les changements rapprochés forment une seule étape.
+const BUILD_SESSION: u64 = 30 * 60;
+
+fn build_of(c: &OwnedCharacter) -> BuildData {
+    let mut traces = c.traces.clone();
+    traces.sort_unstable();
+    BuildData {
+        level: c.level,
+        eidolon: c.eidolon,
+        light_cone: c.light_cone.clone(),
+        traces,
+        relics: c
+            .relics
+            .iter()
+            .map(|r| BuildRelic {
+                piece_id: r.piece_id,
+                set_id: r.set_id,
+                slot: r.slot.clone(),
+                rarity: r.rarity,
+                level: r.level,
+                main: r.main.clone(),
+                subs: r.subs.clone(),
+            })
+            .collect(),
+        stats: c.stats.clone(),
+    }
+}
+
+/// Vrai si `new` ne fait que compléter `old` : rien de connu n'a changé.
+fn completes(old: &BuildData, new: &BuildData) -> bool {
+    old.level == new.level
+        // E0 est aussi la valeur par défaut d'un personnage ajouté à l'écran.
+        && (old.eidolon == new.eidolon || old.eidolon == 0)
+        && (old.light_cone.is_none() || old.light_cone == new.light_cone)
+        && old.traces.iter().all(|t| new.traces.contains(t))
+        && old.relics.iter().all(|r| new.relics.contains(r))
+        && old.stats.iter().flatten().all(|(k, v)| new.stats.as_ref().is_some_and(|s| s.get(k) == Some(v)))
+}
+
+struct LastBuild {
+    id: String,
+    updated_at: u64,
+    source: String,
+    changed: bool,
+    data: BuildData,
+}
+
+fn last_build(tx: &Transaction, account_id: &str, character_id: u32) -> Result<Option<LastBuild>> {
+    let row = tx
+        .query_row(
+            "SELECT id, updated_at, source, changed, data FROM builds
+             WHERE account_id = ?1 AND character_id = ?2 ORDER BY started_at DESC, id DESC LIMIT 1",
+            params![account_id, character_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, String>(4)?)),
+        )
+        .optional()?;
+    row.map(|(id, updated_at, source, changed, data)| {
+        Ok(LastBuild { id, updated_at, source, changed, data: serde_json::from_str(&data)? })
+    })
+    .transpose()
+}
+
+fn insert_build(
+    tx: &Transaction,
+    account_id: &str,
+    character_id: u32,
+    source: &str,
+    at: u64,
+    changed: bool,
+    data: &BuildData,
+) -> Result<()> {
+    tx.execute(
+        "INSERT INTO builds (id, account_id, character_id, started_at, updated_at, source, changed, data)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
+        params![new_id(), account_id, character_id, at, source, changed, serde_json::to_string(data)?],
+    )?;
+    Ok(())
+}
+
+/// Avant une première modification, garde l'état existant comme point de départ.
+fn keep_first_build(tx: &Transaction, account_id: &str, character_id: u32) -> Result<()> {
+    if last_build(tx, account_id, character_id)?.is_none() {
+        if let Some(c) = load_characters(tx, account_id, Some(character_id))?.pop() {
+            insert_build(tx, account_id, character_id, &c.source, c.updated_at, false, &build_of(&c))?;
+        }
+    }
+    Ok(())
+}
+
+/// Oublie les stats finales si le build a changé depuis qu'elles ont été vues.
+/// Découvrir une relique déjà portée ne compte pas comme un changement.
+fn drop_stale_stats(tx: &Transaction, account_id: &str, before: &OwnedCharacter) -> Result<()> {
+    if before.stats.is_none() {
+        return Ok(());
+    }
+    if let Some(after) = load_characters(tx, account_id, Some(before.character_id))?.pop() {
+        if !completes(&build_of(before), &build_of(&after)) {
+            tx.execute(
+                "UPDATE characters SET stats = NULL, stats_at = NULL WHERE id = ?1",
+                params![before.id],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Note l'état actuel dans l'historique. Une séance de réglages (six reliques
+/// changées à la suite) compte pour une étape, pas pour six.
+fn record_build(tx: &Transaction, account_id: &str, character_id: u32, source: &str, now: u64) -> Result<()> {
+    let Some(c) = load_characters(tx, account_id, Some(character_id))?.pop() else { return Ok(()) };
+    let data = build_of(&c);
+    let Some(last) = last_build(tx, account_id, character_id)? else {
+        return insert_build(tx, account_id, character_id, source, now, false, &data);
+    };
+    if last.data == data {
+        return Ok(());
+    }
+    let recent = now.saturating_sub(last.updated_at) < BUILD_SESSION && last.source == source;
+    if recent && (last.changed || completes(&last.data, &data)) {
+        tx.execute(
+            "UPDATE builds SET updated_at = ?2, data = ?3 WHERE id = ?1",
+            params![last.id, now, serde_json::to_string(&data)?],
+        )?;
+        return Ok(());
+    }
+    insert_build(tx, account_id, character_id, source, now, true, &data)
 }

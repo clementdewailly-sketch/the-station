@@ -60,7 +60,7 @@ jobs:
             || echo "::warning::Kits non rafraîchis, paquet du dépôt conservé"
 
       - name: Tests du cœur
-        run: cargo test --release -p station-core
+        run: cargo test --release -p station-core -p station-ocr
 
       - name: Vérification de l'interface
         run: npm run check

@@ -18,18 +18,25 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
 - **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
+- **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Thème** : 7 ambiances, accent libre, taille du texte, densité, coins, fond, animations ; export et import de thèmes ; contraste lisible garanti (WCAG AA).
 - **Mises à jour** : catalogue du jeu et kits vérifiés toutes les 24 h, app mise à jour automatiquement.
 
 ## Sécurité du compte
 
-The Station ne lit jamais la mémoire du jeu, n'intercepte aucun échange réseau et ne pilote pas le jeu. Elle utilise uniquement des sources publiques (StarRailRes, Enka), les fichiers que tu importes et ce que tu saisis. Tes données restent sur ton ordinateur.
+The Station ne lit jamais la mémoire du jeu et n'intercepte aucun échange réseau. Elle utilise uniquement des sources publiques (StarRailRes, Enka), les fichiers que tu importes, ce que tu saisis et, si tu l'actives, la lecture à l'écran.
+
+La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fenêtre du jeu, comme une capture d'écran, et seulement quand cette fenêtre est visible. Le texte est reconnu sur ton ordinateur. Aucune image n'est gardée ni envoyée, sauf les captures de test que tu demandes, qui restent dans un dossier local. Tes données restent sur ton ordinateur.
+
+**Import automatique (facultatif).** Si tu le lances, l'app déplace la souris et clique dans le jeu pour ouvrir les fiches de tes personnages. HoYoverse interdit les outils externes qui nuisent à l'équité du jeu : cet import ne donne aucun avantage, mais le risque pour le compte n'est pas nul. L'app te le rappelle avant de commencer, ne masque pas ses clics, ne vise jamais un bouton qui modifie quelque chose, et s'arrête dès que tu bouges la souris ou que le jeu ne réagit pas.
 
 ## Organisation du code
 
 | Dossier | Rôle |
 | --- | --- |
 | `crates/station-core` | Cœur en Rust : catalogue, base SQLite, vitrine Enka, vœux, calculs à venir. Testé seul (`cargo test -p station-core`). |
+| `crates/station-capture` | Copie de l'image de la fenêtre du jeu (Windows). |
+| `crates/station-ocr` | Lecture du texte (modèles PP-OCRv6 dans `modeles`) et suivi des écrans. `cargo run --release -p station-ocr --example suivre -- dossier/*.png` rejoue des captures. |
 | `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`). |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. |
@@ -45,4 +52,5 @@ Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue : `car
 - Poids des sous-stats et équipes : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
 - Conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Vitrine des joueurs : [Enka.Network](https://enka.network).
+- Reconnaissance de texte : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (modèles PP-OCRv6, Apache 2.0), exécutés par [rten](https://github.com/robertknight/rten).
 - Polices : Barlow et Barlow Condensed (SIL Open Font License).

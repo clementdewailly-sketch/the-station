@@ -1,10 +1,10 @@
 // État partagé de l'interface : catalogue, comptes, réglages, notifications.
 
-import { api, type Account, type AppInfo } from "./api";
+import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
 import { applyTheme, defaultTheme, sanitizeTheme, type ThemeSettings } from "./theme";
 import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, RelicPiece, RelicSet } from "./types";
 
-export type Page = "home" | "roster" | "builds" | "warps" | "achievements" | "settings";
+export type Page = "home" | "roster" | "builds" | "endgame" | "warps" | "achievements" | "settings";
 
 export interface Prefs {
   /** Noms simples (« Vœux ») plutôt que les noms de gare (« Registre des vœux »). */
@@ -77,6 +77,8 @@ class AppState {
   theme = $state<ThemeSettings>({ ...defaultTheme });
   accentAdjusted = $state(false);
   toasts = $state<Toast[]>([]);
+  /** État de la lecture à l'écran, tenu à jour par le cœur. */
+  screen = $state.raw<ScreenStatus | null>(null);
   /** Incrémenté à chaque changement de données, pour recharger les pages. */
   revision = $state(0);
   private nextToast = 1;
@@ -103,9 +105,19 @@ class AppState {
       if (theme) this.theme = sanitizeTheme(JSON.parse(theme));
       this.applyTheme();
       this.ready = true;
+      void this.followScreen();
     } catch (e) {
       this.fatal = e instanceof Error ? e.message : String(e);
     }
+  }
+
+  private async followScreen() {
+    if (inTauri) {
+      const { listen } = await import("@tauri-apps/api/event");
+      await listen<ScreenStatus>("screen", (e) => (this.screen = e.payload));
+      await listen("data-changed", () => this.revision++);
+    }
+    this.screen = await api.screenStatus();
   }
 
   applyTheme() {

@@ -1,0 +1,24 @@
+[package]
+name = "station-ocr"
+description = "Lecture des écrans du jeu, en local : texte à l'image (PP-OCRv6 exécuté par rten) et suivi des pages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+autoexamples = false
+
+[dependencies]
+station-core = { path = "../station-core", default-features = false }
+rten = "0.28"
+rten-tensor = "0.28"
+
+[[example]]
+name = "lire"
+
+[[example]]
+name = "suivre"
+
+[dev-dependencies]
+station-core = { path = "../station-core", default-features = false, features = ["db"] }
+png = "0.18"
+serde_json.workspace = true

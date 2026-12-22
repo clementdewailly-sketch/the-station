@@ -1,21 +1,23 @@
 <script lang="ts">
-  import { api, type OwnedCharacter, type PoolStats } from "../lib/api";
+  import { api, type EndgameRun, type OwnedCharacter, type PoolStats } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
-  import { ago, date, int, pageTitle, poolNames } from "../lib/format";
+  import { ago, date, endgameNames, int, pageTitle, poolNames } from "../lib/format";
   import Term from "../components/Term.svelte";
 
   let characters = $state<OwnedCharacter[]>([]);
   let stats = $state<PoolStats[]>([]);
   let achieved = $state(0);
+  let runs = $state<EndgameRun[]>([]);
 
   $effect(() => {
     void app.revision;
     const acc = app.account;
     if (!acc) return;
-    void Promise.all([api.characters(acc.id), api.warps(acc.id), api.achievements(acc.id)]).then(([c, w, a]) => {
+    void Promise.all([api.characters(acc.id), api.warps(acc.id), api.achievements(acc.id), api.endgame(acc.id)]).then(([c, w, a, e]) => {
       characters = c;
       stats = w.stats;
       achieved = a.length;
+      runs = e;
     });
   });
 
@@ -102,11 +104,17 @@
       <span class="state"><span class="tag">{totalAch ? Math.floor((achieved / totalAch) * 100) : 0} %</span></span>
     </div>
 
-    <div class="line soon">
+    <div class="line">
       <span class="track num">06</span>
       <span class="dest">Fin de jeu</span>
-      <span class="info dim">Rotations, ennemis et comptes à rebours arrivent à l'étape 2.</span>
-      <span class="state"><span class="tag">Bientôt</span></span>
+      <span class="info">
+        {#if runs.length}
+          <strong>{endgameNames[runs[0].mode]}</strong> <span class="dim">· dernier résultat {ago(runs[0].at)}</span>
+        {:else}
+          <span class="dim">Aucun résultat noté</span>
+        {/if}
+      </span>
+      <span class="state"><button onclick={() => (app.page = "endgame")}>Voir</button></span>
     </div>
   </section>
 {/if}
@@ -142,6 +150,5 @@
   .info { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
   .state { justify-self: end; }
   .mini { width: 140px; display: inline-block; }
-  .soon { opacity: 0.7; }
   .foot { margin-top: var(--s4); }
 </style>

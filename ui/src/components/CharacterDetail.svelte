@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { OwnedCharacter } from "../lib/api";
   import { catalogue } from "../lib/store.svelte";
-  import { characterName, slotNames, statName, statValue, dateTime } from "../lib/format";
+  import { characterName, slotNames, sourceName, statName, statValue, dateTime } from "../lib/format";
   import Modal from "./Modal.svelte";
   import GameImage from "./GameImage.svelte";
   import Stars from "./Stars.svelte";
   import ElementBadge from "./ElementBadge.svelte";
   import Term from "./Term.svelte";
   import KitPanel from "./KitPanel.svelte";
+  import BuildExtras from "./BuildExtras.svelte";
 
   let { owned, onclose, onedit }: { owned: OwnedCharacter; onclose: () => void; onedit: () => void } = $props();
   const c = $derived(catalogue.characters.get(owned.character_id));
@@ -29,7 +30,7 @@
     <div class="stack grow" style="gap: var(--s1)">
       <div class="row"><Stars n={c?.rarity ?? 4} /><ElementBadge element={c?.element} path={c?.path} /></div>
       <p>Niveau <strong class="num">{owned.level}</strong> · <Term word="Eidolon">Eidolon</Term> <strong class="num">E{owned.eidolon}</strong></p>
-      <p class="small dim">{owned.source === "enka" ? "Lu depuis la vitrine" : "Saisi à la main"} · modifié le {dateTime(owned.updated_at)}</p>
+      <p class="small dim">{sourceName(owned.source).long} · modifié le {dateTime(owned.updated_at)}</p>
     </div>
     <button onclick={onedit}>Modifier</button>
   </div>
@@ -65,7 +66,7 @@
       </ul>
     {/if}
     {#if owned.relics.length === 0}
-      <p class="dim">Aucune relique connue. Les reliques sont lues depuis la vitrine.</p>
+      <p class="dim">Aucune relique connue. Les reliques sont lues depuis la vitrine ou à l'écran.</p>
     {:else}
       <div class="relics">
         {#each owned.relics as r (r.id)}
@@ -94,6 +95,8 @@
       <p class="small dim">▮ = un <Term word="Jet">jet</Term> sur la sous-stat.</p>
     {/if}
   </section>
+
+  <BuildExtras {owned} />
 </Modal>
 
 <style>

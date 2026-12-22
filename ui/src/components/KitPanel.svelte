@@ -2,7 +2,7 @@
   // Kits d'un personnage : progression du build du joueur, puis contenu du kit.
   import { api } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
-  import { statName, statValue } from "../lib/format";
+  import { finalStatKey, statName, statValue } from "../lib/format";
   import { effortNames, either, improvementText, isAccessible, nameOf, setChoices, setName, sourceNames, subPriority, targetText, tiers, traceGroup } from "../lib/kits";
   import type { Comparison, Tier } from "../lib/types";
   import GameImage from "./GameImage.svelte";
@@ -16,6 +16,8 @@
   let open = $state(!collapsed);
   let showAll = $state(false);
   let comparisons = $state.raw<Comparison[]>([]);
+  /** Stats finales du joueur, connues par la lecture à l'écran. */
+  let stats = $state.raw<Record<string, number>>({});
   let ownedIds = $state.raw(new Set<number>());
 
   $effect(() => {
@@ -28,6 +30,11 @@
         if (stale || !r) return;
         comparisons = r.find(([c]) => c === id)?.[1] ?? [];
         ownedIds = new Set(r.map(([c]) => c));
+      });
+    }
+    if (acc) {
+      void app.run(() => api.characters(acc.id)).then((r) => {
+        if (!stale) stats = r?.find((c) => c.character_id === id)?.stats ?? {};
       });
     }
     return () => (stale = true);
@@ -86,7 +93,7 @@
       {#if !cmp.relics_known || !cmp.traces_known}
         <p class="small dim">
           Non comptés, car inconnus : {[!cmp.relics_known && "reliques", !cmp.traces_known && "traces"].filter(Boolean).join(" et ")}.
-          Ils sont lus depuis ta vitrine.
+          Ils sont lus depuis ta vitrine ou à l'écran.
         </p>
       {/if}
       <p class="small dim">
@@ -176,8 +183,10 @@
           <h4>Stats visées en fin de jeu</h4>
           <dl>
             {#each kit.targets as t}
+              {@const mine = stats[finalStatKey(t.property)]}
               <dt>{statName(t.property)}</dt>
-              <dd><strong class="num">{targetText(t)}</strong>{t.combat ? " en combat" : ""}{#if t.note}<span class="small dim">{" "}({t.note})</span>{/if}</dd>
+              <dd><strong class="num">{targetText(t)}</strong>{t.combat ? " en combat" : ""}{#if t.note}<span class="small dim">{" "}({t.note})</span>{/if}
+                {#if !t.combat && mine !== undefined}<span class="small {mine >= (t.min ?? 0) - 1e-6 ? "have" : "dim"}">{" "}· toi : <span class="num">{statValue(t.property, mine)}</span></span>{/if}</dd>
             {/each}
           </dl>
         {/if}
