@@ -68,7 +68,7 @@ const noms = [
   "ChallengeMazeTierce", "ChallengeStoryMazeTierce", "ChallengeBossMazeTierce",
   "ChallengeStoryGroupExtra", "ChallengeBossGroupExtra",
   "ChallengePeakGroupConfig", "ChallengePeakConfig", "ChallengePeakBossConfig", "BattleTargetConfig",
-  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig", "BattleEventConfig", "BattleEventSkillConfig",
+  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig", "BattleEventConfig", "BattleEventData", "BattleEventSkillConfig",
 ];
 const T = Object.fromEntries(await Promise.all(noms.map(async (n) => [n, await excel(n)])));
 const [FR, EN] = await Promise.all([table("TextMap/TextMapFR.json"), table("TextMap/TextMapEN.json")]);
@@ -176,7 +176,10 @@ function invoques(foes, etage, groupe) {
   const file = [...vus];
   const out = [];
   while (file.length) {
-    for (const i of monstres.get(file.shift())?.SummonIDList ?? []) {
+    const m = monstres.get(file.shift());
+    // Certains renforts ne sont nommés que dans les réglages de l'ennemi.
+    const reglages = (m?.CustomValues ?? []).map((o) => Object.values(o).find((x) => typeof x === "number" && x >= 1e6));
+    for (const i of [...(m?.SummonIDList ?? []), ...reglages]) {
       if (vus.has(i) || !monstres.has(i)) continue;
       vus.add(i);
       file.push(i);
@@ -356,9 +359,9 @@ for (const e of T.ElationSkill) {
 // Comportement des ennemis
 // ---------------------------------------------------------------------------
 
-const presents = [...new Set(rotations.flatMap((r) => r.nodes.flatMap((n) => n.waves.flatMap((w) => w.foes.map((f) => f[0])))))];
+const presents = [...new Set(rotations.flatMap((r) => r.nodes.flatMap((n) => [...n.waves.flatMap((w) => w.foes), ...(n.minions ?? [])].map((f) => f[0]))))];
 const scripts = await comportements(presents, {
-  monstres, modeles, attaques, evenements: par(T.BattleEventConfig, "BattleEventID"), gestes: T.BattleEventSkillConfig,
+  monstres, modeles, attaques, evenements: par(T.BattleEventConfig, "BattleEventID"), apparences: par(T.BattleEventData, "BattleEventID"), gestes: T.BattleEventSkillConfig,
   lire: (f) => table(`Config/${f}`).catch((e) => (/code 404/.test(e.message) ? null : Promise.reject(e))),
   dire, arrondi,
 });

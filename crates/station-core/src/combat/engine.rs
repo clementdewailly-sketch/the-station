@@ -1972,14 +1972,15 @@ impl<'a> Sim<'a> {
     }
 
     fn add_punch(&mut self, n: f64, who: usize) {
-        if self.aha == NONE || n == 0.0 {
+        if n == 0.0 || (self.aha == NONE && self.den.is_none()) {
             return;
         }
-        if n < 0.0 {
-            self.punch = (self.punch + n).max(0.0);
+        let old = self.punch;
+        self.punch = (old + n).max(0.0);
+        self.punched(old, self.punch);
+        if n < 0.0 || self.aha == NONE {
             return;
         }
-        self.punch += n;
         self.units[self.aha].active = true;
         self.fire(Event::PunchGain, who, NONE, n, 1.0, 0.0, 0);
     }
@@ -2533,7 +2534,11 @@ impl<'a> Sim<'a> {
         }
         let p = match fixed {
             Some(n) => n,
-            None => std::mem::take(&mut self.punch),
+            None => {
+                let n = std::mem::take(&mut self.punch);
+                self.punched(n, 0.0);
+                n
+            }
         };
         self.aha_from = self.out.damage;
         self.tell(super::book::On::ListenElationTimeStart, Ev::NOTHING);

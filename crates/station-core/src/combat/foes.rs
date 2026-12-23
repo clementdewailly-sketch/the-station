@@ -7,7 +7,7 @@
 //!
 //! Un ennemi sans script joue comme avant, avec les attaques de `rotations.json`.
 
-use super::super::book::{
+use super::super::book::{PUNCH, 
     flag, Ability, AddMod, Aim, Base, Beast, Block, Book, Choice, Flags, Hit, Insert, Kind, Life, Modifier, MonsterRef, On, Op,
     Place, Plan, Prop, Reach, Read, Scope, Selector, SkillReach, Slot, Spot, Stacking, Step, Sym, Test, Tok, Val,
 };
@@ -145,6 +145,8 @@ struct Mark<'a> {
     uid: u32,
     def: &'a Modifier,
     caster: usize,
+    /// Cible de la capacité qui l'a posé.
+    target: usize,
     beast: Option<&'a Beast>,
     scope: usize,
     /// État qui a posé celui-ci autour de lui.
@@ -201,6 +203,8 @@ pub(super) struct Soul<'a> {
     pub dirty: f64,
     lock: Option<f64>,
     pub no: [bool; 3],
+    /// Compétence imposée quand elle a la main (0 : à elle de choisir).
+    next: Sym,
     // Ennemis.
     pub beast: Option<&'a Beast>,
     pub phase: u32,
@@ -246,6 +250,7 @@ impl Soul<'_> {
             dirty: 0.0,
             lock: None,
             no: [false; 3],
+            next: 0,
             beast: None,
             phase: 1,
             acts: 0,
@@ -346,6 +351,8 @@ pub(super) struct Den<'a> {
     energy: f64,
     /// L'intervenant qui agit a encore un choix à faire.
     again: bool,
+    /// De combien le Panache vient de changer.
+    change: f64,
     /// Ce que le lecteur a dû abandonner en route : vide si tout s'est bien passé.
     pub snags: Vec<String>,
     who_broke: usize,
@@ -397,6 +404,7 @@ impl<'a> Den<'a> {
             volley: Vec::new(),
             energy: 0.0,
             again: false,
+            change: 0.0,
             snags: Vec::new(),
             who_broke: NONE,
         }
@@ -637,6 +645,20 @@ impl<'a> Sim<'a> {
                 (true, true) => self.go(&w.change, &c),
                 (true, false) => self.go(&w.exit, &c),
                 _ => {}
+            }
+        }
+    }
+
+    /// Le Panache vient de passer de `old` à `new`.
+    pub(super) fn punched(&mut self, old: f64, new: f64) {
+        if self.den.is_none() || old == new {
+            return;
+        }
+        for u in 0..self.units.len() {
+            let l: Vec<_> = self.souls[u].marks.iter().filter(|m| m.def.watch.iter().any(|w| w.key == PUNCH)).map(|m| (m.def, m.uid)).collect();
+            for (def, uid) in l {
+                self.den().change = new - old;
+                self.watch(def, u, uid, PUNCH, true, old, new);
             }
         }
     }
@@ -1218,7 +1240,7 @@ impl<'a> Sim<'a> {
 
     fn cx_of(&self, u: usize, uid: u32, ev: Ev) -> Option<Cx<'a>> {
         let m = self.mark_at(u, uid)?;
-        Some(Cx { caster: m.caster, owner: u, uid, scope: m.scope, beast: m.beast, target: NONE, targets: Group::EMPTY, ev })
+        Some(Cx { caster: m.caster, owner: u, uid, scope: m.scope, beast: m.beast, target: m.target, targets: Group::one(m.target), ev })
     }
 
     /// Fait réagir les états d'une unité.
@@ -1415,6 +1437,7 @@ impl<'a> Sim<'a> {
                 }
                 m.layer = (m.layer + layers.unwrap_or(0.0)).clamp(0.0, m.max);
                 m.caster = caster;
+                m.target = c.target;
                 m.scope = c.scope;
                 m.beast = c.beast;
             }
@@ -1455,6 +1478,7 @@ impl<'a> Sim<'a> {
             uid,
             def,
             caster,
+            target: c.target,
             beast: c.beast,
             scope: c.scope,
             parent,
@@ -1847,6 +1871,15 @@ impl<'a> Sim<'a> {
                 self.store(*key, *scope, x, c);
             }
             Op::ReadSpMax(k) => self.store(*k, Scope::Auto, self.sp_max, c),
+            Op::ReadChange(k) => {
+                let x = self.den().change;
+                self.store(*k, Scope::Auto, x, c);
+            }
+            Op::Prefer { who, name } => {
+                for u in self.aim(who, c).iter() {
+                    self.souls[u].next = *name;
+                }
+            }
             Op::ReadPunch { key, scope } => self.store(*key, *scope, self.punch, c),
             Op::SetModVar { who, name, key, value, add } => {
                 let x = self.val(value, c);
@@ -3333,6 +3366,9 @@ impl<'a> Sim<'a> {
         self.settle();
         if self.units[u].active {
             self.action_begins(u);
+            if self.souls[u].beast.is_some_and(|b| b.joins) {
+                self.extra_action(u, 0);
+            }
             self.emit(On::ActionEnd, u, Ev::of(u));
             self.turn_ends(u);
         }
@@ -3350,7 +3386,7 @@ impl<'a> Sim<'a> {
             }
             return;
         };
-        let mut want = name;
+        let mut want = if name == 0 { self.souls[u].next } else { name };
         for _ in 0..20 {
             self.den().again = false;
             // S'il n'y a plus de bon choix, ce qui reste permis.

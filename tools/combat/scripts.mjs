@@ -232,7 +232,7 @@ function citations(x, vu) {
  *
  * `lire(chemin)` renvoie un fichier du dossier Config, ou null s'il n'existe pas.
  */
-export async function comportements(ids, { monstres, modeles, attaques, evenements, gestes, lire, dire, arrondi }) {
+export async function comportements(ids, { monstres, modeles, attaques, evenements, apparences, gestes, lire, dire, arrondi }) {
   const v = (x) => (x && typeof x === "object" ? (x.Value ?? 0) : (x ?? 0));
   const cache = new Map();
   const fichier = (p) => {
@@ -264,6 +264,8 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
   for (const n of [...globaux, "GlobalModifier"]) ranger(communs, await fichier(`ConfigGlobalModifier/${n}.json`));
   ranger(communs, await fichier("ConfigAbility/Monster/Monster_Common_Ability.json"));
   ranger(communs, await fichier("ConfigAbility/Common_Additional_Ability.json"));
+  // Ombre apocalyptique : la barrière et la frénésie communes à tous ses boss.
+  ranger(communs, await fichier("ConfigAbility/BattleEvent/StrongChallengeEX_Environment_Ability.json"));
   Object.assign(communs.alias, (await fichier("GlobalConfig/TargetAliasConfig.json"))?.AliasDict ?? {});
   for (const f of ["GlobalTaskListTemplate", "GlobalTaskTemplate"]) {
     const g = await fichier(`ConfigGlobalTaskListTemplate/${f}.json`);
@@ -276,14 +278,14 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
     const [souche, suite = ""] = base.split("_Config");
     const l = [`${souche}_Ability`, `${souche}_Ability${suite}`, `${souche}${suite}_Ability`];
     const m = souche.match(/^(.*_\d\d)(_.*)?$/);
-    if (m) l.push(`${m[1]}_Ability`, `${m[1]}_Ability${m[2] ?? ""}`, `${m[1]}_Ability_IF`, `${m[1]}_IF_Ability`, `${m[1]}_Ability_RL`);
+    if (m) l.push(`${m[1]}_Ability`, `${m[1]}_Ability${m[2] ?? ""}`, `${m[1]}_Ability_IF`, `${m[1]}_IF_Ability`, `${m[1]}_Ability_RL`, `${m[1]}_Ability_IFEX`, `${m[1]}_IFEX_Ability`, `${m[1]}_IF_02_Ability`);
     return [...new Set(l)];
   };
   const parNom = (a) => {
     const m = a.match(/^M?(Monster_\w+?_\d\d)(_|$)/);
     const b = a.match(/^Boss_Cocolia_P(\d)/);
     const s = b ? `Monster_W1_CocoliaP${b[1]}_00` : m?.[1];
-    return s ? [`${s}_Ability`, `${s}_Ability_IF`, `${s}_IF_Ability`, `${s}_Ability_RL`] : [];
+    return s ? [`${s}_Ability`, `${s}_Ability_IF`, `${s}_IF_Ability`, `${s}_Ability_IFEX`, `${s}_IFEX_Ability`, `${s}_Ability_RL`] : [];
   };
 
   const sortie = { monsters: {}, events: {}, abilities: {}, modifiers: {}, alias: {}, templates: {}, missing: [] };
@@ -305,7 +307,9 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
   const intervenant = async (id) => {
     const t = evenements.get(id);
     if (!t) return null;
+    const lien = apparences.get(id)?.Config?.replace(/^Config\//, "");
     const conf =
+      (lien ? await fichier(lien) : null) ??
       (await fichier(`ConfigCharacter/BattleEvent/Avatar_BattleEvent${id}_Config.json`)) ??
       (await fichier(`ConfigCharacter/BattleEvent/Avatar_MissionBattleEvent${id}_Config.json`)) ?? {};
     const ia = (await fichier(`ConfigAI/ComplexSkillAIGlobalGroup/BattleEvent/Avatar_BattleEvent${id}_ComplexSkillAI.json`))?.GroupsMap ?? {};
@@ -343,13 +347,20 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
       team: t.Team, kind: t.EventSubType,
       base: [p.BaseHP ?? 0, p.BaseAttack ?? 0, p.BaseSpeed ?? 0, p.MaxSP ?? 0],
       passives: [...(t.AbilityList ?? []), ...(conf.AbilityList ?? []), ...(conf.SkillList ?? []).filter((s) => s.UseType === "Passive").map((s) => s.EntryAbility)]
-        .filter((a, i, l) => a && l.indexOf(a) === i && !/Camera|AutoCenter/.test(a)),
+        .filter((a, i, l) => a && l.indexOf(a) === i && !/Camera|AutoCenter|^Avatar_Common_/.test(a)),
       skills, vars, params, list: (t.ParamList ?? []).map((y) => arrondi(v(y))),
     };
   };
 
   const file = [...ids];
   const vus = new Set(file);
+  // Tout ce que définissent les fichiers des ennemis présents : un boss emprunte
+  // parfois l'état d'un autre.
+  const voisins = { modifiers: {}, abilities: {}, alias: {}, templates: {} };
+  for (const id of ids) {
+    const json = modeles.get(monstres.get(id)?.MonsterTemplateID)?.JsonConfig.split("/").pop();
+    for (const f of json ? candidats(json) : []) ranger(voisins, await fichier(`ConfigAbility/Monster/${f}.json`));
+  }
   while (file.length) {
     const id = file.shift();
     const m = monstres.get(id);
@@ -406,6 +417,9 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
       const [k, y] = Object.values(o);
       vars[`#${empreinteCle(String(k))}`] = v(y);
     }
+    // La liste des renforts est lisible par les règles sous huit clés qui se suivent
+    // (même mot, chiffre 1 à 8 à la fin). Le mot est inconnu ; l'ordre se voit dans leurs empreintes.
+    (m.SummonIDList ?? []).slice(0, 8).forEach((s, i) => (vars[`#${1509106745 + (i < 7 ? i + 1 : -8)}`] ??= s));
     for (const k of m.CustomValueTags ?? []) vars[`#${empreinteCle(k)}`] = 1;
 
     // Décisions : règles pesées, ou simple enchaînement.
@@ -435,6 +449,14 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
         if (faits[e]) continue;
         bouge = true;
         faits[e] = (await intervenant(e)) ?? {};
+        // Un allié de passage range ses capacités à côté de sa fiche, pas avec les ennemis.
+        const lien = apparences.get(e)?.Config?.match(/ConfigCharacter\/(Activity\/.*)_Config\w*\.json$/);
+        if (lien) ranger(lib, await fichier(`ConfigAbility/${lien[1]}_Ability.json`));
+        // Ce qui manquait est peut-être défini là : on cherche à nouveau.
+        for (const a of absents.splice(0)) {
+          const [genre, n] = a.split(" ");
+          fait[genre].delete(n);
+        }
         for (const a of [...(faits[e].passives ?? []), ...Object.values(faits[e].skills ?? {}).map((y) => y.ability)]) vu.abilities.add(a);
         citations(faits[e], vu);
       }
@@ -447,7 +469,7 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
           let d = lib[genre][n] ?? communs[genre][n];
           if (!d && (genre === "abilities" || genre === "modifiers")) {
             for (const f of parNom(n)) ranger(lib, await fichier(`ConfigAbility/Monster/${f}.json`));
-            d = lib[genre][n];
+            d = lib[genre][n] ?? voisins[genre][n];
           }
           if (!d) {
             absents.push(`${genre} ${n}`);

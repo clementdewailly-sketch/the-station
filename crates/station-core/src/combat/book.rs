@@ -17,6 +17,8 @@ use crate::error::{Error, Result};
 
 /// Rang des intervenants parmi les morceaux cités.
 const EVENT: u8 = 4;
+/// Clé réservée : la jauge de Panache, surveillée comme une variable.
+pub const PUNCH: i32 = i32::MIN;
 
 pub const BOOK_FORMAT: u32 = 1;
 
@@ -416,6 +418,10 @@ pub enum Op {
     While { test: Test, body: Block },
     ReadSpMax(i32),
     ReadPunch { key: i32, scope: Scope },
+    /// Ce qui vient de changer (de combien le Panache a bougé).
+    ReadChange(i32),
+    /// Compétence que l'unité utilisera quand on lui laissera la main.
+    Prefer { who: Aim, name: Sym },
     /// Soin reçu, en plus ou en moins, pour le soin en cours.
     ScaleHeal(Val),
     /// Robustesse retirée d'emblée, en part du maximum.
@@ -681,6 +687,8 @@ pub struct Beast {
     /// Intervenant : ATQ, VIT et jauge d'énergie, puis son camp.
     pub base: [f64; 3],
     pub dark: bool,
+    /// Allié de passage : il attaque à chacun de ses tours.
+    pub joins: bool,
 }
 
 impl Beast {
@@ -757,6 +765,8 @@ struct RawBeast {
     base: Vec<f64>,
     #[serde(default)]
     team: String,
+    #[serde(default)]
+    kind: String,
 }
 
 #[derive(Deserialize)]
@@ -1650,6 +1660,8 @@ impl Reader {
             "ConditionLoopExecuteTaskList" => Op::While { test: self.test(&a["Predicate"]), body: self.block(&a["TaskList"]) },
             "SetDynamicValueByMaxBP" => Op::ReadSpMax(key(&a["DynamicKey"])),
             "SetDynamicValueByElationPoint" => Op::ReadPunch { key: key(&a["DynamicKey"]), scope: self.scope(&a["ContextScope"]) },
+            "SetDynamicValueByChangeValue" => Op::ReadChange(key(&a["DynamicKey"])),
+            "SetControlSkillMapping" => Op::Prefer { who: on(self), name: self.sym(&text("SkillTriggerKey")) },
             "ModifyHealData" => Op::ScaleHeal(self.val(&a["Target_HealTakenRatio"])),
             "ReduceStanceRatio" => Op::CutStance { who: who(self), ratio: self.val(&a["ReduceValue"]) },
             "TriggerStanceCountDown" => Op::Break(who(self)),
@@ -2036,23 +2048,28 @@ impl Reader {
             .map(|x| (self.cite(2, x["Name"].as_str().unwrap_or("")), self.aim(&x["TargetType"])))
             .collect();
         let mut watch = Vec::new();
-        for w in j["OnDynamicValueChange"].as_array().cloned().unwrap_or_default() {
-            for r in w["Ranges"].as_array().cloned().unwrap_or_default() {
-                let w = Watch {
-                    key: key(&w["Key"]),
-                    unit: matches!(w["ContextScope"].as_str(), Some("ContextOwner" | "TargetEntity")),
-                    min: self.val(&r["Min"]),
-                    max: self.val(&r["Max"]),
-                    enter: self.block(&r["OnEnterRange"]),
-                    change: self.block(&r["OnChange"]),
-                    exit: self.block(&r["OnExitRange"]),
-                };
-                if !(w.enter.is_empty() && w.change.is_empty() && w.exit.is_empty()) {
-                    watch.push(w);
-                }
+        let list = |v: &J| v.as_array().cloned().unwrap_or_default();
+        let vars = list(&j["OnDynamicValueChange"]);
+        let vars = vars.iter().flat_map(|w| {
+            let unit = matches!(w["ContextScope"].as_str(), Some("ContextOwner" | "TargetEntity"));
+            list(&w["Ranges"]).into_iter().map(move |r| (key(&w["Key"]), unit, r))
+        });
+        let punch = list(&j["OnElationPointChange"]).into_iter().map(|r| (PUNCH, true, r));
+        for (key, unit, r) in vars.chain(punch).collect::<Vec<_>>() {
+            let w = Watch {
+                key,
+                unit,
+                min: self.val(&r["Min"]),
+                max: self.val(&r["Max"]),
+                enter: self.block(&r["OnEnterRange"]),
+                change: self.block(&r["OnChange"]),
+                exit: self.block(&r["OnExitRange"]),
+            };
+            if !(w.enter.is_empty() && w.change.is_empty() && w.exit.is_empty()) {
+                watch.push(w);
             }
         }
-        if !j["OnAbilityPropertyChange"].is_null() || !j["OnElationPointChange"].is_null() {
+        if !j["OnAbilityPropertyChange"].is_null() {
             self.seen.known.1 += 1;
             self.seen.known.0 += 1;
             self.miss("réaction à une propriété");
@@ -2125,6 +2142,7 @@ impl Reader {
                 .map(|(a, b)| (self.sym(a), self.sym(b)))
                 .collect(),
             base: [1, 2, 3].map(|i| r.base.get(i).copied().unwrap_or(0.0)),
+            joins: r.kind == "DummyCharacter",
             dark: r.team == "TeamDark",
         }
     }
