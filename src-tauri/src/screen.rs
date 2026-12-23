@@ -3,7 +3,7 @@
 //! rien n'est enregistré ni envoyé, sauf les captures de test demandées par
 //! l'utilisateur (gardées sur son ordinateur).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -14,7 +14,7 @@ use serde::Serialize;
 use station_capture::{Capture, Key, Refused, Unavailable};
 use station_core::catalogue::Catalogue;
 use station_core::screen::{ExtraNames, Recorder, Target, Viewport, Zone};
-use station_ocr::tour::{is_safe, Action, End, Point, Tour};
+use station_ocr::tour::{is_safe, Action, End, Point, Tour, Visit};
 use station_ocr::{Event, Image, Ocr, Page, Rect, Watcher};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -24,6 +24,14 @@ const EXTRA_NAMES: &[u8] = include_bytes!("../catalogue/noms-en.json");
 /// Réglages dans la base.
 pub const ENABLED: &str = "screen.enabled";
 pub const NICKNAMES: &str = "screen.nicknames";
+
+/// Personnages lus en entier par l'import : compte → personnage → date (s).
+const DONE: &str = "screen.tour_done";
+/// Un import relancé passe les personnages lus en entier depuis moins longtemps.
+const RECENT: i64 = 24 * 3600;
+/// Le jeu peut disparaître un instant (copie d'écran refusée une fois) sans que
+/// l'import s'arrête.
+const AWAY: Duration = Duration::from_millis(1500);
 
 const TICK: Duration = Duration::from_millis(450);
 /// Pendant un import automatique, l'écran change plus vite.
@@ -47,6 +55,8 @@ pub enum Phase {
     Hidden,
     /// Image noire : plein écran exclusif, sans doute.
     Black,
+    /// Fenêtre trop petite pour que le texte soit lisible.
+    TooSmall,
     Watching,
     Error,
 }
@@ -64,9 +74,43 @@ pub struct TourStatus {
     /// Faux tant qu'aucune fiche n'est ouverte dans le jeu.
     started: bool,
     characters: usize,
+    /// Parmi eux, passés parce que déjà lus en entier récemment.
+    skipped: usize,
+    /// Lus en entier pendant cet import.
+    complete: usize,
+    /// Personnages dont une partie n'a pas pu être lue.
+    missed: Vec<Missed>,
+    /// Personnage et partie en cours, ou au moment de l'arrêt.
+    at: Option<(u32, &'static str)>,
     /// « finished », « no_sheet », « no_response », « lost », « user »,
     /// « not_in_front », « denied », « failed ».
     end: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Missed {
+    character_id: u32,
+    parts: Vec<String>,
+}
+
+impl TourStatus {
+    fn new(tour: &Tour, end: Option<&'static str>) -> Self {
+        let visits = tour.visits();
+        Self {
+            running: end.is_none(),
+            started: tour.started(),
+            characters: tour.visited(),
+            skipped: tour.skipped(),
+            complete: visits.iter().filter(|v| v.missed.is_empty()).count(),
+            missed: visits
+                .iter()
+                .filter(|v| !v.missed.is_empty())
+                .map(|v| Missed { character_id: v.character, parts: v.missed.clone() })
+                .collect(),
+            at: tour.place(),
+            end,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -89,6 +133,8 @@ pub struct Status {
     unknown_name: Option<UnknownName>,
     /// Captures de test encore à prendre.
     samples_left: u32,
+    /// Largeur et hauteur de l'image du jeu.
+    image: Option<(usize, usize)>,
     tour: Option<TourStatus>,
 }
 
@@ -107,6 +153,7 @@ impl Status {
             unknown_uid: None,
             unknown_name: None,
             samples_left: 0,
+            image: None,
             tour: None,
         }
     }
@@ -116,8 +163,9 @@ pub enum Command {
     /// Un réglage ou des données ont changé : tout relire.
     Refresh,
     Samples,
-    /// Lance l'import automatique ; niveau minimal pour lire tout l'équipement.
-    StartTour { min_level: u32 },
+    /// Lance l'import automatique ; niveau minimal pour lire tout l'équipement,
+    /// et faut-il passer les personnages lus en entier récemment.
+    StartTour { min_level: u32, resume: bool },
     StopTour,
 }
 
@@ -285,6 +333,8 @@ impl Worker {
         let mut game_running = false;
         let mut black_since: Option<Instant> = None;
         let mut tour: Option<Tour> = None;
+        let mut progress = Progress::default();
+        let mut away: Option<Instant> = None;
         let start = Instant::now();
         let mut refusals = 0;
 
@@ -320,7 +370,9 @@ impl Worker {
                         status.phase = if since.elapsed() > BLACK_AFTER { Phase::Black } else { Phase::Watching };
                     } else {
                         black_since = None;
-                        status.phase = Phase::Watching;
+                        let view = Viewport::new(img.width, img.height);
+                        status.image = Some((img.width, img.height));
+                        status.phase = if view.too_small() { Phase::TooSmall } else { Phase::Watching };
                         if self.samples > 0 && sampler.wants(&img) {
                             save_png(&samples_dir(state), &img)?;
                             self.samples -= 1;
@@ -331,14 +383,11 @@ impl Worker {
                             self.handle(state, w, &mut recorder, &settings, events, &mut status)?;
                             *self.notes.lock().unwrap_or_else(|p| p.into_inner()) = w.diagnostic();
                             if let Some(t) = &mut tour {
-                                let view = Viewport::new(img.width, img.height);
+                                progress.follow(state, t, status.account_id.as_deref())?;
+                                let view = w.viewport(img.width, img.height);
                                 let end = play(t, w, &mut capture, &view, start.elapsed().as_secs_f64());
-                                status.tour = Some(TourStatus {
-                                    running: end.is_none(),
-                                    started: t.started(),
-                                    characters: t.visited(),
-                                    end,
-                                });
+                                progress.save(state, t.visits())?;
+                                status.tour = Some(TourStatus::new(t, end));
                                 if end.is_some() {
                                     tour = None;
                                 }
@@ -364,7 +413,9 @@ impl Worker {
                 Err(Unavailable::Failed) => return Err("Windows a refusé la capture de l'écran".into()),
             }
             // Le jeu n'est plus visible : on ne clique pas à l'aveugle.
-            if status.phase != Phase::Watching && tour.as_ref().is_some_and(Tour::started) {
+            if status.phase == Phase::Watching {
+                away = None;
+            } else if tour.as_ref().is_some_and(Tour::started) && away.get_or_insert(began).elapsed() > AWAY {
                 tour = None;
                 if let Some(t) = &mut status.tour {
                     (t.running, t.end) = (false, Some("not_in_front"));
@@ -375,6 +426,7 @@ impl Worker {
             let wait = match status.phase {
                 Phase::Watching if tour.is_some() => TOUR_TICK.saturating_sub(began.elapsed()),
                 Phase::Watching => TICK.saturating_sub(began.elapsed()).max(Duration::from_millis(80)),
+                _ if tour.as_ref().is_some_and(Tour::started) => TICK,
                 _ => IDLE,
             };
             match self.rx.recv_timeout(wait) {
@@ -385,10 +437,12 @@ impl Worker {
                     status.samples_left = SAMPLES;
                     sampler = Sampler::default();
                 }
-                Ok(Command::StartTour { min_level }) => {
+                Ok(Command::StartTour { min_level, resume }) => {
                     capture.release_pointer();
-                    tour = Some(Tour::new(min_level, start.elapsed().as_secs_f64()));
-                    status.tour = Some(TourStatus { running: true, started: false, characters: 0, end: None });
+                    let t = Tour::new(min_level, start.elapsed().as_secs_f64());
+                    progress = Progress { resume, ..Progress::default() };
+                    status.tour = Some(TourStatus::new(&t, None));
+                    tour = Some(t);
                 }
                 Ok(Command::StopTour) => {
                     if tour.take().is_some() {
@@ -436,6 +490,8 @@ impl Worker {
                     recorder.push(character_id, reading);
                 }
                 Event::UnknownName { name, path } => status.unknown_name = Some(UnknownName { name, path }),
+                // Les reliques libres n'ont pas encore de place dans la base.
+                Event::BagRelic(_) => {}
                 Event::Uid(uid) => recorder.set_uid(uid),
                 Event::Endgame { result, teams } => recorder.push_run(result, teams),
                 Event::Lineup(team) => recorder.push_lineup(team),
@@ -445,7 +501,9 @@ impl Worker {
             Page::Character(id) => Some(id),
             Page::Other => None,
         };
-        if status.character_id.is_some() {
+        // Pendant un import, la question reste posée : l'app passe d'elle-même au
+        // personnage suivant avant que le joueur ait pu répondre.
+        if status.character_id.is_some() && status.tour.is_none() {
             status.unknown_name = None;
         }
         if !watcher.uid_settled() {
@@ -469,6 +527,66 @@ impl Worker {
         }
         Ok(())
     }
+}
+
+/// Mémoire de l'import entre deux lancements : quels personnages du compte sont
+/// déjà lus en entier.
+#[derive(Default)]
+struct Progress {
+    resume: bool,
+    account: Option<String>,
+    saved: usize,
+}
+
+type Done = BTreeMap<String, BTreeMap<u32, i64>>;
+
+impl Progress {
+    fn load(state: &AppState) -> Result<Done, String> {
+        let db = lock_db(state).map_err(|e| e.0)?;
+        let json = db.setting(DONE).map_err(|e| e.to_string())?;
+        Ok(json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
+    }
+
+    /// Le compte n'est connu qu'une fois son UID lu : la liste des personnages à
+    /// passer arrive à ce moment.
+    fn follow(&mut self, state: &AppState, tour: &mut Tour, account: Option<&str>) -> Result<(), String> {
+        if account.is_none() || account == self.account.as_deref() {
+            return Ok(());
+        }
+        self.account = account.map(String::from);
+        if self.resume {
+            let done = Self::load(state)?.remove(account.unwrap_or_default()).unwrap_or_default();
+            let since = unix_now() - RECENT;
+            tour.skip(done.into_iter().filter(|(_, at)| *at >= since).map(|(id, _)| id).collect::<HashSet<_>>());
+        }
+        Ok(())
+    }
+
+    /// Note les personnages terminés. Ceux dont il manque une partie, ou dont
+    /// seul le niveau a été lu, seront rouverts au prochain import.
+    fn save(&mut self, state: &AppState, visits: &[Visit]) -> Result<(), String> {
+        let Some(account) = &self.account else { return Ok(()) };
+        if visits.len() <= self.saved {
+            return Ok(());
+        }
+        let new = &visits[self.saved..];
+        let mut all = Self::load(state)?;
+        let done = all.entry(account.clone()).or_default();
+        for v in new {
+            if v.missed.is_empty() && !v.summary_only {
+                done.insert(v.character, unix_now());
+            } else {
+                done.remove(&v.character);
+            }
+        }
+        self.saved = visits.len();
+        let json = serde_json::to_string(&all).map_err(|e| e.to_string())?;
+        lock_db(state).map_err(|e| e.0)?.set_setting(DONE, &json).map_err(|e| e.to_string())
+    }
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
 /// Fait avancer l'import d'un geste. Renvoie la raison de l'arrêt, s'il s'arrête.

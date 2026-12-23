@@ -272,6 +272,46 @@ fn endgame_result() {
     assert_eq!((r.mode, r.cycles), (EndgameMode::MemoryOfChaos, Some(3)));
 }
 
+/// En anglais ; le record affiché à côté n'est pas le résultat du jour.
+#[test]
+fn english_endgame_result_ignores_the_record() {
+    let lines = [
+        l("Challenge Ended", 850.0, 250.0),
+        l("Apocalyptic Shadow", 860.0, 320.0),
+        l("Difficulty IV", 860.0, 350.0),
+        l("Highest Total Score", 700.0, 400.0),
+        l("7,120", 1140.0, 401.0),
+        l("Node 1", 700.0, 450.0),
+        l("3,310", 1140.0, 451.0),
+        l("Node 2", 700.0, 500.0),
+        l("3,402", 1140.0, 501.0),
+        l("Total Score", 700.0, 560.0),
+        l("6,712", 1140.0, 561.0),
+    ];
+    let r = parse_result(&lines, None).unwrap();
+    assert_eq!((r.mode, r.success, r.stage), (EndgameMode::ApocalypticShadow, true, Some(4)));
+    assert_eq!((r.score, r.nodes), (Some(6712), vec![3310, 3402]));
+
+    let moc = [
+        l("Challenge Completed", 850.0, 250.0),
+        l("Memory of Chaos", 860.0, 320.0),
+        l("Stage 12", 860.0, 350.0),
+        l("Best Cycles Used: 2", 860.0, 400.0),
+        l("Cycles Used: 5", 860.0, 440.0),
+    ];
+    let r = parse_result(&moc, None).unwrap();
+    assert_eq!((r.stage, r.cycles), (Some(12), Some(5)));
+}
+
+#[test]
+fn the_bag_is_recognized_and_says_who_wears_a_relic() {
+    assert!(is_bag(&[l("Inventory", 148.0, 50.0), l("Relics", 140.0, 79.0)]));
+    assert!(is_bag(&[l("Inventaire", 148.0, 50.0), l("Reliques", 140.0, 79.0)]));
+    assert!(!is_bag(&[l("Inventory", 148.0, 50.0), l("Light Cones", 140.0, 79.0)]));
+    assert!(is_equipped(&[l("o Equipped", 1650.0, 897.0)]) && is_equipped(&[l("Équipé", 1650.0, 897.0)]));
+    assert!(!is_equipped(&[l("2-Pc: Increases CRIT DMG", 1650.0, 860.0)]));
+}
+
 #[test]
 fn viewport_keeps_side_panels_on_their_side() {
     let full = Viewport::new(3840, 2160);

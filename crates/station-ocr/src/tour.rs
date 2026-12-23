@@ -60,6 +60,20 @@ pub struct View {
     pub bar: Vec<u8>,
     /// Augmente à chaque changement du panneau.
     pub seq: u64,
+    /// Hauteur des onglets, telle que lue à l'écran.
+    pub tabs: Vec<(Tab, f32)>,
+    /// Décalage vertical de l'en-tête quand l'écran n'est pas en 16:9.
+    pub top: f32,
+}
+
+/// Ce que l'import a obtenu d'un personnage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Visit {
+    pub character: u32,
+    /// Parties ouvertes sans être lues (voir `Reading::part`).
+    pub missed: Vec<String>,
+    /// Niveau trop bas : seul l'onglet Détails a été ouvert.
+    pub summary_only: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -89,6 +103,11 @@ const RETRY: f64 = 1.8;
 const READ_TIME: f64 = 6.0;
 /// Le bouton « Retirer » apparaît après le panneau.
 const NOT_WORN_AFTER: f64 = 1.5;
+/// Une touche restée sans effet est refaite après ce délai.
+const KEY_WAIT: f64 = 2.0;
+/// Au plus, sur la page des reliques : un tour, puis un second pour celles qui
+/// n'ont pas pu être lues.
+const MAX_NEXT: usize = 11;
 /// Attente du retour de la fiche avant de conclure qu'on est perdu.
 const SHEET_WAIT: f64 = 5.0;
 const AVATAR_WAIT: f64 = 0.9;
@@ -106,9 +125,10 @@ const TABS: [(Tab, f32, &str); 4] = [
 
 /// Zone où l'import a le droit de cliquer. Les boutons qui modifient quelque
 /// chose (« Remove », « Reroll », « Smart Equip », « Switch », « Enhance ») sont
-/// tous en dessous et à droite, vers (1470 à 1900, 950 à 1030).
+/// tous en dessous et à droite, vers (1470 à 1900, 950 à 1030). Sur un écran
+/// plus haut que 16:9, le haut de l'interface passe sous zéro.
 pub fn is_safe(p: Point) -> bool {
-    (120.0..=1440.0).contains(&p.x) && (40.0..=640.0).contains(&p.y)
+    (120.0..=1440.0).contains(&p.x) && (-200.0..=640.0).contains(&p.y)
 }
 
 /// La rangée de portraits a-t-elle défilé entre deux miniatures ? Un simple
@@ -128,6 +148,7 @@ enum Step {
     Tab(usize),
     RelicsTab,
     OpenRelics,
+    /// Page des reliques, après ce nombre d'appuis sur « suivante ».
     Relic(usize),
     LeaveRelics,
     /// Retour au début de la rangée de portraits.
@@ -135,6 +156,16 @@ enum Step {
     /// Portrait à cette abscisse.
     Avatar(f32),
     Dragged,
+}
+
+/// Emplacement de relique sur la page des reliques.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SlotState {
+    /// Pas encore vu, ou vu sans être lu.
+    Missing,
+    Read,
+    /// Rien d'équipé à cet emplacement.
+    Empty,
 }
 
 pub struct Tour {
@@ -157,14 +188,26 @@ pub struct Tour {
     /// Où reprendre la rangée de portraits après une fiche.
     resume: f32,
     failures: u32,
+    /// Personnages déjà lus en entier lors d'un import précédent.
+    skip: HashSet<u32>,
+    skipped: usize,
+    visits: Vec<Visit>,
+    current: Option<Visit>,
+    slots: [SlotState; 6],
+    /// Dernier emplacement reconnu.
+    slot: usize,
+    /// Pages de suite où rien n'a été reconnu.
+    blind: u32,
 }
 
-fn tab_point(y: f32) -> Point {
-    Point { x: TAB_X, y, anchor: Anchor::Left }
+/// Onglet à cliquer : là où son nom a été lu, à défaut à sa place habituelle.
+fn tab_point(view: &View, tab: Tab, y: f32) -> Point {
+    let seen = view.tabs.iter().find(|(t, _)| *t == tab).map(|(_, y)| *y);
+    Point { x: TAB_X, y: seen.unwrap_or(y), anchor: Anchor::Left }
 }
 
-fn avatar(x: f32) -> Point {
-    Point { x, y: AVATAR_Y, anchor: Anchor::Center }
+fn avatar(view: &View, x: f32) -> Point {
+    Point { x, y: AVATAR_Y + view.top, anchor: Anchor::Center }
 }
 
 impl Tour {
@@ -184,12 +227,65 @@ impl Tour {
             bar: Vec::new(),
             resume: AVATARS.0,
             failures: 0,
+            skip: HashSet::new(),
+            skipped: 0,
+            visits: Vec::new(),
+            current: None,
+            slots: [SlotState::Missing; 6],
+            slot: 0,
+            blind: 0,
         }
+    }
+
+    /// Personnages à passer : déjà lus en entier récemment.
+    pub fn skip(&mut self, done: HashSet<u32>) {
+        self.skip = done;
     }
 
     /// Personnages déjà parcourus.
     pub fn visited(&self) -> usize {
         self.visited.len()
+    }
+
+    /// Parmi eux, ceux qui ont été passés.
+    pub fn skipped(&self) -> usize {
+        self.skipped
+    }
+
+    /// Personnages terminés, dans l'ordre.
+    pub fn visits(&self) -> &[Visit] {
+        &self.visits
+    }
+
+    /// Personnage en cours et partie en train d'être ouverte ou lue.
+    pub fn place(&self) -> Option<(u32, &'static str)> {
+        let part = match self.step {
+            Step::Tab(i) => TABS[i].2,
+            Step::RelicsTab | Step::OpenRelics | Step::Relic(_) | Step::LeaveRelics => "relics",
+            _ => return None,
+        };
+        self.current.as_ref().map(|c| (c.character, part))
+    }
+
+    /// Commence un personnage.
+    fn begin(&mut self, character: u32) {
+        self.current = Some(Visit { character, missed: Vec::new(), summary_only: false });
+    }
+
+    fn miss(&mut self, part: &str) {
+        if let Some(c) = &mut self.current {
+            c.missed.push(part.to_string());
+        }
+    }
+
+    /// Quitte la page des reliques, ou renonce à l'ouvrir.
+    fn close_relics(&mut self) {
+        for i in 0..SLOTS.len() {
+            if self.slots[i] == SlotState::Missing {
+                self.miss(&format!("relic:{}", SLOTS[i]));
+            }
+        }
+        self.slots = [SlotState::Read; 6];
     }
 
     /// Le parcours a commencé : une fiche a été trouvée.
@@ -241,6 +337,11 @@ impl Tour {
                     }
                     self.visited.insert(id);
                     self.new_on_page = true;
+                    if self.skip.contains(&id) {
+                        self.skipped += 1;
+                        return self.go(Step::Rewind(0), view, now);
+                    }
+                    self.begin(id);
                     return self.go(Step::Tab(0), view, now);
                 }
                 if waited > START_WAIT { Action::Done(End::NoSheet) } else { Action::Wait }
@@ -250,67 +351,103 @@ impl Tour {
                 let (tab, y, part) = TABS[i];
                 if view.tab == Some(tab) {
                     self.failures = 0;
-                    if read(part) || waited > READ_TIME {
+                    if read(part) {
+                        return self.after_tab(i, view, now);
+                    }
+                    if waited > READ_TIME {
+                        self.miss(part);
                         return self.after_tab(i, view, now);
                     }
                     return Action::Wait;
                 }
-                self.act(Action::Click(tab_point(y)), now).unwrap_or_else(|| self.failed(view, now))
+                self.act(Action::Click(tab_point(view, tab, y)), now).unwrap_or_else(|| self.failed(view, now))
             }
 
             Step::RelicsTab => {
                 if view.tab == Some(Tab::Relics) {
                     return self.go(Step::OpenRelics, view, now);
                 }
-                self.act(Action::Click(tab_point(434.0)), now).unwrap_or_else(|| self.failed(view, now))
+                self.act(Action::Click(tab_point(view, Tab::Relics, 434.0)), now).unwrap_or_else(|| self.failed(view, now))
             }
 
             Step::OpenRelics => {
                 // La liste des reliques n'a plus les onglets de la fiche.
                 if self.acted.is_some() && !view.sheet {
+                    // Le premier emplacement attendu est la tête.
+                    (self.slot, self.blind) = (SLOTS.len() - 1, 0);
                     return self.go(Step::Relic(0), view, now);
                 }
                 match self.act(Action::Click(HEAD), now) {
                     Some(a) => a,
-                    None => self.go(Step::Tab(2), view, now),
+                    None => {
+                        self.close_relics();
+                        self.go(Step::Tab(2), view, now)
+                    }
                 }
             }
 
-            Step::Relic(i) => {
+            Step::Relic(n) => {
                 if view.sheet {
                     // Revenu à la fiche sans l'avoir demandé.
+                    self.close_relics();
                     return self.go(Step::Tab(2), view, now);
                 }
-                let empty = view.shown == Shown::NotWorn && (i == 0 || view.seq != self.seq) && waited > NOT_WORN_AFTER;
-                if !(read(&format!("relic:{}", SLOTS[i])) || empty || waited > READ_TIME) {
-                    return Action::Wait;
-                }
-                // Rien qui ressemble à une relique : page inattendue, on en sort.
-                let blind = view.shown == Shown::Nothing;
-                if i + 1 == SLOTS.len() || blind {
+                let shown = SLOTS.iter().position(|s| read(&format!("relic:{s}")));
+                if n > 0 && shown == Some(self.slot) {
+                    // Toujours la même relique : la touche n'a rien fait.
+                    if waited < KEY_WAIT {
+                        return Action::Wait;
+                    }
+                    if self.tries == 0 {
+                        self.tries = 1;
+                        self.since = now;
+                        return Action::NextRelic;
+                    }
                     return self.go(Step::LeaveRelics, view, now);
                 }
-                self.go(Step::Relic(i + 1), view, now);
+                let expected = (self.slot + 1) % SLOTS.len();
+                let empty = view.shown == Shown::NotWorn && (n == 0 || view.seq != self.seq) && waited > NOT_WORN_AFTER;
+                if shown.is_none() && !empty && waited <= READ_TIME {
+                    return Action::Wait;
+                }
+                // Une relique lue dit d'elle-même où l'on est.
+                self.slot = shown.unwrap_or(expected);
+                if shown.is_some() {
+                    self.slots[self.slot] = SlotState::Read;
+                } else if empty && self.slots[self.slot] == SlotState::Missing {
+                    self.slots[self.slot] = SlotState::Empty;
+                }
+                self.blind = if view.shown == Shown::Nothing { self.blind + 1 } else { 0 };
+                // Rien qui ressemble à une relique, dès l'arrivée ou deux fois de
+                // suite : page inattendue, on en sort.
+                let lost = self.blind >= 2 || self.blind == 1 && n == 0;
+                if lost || n >= MAX_NEXT || !self.slots.contains(&SlotState::Missing) {
+                    return self.go(Step::LeaveRelics, view, now);
+                }
+                self.go(Step::Relic(n + 1), view, now);
                 Action::NextRelic
             }
 
             Step::LeaveRelics => {
                 if view.sheet {
+                    self.close_relics();
                     return self.go(Step::Tab(2), view, now);
                 }
-                // Une seule fois : un second « retour » quitterait la fiche.
-                if self.tries == 0 {
-                    self.tries = 1;
+                // Un second « retour » quitterait la fiche : il n'est refait que si
+                // une relique est encore affichée.
+                let still = self.tries == 1 && waited > KEY_WAIT && view.shown != Shown::Nothing;
+                if self.tries == 0 || still {
+                    self.tries += 1;
                     return Action::Back;
                 }
-                if waited > 5.0 { Action::Done(End::Lost) } else { Action::Wait }
+                if waited > SHEET_WAIT + KEY_WAIT { Action::Done(End::Lost) } else { Action::Wait }
             }
 
             Step::Rewind(n) => {
                 if self.acted.is_none() {
                     self.acted = Some(now);
                     self.bar = view.bar.clone();
-                    return Action::Drag(avatar(520.0), avatar(1360.0));
+                    return Action::Drag(avatar(view, 520.0), avatar(view, 1360.0));
                 }
                 if waited < DRAG_WAIT {
                     return Action::Wait;
@@ -332,16 +469,21 @@ impl Tour {
                     self.resume = AVATARS.0;
                     self.bar = view.bar.clone();
                     self.go(Step::Dragged, view, now);
-                    return Action::Drag(avatar(1360.0), avatar(520.0));
+                    return Action::Drag(avatar(view, 1360.0), avatar(view, 520.0));
                 }
                 let Some(at) = self.acted else {
                     self.acted = Some(now);
-                    return Action::Click(avatar(x));
+                    return Action::Click(avatar(view, x));
                 };
                 if let Some(id) = view.character.filter(|id| self.before != Some(*id)) {
                     if self.visited.insert(id) {
                         self.new_on_page = true;
+                        if self.skip.contains(&id) {
+                            self.skipped += 1;
+                            return self.go(Step::Avatar(x + AVATAR_STEP), view, now);
+                        }
                         self.resume = x + AVATAR_STEP;
+                        self.begin(id);
                         return self.go(Step::Tab(0), view, now);
                     }
                     return self.go(Step::Avatar(x + AVATAR_STEP), view, now);
@@ -368,15 +510,24 @@ impl Tour {
     fn after_tab(&mut self, i: usize, view: &View, now: f64) -> Action {
         let low = view.level.is_some_and(|l| l < self.min_level);
         let next = match i {
-            0 if low => self.next_character(),
-            1 => Step::RelicsTab,
+            0 if low => {
+                if let Some(c) = &mut self.current {
+                    c.summary_only = true;
+                }
+                self.next_character()
+            }
+            1 => {
+                self.slots = [SlotState::Missing; 6];
+                Step::RelicsTab
+            }
             3 => self.next_character(),
             _ => Step::Tab(i + 1),
         };
         self.go(next, view, now)
     }
 
-    fn next_character(&self) -> Step {
+    fn next_character(&mut self) -> Step {
+        self.visits.extend(self.current.take());
         if self.rewound { Step::Avatar(self.resume) } else { Step::Rewind(0) }
     }
 
@@ -387,8 +538,14 @@ impl Tour {
             return Action::Done(End::NoResponse);
         }
         match self.step {
-            Step::Tab(i) => self.after_tab(i, view, now),
-            _ => self.go(Step::Tab(2), view, now),
+            Step::Tab(i) => {
+                self.miss(TABS[i].2);
+                self.after_tab(i, view, now)
+            }
+            _ => {
+                self.close_relics();
+                self.go(Step::Tab(2), view, now)
+            }
         }
     }
 }
@@ -409,10 +566,17 @@ mod tests {
         seq: u64,
         frozen: bool,
         log: Vec<String>,
+        /// Appuis sur « suivante » que le jeu ignore.
+        deaf: usize,
+        /// Emplacement illisible au premier passage.
+        blurred: Option<usize>,
     }
 
     impl Game {
         fn view(&self) -> View {
+            if self.relic.is_some() && self.relic == self.blurred {
+                return View { shown: Shown::Unsure, ..self.base() };
+            }
             let part = match (self.relic, self.tab) {
                 (Some(i), _) if self.character == 1 && i == 1 => None,
                 (Some(i), _) => Some(format!("relic:{}", SLOTS[i])),
@@ -433,6 +597,7 @@ mod tests {
                 shown: Shown::Nothing,
                 bar: vec![(self.scroll * 20) as u8; 50],
                 seq: self.seq,
+                ..View::default()
             }
         }
 
@@ -467,7 +632,14 @@ mod tests {
                         self.character = i;
                     }
                 }
-                Action::NextRelic => self.relic = Some((self.relic.expect("page des reliques") + 1) % 6),
+                Action::NextRelic if self.deaf > 0 => self.deaf -= 1,
+                Action::NextRelic => {
+                    let i = self.relic.expect("page des reliques");
+                    if self.blurred == Some(i) {
+                        self.blurred = None;
+                    }
+                    self.relic = Some((i + 1) % 6);
+                }
                 Action::Back => {
                     assert!(self.relic.take().is_some(), "retour demandé hors de la page des reliques");
                 }
@@ -482,11 +654,19 @@ mod tests {
     }
 
     fn play(frozen: bool) -> (End, Vec<String>, usize) {
-        play_from(Game { character: 0, roster: 3, scroll: 0, tab: Tab::Details, relic: None, seq: 0, frozen, log: Vec::new() })
+        play_from(Game { frozen, ..game(3) })
     }
 
-    fn play_from(mut game: Game) -> (End, Vec<String>, usize) {
-        let mut tour = Tour::new(60, 0.0);
+    fn game(roster: usize) -> Game {
+        Game { character: 0, roster, scroll: 0, tab: Tab::Details, relic: None, seq: 0, frozen: false, log: Vec::new(), deaf: 0, blurred: None }
+    }
+
+    fn play_from(game: Game) -> (End, Vec<String>, usize) {
+        let (end, log, tour) = play_tour(game, Tour::new(60, 0.0));
+        (end, log, tour.visited())
+    }
+
+    fn play_tour(mut game: Game, mut tour: Tour) -> (End, Vec<String>, Tour) {
         for i in 0..20_000 {
             let view = game.view();
             if let Shown::Read(p) = &view.shown {
@@ -496,7 +676,7 @@ mod tests {
                 }
             }
             match tour.step(&view, i as f64 * 0.2) {
-                Action::Done(end) => return (end, game.log, tour.visited()),
+                Action::Done(end) => return (end, game.log, tour),
                 a if a != Action::Wait => game.act(a),
                 _ => {}
             }
@@ -521,12 +701,60 @@ mod tests {
     /// jusqu'au dernier.
     #[test]
     fn a_long_roster_is_read_from_end_to_end() {
-        let game = Game { character: 14, roster: 31, scroll: 10, tab: Tab::Traces, relic: None, seq: 0, frozen: false, log: Vec::new() };
+        let game = Game { character: 14, scroll: 10, tab: Tab::Traces, ..game(31) };
         let (end, log, visited) = play_from(game);
         assert_eq!((end, visited), (End::Finished, 31));
         for c in (0..31).filter(|c| *c > 2) {
             assert_eq!(log.iter().filter(|l| l.starts_with(&format!("{c}:"))).collect::<HashSet<_>>().len(), 10, "personnage {c}");
         }
+    }
+
+    /// Une touche ignorée ou une relique floue ne décale pas la suite.
+    #[test]
+    fn a_missed_key_or_a_blurred_relic_is_tried_again() {
+        for g in [Game { deaf: 1, ..game(1) }, Game { blurred: Some(3), ..game(1) }] {
+            let (end, log, tour) = play_tour(g, Tour::new(60, 0.0));
+            assert_eq!(end, End::Finished);
+            assert_eq!(log.iter().collect::<HashSet<_>>().len(), 10, "{log:?}");
+            assert_eq!(tour.visits(), [Visit { character: 1000, missed: vec![], summary_only: false }]);
+        }
+    }
+
+    /// Une touche qui ne répond jamais : le reste est lu, et ce qui manque est dit.
+    #[test]
+    fn what_was_not_read_is_reported() {
+        let (end, _, tour) = play_tour(Game { deaf: 99, ..game(1) }, Tour::new(60, 0.0));
+        assert_eq!(end, End::Finished);
+        assert_eq!(tour.visits()[0].missed, ["relic:hands", "relic:body", "relic:feet", "relic:sphere", "relic:rope"]);
+    }
+
+    /// Reprise : les personnages déjà lus en entier ne sont pas rouverts.
+    #[test]
+    fn a_second_import_skips_what_is_done() {
+        let mut tour = Tour::new(60, 0.0);
+        tour.skip((1000..1025).collect());
+        let (end, log, tour) = play_tour(Game { character: 14, scroll: 10, ..game(31) }, tour);
+        assert_eq!((end, tour.visited(), tour.skipped()), (End::Finished, 31, 25));
+        assert_eq!(tour.visits().iter().map(|v| v.character).collect::<Vec<_>>(), (1025..1031).collect::<Vec<_>>());
+        assert!(!log.iter().any(|l| l.contains("relic") && l[..2].parse::<u32>().is_ok_and(|c| c < 25)));
+    }
+
+    /// Les onglets sont cliqués là où ils ont été lus.
+    #[test]
+    fn tabs_are_clicked_where_they_were_read() {
+        let mut tour = Tour::new(0, 0.0);
+        let view = View {
+            sheet: true,
+            tab: Some(Tab::Traces),
+            character: Some(1001),
+            tabs: vec![(Tab::Details, 131.0)],
+            ..View::default()
+        };
+        let clicked = (0..30).find_map(|i| match tour.step(&view, i as f64 * 0.3) {
+            Action::Click(p) => Some(p.y),
+            _ => None,
+        });
+        assert_eq!(clicked, Some(131.0));
     }
 
     #[test]

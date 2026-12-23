@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use station_core::catalogue::Catalogue;
+use station_core::enka::Relic;
 use station_core::screen::{self, *};
 
 use crate::tour::{Shown, View};
@@ -34,6 +35,8 @@ pub enum Event {
     Endgame { result: EndgameResult, teams: Vec<Lineup> },
     /// Équipe affichée pendant l'exploration.
     Lineup(Lineup),
+    /// Relique du Sac que personne ne porte.
+    BagRelic(Relic),
 }
 
 /// Image réduite en niveaux de gris, pour savoir si une zone a changé.
@@ -106,6 +109,12 @@ const MODE_MEMORY: f64 = 40.0 * 60.0;
 /// attend tout ce temps avant de conclure que la fiche a été quittée.
 const LEAVE_AFTER: f64 = 12.0;
 
+/// Après un changement de personnage, le panneau peut encore montrer le
+/// précédent un court instant : rien n'est lu pendant ce temps.
+const NEW_CHARACTER: f64 = 0.5;
+/// Hauteur de la ligne « Voie / Nom » en 16:9.
+const HEADER_Y: f32 = 80.0;
+
 /// Titre de la fenêtre « Détails des stats ».
 const POPUP_TITLE: Zone = Zone { x: 430.0, y: 270.0, w: 420.0, h: 76.0, anchor: Anchor::Center };
 
@@ -144,6 +153,17 @@ pub struct Watcher {
     moving: u32,
     recheck: f64,
     context: Option<Context>,
+    /// Quand le personnage affiché a changé.
+    changed_at: f64,
+    /// Disposition de l'interface sur un écran large, une fois connue.
+    centered: Option<bool>,
+    trial: bool,
+    /// Le Sac est ouvert sur ses reliques.
+    bag: bool,
+    bag_sig: Signature,
+    bag_seen: Option<Relic>,
+    bag_sent: Vec<Relic>,
+    bag_tries: u32,
     tries: u32,
     settled_at: Option<f64>,
     /// Lectures vides de suite sans en-tête : la fiche a été quittée.
@@ -191,6 +211,14 @@ impl Watcher {
             moving: 0,
             recheck: RECHECK,
             context: None,
+            changed_at: f64::NEG_INFINITY,
+            centered: None,
+            trial: false,
+            bag: false,
+            bag_sig: Signature::default(),
+            bag_seen: None,
+            bag_sent: Vec::new(),
+            bag_tries: 0,
             tries: 0,
             settled_at: None,
             blanks: 0,
@@ -223,6 +251,8 @@ impl Watcher {
     /// À appeler quand le compte change ou qu'un enregistrement a échoué.
     pub fn reset(&mut self) {
         self.session.clear();
+        self.bag_sent.clear();
+        self.bag_sig = Signature::default();
         self.panel_sig = Signature::default();
         self.settled_at = None;
         self.tries = 0;
@@ -264,7 +294,13 @@ impl Watcher {
         self.context.as_ref().map_or(Page::Other, |c| Page::Character(c.id))
     }
 
+    /// Correspondance entre l'image et l'interface du jeu.
+    pub fn viewport(&self, width: usize, height: usize) -> Viewport {
+        Viewport { centered: self.centered.unwrap_or(false), ..Viewport::new(width, height) }
+    }
+
     fn rect(view: &Viewport, z: Zone) -> Rect {
+        let z = if z.anchor == Anchor::Center { z } else { view.grown(z) };
         let (x, y, w, h) = view.to_pixels(z);
         Rect::new(x, y, w, h)
     }
@@ -279,9 +315,11 @@ impl Watcher {
             .map(|l| view.line(z.anchor, l.text, (l.rect.x, l.rect.y, l.rect.w, l.rect.h), l.confidence))
             .collect();
         let name = match z {
-            TRACE_TREE => "traces",
+            z if z.x == TRACE_TREE.x => "traces",
             PANEL => "panneau",
             ACTION => "bouton",
+            BAG_PANEL => "sac",
+            BAG_OWNER => "porteur",
             _ => return Ok(lines),
         };
         let texts: Vec<String> =
@@ -326,26 +364,45 @@ impl Watcher {
 
     /// Analyse une image. `now` est une horloge en secondes.
     pub fn step(&mut self, img: &Image, now: f64) -> Result<Vec<Event>, OcrError> {
-        let view = Viewport::new(img.width, img.height);
+        let mut view = self.viewport(img.width, img.height);
         let mut events = Vec::new();
         if view.too_small() {
             return Ok(events);
         }
 
+        // Écran large : les deux dispositions sont essayées tour à tour jusqu'à
+        // la première fiche reconnue.
+        let unknown_layout = view.is_wide() && self.centered.is_none();
+        view.centered |= unknown_layout && self.trial;
         let header_sig = Signature::of(img, Self::rect(&view, HEADER));
         if header_sig.difference(&self.header_sig) > CHANGED {
             self.header_sig = header_sig;
             self.read_header(img, &view, now, &mut events)?;
+            if unknown_layout {
+                if self.header.is_some() {
+                    self.centered = Some(view.centered);
+                } else {
+                    self.trial = !self.trial;
+                }
+            }
+        }
+        if self.bag {
+            self.read_bag(img, &view, &mut events)?;
         }
 
         if self.tabs {
-            self.view.bar = Signature::of(img, Self::rect(&view, AVATAR_BAR)).0;
+            let bar = Zone { y: AVATAR_BAR.y + self.view.top, ..AVATAR_BAR };
+            self.view.bar = Signature::of(img, Self::rect(&view, bar)).0;
         }
         if self.context.is_some() || self.header.is_some() || self.tabs {
             let sig = Signature::of(img, Self::rect(&view, SIDEBAR));
             if sig.difference(&self.tabs_sig) > CHANGED {
                 self.tabs_sig = sig;
-                let tabs = is_character_page(&self.read(img, &view, SIDEBAR, 0.7)?);
+                let found = sidebar_tabs(&self.read(img, &view, SIDEBAR, 0.7)?);
+                let tabs = found.len() >= 3;
+                if tabs {
+                    self.view.tabs = found;
+                }
                 if self.tabs && !tabs && !self.tabs_missed {
                     // À confirmer : une lueur du décor peut gêner une lecture.
                     self.tabs_missed = true;
@@ -385,6 +442,10 @@ impl Watcher {
     fn read_header(&mut self, img: &Image, view: &Viewport, now: f64, events: &mut Vec<Event>) -> Result<(), OcrError> {
         let lines = self.read(img, view, HEADER, 1.0)?;
         let header = parse_header(&self.names, &lines);
+        let bag = header.is_none() && is_bag(&lines);
+        if bag != self.bag {
+            (self.bag, self.bag_sig, self.bag_seen) = (bag, Signature::default(), None);
+        }
         if let Some(mode) = mode_on_screen(&lines) {
             // Nouveau défi : les équipes vues avant n'en font pas partie.
             if self.last_mode.is_none_or(|(m, t)| m != mode || now - t >= MODE_MEMORY) {
@@ -399,7 +460,11 @@ impl Watcher {
             return Ok(());
         }
         self.header_missed = false;
-        if header.is_some() && header == self.header && self.context.is_some() {
+        if let Some(h) = &header {
+            self.view.top = if view.margin() > 0.0 { h.y - HEADER_Y } else { 0.0 };
+        }
+        let same = matches!((&header, &self.header), (Some(a), Some(b)) if (&a.who, a.tab) == (&b.who, b.tab));
+        if same && self.context.is_some() {
             // Seul le décor a bougé derrière le même titre.
             return Ok(());
         }
@@ -420,8 +485,12 @@ impl Watcher {
             (self.uid_seen, self.uid_tries) = (None, 0);
         }
         self.renew();
-        if self.context.as_ref().map(|c| c.id) != known {
+        let before = self.context.as_ref().map(|c| c.id);
+        if before != known {
             self.view.level = None;
+            if before.is_some() {
+                self.changed_at = now;
+            }
         }
         self.context = known.and_then(|id| {
             let path = self.catalogue.character(id)?.path.clone();
@@ -438,6 +507,9 @@ impl Watcher {
     }
 
     fn read_sheet(&mut self, img: &Image, view: &Viewport, now: f64, events: &mut Vec<Event>) -> Result<(), OcrError> {
+        if now - self.changed_at < NEW_CHARACTER {
+            return Ok(());
+        }
         let popup_title = self.read(img, view, POPUP_TITLE, 0.7)?;
         if popup_title.iter().any(|l| is_popup_title(&l.text)) {
             let lines = self.read(img, view, POPUP, 0.8)?;
@@ -539,13 +611,20 @@ impl Watcher {
 
         if on_page && tab != Some(Tab::Details) {
             if tab.is_none() || tab == Some(Tab::Eidolons) {
-                if let Some(eidolon) = eidolons(|x, y| luma(img, view, x, y)) {
+                // Sur un écran plus haut, on ne sait pas d'avance où est accroché
+                // le dessin.
+                let found = shifts(view).find_map(|dy| eidolons(|x, y| luma(img, view, x, y + dy)));
+                if let Some(eidolon) = found {
                     return Ok(Seen::Reading(Reading::Eidolon { eidolon }));
                 }
             }
             if tab.is_none() || tab == Some(Tab::Traces) {
-                let lines = self.read(img, view, TRACE_TREE, 1.0)?;
-                if let Some(traces) = parse_traces(ctx.id, &ctx.path, &lines) {
+                let lines = self.read(img, view, view.grown(TRACE_TREE), 1.0)?;
+                let found = shifts(view).find_map(|dy| {
+                    let moved: Vec<Line> = lines.iter().map(|l| Line { y: l.y - dy, ..l.clone() }).collect();
+                    parse_traces(ctx.id, &ctx.path, &moved)
+                });
+                if let Some(traces) = found {
                     return Ok(Seen::Reading(Reading::Traces { traces }));
                 }
             }
@@ -613,6 +692,44 @@ impl Watcher {
                 true
             }
         }
+    }
+
+    /// Relique choisie dans le Sac. Seules celles que personne ne porte sont
+    /// transmises, après deux lectures égales.
+    fn read_bag(&mut self, img: &Image, view: &Viewport, events: &mut Vec<Event>) -> Result<(), OcrError> {
+        let sig = Signature::of(img, Self::rect(view, BAG_PANEL));
+        if sig.difference(&self.bag_sig) > CHANGED {
+            self.bag_sig = sig;
+            self.bag_tries = 0;
+        }
+        if self.bag_tries >= MAX_TRIES {
+            return Ok(());
+        }
+        self.bag_tries += 1;
+        self.zones.borrow_mut().clear();
+        let panel = self.read(img, view, BAG_PANEL, 1.0)?;
+        let owner = self.read(img, view, BAG_OWNER, 1.0)?;
+        let read = parse_relic(&self.catalogue, &self.names, &panel);
+        let equipped = is_equipped(&owner);
+        let result = match &read {
+            Ok(_) if equipped => "relique portée",
+            Ok(_) => "relique libre",
+            Err(RelicError::Unsure) => "relique vue, lecture incomplète",
+            Err(RelicError::NotARelic) => "rien de reconnu",
+        };
+        let text = self.zones.take().join("\n");
+        self.pages.insert("Sac".into(), format!("  image : {} × {}\n{text}\n  résultat : {result}", img.width, img.height));
+        let relic = read.ok().filter(|_| !equipped);
+        if relic.is_some() && relic == self.bag_seen {
+            self.bag_tries = MAX_TRIES;
+            events.extend(relic.filter(|r| !self.bag_sent.contains(r)).map(|r| {
+                self.bag_sent.push(r.clone());
+                Event::BagRelic(r)
+            }));
+        } else {
+            self.bag_seen = relic;
+        }
+        Ok(())
     }
 
     fn read_team(&mut self, img: &Image, view: &Viewport, now: f64, events: &mut Vec<Event>) -> Result<(), OcrError> {
@@ -733,6 +850,12 @@ fn erase(img: &mut Image, r: Rect) {
             img.rgb[i..i + 3].copy_from_slice(&color);
         }
     }
+}
+
+/// Décalages verticaux possibles d'un dessin sur un écran plus haut que 16:9.
+fn shifts(view: &Viewport) -> impl Iterator<Item = f32> {
+    let m = view.margin();
+    [0.0, -m, m].into_iter().take(if m > 0.0 { 3 } else { 1 })
 }
 
 fn is_popup_title(text: &str) -> bool {
