@@ -10,6 +10,7 @@ pub mod error;
 pub mod gacha;
 pub mod kits;
 pub mod screen;
+pub mod sheets;
 
 #[cfg(feature = "db")]
 pub mod db;

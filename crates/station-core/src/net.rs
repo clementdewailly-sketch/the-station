@@ -7,6 +7,7 @@ use std::time::Duration;
 use crate::catalogue::{self, Pack, SOURCE_FILES, SOURCE_REPO};
 use crate::enka;
 use crate::error::{Error, Result};
+use crate::sheets::{self, SheetPack};
 
 /// User-Agent identifiable, demandé par Enka et poli envers GitHub.
 pub fn user_agent() -> String {
@@ -72,11 +73,34 @@ pub fn latest_revision() -> Result<String> {
     Ok(sha)
 }
 
-/// Télécharge les fichiers source d'une révision et construit le paquet.
-pub fn download_pack(revision: &str, lang: &str) -> Result<Pack> {
+/// Version du jeu et date de la source, publiées par StarRailRes à chaque
+/// mise à jour. Servies par le réseau de diffusion de GitHub, sans limite de
+/// requêtes : utile quand [`latest_revision`] est refusée.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
+pub struct SourceVersion {
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub timestamp: u64,
+}
+
+pub fn source_version(revision: &str) -> Result<SourceVersion> {
+    let (status, body) = get(&agent(), &catalogue::asset_url(revision, "info.json"), None)?;
+    if status != 200 {
+        return Err(Error::Network(format!("version de la source indisponible (code {status})")));
+    }
+    Ok(serde_json::from_slice(&body)?)
+}
+
+/// Télécharge les fichiers source d'une révision et construit le catalogue et
+/// les fiches détaillées, qui restent ainsi toujours accordés.
+pub fn download_packs(revision: &str, lang: &str) -> Result<(Pack, SheetPack)> {
     let agent = agent();
-    let mut files = HashMap::with_capacity(SOURCE_FILES.len());
-    for name in SOURCE_FILES {
+    let mut names: Vec<&str> = SOURCE_FILES.iter().chain(sheets::SOURCE_FILES).copied().collect();
+    names.sort_unstable();
+    names.dedup();
+    let mut files = HashMap::with_capacity(names.len());
+    for name in names {
         let url = catalogue::source_url(revision, lang, name);
         let (status, body) = get(&agent, &url, None)?;
         if status != 200 {
@@ -84,9 +108,37 @@ pub fn download_pack(revision: &str, lang: &str) -> Result<Pack> {
                 "téléchargement de {name}.json refusé (code {status})"
             )));
         }
-        files.insert((*name).to_string(), body);
+        files.insert(name.to_string(), body);
     }
-    catalogue::build_pack(&files, lang, revision, crate::now_secs())
+    let version = source_version(revision).unwrap_or_default().version;
+    let now = crate::now_secs();
+    Ok((
+        catalogue::build_pack(&files, lang, revision, now)?,
+        sheets::build(&files, lang, revision, &version, now)?,
+    ))
+}
+
+/// Télécharge des images de la source en réutilisant la même connexion.
+pub struct Images {
+    agent: ureq::Agent,
+}
+
+impl Default for Images {
+    fn default() -> Self {
+        Self { agent: agent() }
+    }
+}
+
+impl Images {
+    /// Contenu d'une image PNG, ou `None` si la source ne l'a pas.
+    pub fn fetch(&self, revision: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        let (status, body) = get(&self.agent, &catalogue::asset_url(revision, path), None)?;
+        match status {
+            200 if body.starts_with(b"\x89PNG") => Ok(Some(body)),
+            404 => Ok(None),
+            _ => Err(Error::Network(format!("image refusée (code {status})"))),
+        }
+    }
 }
 
 /// Dépôt de l'app, qui publie aussi le paquet des kits recommandés.

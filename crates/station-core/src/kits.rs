@@ -142,6 +142,23 @@ pub struct CharacterKits {
     pub enhanced: bool,
     pub kits: Vec<Kit>,
     pub teams: Vec<Vec<TeamMember>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Review>,
+}
+
+/// Analyse d'un personnage, écrite pour l'app (`tools/kits/analyses.json`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Review {
+    /// « DPS principal », « DPS secondaire », « Amplificateur », « Affaiblisseur » ou « Survie ».
+    pub role: String,
+    pub tags: Vec<String>,
+    pub summary: String,
+    pub pros: Vec<String>,
+    pub cons: Vec<String>,
+    /// Comment le jouer, étape par étape.
+    pub play: Vec<String>,
+    /// Avec qui le jouer.
+    pub team: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

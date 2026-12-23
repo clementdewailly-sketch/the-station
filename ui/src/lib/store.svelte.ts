@@ -1,10 +1,11 @@
 // État partagé de l'interface : catalogue, comptes, réglages, notifications.
 
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
 import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
 import { route, routes, type Page } from "./routes";
 import { applyTheme, defaultTheme, sanitizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
-import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, RelicPiece, RelicSet } from "./types";
+import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack } from "./types";
 
 export type { Page };
 export type Params = Record<string, string>;
@@ -62,6 +63,34 @@ class Catalogue {
   kits = new Map<number, CharacterKits>();
   coneEffects = new Map<number, KitPack["cone_effects"][number]>();
 
+  /** Fiches détaillées : lourdes, donc lues à la première page de personnage. */
+  sheetPack = $state.raw<SheetPack | null>(null);
+  sheets = new Map<number, Sheet>();
+  items = new Map<number, GameItem>();
+  private reading: Promise<void> | null = null;
+
+  needSheets(): Promise<void> {
+    this.reading ??= api.sheetsPack().then(
+      (p) => {
+        this.sheets = new Map(p.characters.map((x) => [x.id, x]));
+        this.items = new Map(p.items.map((x) => [x.id, x]));
+        this.sheetPack = p;
+      },
+      (e) => {
+        this.reading = null;
+        throw e;
+      },
+    );
+    return this.reading;
+  }
+
+  /** Relit les fiches après une mise à jour, si une page les a déjà demandées. */
+  async refreshSheets() {
+    if (!this.reading) return;
+    this.reading = null;
+    await this.needSheets();
+  }
+
   loadKits(p: KitPack) {
     this.kits = new Map(p.characters.map((x) => [x.id, x]));
     this.coneEffects = new Map(p.cone_effects.map((x) => [x.id, x]));
@@ -85,9 +114,10 @@ class Catalogue {
     return `image/character_preview/${c.id}.png`;
   }
 
-  /** Adresse d'une image de la source (icônes, portraits). */
+  /** Adresse d'une image du jeu. Dans l'app, elle est servie depuis l'ordinateur (images.rs). */
   asset(path: string): string {
     if (!path || !this.pack) return "";
+    if (inTauri) return convertFileSrc(path, "station");
     return `https://raw.githubusercontent.com/${this.pack.info.source}/${this.pack.info.revision}/${path}`;
   }
 }
@@ -124,6 +154,8 @@ class AppState {
   screen = $state.raw<ScreenStatus | null>(null);
   /** Incrémenté à chaque changement de données, pour recharger les pages. */
   revision = $state(0);
+  /** Vérification des données du jeu (catalogue, fiches, kits) ; `checkedAt` en secondes. */
+  data = $state<{ checking: boolean; checkedAt: number | null; error: string }>({ checking: false, checkedAt: null, error: "" });
   private nextToast = 1;
 
   get account(): Account | null {
@@ -248,6 +280,7 @@ class AppState {
 
   async reloadCatalogue() {
     catalogue.load(await api.cataloguePack());
+    await catalogue.refreshSheets();
     this.info = await api.appInfo();
     this.revision++;
   }

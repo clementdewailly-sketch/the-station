@@ -698,8 +698,13 @@ pub fn build_pack(
 /// Empreinte FNV-1a 64 bits des fichiers sources, dans l'ordre de
 /// [`SOURCE_FILES`]. Sert à détecter un changement, pas à sécuriser.
 pub fn fingerprint(files: &HashMap<String, Vec<u8>>) -> String {
+    fingerprint_of(files, SOURCE_FILES)
+}
+
+/// Même empreinte, pour une autre liste de fichiers.
+pub fn fingerprint_of(files: &HashMap<String, Vec<u8>>, names: &[&str]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for name in SOURCE_FILES {
+    for name in names {
         let bytes = files.get(*name).map(Vec::as_slice).unwrap_or(&[]);
         for &b in name.as_bytes().iter().chain(bytes) {
             h ^= b as u64;

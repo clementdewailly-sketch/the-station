@@ -17,10 +17,11 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
+- **Page de chaque personnage** : analyse écrite pour l'app (rôle, points forts et faibles, comment le jouer, avec qui), compétences avec leurs valeurs à chaque niveau, eidolons, traces, stats par niveau, matériaux restants, kits, équipes et ton build. Tout est lisible sans connexion.
 - **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Thème** : 7 ambiances, accent libre, taille du texte, densité, coins, fond, animations ; export et import de thèmes ; contraste lisible garanti (WCAG AA).
-- **Mises à jour** : catalogue du jeu et kits vérifiés toutes les 24 h, app mise à jour automatiquement.
+- **Mises à jour** : catalogue du jeu, fiches, kits et analyses vérifiés à chaque lancement (puis toutes les 3 h), app mise à jour automatiquement.
 
 ## Sécurité du compte
 
@@ -37,13 +38,13 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `crates/station-core` | Cœur en Rust : catalogue, base SQLite, vitrine Enka, vœux, calculs à venir. Testé seul (`cargo test -p station-core`). |
 | `crates/station-capture` | Copie de l'image de la fenêtre du jeu (Windows). |
 | `crates/station-ocr` | Lecture du texte (modèles PP-OCRv6 dans `modeles`) et suivi des écrans. `cargo run --release -p station-ocr --example suivre -- dossier/*.png` rejoue des captures. |
-| `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`). |
+| `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`) et les fiches détaillées (`catalogue/fiches.json`) ; garde les images du jeu sur l'ordinateur. |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
-| `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. |
+| `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `design` | Logo original (SVG). |
-| `.github/workflows` | Construction Windows et publication des versions ; mise à jour hebdomadaire des kits. |
+| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`.
 
 ## Crédits
 

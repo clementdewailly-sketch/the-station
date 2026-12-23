@@ -1,4 +1,5 @@
-//! Construit le paquet de catalogue embarqué dans l'app.
+//! Construit les paquets embarqués dans l'app : le catalogue, et les fiches
+//! détaillées (`fiches.json`, écrit dans le même dossier).
 //!
 //! Usage : build-pack <fichier de sortie> [langue] [révision]
 //! Sans révision, la plus récente de StarRailRes est utilisée.
@@ -18,7 +19,7 @@ fn main() -> ExitCode {
             None => station_core::net::latest_revision_or_branch(),
         };
         eprintln!("source : {} @ {revision} ({lang})", station_core::catalogue::SOURCE_REPO);
-        let pack = station_core::net::download_pack(&revision, lang)?;
+        let (pack, sheets) = station_core::net::download_packs(&revision, lang)?;
         let json = serde_json::to_vec(&pack)?;
         std::fs::write(out, &json)?;
         eprintln!(
@@ -27,6 +28,17 @@ fn main() -> ExitCode {
             pack.characters.len(),
             pack.light_cones.len(),
             pack.achievements.len()
+        );
+        let path = std::path::Path::new(out).with_file_name("fiches.json");
+        let json = serde_json::to_vec(&sheets)?;
+        std::fs::write(&path, &json)?;
+        eprintln!(
+            "fiches écrites : {} ({} Ko, {} personnages, {} cônes, jeu {})",
+            path.display(),
+            json.len() / 1024,
+            sheets.characters.len(),
+            sheets.cones.len(),
+            sheets.info.game_version
         );
         Ok(())
     })();
