@@ -373,7 +373,8 @@ pub enum Op {
     Heal { who: Aim, ratio: Val, flat: Val, by_healer: bool },
     SetHp { who: Aim, ratio: Option<Val>, value: Option<Val> },
     LockHp { floor: Val },
-    ShareHp { main: Aim, subs: Aim },
+    /// `tied` : les membres tombent avec le principal.
+    ShareHp { main: Aim, subs: Aim, tied: bool },
     UnshareHp(Aim),
     Property { who: Aim, prop: Prop, value: Val },
     Resist { who: Aim, list: Box<[(u8, Val)]> },
@@ -1667,7 +1668,7 @@ impl Reader {
             "TriggerStanceCountDown" => Op::Break(who(self)),
             "RemoveShield" => Op::Shield { who: who(self), value: Val::K(0.0), add: false },
             "HitDamageSplit" if a["SelfSplitRatio"] == 0 && a["TargetSplitRatio"] == 1 => {
-                Op::ShareHp { main: self.aim(&a["SplitTarget"]), subs: Aim::Owner }
+                Op::ShareHp { main: self.aim(&a["SplitTarget"]), subs: Aim::Owner, tied: false }
             }
             "LoopExecuteTaskList" | "LoopExecuteTaskListWithInterval" => {
                 Op::Loop { n: self.val(&a["MaxLoopCount"]), body: self.block(&a["TaskList"]) }
@@ -1813,7 +1814,7 @@ impl Reader {
             },
             "SetHP" => Op::SetHp { who: who(self), ratio: self.opt(&a["ModifyRatio"]), value: self.opt(&a["ModifyValue"]) },
             "LockHP" => Op::LockHp { floor: self.val(&a["Threshold"]) },
-            "DefineHPSharedGroup" => Op::ShareHp { main: self.aim(&a["MainTarget"]), subs: self.aim(&a["SubTargets"]) },
+            "DefineHPSharedGroup" => Op::ShareHp { main: self.aim(&a["MainTarget"]), subs: self.aim(&a["SubTargets"]), tied: a["CanMakeSubDie"] != false },
             "ClearHPSharedGroup" => Op::UnshareHp(self.aim(&a["MainTarget"])),
             "StackProperty" => {
                 let prop = self.prop(&text("Property"));

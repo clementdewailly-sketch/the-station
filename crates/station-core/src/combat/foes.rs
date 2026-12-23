@@ -216,6 +216,7 @@ pub(super) struct Soul<'a> {
     pub summoner: usize,
     /// Réserve de PV partagée.
     main: usize,
+    tied: bool,
     /// Joue juste après cet ennemi.
     pub leader: usize,
     /// Hors de la formation : ni cible, ni compté.
@@ -260,6 +261,7 @@ impl Soul<'_> {
             picks: Vec::new(),
             summoner: NONE,
             main: NONE,
+            tied: false,
             leader: NONE,
             out: false,
             limbo: false,
@@ -2126,11 +2128,12 @@ impl<'a> Sim<'a> {
                 let x = self.val(floor, c);
                 self.hold(c.owner, c.uid, key, Hold::Lock(x));
             }
-            Op::ShareHp { main, subs } => {
+            Op::ShareHp { main, subs, tied } => {
                 let m = self.aim(main, c).get(0);
                 for u in self.aim(subs, c).iter() {
                     if u != m && m != NONE {
                         self.souls[u].main = m;
+                        self.souls[u].tied = *tied;
                         self.souls[u].counted = false;
                     }
                 }
@@ -2973,6 +2976,12 @@ impl<'a> Sim<'a> {
         self.souls[f].died = self.time + 1e-6 * self.den().order as f64;
         self.mark("vaincu", f, 0.0);
         self.tell(On::ListenCharacterDie, Ev { second: by, ..Ev::of(f) });
+        // PV communs : le reste du groupe tombe avec le principal.
+        for u in self.foe0..self.foe0 + FIELD {
+            if self.units[u].active && self.souls[u].main == f && self.souls[u].tied {
+                self.units[u].hp = 0.0;
+            }
+        }
         self.drop_marks(f, |m| m.def.flags & (flag::KEEP_DEAD | flag::RATTLE) == 0);
         for u in 0..self.units.len() {
             if u != f {

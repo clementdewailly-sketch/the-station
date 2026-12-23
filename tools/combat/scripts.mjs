@@ -368,10 +368,20 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
     if (!t) continue;
     for (const s of m.SummonIDList ?? []) if (monstres.has(s) && !vus.has(s)) vus.add(s), file.push(s);
     const json = t.JsonConfig.split("/").pop();
-    const conf = await fichier(`ConfigCharacter/Monster/${json}`);
+    let conf = await fichier(`ConfigCharacter/Monster/${json}`);
     if (!conf) {
       manque.add(`config ${json}`);
       continue;
+    }
+    // Une variante ne redonne que ce qu'elle change de son modèle.
+    for (let p = conf.ParentConfigPath, k = 0; p && k < 4; k++) {
+      const base = (await fichier(p.replace(/^Config\//, ""))) ?? {};
+      conf = {
+        ...base, ...conf,
+        CustomValues: { ...base.CustomValues, ...conf.CustomValues },
+        DynamicValues: { Floats: { ...base.DynamicValues?.Floats, ...conf.DynamicValues?.Floats } },
+      };
+      p = base.ParentConfigPath;
     }
     const lib = { modifiers: {}, abilities: {}, alias: {}, templates: {} };
     for (const f of candidats(json)) ranger(lib, await fichier(`ConfigAbility/Monster/${f}.json`));
@@ -417,6 +427,10 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
       const [k, y] = Object.values(o);
       vars[`#${empreinteCle(String(k))}`] = v(y);
     }
+    // Un boss à plusieurs phases part prêt à en changer : le jeu ne l'écrit pas dans toutes ses fiches.
+    const pret = `#${empreinteCle("InsertCheck")}`;
+    const ecrit = [conf.CustomValues ?? {}, ...(m.CustomValues ?? []).map((o) => ({ [Object.values(o)[0]]: 1 }))].some((o) => "InsertCheck" in o);
+    if (conf.MaxMonsterPhase > 1 && !ecrit) vars[pret] = 1;
     // La liste des renforts est lisible par les règles sous huit clés qui se suivent
     // (même mot, chiffre 1 à 8 à la fin). Le mot est inconnu ; l'ordre se voit dans leurs empreintes.
     (m.SummonIDList ?? []).slice(0, 8).forEach((s, i) => (vars[`#${1509106745 + (i < 7 ? i + 1 : -8)}`] ??= s));
