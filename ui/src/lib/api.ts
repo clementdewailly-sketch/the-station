@@ -199,6 +199,143 @@ export interface WarpImport {
   report: { added: number; already_known: number };
 }
 
+/** Ennemi d'un combat de fin de jeu. */
+export interface Foe {
+  id: number;
+  name: string;
+  /** 0 : ordinaire, 1 : élite, 2 : boss. */
+  rank: number;
+  hp: number;
+  phases: number;
+  speed: number;
+  /** 0 : barre spéciale, que la simulation ne sait pas vider. */
+  toughness: number;
+  weak: number[];
+  res: number[];
+  abilities: { name: string; desc: string }[];
+}
+
+export interface CombatEffect {
+  id: number;
+  name: string;
+  desc: string;
+  params: number[];
+  /** Compté dans la simulation. */
+  simulated: boolean;
+  /** Ce qui est approché ou laissé de côté. */
+  note: string | null;
+}
+
+export interface CombatNode {
+  name: string;
+  level: number;
+  advised: number[];
+  /** Valeur d'action à ne pas dépasser pour la meilleure note. */
+  goal: number;
+  /** Durée du premier cycle. */
+  first: number;
+  effects: CombatEffect[];
+  choices: CombatEffect[];
+  waves: Foe[][];
+  hp: number;
+}
+
+export interface ModeView {
+  mode: "moc" | "pf" | "as" | "aa";
+  id: number;
+  name: string;
+  /** En secondes ; absents si la source ne donne pas les dates. */
+  begin: number | null;
+  end: number | null;
+  nodes: CombatNode[];
+  /** Nombre de combats, depuis le premier, qui se partagent les personnages. */
+  distinct: number;
+}
+
+export interface CombatView {
+  info: { source: string; revision: string; built_at: number };
+  modes: ModeView[];
+  /** Personnages que la simulation sait jouer. */
+  covered: number[];
+}
+
+export type Change =
+  | { kind: "level" | "cone_level"; from: number; to: number }
+  | { kind: "trace"; skill: string; from: number; to: number }
+  | { kind: "major"; index: number; point: number }
+  | { kind: "cone"; from: number | null; to: number; owner: number | null }
+  | { kind: "relic_level"; slot: string; from: number; to: number }
+  | { kind: "main_stat"; slot: string; from: string; to: string }
+  | { kind: "set"; to: number[]; planar: boolean }
+  | { kind: "relic"; slot: string; set_id: number; owner: number; main: string }
+  | { kind: "rolls"; property: string; rolls: number; amount: number }
+  | { kind: "speed"; from: number; to: number }
+  | { kind: "swap"; out: number; in: number };
+
+/** Changement essayé en simulation, avec le temps obtenu. */
+export type Advice = Change & {
+  character: number;
+  effort: "now" | "materials" | "farm" | "cone";
+  clear: number;
+  /** Part du temps gagné, de 0 à 1. */
+  gain: number;
+  /** Part des variantes du combat qui confirment. */
+  agree: number;
+};
+
+export type Finding =
+  | { kind: "element"; character: number; resisted: number }
+  | { kind: "starved"; character: number; turns: number; of: number }
+  | { kind: "wasted"; points: number }
+  | { kind: "fragile"; characters: number[]; sustain: boolean }
+  | { kind: "broken"; share: number; breaks: number }
+  | { kind: "hold_ultimates"; character: number; gain: number }
+  | { kind: "save_points"; character: number; points: number; gain: number };
+
+export interface AllyReport {
+  id: number;
+  damage: number;
+  share: number;
+  /** Dégâts par type, voir kindNames. */
+  kinds: number[];
+  turns: number;
+  ults: number;
+  healing: number;
+  shielding: number;
+  lowest_hp: number;
+  /** Équipement inconnu, remplacé par le build recommandé. */
+  assumed: boolean;
+  /** Sous-stats les plus rentables : (stat, gain pour quatre jets). */
+  wants: [string, number][];
+  gaps: string[];
+}
+
+export interface Report {
+  clear: number;
+  goal: number;
+  best: number;
+  worst: number;
+  carry: number;
+  choice: number | null;
+  choices: { id: number; clear: number }[];
+  damage: number;
+  hp: number;
+  allies: AllyReport[];
+  findings: Finding[];
+  advices: Advice[];
+  /** Résultat en suivant plusieurs conseils à la fois. */
+  plan: { steps: number[]; clear: number } | null;
+  /** Combats joués pour cette analyse. */
+  tests: number;
+  covered: boolean;
+}
+
+export interface NodePlan {
+  ranked: { team: number[]; clear: number; choice: number | null }[];
+  /** Équipe retenue, sans personnage en double entre les combats. */
+  pick: number | null;
+}
+
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -236,6 +373,13 @@ async function callPack<T>(cmd: string): Promise<T> {
 }
 
 export const api = {
+  /** Boss et effets des modes de fin de jeu en cours. */
+  combatNow: (accountId: string | null) => call<CombatView>("combat_now", { accountId }),
+  combatUpdate: (force: boolean) => call<{ status: "updated" | "up_to_date" | "skipped" }>("combat_update", { force }),
+  combatAnalyse: (accountId: string, mode: string, index: number, members: number[]) =>
+    call<Report>("combat_analyse", { accountId, mode, index, members }),
+  combatAssign: (accountId: string, mode: string) => call<NodePlan[]>("combat_assign", { accountId, mode }),
+
   appInfo: () => call<AppInfo>("app_info"),
   cataloguePack: () => callPack<Pack>("catalogue_pack"),
   catalogueUpdate: (force: boolean) => call<CatalogueUpdate>("catalogue_update", { force }),

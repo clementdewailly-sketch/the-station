@@ -1,6 +1,6 @@
 # The Station
 
-App de bureau pour suivre son compte **Honkai: Star Rail** : personnages, reliques, vœux, succès, et bientôt les modes de fin de jeu.
+App de bureau pour suivre son compte **Honkai: Star Rail** : personnages, reliques, vœux, succès et modes de fin de jeu.
 
 Projet de fan privé et non officiel, sans lien avec HoYoverse.
 
@@ -19,9 +19,10 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
 - **Page de chaque personnage** : analyse écrite pour l'app (rôle, points forts et faibles, comment le jouer, avec qui), compétences avec leurs valeurs à chaque niveau, eidolons, traces, stats par niveau, matériaux restants, kits, équipes et ton build. Tout est lisible sans connexion.
 - **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
+- **Boss et simulation** : les ennemis en cours dans les quatre modes de fin de jeu (faiblesses, PV, effets du moment), tes meilleures équipes contre eux, et une analyse qui rejoue le combat des milliers de fois en changeant un réglage à la fois (traces, cône, statistiques, reliques, équipiers) pour classer ce qui fait vraiment gagner du temps. Tout est calculé sur l'ordinateur, sans service payant.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Apparence** : 6 styles tout prêts, 9 ambiances, accent libre, polices, coins, surfaces, position du menu, fond, animations ; accueil en blocs à déplacer ; thèmes à enregistrer, exporter et importer ; contraste lisible garanti (WCAG AA).
-- **Mises à jour** : catalogue du jeu, fiches, kits et analyses vérifiés à chaque lancement (puis toutes les 3 h), app mise à jour automatiquement.
+- **Mises à jour** : catalogue du jeu, fiches, kits, analyses et boss vérifiés à chaque lancement (puis toutes les 3 h), app mise à jour automatiquement.
 
 ## Sécurité du compte
 
@@ -41,17 +42,18 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`) et les fiches détaillées (`catalogue/fiches.json`) ; garde les images du jeu sur l'ordinateur. |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
+| `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
 | `design` | Logo original (SVG). |
-| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits. |
+| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits et des boss. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`.
 
 ## Crédits
 
 - Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0). Images et noms : © HoYoverse.
 - Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
-- Poids des sous-stats et équipes : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
-- Conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
+- Poids des sous-stats, équipes et formules de dégâts (relues puis réécrites) : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
+- Boss, effets et conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Vitrine des joueurs : [Enka.Network](https://enka.network).
 - Reconnaissance de texte : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (modèles PP-OCRv6, Apache 2.0), exécutés par [rten](https://github.com/robertknight/rten).
 - Polices : Barlow et Barlow Condensed (SIL Open Font License).

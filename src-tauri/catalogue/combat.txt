@@ -1,0 +1,2100 @@
+# Comportement en combat des personnages, des cônes, des reliques et des effets de mode.
+# Syntaxe : tools/combat/LISEZMOI.md. $1 = premier paramètre de la compétence (fiches).
+
+# ============================================================ Allégresse
+
+char 1501 { role dps          # Sparxie
+  var thrill; var k max 20
+  use live if sp + thrill >= 1
+  basic { hit one $1 atk }
+  ab live basic 8 sp 0 {
+    # Chaque « engagement » coûte 1 point ; un sur cinq environ en rend 2.
+    k = floor((sp + thrill) / 0.6)
+    sp -(max(0, k * 0.6 - thrill))
+    thrill -= k
+    punch k * 1.2
+    if e(2) { buff self cd min(0.4, k * 0.1) dur 2 id ex2 }
+    hit one $1 + $09.4 * k atk
+    hit adj $2 + $09.5 * k atk
+    hit one $04.3 ela
+    hit adj $04.4 ela
+    hit rnd $04.1 ela x k t 5
+  }
+  ult { punch $1; t2n = 1; hit foes $3 * self.elation + $2 atk
+    if tr(2) { punch npath(Elation) >= 3 ? 8 : npath(Elation) * 2; thrill += npath(Elation) >= 3 ? 4 : 1 }
+    if e(4) { punch 5; buff self elation 0.36 dur 3 id ex4 }
+    hit foes $04.2 ela }
+  var t2n
+  els { hit foes $2 ela; hit rnd $1 * (has(self, faces) ? 1 + $29.5 : 1) ela x $3 + (e(6) ? min(40, taken) : 0); thrill += $4 }
+  t1 { pass elation max(0, min(0.8, floor((self.atk - 2000) / 100) * 0.05)) }
+  t3 { pass cd min(0.8, punch * 0.08) to allies }
+  pass defign $29.1 to allies if has(self, faces)
+  e1 { on ahaend { punch 5 }  pass pen min(0.15, punch * 0.015) to allies }
+  e2 { on ahaend if w > 0 { extra self; thrill += 2 } }
+  e6 { pass pen 0.2 }
+  note "Les cadeaux au hasard de ses « engagements » comptent pour leur moyenne supposée."
+}
+
+char 1502 { role support      # Yao Guang
+  var zone
+  use skill if zone <= 1
+  use basic
+  basic { hit one $1 atk; hit adj $2 atk; punch $02.3 }
+  skill { zone = $1 + 1; punch $3 }
+  on turn if n == 0 { zone -= 1 }
+  pass elation $02.2 * self.elation to allies if zone > 0
+  ult { punch $1; buff allies pen $2 dur $3; if has(self, faces) { energy self $29.2 raw; punch $29.4 }
+    aha e(1) ? 40 : $4 mult e(4) ? 1.5 : 1 }
+  on allyattack if self.banger > 0 {
+    var_b = $04.1 * (has(self, faces) ? 1 + $29.1 : 1) * (n > 0 ? 2 : 1)
+    if src.elation > self.elation { hit rnd var_b ela as add by src punch self.banger } else { hit rnd var_b ela as add punch self.banger }
+  }
+  var var_b
+  els { debuff foes vuln $3 dur $4 id malheur; hit foes $2 * (e(6) ? 2 : 1) ela; hit rnd $6 * (e(6) ? 2 : 1) ela x $5; if tr(2) { sp 1 } }
+  t1 { pass elation self.spd >= 120 ? 0.3 + min(200, self.spd - 120) * 0.01 : 0 }
+  t2 { pass cd 0.6 }
+  t3 { on bangergain if same(src, self) && lock == 0 { lock = 1; banger self 0; lock = 0 } }
+  var lock
+  e1 { pass defign.ela 0.2 to allies }
+  e2 { pass spd% 0.12, elation 0.16 to allies if zone > 0 }
+  e6 { pass merry 0.25 to allies }
+}
+
+char 1503 { role sustain      # Pearl
+  var charge; var grant; var bonus
+  use star if charge > 0 && path(carry, Elation)
+  use wave if charge > 0
+  use skill if lowhp < 0.45 && spare >= 1
+  use basic
+  basic { hit one $1 def }
+  skill { banger self $1; heal allies $2 * self.def + $3; heal low $2 * self.def + $3 }
+  ab wave basic 8 { hit foes $1 def; heal allies $2 * self.def + $4; heal low $2 * self.def + $4; hit foes $5 ela; charge -= 1 }
+  ab star basic 10 { hit foes $1 def; heal allies $2 * self.def + $4; heal low $2 * self.def + $4
+    hit foes $03.2 + (e(6) ? 2.4 : 0) ela el Ice by carry; charge -= 1 }
+  ult { banger self $3; charge = $1; bonus = e(2) ? 2 : 1
+    if tr(3) && path(carry, Elation) { ask = 1 }
+    if npath(Elation) >= 4 { grant = 1; extra carry; banger carry $8 * bonus dur 1; punch $7 * bonus }
+    else { adv carry npath(Elation) >= 3 ? $6 : npath(Elation) == 2 ? $5 : $4
+      if e(2) { adv mates where path(u, Elation) && !same(u, carry) npath(Elation) >= 3 ? $6 : $5 } } }
+  var ask
+  on allycast if is(ult) && same(src, carry) && ask > 0 { ask = 0; energy self 90 raw }
+  on allyturnend if grant > 0 && same(src, carry) { grant = 0; punch -($03.7 * bonus * 0.8) }
+  els { buff allies mark id perle dur 3 }
+  on allyattack if has(src, perle) && !same(src, self) {
+    drop src perle
+    hit rnd (npath(Elation) >= 4 ? $20.4 : npath(Elation) == 3 ? $20.3 : npath(Elation) == 2 ? $20.2 : $20.1) * (e(4) ? 2 : 1) ela as add by src x max(1, nhit)
+  }
+  pass dr $04.2 * 0.6 to allies if self.banger > 0
+  t1 { pass elation self.def >= 2400 ? 0.32 + floor(min(3600, self.def - 2400) / 100) * 0.03 : 0; pass ohb 0.2 * self.elation }
+  t2 { pass eres 0.5 to allies if self.banger > 0
+    on allyturn { banger self 5 } }
+  e1 { pass elation npath(Elation) >= 4 ? 0.6 : npath(Elation) == 3 ? 0.2 : npath(Elation) == 2 ? 0.1 : 0 to allies }
+  e2 { pass merry 0.15 to allies }
+  e6 { pass pen 0.2 to allies if charge > 0 }
+}
+
+char 1505 { role dps          # Evanescia
+  var acc; var lock; var over
+  cap 480
+  over has(self, faces) ? $29.3 : 0
+  skill { hit one $2 atk; hit adj $3 atk; punch $4; hit blast $04.7 ela }
+  basic { hit one $1 atk }
+  ult { hit foes $1 atk; hit rnd $3 atk x 5 + (tr(1) ? (nfoes >= 3 ? 1 : nfoes == 2 ? 2 : 4) : 0) t 5
+    hit foes $04.6 ela punch max(480, self.banger)
+    hit rnd $04.8 ela x 5 + (tr(1) ? (nfoes >= 3 ? 1 : nfoes == 2 ? 2 : 4) : 0) punch max(480, self.banger)
+    if e(6) && first == 0 { first = 1; energy self 120 raw } }
+  var first
+  on energygain if same(src, self) && lock == 0 { lock = 1; acc += min($3, n); banger self min(100, n) dur e(6) ? 3 : 2; lock = 0 }
+  on bangergain if same(src, self) && lock == 0 { lock = 1; acc += min($3, min(100, n)); energy self min(100, n) raw; lock = 0 }
+  on allycast if acc >= $3 { acc -= $3; do fox }
+  on ahaend if acc >= $3 { acc -= $3; do fox }
+  ab fox fua 4 en $4 { hit foes $1 atk; hit foes $2 ela
+    if tr(2) { debuff foes vuln 0.12 dur 3 id renard }
+    if e(1) { useels self max(1, self.banger) } }
+  els { hit foes $2 ela; banger self $1 + (e(1) ? 10 : 0) }
+  pass elation $5 * self.cd
+  pass defign $29.2 if has(self, faces)
+  t1 { pass cr 0.3
+    on bangergain if (charid(src, 1501) || charid(src, 1502) || charid(src, 1503) || charid(src, 8009) || charid(src, 8010)) { banger self n * (e(2) ? 0.75 : 0.5) } }
+  t3 { on bangergain if !same(src, self) && src.isally { banger self n * (e(2) ? 1 : 0.5) dur 3 } }
+  e1 { pass pen 0.2 }
+  e2 { pass cd 0.36 }
+  e4 { pass defign 0.15 }
+  e6 { pass merry 0.15 + min(1000, self.banger) / 100 * 0.02 }
+}
+
+char 1506 { role dps          # Silver Wolf Nv. 999
+  special
+  cap $1
+  over has(self, faces) ? $29.1 : $2
+  ultif god == 0
+  var god; var luck = 1; var gained
+  on punchgain { energy self n raw; gained += n }
+  pass cr min(self.energy * $4, max(0, 1 - self.cr))
+  pass cd max(0, self.energy - max(0, 1 - self.cr) / $4) * $6
+  use play if god > 0
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk; hit one $04.3 ela }
+  skill { punch $2; hit foes $1 atk; hit foes $04.3 ela }
+  ult { energy self $04.1 raw; god = $04.5; gained = self.energy; adv self 1; if tr(3) { energy self 20 raw; gained += 20 } }
+  ab play basic 8 {
+    if self.banger > 0 { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) ela } else { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) atk }
+    luck2 = 1; repeat $5 { do box }
+    if self.banger > 0 { hit split $4 ela t 10 } else { hit split $4 atk t 10 }
+    god -= 1
+    if e(2) && gained >= 120 { gained -= 120; god += 1; extra self }
+    if god <= 0 { energy self -(self.energy * (e(1) ? 0.8 : 1)) raw }
+  }
+  var luck2
+  ab box { if self.banger > 0 {
+      hit split $03.3 * luck2 * (1 + $03.5 / 3) ela as basic
+      sp $03.7 * luck2 / 3; punch $03.6 * luck2 / 3 } }
+  on spused if god > 0 && luck > 0.01 { luck2 = luck; luck = luck * $03.4; do box }
+  els { if god > 0 { hit rnd $21.1 ela x $21.2 punch taken * (e(4) ? 5 : 1); luck = 1 } else { energy self $1 raw; gained += $1 }
+    if tr(2) { energy self taken >= 40 ? 40 : taken >= 20 ? 20 : 0 raw } }
+  t1 { pass elation self.spd >= 160 ? 0.5 + min(100, self.spd - 160) * 0.02 : 0 }
+  pass cd $29.3 if has(self, faces)
+  e1 { pass vuln 0.2 to foes if god > 0 }
+  e6 { pass merry 0.5 if god > 0; pass resdown 0.2 to foes; on start { implant foes el Quantum dur 99 } on wave { implant foes el Imaginary dur 99 } }
+}
+
+char 1511 { role sub          # Aeon ★ Aha
+  special
+  cap $8
+  over $11
+  var ready = 1; var healed0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 ela; energy self $04.7 raw }
+  skill fua { buff carry elation $1 id emanation; hit foes $2 ela
+    if tr(1) { hit foes 0.2 ela as add el Quantum; sp 1 }
+    energy self $04.7 raw }
+  on allyturn if has(src, emanation) && n == 0 { energy self $02.6 raw }
+  ult { aha 0; ahaadv = 1; buff allies mark id faces dur $6 srctick; hit foes $2 ela; hit rnd $4 ela x $3 t 5; healed0 = 0
+    if e(6) && first == 0 { first = 1; punch 100 } }
+  var ahaadv; var first
+  els { hit foes $1 ela; hit split ($2 + (e(4) ? 0.25 * $2 : 0)) * ahadmg true; energy self $04.7 raw }
+  on punchgain if ready > 0 && punch >= $2 { ready = 0; energy self $3 raw; buff allies cd $9 dur $10 id chute }
+  on ahaend { ready = 1 }
+  pass cr $29.3, defign $29.2 if has(self, faces)
+  pass debt e(6) ? 0.2 : $31.3 to foes
+  t2 { on healed if same(tgt, self) && !same(src, self) && healed0 == 0 { healed0 = 1; energy self 1 raw } }
+  t3 { pass elation self.spd >= 150 ? 1.5 : self.spd >= 125 ? 1.2 : 0; on start { adv self 0.3 } }
+  e1 { on start { energy self 5 raw } pass merry 0.15 to allies }
+  note "La dette d'allégresse est approchée : elle achève un ennemi sous 10 % de PV."
+}
+
+char 1513 { role dps          # Aventurine • Vague ardente
+  var fervor max e(2) ? 50 : 30; var fired; var allin; var calling; var trig; var uses
+  skill { hit foes $1 atk; punch $2; fervor += $3; hit foes $04.2 ela; trig = 0
+    if e(4) { buff allies defign 0.18 dur 3 id av4 } do check }
+  basic { hit one $1 atk }
+  ult { hit foes $1 atk; punch $3; fervor += $2; buff self spd% $4 dur $5; hit foes $04.3 ela; do check }
+  ab check { if fervor >= 10 * (fired + 1) && fired < (e(2) ? 5 : e(1) ? 3 : 1) { fired += 1; calling = 1; useels self $04.5; calling = 0; allin = 1 } }
+  on allyattack if !same(src, self) { fervor += $7; punch $6
+    if tr(3) && trig < 6 { trig += 1; fervor += 2; buff allies cd 0.48 dur 3 id fete }
+    if tr(2) && npath(Elation) == 1 { banger self 2; punch 1; buff self ahaspd 25 id elan }
+    do check }
+  els { uses += 1
+    if (allin > 0 && calling == 0) || (e(6) && uses > 2) { hit foes $21.1 ela; hit rnd $21.4 ela x $21.3; hit rnd $21.2 ela x fervor
+      if calling == 0 { fervor = 0; fired = 0; allin = 0 } }
+    else { hit foes $1 ela; hit rnd $3 ela x $2 }
+    if e(2) { fervor += 4 } }
+  on ahaend { drop self elan }
+  t1 { pass elation self.spd >= 140 ? 0.3 + min(200, self.spd - 140) * 0.01 : 0 }
+  t2 { pass elation 0.2 to allies if npath(Elation) >= 2; pass elation 0.8 if npath(Elation) >= 2 }
+  t3 { pass cd 0.48 }
+  e1 { pass pen 0.24 }
+  e6 { pass merry 0.25 }
+}
+
+char 8009 8010 { role support # Pionnier (Allégresse)
+  var plus; var next
+  skill { banger self $2 + next; next = 0; hit foes $1 atk; hit foes $04.3 ela punch max(self.banger, carry.banger); if e(1) { plus = min(3, plus + 1) } }
+  basic { hit one $1 atk }
+  ult { punch $6; buff carry cd $1 dur $2; if e(2) { buff carry elation 0.12 dur 2 id tb2 }
+    if path(carry, Elation) { banger carry $4 + plus * 2; plus = 0; useels carry $5 } else { adv carry $3 }
+    if tr(2) { sp 1 } }
+  on attack { energy self $1 raw; punch $2 }
+  els { if e(6) { buff self cd 1 dur 3 id tb6 } if e(4) { debuff foes vuln 0.1 dur 2 id tb4 } hit rnd $2 ela x $1; hit split $3 ela }
+  on allycast if is(els) { next = 2 }
+  t1 { pass elation max(0, min(0.6, floor((self.atk - 1000) / 200) * 0.1)) }
+  t2 { pass cr 0.15 }
+}
+
+# ============================================================ Souvenir et Chrysos
+
+char 1308 { role dps          # Acheron
+  special
+  cap $1
+  over tr(1) ? 3 : 0
+  var knot max 9
+  skill { energy self $3 raw; knot += $3; hit one $1 atk; hit adj $2 atk }
+  basic { hit one $1 atk }
+  ult {
+    repeat 3 { if tr(3) && knot > 0 { buff self dmg 0.3 dur 3 id tonnerre max 3 }
+      hit one $1 atk t 5
+      if knot > 0 { hit foes min($5, $2 * (1 + min(3, knot))) atk t 5; knot -= 3 } }
+    hit foes $3 atk t 5; if tr(3) { hit rnd 0.25 atk x 6 }
+    knot = 0 }
+  on debuffed { energy self 1 raw; knot += 1 }
+  pass noweak.ult 1, pen.ult $2
+  t1 { on start { energy self 5 raw; knot = 5 } }
+  t2 { pass mult.basic+skill+ult npath(Nihility) - 1 >= (e(2) ? 1 : 2) ? 0.6 : npath(Nihility) - 1 >= 1 ? 0.15 : 0 }
+  e1 { pass cr 0.18 if tgt.ndebuff > 0 }
+  e2 { on turn { energy self 1 raw; knot += 1 } }
+  e4 { pass vuln.ult 0.08 to foes }
+  e6 { pass pen.basic+skill+ult 0.2, noweak.basic+skill 1 }
+}
+
+char 1407 { role dps          # Castorice
+  special
+  cap 34000
+  over 0
+  var breath max 2; var stack max 6; var stay; var last
+  use joint if mem.active
+  use skill if self.hpp > 0.25
+  use basic
+  basic { hit one $1 hp }
+  skill { lose allies $1 * u.curhp; hit one $2 hp; hit adj $3 hp }
+  ab joint skill 9 { lose allies $1 * (u.ismemo ? 0 : u.curhp); hit foes $2 hp; hit foes $3 hp by mem as memo }
+  ult { summon dragon; stay = 2; breath = 0; buff allies dmg $105.1 dur $105.2 id dragonb; adv mem 1 }
+  on hploss if src.isally { if !mem.active { energy self n raw } buff pair dmg $04.2 dur $04.4 id nectar max $04.3 }
+  t1 { on healed if tgt.isally && !mem.active { energy self min(n, 0.12 * 34000) raw } }
+  t2 { pass spd% 0.4 if self.hpp >= 0.5 }
+  pass resdown $03.4 to foes if mem.active
+  memo dragon hp 34000 spd $03.1 {
+    ab breath1 memo 102 { if last > 0 { do wings } else { hit foes (breath >= 2 ? $4 : breath == 1 ? $3 : $2) * (e(1) ? 1.25 : 1) hp by owner; lose self $1 * self.hp; breath += 1; if tr(3) { stack += 1 } } }
+    ab wings memo 112 { hit rnd $1 hp by owner x $2 + (e(6) ? 3 : 0) t 5; heal chars $3 * owner.hp + $4; dismiss dragon }
+    ab play memo { stay -= 1; stack = 0
+      repeat 3 { if mem.active && self.hpp > 0.3 && (stay <= 0 || self.hpp > 0.55) { do breath1 } }
+      if stay <= 0 && mem.active { do wings }
+      stack = 0 }
+    use play
+    pass dmg 0.3 * stack to pair if stack > 0
+  }
+  e4 { pass inheal 0.2 to allies }
+  e6 { pass pen.Quantum 0.2, noweak 1 to pair }
+  note "Drakéole reste deux tours puis explose ; un joueur peut choisir de la garder plus longtemps."
+}
+
+char 1408 { role dps          # Phainon
+  special
+  cap $4
+  over e(6) ? 60 : $3
+  ultif form == 0
+  var form; var scourge; var turns
+  skill { energy self $3 raw; hit one $1 atk; hit adj $2 atk }
+  basic { hit one $1 atk }
+  ult { form = 1; turns = $4; scourge = $05.1; pause mates; pause memos; pause self; summon khaslana; implant foes el Physical dur 9
+    if e(1) { buff self cd 0.5 dur 3 id ph1 } }
+  timer khaslana spd $03.4 * (e(1) ? 0.72 : $03.3) * owner.basespd {
+    on turn { turns -= 1
+      if turns <= 0 { do fin }
+      else if scourge >= 4 { do verdict } else if nfoes >= 3 { do edit } else { do creation } } }
+  ab creation basic 8 { hit one $1 atk; hit adj $2 atk; scourge += $3 }
+  ab edit skill 9 { scourge += nfoes; hit foes $1 * (1 + $5 * (1 + nfoes + (e(4) ? 4 : 0))) atk; hit rnd $4 * (1 + $5 * (1 + nfoes + (e(4) ? 4 : 0))) atk x $3 }
+  ab verdict skill 11 { hit rnd $2 atk x $3 * 4; hit split $1 atk; scourge -= 4; if e(2) { turns += 1 } }
+  ab fin ult 3 { hit split $1 atk; form = 0; dismiss khaslana; resume mates; resume memos; resume self
+    energy self (tr(1) ? 3 : 0) raw; buff allies spd% $05.6 dur 1 id aube; ralliement = 2 }
+  var ralliement = 1
+  on struck { energy self w raw }
+  on allycast if !same(src, self) && !src.isdps && (is(skill) || is(ult)) && src.isally && form == 0 { energy self 1 raw; buff self cd $1 dur $2 id regard }
+  on kill if !tgt.isally && form == 1 { implant foes el Physical dur 9 }
+  on wave if form == 1 { implant foes el Physical dur 9 }
+  pass atk% $05.4, hp% $05.5 if form == 1
+  t1 { on start { energy self 1 raw } }
+  t2 { on healed if same(tgt, self) && !same(src, self) { buff self dmg 0.45 dur 4 id foi } }
+  t3 { pass atk% 0.5 * ralliement }
+  e2 { pass pen.Physical 0.2 if form == 1 }
+  e6 { on start { energy self 6 raw } pass true 0.36 if form == 1 && is(skill) }
+}
+
+char 1409 { role sustain      # Hyacine
+  var tally; var rain
+  use skill if spare >= 1 && (!mem.active || lowhp < 0.8)
+  use basic
+  basic { hit one $1 hp }
+  skill { summon ica; heal chars $1 * self.hp + $2; heal mem $3 * self.hp + $4; if rain > 0 { do sortie } }
+  ult { summon ica; rain = $5; buff allies hp% $3 + (e(1) ? 0.5 : 0), hp $4 id pluie dur $5 srctick; heal chars $1 * self.hp + $2; heal mem $6 * self.hp + $7; do sortie }
+  on cast if is(basic) && rain > 0 { do sortie }
+  on turn { rain -= 1 }
+  on healed if same(src, self) || same(src, mem) { tally += n; buff mem dmg $3 id averse max $5 }
+  ab sortie { hit foes $101.1 * tally flat by mem as memo t 10; tally = tally * (e(6) ? 0.88 : 1 - $101.2); energy self 5 }
+  on allycast if lowhp < 0.999 && src.isally && !same(src, mem) { heal chars $103.2 * self.hp + $103.3; if rain > 0 { heal chars $103.4 * self.hp + $103.5 } }
+  on memocome if same(src, self) { energy self $105.1 + (deja == 0 ? $105.2 : 0); deja = 1 }
+  var deja
+  memo ica hp $04.1 * owner.hp spd 0 { }
+  t1 { pass cr 1 to pair }
+  t3 { pass hp% 0.2 if self.spd > 200; pass ohb min(200, self.spd - 200) * 0.01 to pair if owner.spd > 200 }
+  e1 { on allyattack if rain > 0 { heal src 0.08 * self.hp } }
+  e2 { on hploss if src.isally { buff src spd% 0.3 dur 2 id hy2 } }
+  e4 { pass cd min(200, owner.spd - 200) * 0.02 to pair if owner.spd > 200 }
+  e6 { pass pen 0.2 to allies if mem.active }
+}
+
+char 1413 { role dps          # Evernight
+  var mem0; var riddle; var zone; var got
+  use skill
+  skill { lose self $6 * self.curhp; summon evey; heal mem $4 * mem.hp; zone = $2; got = $3 + (riddle > 0 ? $5 : 0); mem0 += got + (e(2) ? 2 : 0) }
+  basic { hit one $1 hp }
+  pass cd ($02.1 + 0) * self.cd + (tr(3) ? (npath(Remembrance) >= 4 ? 0.65 : npath(Remembrance) == 3 ? 0.5 : npath(Remembrance) == 2 ? 0.15 : 0.05) : 0) to memos if zone > 0
+  on turn { zone -= 1; if riddle <= 0 && dark > 0 { dark = 0 } drop self envol }
+  var dark
+  ult { summon evey; hit foes $1 hp by mem as memo; riddle = $2 + (e(2) ? 2 : 0); dark = 1 }
+  pass vuln $03.4 to foes if dark > 0
+  pass dmg $03.3 to pair if dark > 0
+  on hploss if same(src, self) || same(src, mem) { got = $1; mem0 += got + (e(2) ? 2 : 0); buff pair cd $2 dur $3 id chagrin }
+  on start { summon evey }
+  memo evey hp $04.5 * owner.hp spd $04.4 {
+    use dream if mem0 >= $107.3
+    use dusk
+    ab dusk memo 101 { hit one $1 + $2 * floor(mem0 / $3) hp; got = $4; mem0 += got + (e(2) ? 2 : 0) }
+    ab dream memo 107 { hit one $1 * mem0 hp; hit rest $2 * mem0 hp; used = mem0; mem0 = e(6) ? 0.3 * mem0 : 0; riddle -= 1
+      buff owner spd% $106.1 + min($106.3, used) * $106.2 dur 1 id envol; if tr(1) { sp 1 } dismiss evey }
+  }
+  var used
+  on memocome if same(src, self) { adv mem 1 }
+  on allycast if mem0 >= $6 && mem.active && !same(src, mem) { adv mem 1 }
+  pass dmg $103.1 to pair if mem.active
+  t1 { pass cr 0.35 to pair
+    on cast { lose self 0.05 * self.curhp; buff pair cd 0.15 dur 2 id nuit } }
+  t2 { on start { energy self 70 raw; got = 1; mem0 += got + (e(2) ? 2 : 0) }
+    on allycast if same(src, self) || src.ismemo { energy self 5; got = 1; mem0 += got + (e(2) ? 2 : 0) } }
+  e1 { pass mult nfoes >= 4 ? 0.2 : nfoes == 3 ? 0.25 : nfoes == 2 ? 0.3 : 0.5 to memos }
+  e2 { pass cd 0.4 to pair }
+  e4 { pass wbe 0.25 to memos; pass wbe 0.25 to mem }
+  e6 { pass pen 0.2 to allies }
+}
+
+char 1415 { role support      # Cyrene
+  special
+  cap $4
+  over $3
+  var zone; var ripple; var futur; var marks; var story
+  use love if ripple > 0
+  use skill if zone <= 1 && spare >= 1
+  use basic
+  basic { energy self $2 raw; hit one $1 hp }
+  skill { energy self $3 raw; zone = $2 + 1 }
+  ab love basic 8 { energy self $2 raw; hit one $3 hp; hit foes $1 hp }
+  on turn { zone -= 1 }
+  on cast { futur = 1; buff mates mark id futur; if tr(1) { buff memos where !same(u, mem) mark id futur } }
+  on start { buff mates mark id futur }
+  on allycast if has(src, futur) && !same(src, self) { energy self $1 raw; if !src.ismemo { drop src futur } else { drop src futur } }
+  pass true $02.1 + (e(2) ? 0.18 : 0) to allies if zone > 0 || ripple > 0
+  pass dmg $2 to allies
+  pass cr $03.3 to pair if ripple > 0
+  pass hp% $103.1 to pair if ripple > 0
+  ult { if ripple == 0 { ripple = 1; zone = 0; summon demiurge; energy mates u.maxenergy raw; if e(6) { adv allies 1 } story = 1 } else { story += 1 }
+    energy self $04.4 - $04.5 raw
+    do minuet; if story >= 3 { story = 0; do minuet } }
+  ab minuet { if ripple > 0 { do bloom } }
+  ab bloom {
+    hit foes $101.1 hp by mem as memo t 10
+    hit rnd $126.1 hp by mem as memo x npath(Remembrance) + 2 + (e(1) ? 12 : 0)
+    if e(1) { energy self 6 raw }
+    if charid(carry, 1408) { energy carry $121.8 raw; buff carry cr $121.1, cd $121.7 id ode }
+    else if charid(carry, 1402) { energy carry $114.1; buff carry dmg $114.2, defign $114.3 dur 3 id ode; buff memos dmg $114.2, defign $114.3 dur 3 id ode }
+    else if charid(carry, 1404) { adv carry 1; buff carry cd $116.1 dur 1 id ode }
+    else if charid(carry, 1407) { energy carry 34000 * 0.24 raw }
+    else if charid(carry, 1413) { buff memos dmg $124.1 * 3 dur 3 id ode }
+    else if charid(carry, 1410) { energy carry $122.4; buff carry dmg $122.1 id ode }
+    else if charid(carry, 1405) { sp 1; adv carry 1; buff carry atk% $118.3, dmg.skill $118.2 + 0.6 dur 1 id ode }
+    else if charid(carry, 1406) { buff carry dmg $120.1 id ode; debuff foes defdown $120.3 id odec }
+    else { buff carry dmg $102.2 dur $102.3 id ode; buff memos where !same(u, mem) dmg $102.2 dur $102.3 id ode }
+    if e(6) { debuff foes defdown 0.2 id cy6; adv allies 0.24 } }
+  memo demiurge hp owner.hp spd 0 { }
+  t2 { on start { energy self npath(Remembrance) >= 4 ? 6 : npath(Remembrance) == 3 ? 3 : 2 raw } }
+  t3 { pass dmg 0.2 to allies if self.spd >= 180; pass pen.Ice min(60, self.spd - 180) * 0.02 to pair if self.spd >= 180 }
+  e2 { on start { energy self 12 raw } }
+  note "Les odes propres à chaque Héritier de Chrysos sont simplifiées."
+}
+
+char 1412 { role support      # Cerydra
+  var ch max 8; var coups; var coup; var first
+  use skill if spare >= 1 && ch < 6
+  use basic
+  basic { hit one $1 atk }
+  skill { ch += $2; if tr(3) { buff self spd 20 dur 3 id cv; buff carry spd 20 dur 3 id cv } if e(1) { energy carry 2 } }
+  ult { ch += $2; coups = $04.4; hit foes $1 + (e(4) ? 2.4 : 0) atk }
+  pass atk $2 * self.atk to carry
+  pass cd.skill $02.1, pen $02.5 to carry if ch >= 6 || coup > 0
+  on allycast if same(src, carry) && coup == 0 && (is(basic) || is(skill)) {
+    if is(skill) && ch >= $02.4 { coup = 1; again carry; coup = 0; ch -= $02.4 } else { ch += $1 }
+    if tr(3) { energy self 5 } }
+  t2 { pass cr 1
+    on allycast if same(src, carry) && is(ult) && first == 0 { first = 1; ch += 1 } }
+  on start { coups = $4 }
+  on allyattack if same(src, carry) && coups > 0 { coups -= 1; hit tgt $3 + (e(6) ? 3 : 0) atk as add }
+  t1 { pass cd max(0, min(3.6, floor((self.atk - 2000) / 100) * 0.18)) }
+  e1 { pass defign 0.16 to carry; pass defign.skill 0.2 to carry if ch >= 6 || coup > 0 }
+  e2 { pass dmg 0.4 to carry; pass dmg 1.6 }
+  e6 { pass pen 0.2 to carry; pass pen 0.2 }
+}
+
+char 1402 { role dps          # Aglaea
+  var stance; var fast max e(4) ? 7 : 6; var e2n max 3
+  use kiss if stance > 0
+  use skill if !mem.active && sp >= 1
+  use basic
+  basic { hit one $1 atk; do seam }
+  skill { if mem.active { heal mem $1 * mem.hp } else { summon tailleur; extra self } }
+  ab seam { if mem.active { hit one $04.1 atk as add; if e(1) { energy self 20 } } }
+  ab kiss basic 8 { hit one $1 atk; hit adj $2 atk; hit one $3 atk by mem as memo; hit adj $4 atk by mem as memo; do seam; if mem.active { fast += e(4) ? 2 : 1 } }
+  ult { summon tailleur; heal mem mem.hp; stance = 1; dismiss rebours; summon rebours; adv self 1 }
+  memo tailleur hp $04.5 * owner.hp + $04.6 spd $04.4 * owner.spd {
+    ab snare memo 101 { hit one $1 atk; hit adj $2 atk; fast += 1; if e(1) { energy owner 20 } }
+    use snare
+  }
+  timer rebours spd $03.4 { on turn { stance = 0; dismiss tailleur; dismiss rebours; fast = tr(2) ? 1 : 0; energy owner $106.1 } }
+  on memocome if same(src, self) { adv mem 1 }
+  pass spd $103.1 * fast to mem
+  pass spd% $03.1 * fast if stance > 0
+  t1 { pass atk 7.2 * owner.spd + 3.6 * mem.spd to pair if stance > 0 }
+  t3 { on start { energy self max(0, 0.5 * self.maxenergy - self.energy) raw } }
+  e1 { pass vuln 0.15 to foes if mem.active }
+  e2 { pass defign 0.42 to pair }
+  e6 { pass pen.Thunder 0.2 to pair if stance > 0; pass mult 0.6 to pair if stance > 0 && is(basic) }
+}
+
+char 1404 { role dps          # Mydei
+  var charge max 200; var ven; var busy
+  use kingslayer if ven > 0
+  use skill
+  pass hp% 0.5 if ven > 0
+  basic { hit one $1 hp }
+  skill { lose self $3 * self.curhp; hit one $1 hp; hit adj $2 hp }
+  ab kingslayer skill 9 { lose self $3 * self.curhp; hit one $1 hp; hit adj $2 hp }
+  ab godslayer skill 11 { busy = 1; charge -= $3 * (e(6) ? 0.6667 : 1)
+    if e(1) { hit foes $1 + 0.3 hp } else { hit one $1 hp; hit adj $2 hp }
+    busy = 0 }
+  ult { heal self $3 * self.hp; charge += $5; hit one $1 hp; hit adj $2 hp; do check }
+  on hploss if same(src, self) && busy == 0 { charge += n / self.hp * 100 * (tr(3) ? 1 + 0.025 * min(40, max(0, self.hp - 4000) / 100) : 1); do check }
+  ab check { if ven == 0 && charge >= 100 { ven = 1; charge -= 100; heal self $04.1 * self.hp; adv self 1 }
+    if ven > 0 && charge >= $04.3 * (e(6) ? 0.6667 : 1) { do godslayer } }
+  t3 { pass cr min(40, max(0, self.hp - 4000) / 100) * 0.012; pass inheal min(40, max(0, self.hp - 4000) / 100) * 0.0075 }
+  e2 { pass defign 0.15 if ven > 0; on healed if same(tgt, self) { charge += min(20, 0.4 * n / self.hp * 100) } }
+  e4 { pass cd 0.3 if ven > 0; on struck if ven > 0 { heal self 0.1 * w * self.hp } }
+  e6 { on start { ven = 1 } }
+}
+
+char 1410 { role dps          # Hysilens
+  var zone; var ticks; var kind; var busy
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { debuff foes vuln $3 dur $4 id chant chance $2; hit foes $1 atk }
+  ult { zone = $2; ticks = $5; sp 1; hit foes $1 atk; if tr(2) { proc foes 1.5 } }
+  on start { if tr(1) { zone = $03.2; ticks = $03.5; sp 1 } }
+  on turn { zone -= 1; ticks = e(6) ? 12 : $03.5 }
+  pass defdown $03.3, dmgdown $03.6 to foes if zone > 0
+  on allyattack {
+    kind = kind >= 3 ? 0 : kind + 1
+    if kind == 0 { dot blast h_vent $2 * (e(1) ? 2 : 1) atk el Wind dur $5 chance $1 }
+    else if kind == 1 { dot blast h_saigne $4 * (e(1) ? 2 : 1) atk el Physical dur $5 chance $1 }
+    else if kind == 2 { dot blast h_feu $2 * (e(1) ? 2 : 1) atk el Fire dur $5 chance $1 }
+    else { dot blast h_foudre $2 * (e(1) ? 2 : 1) atk el Thunder dur $5 chance $1 }
+    if zone > 0 && ticks > 0 { hit tgt $03.4 + (e(6) ? 0.2 : 0) atk as dot x min(ticks, max(1, tgt.ndot)); ticks -= tgt.ndot }
+  }
+  on dottick if zone > 0 && ticks > 0 && busy == 0 { busy = 1; hit tgt $03.4 + (e(6) ? 0.2 : 0) atk as dot; ticks -= 1; busy = 0 }
+  t3 { pass dmg max(0, min(0.9, floor((self.ehr - 0.6) / 0.1) * 0.15)) }
+  e1 { pass mult.dot 0.16 to allies }
+  e2 { pass dmg max(0, min(0.9, floor((self.ehr - 0.6) / 0.1) * 0.15)) to others if zone > 0 }
+  e4 { pass resdown 0.2 to foes if zone > 0 }
+}
+
+char 8007 8008 { role support # Pionnier (Souvenir)
+  var charge; var epic max 2; var first; var pool; var cible
+  use together if epic > 0 && mem.active
+  use skill if spare >= 1 && !mem.active
+  use skill if spare >= 2 && charge < 0.7
+  use basic
+  basic { hit one $1 atk }
+  skill { if mem.active { heal mem $1 * mem.hp; charge += $2 } else { summon mem8 } }
+  ab together basic 8 { epic -= 1; hit foes $1 atk; hit foes $2 atk by mem as memo; charge += $3 }
+  ult { summon mem8; charge += $2; epic += 1; hit foes $1 atk by mem as memo crit e(6) ? 1 : self.cr, self.cd }
+  on energygain { pool += n; charge += floor(pool / $3) * 0.01; pool -= floor(pool / $3) * $3; do check }
+  ab check { if charge >= 1 && mem.active && cible == 0 { cible = 1; adv mem 1 } }
+  on memocome if same(src, self) { charge += $105.1 + (first == 0 && tr(1) ? 0.4 : 0); first = 1; do check }
+  pass cd $103.1 * self.cd + $103.2 to allies if mem.active
+  memo mem8 hp $04.2 * owner.hp + $04.4 spd $04.1 {
+    use help if cible > 0
+    use trouble
+    ab trouble memo 101 { hit rnd $1 atk x $2; hit foes $3 atk; if tr(2) { charge += 0.05 } }
+    ab help memo 107 { charge = 0; cible = 0; adv carry $3
+      buff carry true $1 + (tr(3) ? min(0.2, floor(max(0, u.maxenergy - 100) / 10) * 0.02) : 0) + (e(4) && u.maxenergy < 50 ? 0.06 : 0), cr e(1) ? 0.1 : 0 dur $2 id soutien
+      buff memos where has(carry, soutien) && !same(u, self) true $1 dur $2 id soutien2 }
+  }
+  t1 { on start { adv self 0.3 } }
+  e2 { on allyturn if src.ismemo && !same(src, mem) { energy self 8 } }
+}
+
+char 1403 { role support      # Tribbie
+  var num; var zone; var used
+  use skill if num <= 1 && spare >= 1
+  use basic
+  basic { hit one $1 hp; hit adj $2 hp }
+  skill { num = $2 + 1 }
+  on turn { num -= 1; zone -= 1 }
+  pass pen $02.1, defign e(4) ? 0.18 : 0 to allies if num > 0
+  pass vuln $03.2 to foes if zone > 0
+  ult { zone = $4 + 1; hit foes $1 hp; used = 0; if e(6) { do poursuite } }
+  ab poursuite fua 4 { hit foes $1 * (e(6) ? 1 : 1) hp; if tr(1) { buff self dmg 0.72 dur 3 id tri max 3 } }
+  on allycast if is(ult) && !same(src, self) && !src.ismemo && used < 3 { used += 1; do poursuite }
+  on allyattack if zone > 0 { hit tgt $03.3 * (e(2) ? 1.2 : 1) hp as add x nhit * (e(2) ? 2 : 1) }
+  t2 { pass hp 0.09 * 4 * carry.hp if zone > 0 }
+  t3 { on start { energy self 30 } on allyattack if !same(src, self) { energy self 1.5 * nhit } }
+  e1 { pass true 0.12 to allies if zone > 0 }
+  e6 { pass dmg.fua 7.29 }
+}
+
+# ============================================================ Soutiens et survie
+
+char 1303 { role support      # Ruan Mei
+  var tone; var zone; var bloom
+  use skill if tone <= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { tone = $3 + 1 }
+  on turn { tone -= 1; zone -= 1; if tr(2) { energy self 5 } }
+  ult { zone = $2 + 1 + (e(6) ? 1 : 0) }
+  pass dmg $02.1 + (tr(3) ? max(0, min(0.36, floor((self.be - 1.2) / 0.1) * 0.06)) : 0), wbe $02.2 to allies if tone > 0
+  pass pen $03.1, defign e(1) ? 0.2 : 0 to allies if zone > 0
+  pass spd% $1 to mates
+  on break { shatter tgt $2 + (e(6) ? 2 : 0); if zone > 0 { shatter tgt $03.5; adv tgt -($03.3 * self.be + $03.4) } if e(4) { buff self be 1 dur 3 id rm4 } }
+  t1 { pass be 0.2 to allies }
+  e2 { pass atk% 0.4 to allies if tgt.broken }
+}
+
+char 1309 { role support      # Robin
+  var skillon; var sing
+  use skill if skillon <= 1 && spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { skillon = $2 + 1; if tr(3) { energy self 5 } }
+  on turn { skillon -= 1 }
+  pass dmg $02.1 to allies if skillon > 0
+  pass cd $1 to allies
+  ultif sing == 0
+  ult { sing = 1; adv mates 1; pause self; summon concert }
+  timer concert spd $03.2 { on turn { sing = 0; resume owner; adv owner 1; dismiss concert } }
+  pass atk $03.1 * self.atk + $03.3, cd.fua tr(2) ? 0.25 : 0, pen e(1) ? 0.24 : 0, spd% e(2) ? 0.16 : 0 to allies if sing > 0
+  on allyattack { energy self $2 + (e(2) ? 1 : 0); if sing > 0 { hit tgt $03.4 atk as add crit $03.5, $03.6 + (e(6) ? 4.5 : 0) } }
+  t1 { on start { adv self 0.25 } }
+}
+
+char 1313 { role support      # Sunday
+  var saint; var first
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { if !path(carry, Harmony) { adv carry 1; adv cmem 1 }
+    buff carry dmg $2 + (cmem.active ? $4 : 0), cr $04.1, defign e(1) ? 0.16 : 0 dur $3 id dimanche max 1
+    buff cmem dmg $2 + $4, cr $04.1, defign e(1) ? 0.4 : 0 dur $3 id dimanche
+    if saint > 0 { sp 1 } }
+  ult { energy carry max(tr(1) ? 40 : 0, $1 * carry.maxenergy) raw; saint = $3; if e(2) && first == 0 { first = 1; sp 2 } }
+  on turn { saint -= 1; if e(4) { energy self 8 } }
+  pass cd $03.2 * self.cd + $03.4, dmg e(2) ? 0.3 : 0 to carry if saint > 0
+  pass cd $03.2 * self.cd + $03.4, dmg e(2) ? 0.3 : 0 to cmem if saint > 0
+  t2 { on start { energy self 25 } }
+  e6 { pass cr $04.1 to carry if saint > 0 }
+}
+
+char 1306 { role support      # Sparkle
+  var stock max 10; var free; var used
+  use skill if spare + free >= 1
+  use basic
+  basic { hit one $1 atk; if tr(1) { energy self 10 } }
+  skill sp -(1 - free) { free = 0; if !same(carry, self) { adv carry $4 }
+    buff carry cd ($1 + (e(6) ? 0.3 : 0)) * self.cd + $2, pen tr(3) ? 0.1 : 0 dur $3 id reve
+    if e(6) { buff mates cd ($1 + 0.3) * self.cd + $2 dur $3 id reve }
+    if e(1) { buff self spd% 0.15 dur 2 id spk1 } }
+  ult { stock += max(0, sp + $2 - spmax); sp $2 + (e(4) ? 1 : 0); buff allies mark id chiffre dur $4 }
+  on allyturnend if stock > 0 && sp < spmax && !src.ismemo { used = min(stock, spmax - sp); stock -= used; sp used }
+  on start { spmax $04.3 + (e(4) ? 1 : 0) }
+  on spused { debuff foes vuln $04.2 + 0, defdown e(2) ? 0.1 : 0 dur $04.1 id chimere max $04.4 add n
+    if tr(1) && has(src, reve) { energy self n } if tr(2) && n >= 3 { free = 1 } }
+  pass vuln $03.3 * 3 to foes if has(carry, chiffre) && tgt.ndebuff > 0
+  t3 { pass atk% 0.45 to allies }
+  e1 { pass atk% 0.4 to allies if has(u, chiffre) }
+}
+
+char 1101 { role support      # Bronya
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk crit tr(1) ? 1 : self.cr, self.cd; pret = 1 }
+  var pret
+  on turnend if pret > 0 { pret = 0; adv self $04.1 }
+  skill { adv carry 1; buff carry dmg $1 dur $3 + (e(6) ? 1 : 0) id commandement; if e(1) { sp 0.5 } if e(2) { buff carry spd% 0.3 dur 2 id br2 } }
+  ult { buff allies atk% $1, cd $2 * self.cd + $3 dur $4 id belobog }
+  t3 { pass dmg 0.1 to allies }
+}
+
+char 1202 { role support      # Tingyun
+  var bene
+  use skill if bene <= 1 && spare >= 1
+  use basic
+  basic { hit one $1 atk; if bene > 0 { hit one $04.1 atk as add by carry el Thunder } }
+  skill { bene = $3; buff self spd% tr(1) ? 0.2 : 0 dur 1 id brise }
+  on turn { bene -= 1; if tr(3) { energy self 5 } }
+  pass atk% min($02.2, $02.4 * self.atk / max(1, carry.atk)) to carry if bene > 0
+  on allyattack if bene > 0 && same(src, carry) { hit tgt $02.1 + (e(4) ? 0.2 : 0) atk as add by src el Thunder }
+  ult { energy carry $1 + (e(6) ? 10 : 0) raw; buff carry dmg $3 dur $2 id joie }
+  t2 { pass dmg.basic 0.4 }
+  e1 { on allycast if same(src, carry) && is(ult) && bene > 0 { buff carry spd% 0.2 dur 1 id ty1 } }
+}
+
+char 1217 { role sustain      # Huohuo
+  var prov; var uses; var need
+  use skill if (prov <= 1 || uses <= 0) && spare >= 1
+  use basic
+  basic { hit one $1 hp }
+  skill { prov = $04.1 + 1 + (e(1) ? 1 : 0); uses = $04.7; heal low $1 * self.hp + $2; heal chars 0.5 * ($3 * self.hp + $4) }
+  ult { prov = $04.1 + 1 + (e(1) ? 1 : 0); uses = $04.7; energy mates $1 * u.maxenergy raw; buff others atk% $2 + (tr(2) && u.maxenergy >= 160 ? 0.24 : 0) dur $3 id queue }
+  on start { if tr(1) { prov = 2; uses = $04.7; energy self 30 } }
+  on turn { prov -= 1 }
+  on allyturn if prov > 0 && uses > 0 { uses -= 1; heal src $3 * self.hp + $5; heal low $3 * self.hp + $5; if tr(3) { energy self 2 } }
+  on allycast if is(ult) && prov > 0 && uses > 0 && !same(src, self) { uses -= 1; heal src $3 * self.hp + $5; heal low $3 * self.hp + $5; if tr(3) { energy self 2 } }
+  e1 { pass spd% 0.12 to allies if prov > 0; pass ohb 0.2 if prov > 0 }
+  e6 { on healed if same(src, self) { buff tgt dmg 0.5 dur 2 id hh6 } }
+}
+
+char 1222 { role sustain      # Lingsha
+  var acts max $04.5; var libre
+  use skill if spare >= 1 && acts <= 3
+  use basic
+  basic { hit one $1 atk; if tr(2) { energy self 10 } }
+  skill { hit foes $1 atk; heal allies $2 * self.atk + $3; summon fuyuan; acts += $04.7 }
+  ult { debuff foes vuln.brk $4 dur $5 id brume; hit foes $1 atk; heal allies $2 * self.atk + $3; if acts > 0 { do assaut; acts -= 1 }
+    if e(2) { buff allies be 0.4 dur 3 id lg2 } }
+  ab assaut fua 4 { hit foes $2 atk; hit rnd $8 atk t 10; heal allies $3 * self.atk + $4; if e(6) { hit rnd 0.5 atk x 4 t 5 } if e(4) { heal low 0.4 * self.atk } }
+  timer fuyuan spd $04.1 { on turn { do assaut; acts -= 1; if acts <= 0 { dismiss fuyuan } } }
+  on turn { libre -= 1 }
+  t1 { pass atk% min(0.5, 0.25 * self.be), ohb min(0.2, 0.1 * self.be) }
+  t3 { on hploss if lowhp <= 0.6 && libre <= 0 && acts > 0 && src.isally { libre = 2; do assaut } }
+  e1 { pass wbe 0.5; on break { debuff tgt defdown 0.2 id lg1 } }
+  e6 { pass resdown 0.2 to foes if acts > 0 }
+}
+
+char 1304 { role sustain      # Aventurine
+  var bet max 10; var cool; var trig
+  use skill if spare >= 1 && lowhp < 0.6
+  use basic
+  basic { hit one $1 def; if e(2) { debuff tgt resdown 0.12 dur 3 id av2 } }
+  skill { shield allies $1 * self.def + $2 dur $3 }
+  ult { bet += (1 + $1) / 2; debuff tgt mark dur $4 id trouble; hit one $2 def; if e(1) { shield allies $02.1 * self.def + $02.2 dur 3 } do pari }
+  pass cd $03.3 to allies if has(tgt, trouble)
+  on struck { bet += w * $1 }
+  on allystruck if !src.ismemo { bet += 0.5 * w; do pari }
+  ab pari { if bet >= 7 { bet -= 7; do mise } }
+  ab mise fua 4 en $1 * 7 { if e(4) { buff self def% 0.4 dur 2 id av4 } hit rnd $3 def x $2 + (e(4) ? 3 : 0) t 3.3
+    if tr(3) { shield allies 0.072 * self.def + 96 dur 3 } }
+  on turn { trig = 0 }
+  t1 { pass cr max(0, min(0.48, floor((self.def - 1600) / 100) * 0.02)) }
+  t2 { on start { shield allies $02.1 * self.def + $02.2 dur 3 } }
+  t3 { on allyattack if is(fua) && !same(src, self) && trig < 3 { trig += 1; bet += 1; do pari } }
+  e1 { pass cd 0.2 to allies }
+  e6 { pass dmg 1.5 }
+}
+
+# ============================================================ Rupture
+
+char 1225 { role support      # Fugue
+  var torrid; var first
+  use skill if torrid <= 1
+  use flame if torrid > 0
+  use basic
+  basic { hit one $1 atk }
+  ab flame basic 8 { hit one $1 atk; hit adj $2 atk }
+  skill { torrid = $1 + 1; if tr(2) && first == 0 { first = 1; sp 1 } }
+  on turn { torrid -= 1 }
+  pass be $02.2, noweak $02.6, wbe e(1) ? 0.5 : 0, brkdmg e(4) ? 0.2 : 0 to carry if torrid > 0
+  on allyattack if torrid > 0 && (e(6) || same(src, carry)) { debuff tgt defdown $02.4 dur $02.5 id priere chance $02.3 }
+  ult { hit foes $1 atk; if e(2) { adv allies 0.24 } }
+  pass noweak.ult 1
+  pass exo $04.2 to foes
+  pass sbreak $04.1 to allies
+  on break { if tr(1) { adv tgt -0.15 } if e(2) { energy self 3 }
+    if tr(3) { buff mates be 0.06 + (self.be >= 2.2 ? 0.12 : 0) dur 2 id fumee max 2 } }
+  t2 { pass be 0.3 }
+  e6 { pass wbe 0.5; pass be $02.2, noweak $02.6, wbe 0.5, brkdmg 0.2 to mates if torrid > 0 && !same(u, carry) }
+}
+
+char 1321 { role support      # La Dahlia
+  var zone; var cool; var hits
+  use skill if zone <= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { zone = $2 + 1; hit one $1 atk; hit adj $1 atk }
+  on turn { zone -= 1 }
+  pass wbe $02.3, sbany 1 to allies if zone > 0
+  pass sbreak $04.5 to carry
+  pass sbreak e(1) ? 0.6 : 0 to allies
+  ult { debuff foes defdown $3 dur $2 id fane; do graft; hit split $1 atk t 20 }
+  ab graft { if el(carry, Physical) { implant foes el Physical dur $03.2 } if el(carry, Ice) { implant foes el Ice dur $03.2 }
+    if el(carry, Imaginary) { implant foes el Imaginary dur $03.2 } if el(carry, Quantum) { implant foes el Quantum dur $03.2 }
+    if el(carry, Wind) { implant foes el Wind dur $03.2 } if el(carry, Thunder) { implant foes el Thunder dur $03.2 }
+    if tr(3) { buff self spd% 0.3 dur 2 id dal3 } }
+  on start { energy self $4 raw; if tr(1) { buff mates be 0.24 * self.be + 0.5 dur 1 id bal } if e(2) { debuff foes defdown $03.3 dur 3 id fane } }
+  on allyturn { cool = 0 }
+  on allyattack if same(src, carry) && cool == 0 { cool = 1; do valse }
+  ab valse fua 4 { hit rnd $1 atk x $2 + (e(4) ? 5 : 0) t 3; hits += 1; if tr(2) && hits >= 2 { hits = 0; sp 1 }
+    if e(4) { debuff foes vuln 0.12 dur 2 id dal4 } if e(6) { adv carry 0.2; adv self 0.2 } }
+  pass sbreak.fua $04.3
+  t1 { on healed if same(tgt, self) && !same(src, self) { buff mates be 0.24 * self.be + 0.5 dur 3 id bal } }
+  e1 { pass sbreak 0.4 to carry }
+  e2 { pass resdown 0.2 to foes }
+  e6 { pass be 1.5 to carry; pass be 1.5 }
+}
+
+char 1301 { role sustain      # Gallagher
+  var blitz; var ivre
+  use nectar if blitz > 0
+  use skill if lowhp < 0.35 && spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { heal low $1 }
+  ab nectar basic 8 { hit one $1 atk; debuff one dmgdown $2 dur $3 id nect; blitz = 0; if tr(3) { heal chars $04.2 } }
+  ult { debuff foes vuln.brk $04.1 dur $2 + (e(4) ? 1 : 0) id soul; hit foes $1 atk; blitz = 1; if tr(2) { adv self 1 } }
+  on allyattack if has(tgt, soul) { heal src $04.2 }
+  t1 { pass ohb min(0.75, 0.5 * self.be) }
+  e1 { on start { energy self 20 } }
+  e6 { pass be 0.2, wbe 0.2 }
+}
+
+char 1310 { role dps          # Luciole
+  var burn; var delays; var bonus
+  ultif burn == 0
+  use sam if burn > 0 && (sp >= 1 || e(1))
+  use samb if burn > 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { lose self $2 * self.hp; energy self $3 * self.maxenergy raw; hit one $1 atk; adv self $4 }
+  ult { burn = 1; delays = 0; bonus = 1; adv self 1; summon sablier }
+  timer sablier spd $03.4 { on turn { burn = 0; dismiss sablier } }
+  pass spd $03.3 if burn > 0
+  ab samb basic 8 { heal self $2 * self.hp; hit one $1 atk }
+  ab sam skill 9 sp e(1) ? 0 : -1 { heal self 0.25 * self.hp; implant blast el Fire dur 2
+    hit one $5 * min($7, self.be) + $1 atk; hit adj $6 * min($7, self.be) + $2 atk }
+  pass wbe.basic+skill $03.2 + (e(6) ? 0.5 : 0), brkdmg $03.1, defign.skill e(1) ? 0.15 : 0, pen.Fire e(6) ? 0.2 : 0 if burn > 0
+  on start { energy self max(0, $2 * self.maxenergy - self.energy) raw }
+  on turn { bonus = 1 }
+  on break if same(src, self) && burn > 0 { if tr(1) && delays < 3 { delays += 1; retard = 1 } if e(2) && bonus > 0 { bonus = 0; extra self } }
+  var retard
+  t1 { pass be 0.25 if burn > 0 }
+  t2 { pass sbreak self.be >= 3 ? 1.5 : self.be >= 1.5 ? 1 : 0 if burn > 0 }
+  t3 { pass be max(0, floor((self.atk - 1800) / 10)) * 0.008 }
+}
+
+char 1317 { role dps          # Rappa
+  var ink; var charge max e(6) ? 15 : 10
+  ultif ink <= 0
+  use ningu if ink > 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit foes $1 atk }
+  ult { ink = $3; extra self }
+  pass wbe $03.1, be $03.2, noweak.basic $18.4, sbreak.basic tr(2) ? 0.6 : 0, defign e(1) ? 0.15 : 0 if ink > 0
+  pass spd% 0.12 to allies if e(4) && ink > 0
+  ab ningu basic 18 en 20 { repeat 2 { hit one $1 atk t 10 * (e(2) ? 1.5 : 1); hit adj $2 atk t 5 } hit foes $3 atk t 5
+    hit foes $04.3 * (1 + $04.5 / 0.6 * charge) brk; tough foes $04.4 + $04.6 * charge; charge = e(6) ? 5 : 0
+    ink -= 1; if ink <= 0 && e(1) { energy self 20 } }
+  on break { charge += 1; if tr(1) { charge += 1; energy self 10 }
+    if tr(3) { debuff tgt vuln.brk 0.02 + max(0, min(0.08, floor((self.atk - 2400) / 100) * 0.01)) dur 2 id feuille } }
+  e6 { on start { charge = 5 } }
+}
+
+char 1315 { role dps          # Boothill
+  var duel; var pocket max $04.5
+  use crush if duel > 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { duel = $3 + 1; do crush }
+  ab crush basic 8 { if tgt.broken { shatter one ($04.3 * (pocket >= 3) + $04.2 * (pocket == 2) + $04.1 * (pocket == 1)) * (e(6) ? 1.4 : 1); if e(6) { shatter adj 0.7 * $04.3 } }
+    hit one $1 atk t 20 * (1 + $04.4 * pocket) }
+  on turn { duel -= 1 }
+  pass vuln $02.1 + (e(4) ? 0.12 : 0) to foes if duel > 0
+  on break if duel > 0 { pocket += 1; duel = 0; if tr(3) { energy self 10 } if e(2) { sp 1; buff self be 0.3 dur 2 id bo2 } }
+  on kill if duel > 0 { pocket += 1; duel = 0; if tr(3) { energy self 10 } }
+  ult { implant one el Physical dur $3; hit one $1 atk; adv tgt -$2 }
+  t1 { pass cr min(0.3, 0.1 * self.be), cd min(1.5, 0.5 * self.be) }
+  e1 { on start { pocket = 1 } pass defign 0.16 }
+}
+
+# ============================================================ Chrysos (suite)
+
+char 1406 { role sub          # Cipher
+  var tally; var trig; var kf
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { debuff blast dmgdown $3 dur $4 id faible chance $6; buff self atk% $5 dur $4 id larcin; hit one $1 atk; hit adj $2 atk }
+  ult { hit one $1 atk; hit one $2 * tally true; hit blast $4 atk; hit one $3 * tally / max(1, min(3, nfoes)) true; hit adj $3 * tally / max(1, min(3, nfoes)) true
+    tally = e(6) ? 0.2 * tally : 0 }
+  on allyattack { kf = $04.2 + (nhit > 1 && tr(2) ? 0.08 * 0.3 : 0)
+    tally += dealt * kf * (tr(1) ? (self.spd >= 170 ? 2 : self.spd >= 140 ? 1.5 : 1) : 1) * (e(1) ? 1.5 : 1)
+    if e(4) { hit tgt 0.5 atk as add }
+    if !same(src, self) && trig < $04.3 { trig += 1; do coup } }
+  ab coup fua 4 { hit one $1 atk; if e(1) { buff self atk% 0.8 dur 2 id ci1 } }
+  on turn { trig = 0 }
+  t1 { pass cr self.spd >= 170 ? 0.5 : self.spd >= 140 ? 0.25 : 0 }
+  t3 { pass cd.fua 1; pass vuln 0.4 to foes }
+  e2 { pass vuln 0.3 to foes }
+  e6 { pass dmg.fua 3.5 }
+}
+
+char 1405 { role dps          # Anaxa
+  var twice; var first
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk; if tr(1) { energy self 10 } do rappel }
+  skill { do sonde; do rappel }
+  ab sonde skill 2 sp 0 { if e(1) { debuff foes defdown 0.16 dur 2 id an1; if first == 0 { first = 1; sp 1 } }
+    if e(4) { buff self atk% 0.3 dur 2 id an4 max 2 }
+    implant blast el any dur 3
+    hit one $1 atk as skill; hit rnd $1 atk as skill x $2 }
+  ab rappel { do sonde }
+  pass dmg.skill $02.3 * nfoes, dmg $04.1
+  ult { implant foes el any dur 1; hit foes $1 atk }
+  t2 { pass cd 1.4 if npath(Erudition) == 1 || e(6); pass dmg 0.5 to allies if npath(Erudition) >= 2 || e(6) }
+  t3 { pass defign 0.28 }
+  e2 { pass resdown 0.2 to foes }
+  e6 { pass mult 0.3 }
+}
+
+char 1401 { role dps          # La Herta
+  var insp max $03.6; var interp max $04.3; var answer max 99; var full
+  use hear if insp > 0 && sp >= 1
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { interp += $2; answer += $2; hit one $1 atk; hit adj $1 atk; hit blast $1 atk; hit blast $1 atk }
+  ult { hit foes $1 + (tr(3) ? 0.01 * answer : 0) + (e(6) ? (nfoes >= 3 ? 1.4 : nfoes == 2 ? 2.5 : 4) : 0) atk; answer = 0
+    buff self atk% $4 dur $5 id hgr; adv self 1; insp += 1 + (e(2) ? 1 : 0) }
+  ab hear skill 9 { interp += $2; full = interp >= $04.3 && tr(1) ? 1 : 0; insp -= 1
+    if full > 0 { buff self dmg 0.5 dur 1 id plein }
+    hit one $1 + $04.1 * (npath(Erudition) >= 2 ? 2 : 1) * interp * (e(1) ? 1.2 : 1) atk
+    hit adj $1 + $04.2 * (npath(Erudition) >= 2 ? 2 : 1) * interp atk
+    repeat 2 { hit blast ($1 + $04.2 * (npath(Erudition) >= 2 ? 2 : 1) * interp) * 1 atk; hit one $04.2 * (npath(Erudition) >= 2 ? 2 : 1) * interp atk }
+    hit foes $3 + $04.2 * (npath(Erudition) >= 2 ? 2 : 1) * interp atk
+    if full > 0 { drop self plein }
+    interp = e(1) ? 15 : 1; if e(2) { adv self 0.35 } }
+  on start { interp = $04.6 + nfoes }
+  on wave { interp += $04.6 + nfoes }
+  on allyattack { if tr(1) { interp += nhit > 0; answer += nhit; energy self 3 * min(5, npath(Erudition) >= 2 && tr(2) ? max(3, nhit) : nhit) raw }
+    if tr(2) && npath(Erudition) >= 2 { interp += path(src, Erudition) ? 3 : 1; answer += path(src, Erudition) ? 3 : 1 } }
+  t2 { pass cd 0.8 to allies if npath(Erudition) >= 2 }
+  e2 { on start { insp = 1 } }
+  e4 { pass spd% 0.12 to chars if path(u, Erudition) }
+  e6 { pass pen.Ice 0.2 }
+}
+
+# ============================================================ Dégâts continus et affaiblissements
+
+char 1005 { role dps          # Kafka
+  var trig = 2
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; hit adj $3 atk; proc one $2; proc adj $4 }
+  ult { hit foes $1 atk; do choc; proc foes $5; if tr(3) { trig = min(2, trig + 1) } }
+  ab choc { dot foes chockafka $03.4 + (e(6) ? 1.56 : 0) atk dur $03.3 + (e(6) ? 1 : 0) chance $03.2 }
+  on allyattack if !same(src, self) && trig >= 1 { trig -= 1; do suivi }
+  ab suivi fua 4 { hit one $1 atk; dot one chockafka $03.4 + (e(6) ? 1.56 : 0) atk dur $03.3 + (e(6) ? 1 : 0) chance $2; if tr(3) { proc one 0.8 } }
+  on turnend { trig = min($04.5, trig + $04.4) }
+  t1 { pass atk% 1 to allies if u.ehr >= 0.75 }
+  e1 { on attack { debuff foes vuln.dot 0.3 dur 2 id ka1 } }
+  e2 { pass dmg.dot 0.33 to allies }
+  e4 { on dottick if same(src, self) { energy self 2 } }
+}
+
+char 1307 { role dps          # Cygne noir
+  use skill if sp >= 1 && !has(tgt, arcdef)
+  use skill if spare >= 2
+  use basic
+  basic { hit one $1 atk; if tr(2) { debuff one defdown $02.4 dur 3 id arcdef } }
+  skill { hit blast $1 atk; debuff blast defdown $4 dur $2 id arcdef chance $3 }
+  ult { hit foes $1 atk; debuff foes vuln $3 + (e(4) ? 0.2 : 0) dur $2 id epiph; if tr(2) { debuff foes defdown $02.4 dur 3 id arcdef } }
+  var q
+  ab charge1 { q = q * (has(tgt, epiph) ? 1.5 : 1); debuff tgt mark id arcane max $04.8 + (e(6) ? 30 : 0) add q
+    dot tgt arcdot $04.1 + $04.3 * stk(tgt, arcane) atk dur 99 }
+  pass defign.dot $04.7
+  on dottick { q = min(1, $04.2 * (1 + self.ehr)) * w + (e(6) ? 1 : 0)
+    if same(src, self) && n > 0 { hit adj $04.5 atk as dot; q -= has(tgt, epiph) ? 0 : 0.5 * stk(tgt, arcane) }
+    do charge1 }
+  on attack if tr(1) { q = min(1, 0.65 * (1 + self.ehr)) * 5; do chargetous }
+  on allyattack if e(6) && !same(src, self) { q = 1; do charge1 }
+  ab chargetous { debuff foes mark id arcane max $04.8 + (e(6) ? 30 : 0) add q; dot foes arcdot $04.1 + $04.3 * stk(u, arcane) atk dur 99 }
+  on start { q = e(2) ? 30 : 1; do chargetous; if tr(2) { debuff foes defdown $02.4 dur 3 id arcdef } }
+  on wave { q = e(2) ? 30 : 1; do chargetous; if tr(2) { debuff foes defdown $02.4 dur 3 id arcdef } }
+  t3 { pass dmg min(0.72, 0.6 * self.ehr) to allies }
+  e1 { pass resdown.Wind+Physical+Fire+Thunder 0.25 to foes }
+  e4 { on foeturn { energy self 8 } }
+}
+
+char 1210 { role sub          # Guinaifen
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk; if tr(1) { dot one brulguin $02.4 + (e(2) ? 0.4 : 0) atk dur $02.5 chance 0.8 } }
+  skill { hit one $1 atk; hit adj $2 atk; dot blast brulguin $4 + (e(2) ? 0.4 : 0) atk dur $5 chance $3 }
+  ult { hit foes $1 atk; proc foes $2 }
+  on dottick { debuff tgt vuln $04.4 dur $04.5 id baiser max $04.6 + (e(6) ? 1 : 0) add w; if e(4) && same(src, self) { energy self 2 } }
+  t2 { on start { adv self 0.25 } }
+  t3 { pass dmg 0.2 }
+}
+
+char 1218 { role support      # Jiaoqiu
+  var zone; var left
+  use skill if spare >= 1
+  use basic
+  ab roti { debuff blast mark id roti max e(6) ? 9 : $04.4 dur $04.5 add e(1) ? 2 : 1 }
+  basic { hit one $1 atk; do rotiun }
+  ab rotiun { debuff one mark id roti max e(6) ? 9 : $04.4 dur $04.5 add e(1) ? 2 : 1; dot one brulroti $04.6 + (e(2) ? 3 : 0) atk dur $04.5 }
+  skill { hit one $1 atk; hit adj $2 atk; do rotiun; do rotiun; debuff adj mark id roti max e(6) ? 9 : $04.4 dur $04.5 add e(1) ? 2 : 1; dot adj brulroti $04.6 + (e(2) ? 3 : 0) atk dur $04.5 }
+  ult { zone = $4 + 1; left = $5; hit foes $1 atk; debuff foes mark id roti max e(6) ? 9 : $04.4 dur $04.5 add stk(tgt, roti) + 1; dot foes brulroti $04.6 + (e(2) ? 3 : 0) atk dur $04.5 }
+  on turn { zone -= 1 }
+  on foeturn if zone > 0 && left > 0 { left -= 1; debuff tgt mark id roti max e(6) ? 9 : $04.4 dur $04.5 add e(1) ? 2 : 1 chance $03.2 }
+  pass vuln stk(u, roti) > 0 ? $04.2 + $04.3 * (stk(u, roti) - 1) : 0 to foes
+  pass vuln.ult $03.3 to foes if zone > 0
+  t1 { on start { energy self 15 } }
+  t2 { pass atk% max(0, min(2.4, floor((self.ehr - 0.8) / 0.15) * 0.6)) }
+  t3 { on wave if zone > 0 { do rotitous } }
+  ab rotitous { debuff foes mark id roti max e(6) ? 9 : $04.4 dur $04.5 }
+  e1 { pass vuln stk(u, roti) > 0 ? 0.4 : 0 to foes }
+  e4 { pass dmgdown 0.15 to foes if zone > 0 }
+  e6 { pass resdown 0.03 * stk(u, roti) to foes }
+}
+
+char 1312 { role dps          # Misha
+  var hits = 3
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hits += $3; hit one $1 atk; hit adj $2 atk; if e(6) { sp 1 } }
+  ult { if e(1) { hits += min(5, nfoes) } hits = min(hits, $5); hit one $2 + (e(4) ? 0.06 : 0) atk; hit rnd $2 + (e(4) ? 0.06 : 0) atk x hits - 1 t 10; hits = $1
+    if e(2) { debuff foes defdown 0.16 dur 3 id mi2 chance 0.6 } }
+  on spused { hits += $2 * n; energy self $1 * n }
+  e6 { pass dmg.ult 0.3 }
+}
+
+char 1106 { role support      # Pela
+  use skill if spare >= 2 && e(4)
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; if e(4) { debuff one resdown.Ice 0.12 dur 2 id pe4 } }
+  ult { debuff foes defdown $2 dur $3 id expose chance $1; hit foes $4 atk }
+  on attack if tgt.ndebuff > 0 { energy self $1; if e(6) { hit tgt 0.4 atk as add } }
+  t1 { pass dmg 0.2 }
+  t2 { pass ehr 0.1 to allies }
+  e1 { on kill { energy self 5 } }
+}
+
+char 1006 { role support      # Loup d'argent
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { do plante; debuff one resdown $6 dur $7 id glbas chance $5; hit one $1 atk }
+  ab plante {
+    if el(carry, Physical) { if weak(tgt, Physical) && !has(tgt, impl) { implant one el Physical dur $02.3 } else { debuff one resdown.Physical $02.4 dur $02.3 id impl; implant one el Physical dur $02.3 } }
+    if el(carry, Fire) { if weak(tgt, Fire) && !has(tgt, impl) { implant one el Fire dur $02.3 } else { debuff one resdown.Fire $02.4 dur $02.3 id impl; implant one el Fire dur $02.3 } }
+    if el(carry, Ice) { if weak(tgt, Ice) && !has(tgt, impl) { implant one el Ice dur $02.3 } else { debuff one resdown.Ice $02.4 dur $02.3 id impl; implant one el Ice dur $02.3 } }
+    if el(carry, Thunder) { if weak(tgt, Thunder) && !has(tgt, impl) { implant one el Thunder dur $02.3 } else { debuff one resdown.Thunder $02.4 dur $02.3 id impl; implant one el Thunder dur $02.3 } }
+    if el(carry, Wind) { if weak(tgt, Wind) && !has(tgt, impl) { implant one el Wind dur $02.3 } else { debuff one resdown.Wind $02.4 dur $02.3 id impl; implant one el Wind dur $02.3 } }
+    if el(carry, Quantum) { if weak(tgt, Quantum) && !has(tgt, impl) { implant one el Quantum dur $02.3 } else { debuff one resdown.Quantum $02.4 dur $02.3 id impl; implant one el Quantum dur $02.3 } }
+    if el(carry, Imaginary) { if weak(tgt, Imaginary) && !has(tgt, impl) { implant one el Imaginary dur $02.3 } else { debuff one resdown.Imaginary $02.4 dur $02.3 id impl; implant one el Imaginary dur $02.3 } } }
+  ult { debuff foes defdown $3 dur $4 id glult chance $2; hit foes $1 atk
+    if e(4) { hit foes 0.2 * min(5, tgt.ndebuff) atk as add } if e(1) { energy self 7 * min(5, tgt.ndebuff) } }
+  on attack { do bug }
+  ab bug { debuff one defdown $04.2 dur $04.5 + 1 id bugdef; debuff one dmgdown $04.1 dur $04.5 + 1 id bugatk }
+  t2 { on start { energy self 20 } on turn { energy self 5 } }
+  t3 { pass atk% min(0.5, floor(self.ehr / 0.1) * 0.1) }
+  e2 { pass vuln 0.2 to foes; on allyattack { debuff tgt defdown $04.2 dur 4 id bugdef } }
+  e6 { pass dmg min(1, 0.2 * tgt.ndebuff) }
+}
+
+char 1004 { role support      # Welt
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk; if tr(2) { hit one 0.8 * $1 atk as add } }
+  skill { hit one $1 atk; hit rnd $1 atk x 4 t 10; debuff foes spd% -$3 dur $4 id lent chance $2; if tr(2) { hit one 1.2 * $1 atk as add } if e(1) && has(tgt, apes) { hit one 0.4 * $03.1 atk as add } }
+  ult { hit foes $1 atk; adv foes -$2; debuff foes spd% -$4 dur 1 id prison; debuff foes defdown $04.2, spd% -$04.3 dur $7 id apes; if tr(3) { energy self 5 } }
+  on attack if has(tgt, lent) || has(tgt, prison) { hit foes $1 * nhit / nfoes atk as add; if e(2) { energy self 3 } }
+  on allyattack if has(tgt, apes) { adv foes -$03.5; if tr(1) { buff src dmg 0.1 dur 2 id apesse max 10 } }
+  t1 { on start { energy self 30 } }
+  t3 { pass atk% max(0, min(0.8, floor((self.ehr - 0.4) / 0.1) * 0.2)) }
+  e4 { pass resdown has(u, apes) ? 0.3 : 0 to foes }
+  e6 { pass cr.skill+ult 0.3, cd.skill+ult 0.6 }
+}
+
+char 1108 { role sub          # Sampo
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $2 atk; hit rnd $2 atk x $1 + (e(1) ? 1 : 0) t 10; dot foes erosam $04.2 + (e(6) ? 0.15 : 0) atk dur $04.3 + (tr(1) ? 1 : 0) max $04.4 add 4 / nfoes chance $04.1 }
+  ult { hit foes $1 atk; debuff foes vuln.dot $2 dur $3 id surprise chance $4; if tr(2) { energy self 10 } }
+  on attack { dot one erosam $2 + (e(6) ? 0.15 : 0) atk dur $3 + (tr(1) ? 1 : 0) max $4 chance $1 }
+  e4 { on cast if is(skill) { proc one 0.08 id erosam } }
+}
+
+char 1111 { role sub          # Luka
+  var will = 1; 
+  use punch if will >= 2
+  use skill if sp >= 1 && tgt.ndot == 0
+  use basic
+  basic { hit one $1 atk; will = min(4, will + $04.1); if tr(2) { energy self 3 } }
+  skill { hit one $1 atk; dot one saigluka $4 atk dur $5 chance $2; will = min(4, will + 1); if tr(2) { energy self 3 } }
+  ab punch basic 8 { will -= 2; hit one $1 * (tr(3) ? 4.5 : 3) atk; hit one $2 atk; proc one $04.2 + (e(6) ? 0.36 : 0) id saigluka }
+  ult { will = min(4, will + $5); if tr(2) { energy self 6 } debuff one vuln $3 dur $4 id luka chance $2; hit one $1 atk }
+  e1 { pass dmg 0.15 }
+  e4 { pass atk% 0.2 }
+}
+
+char 1507 { role dps          # Mortenax Blade
+  var fury; var charge
+  ultif self.curhp > 0
+  over tr(1) ? 80 : 0
+  use enrage if fury > 0
+  use basic
+  use skill if fury > 0
+  basic { hit one $1 hp }
+  ab enrage skill 2 { lose self $4 * self.hp; hit foes $1 hp; hit rnd $3 hp x $2 }
+  skill { lose self $4 * self.hp; hit foes $1 hp; hit rnd $3 hp x $2 }
+  ab extra2 skill fua 2 en 0 { lose self $4 * self.hp; hit foes $1 hp; hit rnd $3 hp x $2 }
+  ult { if fury > 0 { do tenax } else { debuff foes defdown $7, vuln $4 dur $8 id lien; lose self $1 * self.hp; fury = 1; charge = 0; summon rage } }
+  ab tenax ult fua 14 { hit foes $1 * (e(6) ? 1.5 : 1) hp }
+  timer rage spd $03.5 { on turn { fury = 0; dismiss rage; heal owner $03.6 * owner.hp; if tr(1) { energy owner max(0, 0.75 * owner.maxenergy - owner.energy) raw } } }
+  pass cr $03.2, cd $03.3 if fury > 0
+  on start { if tr(1) { energy self max(0, 0.75 * self.maxenergy - self.energy) raw } }
+  on allyattack if fury > 0 { debuff foes defdown $03.7, vuln $03.4 dur $03.8 id lien; charge += 1; do plein }
+  on struck if fury > 0 && tr(2) { charge += w; do plein }
+  on hploss if e(6) && fury > 0 && same(src, self) { charge += w; do plein }
+  ab plein { if charge >= $04.1 - (e(2) ? 2 : 0) { charge -= $04.1 - (e(2) ? 2 : 0); energy self $04.2; do extra2; if e(1) { adv mem -0.15 } } }
+  t2 { pass dr 0.5, inheal 0.5, aggro 3 if fury > 0 }
+  t3 { pass dmg 0.5 to allies if fury > 0; pass dmg.ult 0.75 to allies if fury > 0 && npath(Nihility) >= 2; pass dmg 0.75 if fury > 0 && npath(Nihility) < 2 }
+  e1 { pass resdown 0.2 to foes if fury > 0 }
+  e2 { pass dmg.fua+ult 0.75 to allies }
+  e4 { pass dmg 0.5 to allies if fury > 0 }
+}
+
+# ============================================================ Attaques de suivi, Chasse, Destruction, Érudition
+
+char 1112 { role sub          # Topaze
+  var bonanza
+  use skill if sp >= 1 && !has(tgt, dette)
+  use skill if spare >= 2
+  use basic
+  basic { if tr(1) { hit one $1 atk as fua } else { hit one $1 atk } }
+  skill { debuff one vuln.fua $2 id dette; hit one $1 + (bonanza > 0 ? $03.1 : 0) atk as fua; do fini }
+  ult { bonanza = $4 + (e(6) ? 1 : 0) }
+  on start { summon numby; debuff one vuln.fua $02.2 id dette }
+  on wave { debuff one vuln.fua $02.2 id dette }
+  on allyturn if !has(tgt, dette) { do marque }
+  ab marque { debuff one vuln.fua $02.2 id dette }
+  timer numby spd $04.1 { on turn { if e(4) { adv owner 0.2 } do numbyatt; if e(2) { energy owner 5 } } }
+  ab numbyatt fua 4 en 0 { hit one $2 + (bonanza > 0 ? $03.1 : 0) atk; do fini }
+  ab fini { if bonanza > 0 { bonanza -= 1; if tr(3) { energy self 10 } } }
+  pass cd $03.2 if bonanza > 0
+  on allyattack if has(tgt, dette) && (is(fua) || (bonanza > 0 && is(basic+skill+ult))) { if !same(src, self) || !is(fua) || is(basic+skill) { adv mem $04.3 }
+    if e(1) { debuff tgt mark id deb max 2 } }
+  pass cd.fua e(1) ? 0.25 * stk(tgt, deb) : 0 to allies
+  t2 { pass dmg weak(tgt, Fire) ? 0.15 : 0 }
+  e6 { pass pen.fua 0.1 }
+}
+
+char 1220 { role dps          # Feixiao
+  special
+  cap 6
+  over 6
+  var trig = 1; var left; var half
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { if tr(3) { buff self atk% 0.48 dur 3 id fx3 } hit one $1 atk; left = 1; do suivi }
+  ult fua { hit one ($09.1 * 6 + $09.2 * 6) * (e(1) ? 1.3 : 1) atk t 30; hit one $1 * (e(1) ? 1.5 : 1) atk t 0 }
+  ab suivi fua 4 { buff self dmg $5 dur $6 id fxta; if e(4) { buff self spd% 0.08 dur 2 id fx4 }
+    if e(6) { hit one $1 + 1.4 atk as ult t 10 } else { hit one $1 atk t e(4) ? 10 : 5 } }
+  on turn { if trig > 0 && tr(1) && left == 0 { half += 1 } trig = 1; left = 0 }
+  on allyattack { if !(same(src, self) && is(ult)) { energy self (is(fua) && e(2) ? 1 : 1 / $04.2) raw }
+    if !same(src, self) && trig > 0 { trig = 0; left = 1; do suivi } }
+  pass noweak.ult 1, wbe.ult tgt.broken ? 0 : $03.2
+  t1 { on start { energy self 3 raw } }
+  t2 { pass cd.fua 0.36 }
+  e6 { pass pen.ult 0.2 }
+}
+
+char 1212 { role dps          # Jingliu
+  var syz max 4 + (e(6) ? 1 : 0); var moon max $04.4; var spec; var ign
+  use lune if spec > 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 hp }
+  skill { hit one $1 hp; syz += $2; if tr(2) { energy self 15 } do entre }
+  ab entre { if spec == 0 && syz >= $04.5 { spec = 1; moon = 0; syz += 1 + (e(6) ? 2 : 0); adv self $04.6 } }
+  ab lune skill 9 sp 0 { do conso; if e(1) { buff self cd 0.36 dur 1 id jl1; hit one 0.8 hp } hit one $1 hp; hit adj $3 hp; syz -= $2; if tr(2) { energy self 8 }
+    drop self jl2; if tr(3) { drop self jl3 } if syz <= 0 { spec = 0; moon = 0 } }
+  ab conso { lose mates $04.2 * u.hp }
+  ult { if spec > 0 { do conso } if e(1) { buff self cd 0.36 dur 1 id jl1; hit one 0.8 hp } hit one $1 hp; hit adj $3 hp
+    if tr(3) && syz >= 4 { buff self defign 0.25 dur 2 id jl3 } syz += $2; if e(2) { buff self dmg.skill 0.8 dur 3 id jl2 } do entre }
+  on hploss if spec > 0 { moon += w }
+  pass cr $04.7, cd (($04.3) + (e(4) ? 0.2 : 0)) * moon, dmg.ult tr(1) ? 0.2 : 0, pen e(6) ? 0.3 : 0 if spec > 0
+}
+
+char 1201 { role dps          # Qingque
+  var tiles
+  basic { if tiles >= 4 { do cerise } else { hit one $1 atk; tiles = max(0, tiles - 0.5) } }
+  use pioche if tiles >= 3.99 
+  use tire if sp >= 1
+  use basic
+  ab tire skill 2 { k = 1; repeat 3 { if tiles < 4 && sp >= 1 { k += 1; sp -1; tiles += 0.8 } } tiles += 0.8
+    buff self dmg min($3, k) * ($2 + (tr(2) ? 0.1 : 0)) dur 1 id mise
+    if tiles >= 3.99 { do cerise } else { do simple } }
+  var k
+  ab simple basic 1 { hit one $1 atk }
+  ab pioche basic 8 { do cerise0 }
+  ab cerise0 { tiles = 0; buff self atk% $04.1 dur 1 id main; hit one $08.1 atk t 20; hit adj $08.2 atk t 10; if e(4) { hit one 0.24 * $08.1 atk as fua } if tr(3) { buff self spd% 0.1 dur 1 id qq3 } if e(6) { sp 1 } }
+  ab cerise basic 8 { do cerise0 }
+  ult { hit foes $1 atk; tiles = 4 }
+  on allyturn { tiles = min(4, tiles + 0.45); if e(2) { energy self 1 } }
+  e1 { pass dmg.ult 0.1 }
+  note "Le tirage des tuiles est remplacé par sa moyenne."
+}
+
+char 1205 { role dps          # Blade
+  var hell; var charge; var tally
+  use forest if hell > 0
+  use entre if sp >= 1
+  use basic
+  basic { hit one $1 hp }
+  ab entre skill 2 { lose self $1 * self.hp; hell = $2 + 1; do forest }
+  on turn if n == 0 { hell -= 1 }
+  pass dmg $02.4, aggro 5, cr e(2) ? 0.15 : 0 if hell > 0
+  ab forest basic 8 { lose self $1 * self.hp; hit one $2 hp; if e(1) { hit one 1.5 * tally flat } hit adj $3 hp }
+  ult { hit one $1 * self.hp + ($5 + (e(1) ? 1.5 : 0)) * tally flat; hit adj $3 * self.hp + $6 * tally flat; tally = tr(1) ? tally * 0.5 : 0; lose self max(0, self.curhp - 0.5 * self.hp) }
+  on hploss if same(src, self) { tally = min($03.7 * self.hp, tally + n); charge += w; if charge >= (e(6) ? 4 : 5) { charge = 0; do contre } }
+  ab contre fua 4 { hit foes $2 + (e(6) ? 0.5 : 0) hp; heal self $3 * self.hp; if tr(3) { energy self 15 } }
+  on healed if same(tgt, self) && tr(2) { tally = min($03.7 * self.hp, tally + 0.25 * n) }
+  t2 { pass inheal 0.2 }
+  t3 { pass dmg.fua 0.2 }
+  e4 { pass hp% 0.4 }
+}
+
+char 1302 { role dps          # Argenti
+  var apo max $04.3 + (e(4) ? 2 : 0)
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit foes $1 atk }
+  ult { if e(2) && nfoes >= 3 { buff self atk% 0.4 dur 1 id ar2 } hit foes $14.1 atk; hit rnd $14.3 atk x $14.2 t 5 }
+  on attack { energy self $1 * nhit; apo += nhit }
+  pass cr $04.2 * apo, cd e(1) ? 0.04 * apo : 0
+  t1 { on turn { apo += 1 } }
+  t2 { on start { energy self 2 * nfoes } on wave { energy self 2 * nfoes } }
+  t3 { pass dmg tgt.hpp <= 0.5 ? 0.15 : 0 }
+  e4 { on start { apo += 2 } }
+  e6 { pass defign.ult 0.3 }
+}
+
+char 1314 { role sub          # Jade
+  var charge; var pawn max $04.2; var enh; var debt
+  use skill if spare >= 1 && debt <= 0
+  use basic
+  basic { hit one $1 atk; hit adj $2 atk }
+  skill { debt = $4 + 1; buff carry spd $1 dur $4 id collec }
+  on turn { debt -= 1 }
+  ult { hit foes $3 atk; enh = $2; if e(4) { buff self defign 0.12 dur 3 id ja4 } }
+  on allyattack if same(src, self) && !is(fua) || (same(src, carry) && debt > 0) {
+    if same(src, carry) && !same(src, self) { hit foes $02.3 * nhit / nfoes atk as add; lose src $02.2 * src.hp }
+    charge += nhit + (e(1) && !same(src, self) ? max(0, 3 - nhit) : 0)
+    if charge >= $04.3 { charge -= $04.3; do suivi } }
+  ab suivi fua 4 { pawn += $4; hit foes $5 + (e(1) ? 0.32 : 0) + (enh > 0 ? $03.1 : 0) atk; enh -= 1 }
+  pass cd $04.1 * pawn, atk% tr(3) ? 0.005 * pawn : 0, cr e(2) && pawn >= 15 ? 0.18 : 0, pen e(6) && debt > 0 ? 0.2 : 0
+  t1 { on start { pawn += nfoes } on wave { pawn += nfoes } on allyturn if same(src, carry) && debt > 0 { pawn += 3 } }
+  t2 { on start { adv self 0.5 } }
+}
+
+char 1102 { role dps          # Seele
+  var amp; var auto = 1
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk; if tr(3) { adv self 0.2 } }
+  skill { buff self spd% $2 dur $3 id seele max e(2) ? 2 : 1; hit one $1 atk }
+  ult { amp = $04.2 + 1; hit one $1 atk; if e(6) { hit one 0.3 * $1 atk as add } }
+  on allyattack if auto > 0 && tgt.hpp <= $02.4 { auto = 0; do rappel }
+  ab rappel skill 2 sp 0 en 0 { buff self spd% $2 dur $3 id seele max e(2) ? 2 : 1; hit one $1 atk }
+  on turn { if n == 0 { amp -= 1 } auto = 1; extra1 = n }
+  var extra1
+  on kill if same(src, self) { if tr(1) { buff self dmg 0.5 dur 3 id se1 max 3 } if e(4) { energy self 15 } if extra1 == 0 { extra1 = 1; amp = $2 + 1; extra self } }
+  pass dmg $04.1, pen tr(2) ? 0.25 : 0 if amp > 0
+  e1 { pass cr tgt.hpp <= 0.8 ? 0.15 : 0, defign tgt.hpp <= 0.8 ? 0.2 : 0 }
+}
+
+char 1107 { role dps          # Clara
+  var enh; var shield2
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit foes $1 atk; hit foes $2 * (has(u, contre) ? 1 : 0) atk; if !e(1) { drop foes contre } }
+  ult { enh = $5 + (e(6) ? 1 : 0); buff self dr $4, aggro 5 dur $3 id clult; if e(2) { buff self atk% 0.3 dur 2 id cl2 } }
+  var p
+  on allystruck { p = same(src, self) ? w : enh > 0 ? w : e(6) ? 0.5 * w : 0
+    if p > 0 { debuff tgt mark id contre; do riposte } }
+  ab riposte fua 4 en 5 * p { hit one p * ($2 + (enh > 0 ? $03.2 : 0)) atk t 10 * p; if enh > 0 { hit adj 0.5 * p * ($2 + $03.2) atk t 10 * p; enh -= p } }
+  pass dr $04.3
+  t3 { pass dmg.fua 0.3 }
+}
+
+char 1305 { role dps          # Dr Ratio
+  var folly; var summ
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { summ = max(summ, min(e(1) ? 10 : 6, tgt.ndebuff)); hit one $1 atk; proba = min(1, $04.2 + $04.3 * tgt.ndebuff); do suivi }
+  var proba
+  ab suivi fua 4 en (5 + (e(4) ? 15 : 0)) * proba { hit one proba * ($1) atk t 10 * proba; if e(2) { hit one 0.2 * proba * min(4, tgt.ndebuff) atk as add } }
+  ult { folly = $2 + (e(6) ? 1 : 0); hit one $1 atk }
+  on allyattack if !same(src, self) && folly > 0 { folly -= 1; proba = 1; do suivi }
+  pass cr tr(1) ? 0.025 * summ : 0, cd tr(1) ? 0.05 * summ : 0
+  t3 { pass dmg tgt.ndebuff >= 3 ? min(0.5, 0.1 * tgt.ndebuff) : 0 }
+  e1 { on start { summ = 4 } }
+  e6 { pass dmg.fua 0.5 }
+}
+
+char 1002 { role dps          # Dan Heng
+  var cool
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; debuff one spd% -$2 - (e(6) ? 0.08 : 0) dur $3 id lentdh chance $4 }
+  ult { hit one $1 + (has(tgt, lentdh) ? $2 : 0) atk }
+  on allycast if !same(src, self) && same(tgt, self) && cool <= 0 { cool = $2; buff self pen $1 dur 1 id dhp }
+  on turn { cool -= 1 }
+  t2 { pass spd% 0.1 }
+  t3 { pass dmg.basic 0.4 }
+  e1 { pass cr tgt.hpp >= 0.5 ? 0.12 : 0 }
+}
+
+char 1204 { role dps          # Jing Yuan
+  var hits = 3
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit foes $1 atk; hits = min($04.6, hits + $2); if tr(3) { buff self cr 0.1 dur 2 id jy3 } }
+  ult { hit foes $1 atk; hits = min($04.6, hits + $2) }
+  on start { summon seigneur; if tr(2) { energy self 15 } }
+  timer seigneur spd $04.1 { pass spd $04.3 * (hits - $04.4); on turn { do foudre } }
+  ab foudre fua 4 en e(4) ? 2 * hits : 0 { if tr(1) && hits >= 6 { buff self cd 0.25 dur 1 id jyc }
+    if e(6) { debuff foes vuln 0.24 dur 1 id jy6 }
+    hit rnd $2 * (1 + ($5 + (e(1) ? 0.25 : 0)) * (nfoes >= 3 ? 2 * (nfoes - 1) / nfoes : nfoes == 2 ? 1 : 0)) atk x hits; hits = $4
+    drop self jyc; if e(6) { drop foes jy6 } if e(2) { buff self dmg.basic+skill+ult 0.2 dur 2 id jy2 } }
+}
+
+char 1213 { role dps          # Dan Heng • Imbibitor Lunae
+  var squama max 3; var heart; var pay
+  use saut if sp + squama >= 3
+  use lance if sp + squama >= 2
+  use basic
+  basic { do coeur; hit one $1 atk }
+  ab coeur { heart = min(e(1) ? 10 : $04.2, (e(1) ? 2 : 1) * 2.5) ; buff self dmg $04.1 * heart dur 1 id droit }
+  ab coeur7 { heart = min(e(1) ? 10 : $04.2, e(1) ? 7 : 3.6); buff self dmg $04.1 * heart dur 1 id droit; buff self cd $02.1 * 2.5 dur e(4) ? 2 : 1 id outre }
+  ab saut basic 12 sp 0 { pay = min(squama, 3); squama -= pay; sp pay - 3; do coeur7; hit one $1 atk; hit adj $2 atk; drop self dh6 }
+  ab lance basic 10 sp 0 { pay = min(squama, 2); squama -= pay; sp pay - 2; do coeur7; hit one $1 atk; hit adj $2 atk }
+  ult { hit one $1 atk; hit adj $2 atk; squama += $3 + (e(2) ? 1 : 0); if e(2) { adv self 1 } }
+  on allycast if e(6) && is(ult) && !same(src, self) { buff self pen.basic 0.2 dur 3 id dh6 max 3 }
+  t1 { on start { energy self 15 } }
+  t3 { pass cd weak(tgt, Imaginary) ? 0.24 : 0 }
+}
+
+char 1209 { role dps          # Yanqing
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; buff self cr $04.1, cd $04.2, err e(2) ? 0.1 : 0 dur 1 id sync }
+  ult { buff self cr $1, cd has(self, sync) ? $2 : 0 dur 1 id yult; hit one $3 atk }
+  ultif has(self, sync)
+  on attack if !is(fua) { if tr(1) && weak(tgt, Ice) { hit one 0.3 atk as add } do suivi }
+  ab suivi fua 4 en 10 * $3 { hit one $3 * $4 atk t 10 * $3; if tr(1) && weak(tgt, Ice) { hit one 0.3 * $3 atk as add } }
+  t3 { pass spd% 0.08 }
+  e4 { pass pen 0.12 }
+}
+
+char 1214 { role dps          # Xueyi
+  var karma
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; hit adj $2 atk }
+  ult { if e(4) { buff self be 0.4 dur 2 id xu4 } buff self dmg $3 + (tr(2) ? 0.1 : 0) dur 1 id xuu; hit one $1 atk; drop self xuu }
+  on allyattack if !(same(src, self) && is(fua)) { karma += same(src, self) ? (is(ult) ? 4 : is(skill) ? 2 + nhit : 1) : $3
+    if karma >= $04.1 - (e(6) ? 2 : 0) { karma = tr(3) ? min(6, karma - $04.1 + (e(6) ? 2 : 0)) : 0; do suivi } }
+  ab suivi fua 4 en 6 { hit rnd $2 atk x 3 t 5 }
+  pass noweak.ult 1, noweak.fua e(2) ? 1 : 0
+  t1 { pass dmg min(2.4, self.be) }
+  e1 { pass dmg.fua 0.4 }
+}
+
+char 1221 { role dps          # Yunli
+  var parry; var cull
+  cap $03.8
+  over 240 - $03.8
+  ultif parry == 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { heal self $3 * self.atk + $4; hit one $1 atk; hit adj $2 atk }
+  ult { parry = 1; buff self aggro 20, dr tr(2) ? 0.2 : 0 dur 2 id parade; buff self cd $2 dur 2 id yun }
+  on foeattack if parry > 0 { parry = 0; drop self parade; do abat; drop self yun }
+  on struck if parry == 0 { p = w; energy self $3 * w; do contre }
+  var p
+  ab contre fua 4 en 10 * p { if tr(3) { buff self atk% 0.3 dur 1 id yu3 } hit one $1 * p atk t 10 * p; hit adj $2 * p atk t 10 * p }
+  ab abat fua ult 3 en 5 + 10 { if tr(3) { buff self atk% 0.3 dur 1 id yu3 } hit one $1 atk; hit adj $6 atk; hit rnd $7 atk x $4 + (e(1) ? 3 : 0) t 5 }
+  e1 { pass dmg.ult 0.2 }
+  e2 { pass defign.fua 0.2 }
+  e6 { pass cr.ult 0.15, pen.ult 0.2 }
+}
+
+char 1206 { role dps          # Sushang
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk; do avance }
+  skill { hit one $1 atk; hit one (tgt.broken ? 1 : $3) * $2 * (tr(2) ? 1.25 : 1) * (has(self, susu) ? 2 : 1) atk as add; if e(1) && tgt.broken { sp 1 } do avance }
+  ab avance { if tr(3) && tgt.broken { adv self 0.15 } }
+  ult { buff self atk% $4 dur $2 id susu; hit one $1 atk; adv self 1 }
+  on break { buff self spd% $1 dur $2 id dansent max e(6) ? 2 : 1 }
+  e4 { pass be 0.4 }
+}
+
+char 1224 { role sub          # March 7th (Chasse)
+  var charge max $04.3; var more; var skilled
+  use skill if skilled <= 0 && sp >= 1
+  use basic
+  basic { hit one $1 atk; charge += $2; do effet }
+  skill { skilled = 1; buff carry spd% $1 id shifu; buff self spd% e(1) ? 0.1 : 0 id ma1 }
+  ab effet { if path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) { tough one 10 } else { hit one $02.2 atk as add } }
+  ab epee basic 8 { charge -= $04.1; buff self dmg $04.2 dur 1 id mdm; k = $4 + 2 * (more > 0) + ($2 + (more > 0 ? $03.3 : 0)) * 2; if e(6) && more > 0 { buff self cd 0.5 dur 1 id ma6 }
+    hit one $1 atk x k; hit one $02.2 * k atk as add; more = 0; drop self mdm
+    if tr(3) { buff carry cd 0.6, be 0.36 dur 2 id mashifu } }
+  var k
+  ult { hit one $1 atk; more = 1 }
+  on allyattack if skilled > 0 && same(src, carry) { charge += 1; if e(2) && done == 0 { done = 1; do petit; charge += 1 } if charge >= $04.1 { do epee } }
+  var done
+  ab petit fua 4 en 5 { hit one 0.6 atk; do effet }
+  on turn { done = 0; if e(4) { energy self 5 } }
+  t1 { on start { adv self 0.25 } }
+}
+
+# ============================================================ Survie (suite)
+
+char 1203 { role sustain      # Luocha
+  var flower; var zone; var cool
+  use skill if lowhp < 0.4 && spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { heal low $1 * self.atk + $2; do fleur }
+  ab fleur { if zone <= 0 { flower += 1; if flower >= $04.1 { flower = 0; zone = $04.3 + 1 } } }
+  on allystruck if lowhp <= $02.3 && cool <= 0 { cool = $02.4; heal low $02.1 * self.atk + $02.2; do fleur; energy self 30 }
+  on turn { zone -= 1; cool -= 1 }
+  ult { hit foes $1 atk; do fleur; if e(6) { debuff foes resdown 0.2 dur 2 id lu6 } }
+  on allyattack if zone > 0 { heal src $2 * self.atk + $4; if tr(2) { heal others 0.07 * self.atk + 93 } }
+  e1 { pass atk% 0.2 to allies if zone > 0 }
+  e4 { pass dmgdown 0.12 to foes if zone > 0 }
+}
+
+char 1208 { role sustain      # Fu Xuan
+  var mat
+  use skill if mat <= 1
+  use basic
+  basic { hit one $1 hp }
+  skill { mat = $3 + 1; if tr(1) { energy self 20 } }
+  on turn { mat -= 1 }
+  pass hp $02.4 * self.hp, cr $02.5, cd e(1) ? 0.3 : 0 to allies if mat > 0
+  pass dr $04.1 + 0.3 to allies
+  ult { hit foes $1 hp; heal self 0.4 * self.hp; if tr(2) { heal mates 0.05 * self.hp + 133 } }
+  on foeattack if e(4) { energy self 5 }
+  on struck if self.hpp < $04.2 { heal self 0.45 * (self.hp - self.curhp) }
+}
+
+char 1414 { role sustain      # Dan Heng • Permansor Terrae
+  var linked; var enh
+  use skill if linked == 0
+  use skill if spare >= 2 && lowhp < 0.5
+  use basic
+  basic { hit one $1 atk }
+  skill { linked = 1; shield chars $1 * self.atk + $2 dur $3; if tr(1) { buff carry atk 0.15 * self.atk id lien2 } summon dragon }
+  ult { hit foes $1 atk; shield chars $4 * self.atk + $5 dur $6; enh += $3 + (e(2) ? 2 : 0); if e(1) { sp 1; buff carry pen 0.18 dur 3 id dht1 }
+    if e(2) { adv mem 1 } if e(6) { hit foes 3.3 atk as add by carry } }
+  timer dragon spd $04.5 { on turn { do agit } }
+  ab agit fua 4 en 0 { shield chars $1 * self.atk + $2 dur $3; if enh > 0 { enh -= 1; hit foes $03.2 atk t 20; hit foes $03.8 * (e(2) ? 2 : 1) atk as add by carry; if tr(3) { hit one 0.4 * (e(2) ? 2 : 1) atk as add by carry } } }
+  on allyattack if same(src, carry) && linked > 0 && tr(2) { energy self 6; adv mem 0.15 }
+  t2 { on start { adv self 0.4 } }
+  e4 { pass dr 0.2 to carry }
+  e6 { pass vuln 0.2 to foes; pass defign 0.12 to carry }
+}
+
+# ============================================================ Collaborations et nouveautés
+
+char 1504 { role dps          # Ashveil
+  var charge = 2 max $04.2; var glut max e(2) ? 18 : $04.6; var gained max 30; var k
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { if has(tgt, appat) { hit one $3 atk; sp $5 } debuff one mark id appat; hit one $1 atk; if tr(1) { glut += 1; gained += 1 } }
+  ult { if e(4) { buff self atk% 0.4 dur 3 id as4 } debuff one mark id appat; hit one $1 atk; if tr(1) { glut += 2; gained += 2 } charge += $2; do festin }
+  ab festin fua 4 en 0 { hit one $4 atk; k = floor(glut / $03.3); hit one $03.4 atk x k; glut -= k * $03.3 * (e(2) ? 0.65 : 1); glut += $5; gained += $5 }
+  ab suivi fua 4 { hit one $4 atk; glut += $5; gained += $5 }
+  on allyattack if !same(src, self) { energy self $7 raw; if charge >= 1 { charge -= 1; do suivi } }
+  pass defdown $02.4 to foes
+  t1 { on kill if is(fua) { glut += 1 } }
+  t2 { pass dmg.fua 0.8 + 0.1 * glut }
+  t3 { pass cd 0.4 to allies; pass cd.fua 0.8 to allies }
+  e1 { pass vuln u.hpp <= 0.5 ? 0.36 : 0.24 to foes }
+  e6 { pass resdown 0.2 to foes; pass dmg 0.04 * gained }
+}
+
+char 1015 { role dps          # Archer
+  var charge max $03.3; var k; var cont
+  use enchaine if sp >= 2
+  use basic
+  basic { hit one $1 atk }
+  # Il enchaîne sa compétence jusqu'à 5 fois tant qu'il reste des points.
+  ab enchaine skill 2 sp 0 en 0 { k = 0; cont = 1
+    repeat $5 { if cont > 0 && sp >= 2 && (k == 0 || sp >= 2) { do fleche; k += 1; if e(1) && k == 3 { sp 2 } } else { cont = 0 } }
+    drop self circuit }
+  ab fleche skill 2 { hit one $1 atk; buff self dmg.skill $2 dur 1 id circuit max $3 + (e(6) ? 1 : 0) }
+  ult { if e(2) { debuff foes resdown.Quantum 0.2 dur 2 id arc2; implant one el Quantum dur 2 } hit one $1 atk; charge += $2 }
+  on allyattack if !same(src, self) && charge >= 1 { charge -= 1; do suivi }
+  ab suivi fua 4 { hit one $1 atk; sp 1 }
+  t1 { on start { spmax 2 } }
+  t2 { on start { charge = 1 } }
+  t3 { on spgain if sp >= 4 { buff self cd 1.2 dur 1 id gardien } }
+  e4 { pass dmg.ult 1.5 }
+  e6 { on turn { sp 1 } pass defign.skill 0.2 }
+}
+
+char 1014 { role dps          # Saber
+  var res; var gain; var mana; var next; var ults; var again; var burst
+
+  over tr(2) ? (e(6) ? 200 : 120) : 0
+  use excalibur if next > 0
+  use skill if sp >= 1 || (mana > 0 && res > 0)
+  use basic
+  basic { hit one $1 atk; if e(1) { res += 1; gain += 1 } }
+  skill { if tr(3) { buff self cd 0.5 dur 2 id sa3 }
+    burst = res > 0 && self.energy + res * $04.5 >= self.maxenergy ? 1 : 0
+    hit one $1 + burst * res * ($4 + (e(2) ? 0.07 : 0)) atk; hit adj $2 + burst * res * ($4 + (e(2) ? 0.07 : 0)) atk
+    if burst > 0 { energy self res * $04.5 raw; res = 0; if mana > 0 && tr(1) { mana = 0; sp 1; extra self } } else { res += $3; gain += $3 }
+    if e(1) { res += 1; gain += 1 } }
+  ult { hit foes $1 atk; hit rnd $2 atk x $3; next = 1; if e(4) { buff self pen 0.04 id sa4 max 3 } if e(6) { ults += 1; if ults == 1 || ults >= 4 { ults = 1; energy self 300 raw } } }
+  ab excalibur basic 8 { next = 0; if tr(1) { mana = 1 } res += $2; gain += $2; hit foes $1 + (nfoes == 1 ? $4 : nfoes == 2 ? $3 : 0) atk; if e(1) { res += 1; gain += 1 } }
+  on start { res = $8; gain = $8; if tr(1) { mana = 1 } if tr(2) { energy self max(0, 0.6 * self.maxenergy - self.energy) raw } }
+  on allycast if is(ult) { buff self dmg $3 dur $4 id coeurdragon; res += $1; gain += $1 }
+  t1 { pass cr 0.2 }
+  t3 { pass cd 0.04 * min(8, gain) }
+  e1 { pass dmg.ult 0.6 }
+  e2 { pass defign 0.01 * min(15, gain) }
+  e4 { pass pen 0.08 }
+  e6 { pass pen.ult 0.2 }
+}
+
+char 1508 { role dps          # Rin Tohsaka
+  var gems; var stock; var used; var joint = 1; var shadow
+  use magie if gems >= $04.5 || sp >= $04.4 || shadow > 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk }
+  ab magie skill 9 { hit foes $1 atk
+    if shadow > 0 { used = floor(shadow / $2); shadow = 0 }
+    else { stock = max(0, sp - $4); if stock > 0 { sp -stock; gems += stock * $5 }
+      used = min($6, floor(gems / $2)); gems -= used * $2; if e(1) && used * $2 >= 30 { shadow = used * $2 } }
+    hit rnd $3 atk x used t 0
+    if tr(2) { buff self spd% 0.2 dur 3 id ri2 } }
+  ult { hit one $1 atk; hit rest $2 atk; sp $4; debuff foes vuln $5 dur $6 id rin; if tr(3) { gems += e(6) ? 24 : 12 } if e(6) { extra self } }
+  on start { gems = $1; if tr(2) { buff self spd% 0.2 dur 3 id ri2 } if tr(1) { spmax 2 } }
+  on spused { gems += n; buff src cd $3 dur $2 id gemme max 1; if e(4) && same(src, self) { buff self cd $3 dur $2 id gemme2 } }
+  on spgain { gems += n; buff src cd $3 dur $2 id gemme max 1 }
+  on allycast if charid(src, 1015) && is(skill) && joint > 0 && sp <= $05.3 { joint = 0; hit foes $05.1 atk as fua; hit foes $05.4 atk as fua by src; sp $05.2 }
+  on turnend { joint = 1 }
+  t1 { pass atk% 1.5, pen 0.15; pass atk% charid(u, 1015) ? 1.5 : 0, pen charid(u, 1015) ? 0.15 : 0 to mates }
+  e2 { pass dmg.skill 0.3; pass mult.skill 0.3 to allies }
+  e6 { pass pen 0.2 }
+}
+
+char 1509 { role dps          # Gilgamesh
+  var pts max $04.2; var piqued; var got; var tally; var golden max 3
+  use skill if piqued > 0
+  use basic
+  basic { hit one $1 atk }
+  skill sp 0 { buff self defign $5, atk% e(1) ? 0.6 : 0 dur $6 id roi; if e(1) { energy self 40 raw; buff mates defign $5 dur $6 id roi2 }
+    hit one $1 + (e(2) ? 1 : 0) atk; hit adj $2 + (e(2) ? 0.5 : 0) atk; pts = 0 }
+  ab gagne { got += 1; if pts >= $04.2 { piqued = 1 } }
+  ult { hit foes $1 atk; hit rnd $2 + (e(6) ? 0.8 : 0) atk x $3; if tr(1) { pts += 2; got += 2 } if e(2) { pts += 5; got += 5 } golden = 0; do gagne }
+  on allycast if !same(src, self) && !src.ismemo { if !is(fua) { pts += 1; do gagne }
+    if is(ult) { buff self dmg.ult $3 dur $1 id fardeau; if tr(1) { pts += 2; got += 2; energy self 0.3 * min(400, src.maxenergy) raw } golden += 1 } }
+  on allyattack if !is(fua) && (same(src, self) || charid(src, 1014)) { tally += 1; if tally >= $05.5 && charid(sub, 1014) + charid(carry, 1014) > 0 { tally = 0; do joint } }
+  ab joint fua 5 { hit foes $1 atk; pts += $3; got += $3; energy sub $4 raw }
+  pass spd% $04.4 * pts
+  t2 { pass cd 0.25 * min(6, got) }
+  t3 { pass atk% 0.2 + max(0, min(1, (u.maxenergy - 140) * 0.01)), cd 0.2 + max(0, min(1, (u.maxenergy - 140) * 0.01)) to allies }
+  e2 { on start { pts = 5; got = 5 } }
+  e4 { pass err 0.2 }
+  e6 { pass pen 0.2 to allies; pass cd.ult golden }
+  note "L'attaque jointe avec Saber ne compte que les dégâts de Gilgamesh."
+}
+
+char 1510 { role dps          # Himeko • Nova
+  var sem; var src1; var cools; var charge; var ulti
+  use skill if sem <= 1 && sp >= 1
+  use assist
+  basic { hit one $1 atk }
+  skill { sem = $2 + 1; do assist0 }
+  ab assist skill 22 { do assist0 }
+  ab assist0 skill 22 sp 0 { hit foes ($4) * (e(2) ? 1.3 : 1) atk; hit rnd $6 * (e(2) ? 1.3 : 1) atk x $5 + (e(1) ? 1 : 0) t 5; if e(6) { src1 += 1 } }
+  on turn { sem -= 1; if tr(1) { energy self 5 } }
+  pass dmg $02.1 to allies if sem > 0
+  pass pen $04.2, cd $04.1, noweak 1
+  ult { src1 = min(e(6) ? 6 : 3, src1 + (tr(3) ? 3 : 0)); repeat 3 { hit foes $08.1 * 2 * (e(2) ? 1.3 : 1) atk t 4
+      hit foes $09.1 * (e(2) ? 1.3 : 1) atk t 2; hit rnd $09.3 * (tr(3) ? 1.3 : 1) * (e(2) ? 1.3 : 1) atk x 2 t 1 }
+    hit rnd $7 * (e(2) ? 1.3 : 1) atk x $6 t 4 }
+  # Assistance des autres membres : une par tour d'allié, à la place de leur attaque ordinaire.
+  on allyturn if !same(src, self) && src.isally && !src.ismemo && cools <= 0 { cools = 2; do aide; energy src $04.3 }
+  on turnend { cools -= 1 }
+  ab aide skill 22 sp 0 en 0 { hit foes $1 * (e(2) ? 1.3 : 1) atk; hit rnd $3 * (e(2) ? 1.3 : 1) atk x $2 t 5 }
+  # Un membre « Pionnier » par défaut : Verdict si l'équipe a des ultimes, le cas le plus courant.
+  on allycast if is(ult) && !same(src, self) { ulti += 1; if ulti >= $25.9 - (e(1) ? 1 : 0) { ulti = 0; do aide } }
+  e6 { pass pen.Fire 0.2, dmg.skill 0.75 }
+  note "Les compétences d'assistance sont approchées : leur choix dépend des équipiers et de la main du joueur."
+}
+
+char 1512 { role support      # Robin • Summeretto
+  var vibes max $04.5 + (e(2) ? 20 : 0); var fever; var groove; var vb
+  use skill
+  basic { hit one $1 hp }
+  skill { summon oiseaux; vibes += $2; if e(6) || fever == 0 { do fievre } }
+  ult { if fever == 0 { extrau = 0 } adv carry $1; energy carry $3 * carry.maxenergy raw; buff carry mark id invite dur 2 }
+  var extrau
+  ab fievre { fever = 1; pause self; summon rebours; if e(4) { vibes += 12 } energy self $105.1 }
+  on allyattack { vibes += 1 + (has(src, invite) ? $03.2 : 0) + (e(2) ? 1 : 0); if tr(2) && groove > 0 { groove -= 1; energy self 3 raw }
+    if tr(1) { if src.atk > self.atk { buff src atk (0.16 + 0.004 * vibes) * self.hp dur 2 id rose } else { buff src cd 0.4 + 0.015 * vibes dur 2 id rose2 } } }
+  on healed if same(tgt, self) && tr(2) { groove = 12 }
+  timer rebours spd $103.9 { on turn { vibes -= max($103.6, $103.10 * vibes); if vibes <= 0 { fever = 0; dismiss oiseaux; dismiss rebours; resume owner; adv owner $106.1 } } }
+  memo oiseaux hp $04.1 * owner.hp spd $04.2 * owner.spd { use chant; ab chant memo skill 101 { hit foes $2 * (e(6) ? 2 : 1) hp } }
+  pass defign $04.8 + vibes * $04.9, pen e(2) ? 0.18 : 0 to allies if fever > 0
+  pass dmg $103.1 + vibes * $103.2 to pair if fever > 0
+  pass vuln $103.5 to foes if fever > 0
+  t3 { pass cr 0.5 to pair }
+  note "L'ordre d'arrivée des oiseaux est simplifié : la fièvre commence dès l'invocation."
+}
+
+# ============================================================ Quatre étoiles et Pionnier
+
+char 1223 { role sub          # Moze
+  var charge; var used; var cool
+  use skill if charge <= 0 && sp >= 1
+  use skill if spare >= 3
+  use basic
+  basic { hit one $1 atk }
+  skill { debuff one mark id proie; hit one $1 atk; charge = $2 }
+  ult { if e(4) { buff self dmg 0.3 dur 2 id mo4 } hit one $1 atk as fua; do suivi }
+  on allyattack if charge > 0 { hit tgt $1 atk as add; if e(1) { energy self 2 } charge -= 1; used += 1; if used >= $2 { used = 0; do suivi } if charge <= 0 { if tr(2) { adv self 0.2 } } }
+  ab suivi fua 4 { hit one $3 + (e(6) ? 0.25 : 0) atk; if tr(1) && cool <= 0 { cool = 1; sp 1 } }
+  on turn { cool -= 1 }
+  t2 { on start { adv self 0.3 } on wave { adv self 0.3 } }
+  t3 { pass vuln.fua 0.25 to foes if charge > 0 }
+  e1 { on start { energy self 20 } }
+  e2 { pass cd 0.4 to allies if charge > 0 }
+}
+
+char 1013 { role sub          # Herta
+  var done; var stacks max 5
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit foes $1 atk }
+  ult { hit foes $1 atk; if e(6) { buff self atk% 0.25 dur 1 id he6 } }
+  pass dmg.skill tgt.hpp >= $02.2 ? $02.3 + (tr(1) ? 0.25 : 0) : 0
+  on allyattack if has(tgt, tourne) == 0 && tgt.hpp <= $1 { stacks += 1; do suivi }
+  ab suivi fua 4 { debuff foes where u.hpp <= $1 mark id tourne; hit foes $2 atk }
+  pass cr e(2) ? 0.03 * stacks : 0, dmg.fua e(4) ? 0.1 : 0
+}
+
+char 1110 { role sustain      # Lynx
+  use skill if (lowhp < 0.6 || !has(carry, survie)) && spare >= 1
+  use basic
+  basic { hit one $1 hp }
+  skill { buff carry hp $1 * self.hp + $2 + (e(6) ? 0.06 * self.hp : 0), aggro path(carry, Destruction) || path(carry, Preservation) ? 5 : 0 dur $3 id survie; if e(4) { buff carry atk 0.03 * self.hp dur 1 id ly4 } heal low $4 * self.hp + $5; buff carry mark id regen dur 3 }
+  ult { heal chars $2 * self.hp + $3; buff chars mark id regen dur 3 }
+  on allyturn if has(src, regen) { heal src $2 * self.hp + $3 }
+  on allystruck if has(src, survie) && tr(1) { energy self 2 * w }
+}
+
+char 1001 { role sustain      # March 7th (Préservation)
+  var trig
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { shield carry $1 * self.def + $4 dur $2 + (tr(2) ? 1 : 0); shield low $1 * self.def + $4 dur $2 + (tr(2) ? 1 : 0) }
+  ult { hit foes $1 atk; if e(1) { energy self 3 } }
+  on allystruck if trig < $2 + (e(4) ? 1 : 0) && src.shielded { trig += w; pp = w; do contre }
+  var pp
+  ab contre fua 4 en 10 * pp { hit one $1 * pp * self.atk + (e(4) ? 0.3 * self.def * pp : 0) flat t 10 * pp }
+  on turn { trig = 0 }
+}
+
+char 1003 { role dps          # Himeko
+  var charge = 1 max $04.2
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; hit adj $2 atk }
+  ult { hit foes $1 atk; if e(6) { hit rnd 0.4 * $1 atk x 2 } }
+  on break { charge += 1 }
+  on allyattack if charge >= $04.2 && !(same(src, self) && is(fua)) { charge = 0; do suivi; if e(1) { buff self spd% 0.2 dur 2 id hi1 } }
+  ab suivi fua 4 { hit foes $1 atk }
+  t1 { on attack { dot one brulhim 0.3 atk dur 2 chance 0.5 } }
+  t2 { pass dmg.skill 0.15 }
+  t3 { pass cr 0.15 }
+  e2 { pass dmg tgt.hpp <= 0.5 ? 0.15 : 0 }
+}
+
+char 1008 { role dps          # Arlan
+  use skill
+  basic { hit one $1 atk }
+  skill { lose self $1 * self.hp; hit one $2 atk }
+  ult { hit one $1 atk; hit adj (e(6) ? $1 : $2) atk }
+  pass dmg $04.1 * (1 - self.hpp)
+  e1 { pass dmg.skill self.hpp <= 0.5 ? 0.1 : 0 }
+  e6 { pass dmg.ult self.hpp <= 0.5 ? 0.2 : 0 }
+}
+
+char 1009 { role support      # Asta
+  var ch max $04.2; var turns
+  use skill if spare >= 1 && ch < 3
+  use basic
+  basic { hit one $1 atk; ch += weak(tgt, Fire) ? 2 : 1; if tr(1) { dot one brulasta 0.5 * $1 atk dur 3 chance 0.8 } }
+  skill { hit one $1 atk; hit rnd $1 atk x 4 + (e(1) ? 1 : 0) t 5; ch += min(5, nfoes) * (weak(tgt, Fire) ? 2 : 1) }
+  ult { buff allies spd $1 dur $2 id asta; if e(2) { keep = 1 } }
+  var keep
+  on turn { turns += 1; if turns > 1 && keep == 0 { ch -= $3 - (e(6) ? 1 : 0); ch = max(0, ch) } keep = 0 }
+  pass atk% $04.1 * ch to allies
+  t2 { pass dmg.Fire 0.18 to allies }
+  t3 { pass def% 0.06 * ch }
+  e4 { pass err ch >= 2 ? 0.15 : 0 }
+}
+
+char 1103 { role dps          # Serval
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk; if e(1) { hit adj 0.3 * $1 atk } }
+  skill { hit one $1 atk; hit adj $2 atk; dot blast chocserv $5 atk dur $4 chance $3 + (tr(1) ? 0.2 : 0) }
+  ult { hit foes $1 atk; extend foes id chocserv $2; if e(4) { dot foes chocserv $02.5 atk dur $02.4 } }
+  on attack { hit foes $1 * (u.ndot > 0) atk as add; if e(2) { energy self 4 } }
+  t2 { on start { energy self 15 } }
+  t3 { on kill if same(src, self) { buff self atk% 0.2 dur 2 id sv3 } }
+  e6 { pass dmg tgt.ndot > 0 ? 0.3 : 0 }
+}
+
+char 1104 { role sustain      # Gepard
+  use skill if spare >= 3
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk }
+  ult { shield chars $1 * self.def + $3 dur $2 }
+  pass aggro 3
+  t3 { pass atk 0.35 * self.def }
+}
+
+char 1105 { role sustain      # Natasha
+  use skill if lowhp < 0.6 && spare >= 1
+  use basic
+  basic { hit one $1 atk; if e(6) { hit one 0.4 hp } }
+  skill { heal low $1 * self.hp + $4; heal low ($2 * self.hp + $5) * 2 }
+  ult { heal chars $1 * self.hp + $2 }
+  t2 { pass ohb 0.1 }
+}
+
+char 1109 { role dps          # Hook
+  var enh
+  use grand if enh > 0 && sp >= 1
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; dot one brulhook $4 atk dur $3 + (e(2) ? 1 : 0) chance $2 }
+  ab grand skill 9 { enh = 0; hit one $1 * (e(1) ? 1.2 : 1) atk; hit adj $5 * (e(1) ? 1.2 : 1) atk; dot one brulhook $4 atk dur $3 + (e(2) ? 1 : 0) chance $2 }
+  ult { hit one $1 atk; enh = 1; if tr(3) { adv self 0.2; energy self 5 } }
+  on attack if tgt.ndot > 0 { hit tgt $1 atk as add; energy self $2; heal self 0.05 * self.hp; if e(4) { dot adj brulhook $02.4 atk dur $02.3 } }
+  e6 { pass dmg tgt.ndot > 0 ? 0.2 : 0 }
+}
+
+char 1207 { role support      # Yukong
+  var arrows; var fresh; var cool
+  use skill if arrows <= 0 && spare >= 1
+  use basic
+  basic { hit one $1 atk; if cool <= 0 { cool = $04.3 + 1; hit one $04.1 atk t 10 } }
+  skill { arrows = $1; fresh = 1 }
+  on turn { cool -= 1 }
+  on allyturnend if arrows > 0 { if fresh > 0 { fresh = 0 } else { arrows -= 1 } }
+  pass atk% $02.2 to allies if arrows > 0
+  ult { if e(6) { arrows = min(2, arrows + 1) } if arrows > 0 { buff allies cr $2, cd $3 dur 1 id yuk } hit one $1 atk }
+  t2 { pass dmg.Imaginary 0.12 to allies }
+  t3 { on allycast if arrows > 0 { energy self 2 } }
+  e1 { on start { buff allies spd% 0.1 dur 2 id yk1 } }
+  e4 { pass dmg 0.3 if arrows > 0 }
+}
+
+char 1211 { role sustain      # Bailu
+  use skill if lowhp < 0.6 && spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { heal low $1 * self.hp + $2; heal chars 0.4 * ($1 * self.hp + $2); if e(4) { buff allies dmg 0.1 dur 2 id bl4 } }
+  ult { heal chars $1 * self.hp + $2; buff chars dr 0.1 dur $3 id tonus }
+  on allystruck if has(src, tonus) { heal src ($1 * self.hp + $2) * w }
+}
+
+char 1215 { role support      # Hanya
+  var burden; var half
+  use skill if burden <= 0 && spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk; burden = $2; half = 0; if e(2) { buff self spd% 0.2 dur 1 id hn2 } }
+  ult { buff carry spd $3 * self.spd, atk% $1 dur $2 + (e(4) ? 1 : 0) id hanya }
+  on allycast if burden > 0 && is(basic+skill+ult) { buff src dmg $1 + (e(6) ? 0.1 : 0) dur $2 id sentence; half += 1
+    if half >= 2 { half = 0; burden -= 1; sp 1; if tr(1) { buff src atk% 0.1 dur 1 id hn1 } if tr(3) { energy self 2 } } }
+}
+
+char 8001 8002 { role dps     # Pionnier (Destruction)
+  var st max $04.2
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit blast $1 atk }
+  ult { if nfoes >= 2 { do large } else { hit one $1 atk t 30 } }
+  ab large ult 9 en 0 { hit one $1 * (tr(3) ? 1.25 : 1) atk; hit adj $2 atk }
+  on break if same(src, self) { st += 1 }
+  on kill if e(6) && same(src, self) { st += 1 }
+  pass atk% $04.1 * st, def% tr(2) ? 0.1 * st : 0
+  t1 { on start { energy self 15 } }
+  t3 { pass dmg.skill 0.25 }
+  e4 { pass cr tgt.broken ? 0.25 : 0 }
+}
+
+char 8003 8004 { role sustain # Pionnier (Préservation)
+  var magma max $04.3; var enh
+  use grande if magma >= 4 || enh > 0
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk; if e(1) { hit one 0.25 def } magma += 1; do bouclier }
+  ab bouclier { shield chars ($04.1 + (e(2) ? 0.02 : 0)) * self.def + $04.4 + (e(2) ? 27 : 0) dur $04.2 }
+  ab grande basic 8 { if enh > 0 { enh = 0 } else { magma -= 4 } hit one $1 atk; hit adj $2 atk; if e(1) { hit one 0.5 def } do bouclier; if e(6) { buff self def% 0.1 id tp6 max 3 } }
+  skill { buff self dr $1 dur 1 id tpdr; magma += 1; if tr(1) { buff allies dr 0.15 dur 1 id tp1 } do bouclier }
+  ult { hit foes $1 * self.atk + $2 * self.def flat; enh = 1; do bouclier; if e(6) { buff self def% 0.1 id tp6 max 3 } }
+  on struck { magma += w }
+  t3 { on turn { energy self 5; buff self atk% 0.15 dur 1 id tp3 } }
+  e4 { on start { magma = 4 } }
+}
+
+char 8005 8006 { role support # Pionnier (Harmonie)
+  var dance; var first
+  use skill if spare >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { hit one $1 atk t tr(2) ? 20 : 10; hit rnd $1 atk x 4 + (e(6) ? 2 : 0) t 10; if e(1) && first == 0 { first = 1; sp 1 } }
+  ult { dance = $1 + 1 }
+  on turn { dance -= 1 }
+  pass be $03.3, sbreak 1 + (tr(1) ? max(0.2, 0.7 - 0.1 * nfoes) : 0) to allies if dance > 0
+  on break { energy self $1; if tr(3) { adv tgt -0.3 } }
+  e2 { pass err 0.25 if time < 300 }
+  e4 { pass be 0.15 * self.be to mates }
+}
+
+# ============================================================ Cônes de lumière, cinq étoiles
+# Les bonus fixes (taux critique, ATQ en %, etc.) viennent des fiches : ne rien recopier ici.
+
+cone 23000 { pass atk% $2 * min(5, nfoes); on break { buff self dmg $1 dur 1 id c23000 } }
+cone 23001 { pass dmg.basic+skill $3 * min($5, max(0, floor((self.spd - 100) / $2))), cd.ult $4 * min($5, max(0, floor((self.spd - 100) / $2))) }
+cone 23002 { on kill if same(src, self) { buff self dmg $3 dur 1 id c23002; heal self $2 * self.atk } on struck { buff self dmg $3 * w dur 1 id c23002; heal self $2 * self.atk * w } }
+cone 23003 { var u2; on allycast if same(src, self) { if is(ult) { u2 += 1; if u2 == 1 || u2 == 3 { u2 = 1; sp 1 } } if is(skill) { buff carry dmg $2 dur $3 id c23003 } } }
+cone 23004 { pass dmg tgt.ndebuff > 0 ? $1 : 0, atk%.skill $3, ehr.skill $2 }
+cone 23005 { pass aggro 2; on struck { buff self def% $3 * w dur 1 id c23005 } }
+cone 23006 { on attack { buff self spd% $3 id c23006 max $4; dot tgt erode23006 $1 atk el Thunder dur $5 chance 1 } }
+cone 23007 { pass cr tgt.ndebuff >= $4 ? $5 : 0; on cast if is(basic+skill+ult) { debuff rnd vuln $3 dur 1 id c23007 chance $2 } }
+cone 23008 { on attack { energy self $3 * min($4, nhit) } on cast if is(ult) { buff allies spd $2 dur 1 id c23008 } }
+cone 23009 { var on9; on struck { on9 = w } on hploss if same(src, self) { on9 = 1 } pass dmg $3 * on9; on attack { on9 = 0 } }
+cone 23010 { var som; pass dmg.skill+ult $2, dmg.fua som > 0 ? $3 : 0; on cast { if is(skill+ult) { som = 1 } else if is(fua) { som = 0 } } }
+cone 23011 { on hploss if same(src, self) { buff allies dmg $2 dur $5 id c23011 } on wave { heal chars $3 * (u.hp - u.curhp) } }
+cone 23012 { var cool; on turn { cool -= 1 } on attack if is(basic+skill) && cool <= 0 && self.cr < 0.95 { cool = $4; buff self cr $2 * (1 - self.cr) dur $3 id c23012 } }
+cone 23013 { var acc; on healed if same(src, self) { acc += n } on allyattack if acc > 0 { hit tgt min(acc, 20000) * $3 flat as add crit 0, 0; acc = 0 } }
+cone 23014 { var ecl max $2; on allystruck if !same(src, self) { ecl += w } on hploss if !same(src, self) { ecl += 0.5 * w } pass dmg $3 * floor(ecl), defign ecl >= $2 ? $4 : 0; on attack { ecl = 0 } }
+cone 23015 { on cast if is(basic) { buff self atk% $4, err $5 dur $2 id c23015 max $3 } }
+cone 23016 { pass dmg.fua $2; on cast if is(fua) { debuff tgt mark id doc max $4 } pass cd $3 * stk(tgt, doc) to allies }
+cone 23017 { on allycast if is(ult) { heal low $2 * 12000 } on healed if same(src, self) { buff tgt atk% $3 dur $5 id c23017 max $4 } }
+cone 23018 { pass dmg.ult $2 * min($3, self.maxenergy) }
+cone 23019 { var st; on cast if is(ult) { buff allies dmg $2 dur $3 id c23019; if self.be >= $4 { sp 1 } } on wave { energy chars $5 } on start { energy chars $5 } }
+cone 23020 { pass cd $2 * min($3, tgt.ndebuff); on before if is(ult) { buff self dmg $4, defign.fua $5 dur $6 id c23020 } }
+cone 23021 { var flame; on start { buff mates cr $5, cd $2 dur $6 id c23021 } on spgain if same(src, self) { flame += n; if flame >= $4 { flame = 0; buff mates cr $5, cd $2 dur $3 id c23021 } } }
+cone 23022 { pass atk% $2 * min($4, tgt.ndot), defign.dot $3 * $4 }
+cone 23023 { on cast if is(skill+ult) { buff self cd $2 dur $3 id c23023 } on attack if is(fua) { debuff tgt vuln $5 dur $6 id c23023b chance $4 } }
+cone 23024 { pass dmg $2, dmg.ult $3 }
+cone 23025 { on break { debuff tgt vuln.brk $2, spd% -$3 dur $4 id c23025 } on attack if tgt.broken { debuff tgt vuln.brk $2, spd% -$3 dur $4 id c23025 } }
+cone 23026 { var can max $2; on allyattack { can += 1 } pass err $1 * can; on cast if is(ult) { can = 0; buff self atk% $4 dur $5 id c23026; buff allies dmg $3 dur $5 id c23026b } }
+cone 23027 { pass defign.brk $3, spd% self.be >= $2 ? $4 : 0 }
+cone 23028 { pass dmg.fua $4 * min($5, max(0, floor((self.cd - $2) / $3))); on start { buff self defign.ult+fua $6 dur $7 id c23028 } on cast if is(basic) { buff self defign.ult+fua $6 dur $7 id c23028 } }
+cone 23029 { on attack if is(basic+skill+ult) { debuff tgt vuln $3 + (tgt.ndot > 0 ? $6 * min(1, $5 * (1 + self.ehr)) : 0) dur $4 id c23029 chance $2 } }
+cone 23030 { pass aggro 3; on cast if is(ult) { buff self dmg.fua $3 dur 2 id c23030 max $2 } }
+cone 23031 { var lum max $3; on before if is(fua) { lum += 1 } pass defign.ult $2 * lum; on turnend { lum -= 1 } }
+cone 23032 { on attack if is(ult) { debuff foes vuln $2 + (self.be >= $3 ? $4 : 0) dur $5 id c23032 } }
+cone 23033 { var ra; var nb; on start { energy self $2 } on cast { if is(ult) { ra = 1; nb = 0 } else if is(basic) && ra > 0 { nb += 1; if nb >= 2 { ra = 0; nb = 0; adv self $3 } } } }
+cone 23034 { var ns; on cast if is(skill+ult) { energy self $1; buff carry dmg $2 dur $4 id c23034 max $3; ns += 1; if ns >= $5 { ns = 0; sp 1 } } }
+cone 23035 { on break { debuff tgt vuln.brk $3 dur $4 id c23035 max $5 } }
+cone 23036 { on allyattack if same(src, self) || same(src, mem) { buff self mark id c23036 max $2 } pass cd $4 * stk(self, c23036), dmg.basic stk(self, c23036) >= $2 ? $3 * $2 : 0 to pair }
+cone 23037 { on before if is(ult) { buff self dmg.skill+ult $4 dur $5 id c23037 } on cast if is(ult) && self.maxenergy >= $3 { sp 1 } }
+cone 23038 { on start { energy self $5; buff self mark dur $6 id c23038 } on cast if is(fua) { energy self $2; buff self mark dur $3 id c23038 } pass cd $4 to allies if has(self, c23038) }
+cone 23039 { on before if is(skill+ult) { lose self $2 * self.hp; buff self dmg $3 + ($2 * self.hp > $4 ? $5 : 0) dur 1 id c23039 } on cast if is(skill+ult) { drop self c23039 } }
+cone 23040 { var done; on hploss if same(src, self) || same(src, mem) { buff self mark dur $3 id c23040 } pass defign $2 to pair if has(self, c23040)
+  on memogone if same(src, self) && done == 0 { done = 1; adv self $4 } on cast if is(ult) { done = 0 } }
+cone 23041 { on turn { energy self $5 } pass dmg $3; on attack { debuff foes where u.active defdown $2 dur $4 id c23041 } }
+cone 23042 { var used; on allycast if same(src, self) { lose allies $2 * u.curhp; used += $2 * 20000 } on allyattack if is(memo) && same(src, mem) { hit tgt $6 * used flat as add; used = 0; debuff foes vuln $4 dur $5 id c23042 } }
+cone 23043 { on attack { debuff foes defdown $3 + (self.spd >= $7 ? $6 : 0) dur $4 id c23043 chance $2 } }
+cone 23044 { var sun; pass defign $2, dmg sun > 0 ? $3 : 0; on cast if is(ult) { sun = 1 } on turn { sun = 0 } }
+cone 23045 { on before if is(ult) { buff self atk% $6 + (self.maxenergy >= $3 ? $2 : 0) dur $4 id c23045; if self.maxenergy >= $3 { energy self $5 * self.maxenergy raw } } }
+cone 23046 { on start { if spmax >= $2 { buff self atk% $3 id c23046 } } on cast if is(skill) { buff self atk% $4 id c23046b max $5 } }
+cone 23047 { on allyattack { if same(src, self) { debuff foes mark dur $3 id c23047 chance $2 } if has(tgt, c23047) { buff src spd% $6 dur $7 id c23047b } } pass vuln.dot has(u, c23047) ? $4 * min($5, max(1, u.ndebuff)) : 0 to foes }
+cone 23048 { on cast { if is(ult) { sp $3 } if is(skill) { buff carry dmg.skill $4 dur $5 id c23048 } } }
+cone 23049 { var noc; on allycast if same(src, mem) { noc = 1 } pass defign.memo noc > 0 ? $2 : 0 to allies; pass dmg $3 to pair; on memogone if same(src, self) { energy self $4 } }
+cone 23050 { var got; pass brkdmg $2; pass brkdmg $2 to carry; on cast if is(skill+ult) { if is(ult) { got = 0 } if got == 0 { got = 1; sp 1 } } }
+cone 23051 { on cast if is(ult) { heal chars $5 * self.atk; heal low $6 * self.atk; buff allies dmg $2 + $3 * 0.5 dur $4 id c23051 } }
+cone 23052 { var bl; var ve; on allycast if same(src, mem) { if nhit > 0 { ve = 1 } else { bl = 1 } } pass vuln $3 * (bl > 0 && ve > 0 ? 1 + $4 : 1) to foes if bl > 0; pass cd $2 * (bl > 0 && ve > 0 ? 1 + $4 : 1) to allies if ve > 0 }
+cone 23053 { var spent; on start { spmax min($3, npath(Elation)) } on spused if same(src, self) { buff self defign.ela $6 id c23053 max $5 add n; if n >= $7 { spent = 1 } } on turn { spent = 0 } pass elation $4 to allies if stk(self, c23053) >= $7 }
+cone 23054 { on start { buff self mark dur $4 id c23054; energy self $6 } on wave { energy self $6 } on cast if is(ult) { buff self mark dur $4 id c23054 } pass cr $2, cd $3 to allies if has(self, c23054); pass err $5 if has(self, c23054) }
+cone 23055 { on cast if is(els) { debuff foes vuln $4 dur $3 id c23055; energy self $2; heal chars $5 * self.def } }
+cone 23056 { var nf; on start { buff self atk% $4 dur $3 id c23056 } on cast if is(fua) { nf += 1; if nf >= $2 { nf = 0; buff self atk% $4 dur $3 id c23056 } } pass vuln $5 to foes if has(self, c23056) }
+cone 23057 { var used; var nb; pass defign.ela $2; on cast { if is(ult) && used == 0 { used = 1; nb = 0; punch $3 } if is(basic) && !is(els) { nb += 1; if nb >= $4 { used = 0; nb = 0 } } } }
+cone 23058 { pass err $4 + $6 * min($7, max(0, self.maxenergy - $5)) / 10; on cast if is(els) { debuff foes vuln $2 dur $3 id c23058 } }
+cone 23059 { var en; on turn if en == 0 { en = 1; energy self $2 raw } on wave { en = 0 } on cast if is(skill) { debuff foes mark dur $3 id purga } pass cd has(tgt, purga) ? $4 : 0 to allies; pass cd has(tgt, purga) ? $5 : 0 }
+cone 23060 { pass defign $7, dmg.skill $4 * stk(self, c23060), dmg.ult stk(self, c23060) >= $5 ? $6 * $5 : 0; on cast if is(skill) { energy self $2; buff self mark dur 2 id c23060 max $3 } }
+cone 23061 { var t61; on allyturn { t61 = 0 } on spused { t61 += n; if t61 >= $3 { buff self mark dur $4 id c23061 } } pass defign $5 to allies if has(self, c23061); pass dmg.skill $2 if has(self, c23061) }
+cone 23062 { pass dmg.ult min($6, $3 * self.maxenergy); on start { buff self mark dur $4 id c23062 } on before if is(ult) { buff self mark dur $4 id c23062 } pass cd $5 to allies if has(self, c23062) }
+cone 23063 { on start { adv self $2; buff self mark dur $4 id c23063 } on cast if is(ult) { sp 1 } pass spd% $3 to allies if has(self, c23063) }
+cone 23064 { var ne; on cast if is(els) { buff self spd% $2 id c23064; if ne > 0 { buff self elation $3 id c23064b } ne += 1; if ne >= $4 { ne = 0.5; sp 1 } } on wave { sp 1 } on start { sp 1 } }
+cone 23065 { var cool; var act; on turn { cool -= 1 } on cast if is(skill) { act = 1; if cool <= 0 { cool = $3; punch $2 } } pass defign $4 to allies if act > 0 }
+
+cone 24000 { on attack { buff self atk% $1 id c24000 max $2 } on break if same(src, self) { buff self dmg $3 dur $4 id c24000b } }
+cone 24001 { pass cr tgt.hpp <= $2 ? $3 : 0; on kill if same(src, self) { buff self atk% $4 dur $5 id c24001 } }
+cone 24002 { var cool; on turn { cool -= 1 } on struck if cool <= 0 { cool = $4; shield self $2 * self.hp dur $3 } }
+cone 24003 { on cast if is(ult) { buff self dmg.dot $2 dur $3 id c24003 } on kill { energy self $4 } }
+cone 24004 { on attack { buff self atk% $2 * min(5, nhit) id c24004; if nhit >= $3 { buff self spd% $4 dur $5 id c24004b } } }
+cone 24005 { on cast if is(skill) { buff allies dmg $2 dur $3 id c24005 } }
+cone 24006 { on cast if is(skill+ult) { buff carry elation $2 dur $3 id c24006 } }
+
+# ============================================================ Cônes de lumière, quatre étoiles
+
+cone 21000 { on before if is(ult) { buff self ohb $2 dur 1 id c21000 } }
+cone 21001 { pass dmg $1 * min($2, tgt.ndebuff) }
+cone 21002 { pass dr $2 to allies }
+cone 21003 { pass cr nfoes <= 2 ? $2 : 0 }
+cone 21004 { var tu; on turn { tu = 0 } on allyturn { tu = 0 } on attack if tu == 0 { tu = 1; energy self $2 } }
+cone 21005 { var a; var b; var c; on attack { if is(basic) { a = 1 } if is(skill) { b = 1 } if is(ult) { c = 1 } } pass atk% $1 * (a + b + c) }
+cone 21006 { pass dmg.fua $1 + (tgt.hpp <= $2 ? $3 : 0) }
+cone 21007 { on cast if is(skill) { energy allies $2 } }
+cone 21008 { pass dmg.dot $2 }
+cone 21009 { pass aggro 2, dr $2 }
+cone 21010 { on attack { buff self dmg $1 id c21010 max $2 } on kill { drop self c21010 } }
+cone 21011 { pass dmg $1; pass dmg $1 to carry }
+cone 21012 { pass dmg tgt.hpp >= self.hpp ? $2 : 0 }
+cone 21013 { on start { energy self $2 } pass dmg.ult $1 }
+cone 21014 { pass ohb min($3, 0.3 * $2) }
+cone 21015 { on attack { debuff tgt defdown $2 dur $3 id c21015 chance $1 } }
+cone 21016 { on struck { dot tgt c21016 $3 * w def el Fire dur $4 chance $2 } }
+cone 21017 { pass dmg.basic+skill $1 + (self.energy >= self.maxenergy ? $2 : 0) }
+cone 21018 { on cast if is(ult) { adv allies $1 } }
+cone 21019 { on kill if same(src, self) { buff self cr $2 dur $3 id c21019 } }
+cone 21020 { on kill if same(src, self) { buff self cd $2 dur $3 id c21020 } }
+cone 21021 { on turn { energy mates where u.energy < $1 * u.maxenergy $2 / 3 } }
+cone 21022 { pass dmg tgt.ndot > 0 ? $2 : 0 }
+cone 21023 { on start { buff allies dr $2 dur $3 id c21023; heal chars $1 * (u.hp - u.curhp) } }
+cone 21024 { pass spd% $1 * 0.8, dmg $2 * 0.8 }
+cone 21025 { on cast if is(skill) { buff carry dmg $1 dur $2 id c21025 } }
+cone 21026 { pass dmg tgt.ndot > 0 ? $2 : 0 }
+cone 21027 { on kill if same(src, self) { buff self atk% $2 id c21027 max $3 } }
+cone 21028 { on cast if is(basic+skill) { heal chars $2 * u.hp } }
+cone 21029 { on attack if is(basic+skill) { hit tgt $1 atk as add } }
+cone 21030 { on cast if is(ult) { hit foes $2 * nhit / nfoes def as add } }
+cone 21031 { }
+cone 21032 { pass atk% $1 / 3, cd $2 / 3, err $3 / 3 to allies }
+cone 21033 { on kill if same(src, self) { heal self $2 * self.atk } }
+cone 21034 { pass dmg $1 * min($2, self.maxenergy) }
+cone 21035 { on cast if is(basic) { heal self $2 * self.hp + $3 } }
+cone 21036 { var kind; on cast { if is(basic) { kind = 1 } if is(skill) { kind = 2 } if is(ult) { kind = 3 } } pass dmg.basic $1 to allies if kind == 1; pass dmg.skill $1 to allies if kind == 2; pass dmg.ult $1 to allies if kind == 3 }
+cone 21037 { on attack { buff self cd $2 dur 1 id c21037 max $3 add self.cr } }
+cone 21038 { var cool; on turn { cool -= 1 } on hploss if same(src, self) && cool <= 0 && n >= $1 * self.hp { cool = $5; heal self $3 * self.hp; buff self dmg $2 dur $4 id c21038 } }
+cone 21039 { pass dmg min($4, floor(self.def / $2) * $3) }
+cone 21040 { on attack if nhit >= 2 { buff self cd $2 dur $3 id c21040 } }
+cone 21041 { on debuffed if same(src, self) { buff self dmg $1 dur $3 id c21041 max $2 } pass atk% self.ehr >= $4 ? $5 : 0 }
+cone 21042 { on before if is(ult) { buff self cr $2 dur $3 id c21042 } }
+cone 21043 { pass dmg $2 * 4 }
+cone 21044 { pass cd tgt.ndebuff > 0 ? $2 : 0 }
+cone 21045 { on cast if is(ult) { buff self spd% $2 dur $3 id c21045 } }
+cone 21046 { pass cd $2 to allies if (path(u, Harmony) && npath(Harmony) >= 2) || (path(u, Nihility) && npath(Nihility) >= 2) || (path(u, Hunt) && npath(Hunt) >= 2) || (path(u, Erudition) && npath(Erudition) >= 2) || (path(u, Destruction) && npath(Destruction) >= 2) || (path(u, Elation) && npath(Elation) >= 2) || (path(u, Remembrance) && npath(Remembrance) >= 2) }
+cone 21047 { on start { buff self spd% $2 dur $3 id c21047 } on break if same(src, self) { buff self spd% $2 dur $3 id c21047 } }
+cone 21048 { on attack if tgt.broken { energy self $2 } }
+cone 21050 { on allycast if same(src, mem) { buff allies dmg $2 dur $3 id c21050 } }
+cone 21051 { on cast if is(ult) { buff pair dmg.basic $2 dur $3 id c21051 } }
+cone 21052 { pass dmg $2 to pair if mem.active }
+cone 21053 { pass shieldb $1; pass dmg u.shielded ? $2 : 0 to allies }
+cone 21054 { on allyattack if same(src, mem) { buff pair ohb $2 dur $3 id c21054 } }
+cone 21055 { pass dmg u.hpp >= $2 ? $3 : 0 to allies }
+cone 21056 { pass brkdmg $1 to allies }
+cone 21057 { pass cd.memo $2 to pair }
+cone 21058 { pass dmg.skill+ult $2 }
+cone 21060 { pass dmg.ult+fua $2 }
+cone 21061 { on attack { debuff tgt vuln $3 dur $4 id c21061 chance $2 } }
+cone 21062 { pass dmg.skill+fua $2 }
+cone 21064 { on cast if is(els) { debuff foes vuln.ela $2 dur $3 id c21064 } }
+cone 21065 { on cast if is(els) { buff self elation $2 id c21065 max $3 } }
+cone 21066 { pass defign.els $2 }
+cone 22000 { on attack { energy self $2 * 0.7 } }
+cone 22001 { on before if is(skill) { buff self ohb $2 dur $3 id c22001 } }
+cone 22002 { on cast if is(ult) { buff self dmg $2 dur $3 id c22002 } }
+cone 22003 { on hploss if same(src, self) { buff self cd $2 dur $3 id c22003 } on healed if same(tgt, self) { buff self cd $2 dur $3 id c22003 } }
+cone 22004 { pass dmg $2 * (weak(tgt, Physical) + weak(tgt, Fire) + weak(tgt, Ice) + weak(tgt, Thunder) + weak(tgt, Wind) + weak(tgt, Quantum) + weak(tgt, Imaginary)) }
+cone 22005 { on cast if is(skill) { buff self atk% $2 id c22005 max $3 } }
+cone 22006 { pass dmg charid(self, 8007) || charid(self, 8008) ? $2 : 0 to allies }
+cone 22007 { on cast if is(ult) { buff allies elation $2 dur $3 id c22007 } }
+cone 22008 { on cast if is(fua) { buff self cd $2 dur $3 id c22008 max $4 } }
+cone 22009 { pass cd $1 * npath(Elation) }
+
+# ============================================================ Reliques : cavernes
+
+set 101 { 2 { pass ohb 0.1 } 4 { on start { sp 1 } } }
+set 102 { 2 { pass atk% 0.12 } 4 { pass spd% 0.06, dmg.basic 0.1 } }
+set 103 { 2 { pass def% 0.15 } 4 { pass shieldb 0.2 } }
+set 104 { 2 { pass dmg.Ice 0.1 } 4 { on cast if is(ult) { buff self cd 0.25 dur 2 id r104 } } }
+set 105 { 2 { pass dmg.Physical 0.1 } 4 { on attack { buff self atk% 0.05 id r105 max 5 } on struck { buff self atk% 0.05 id r105 max 5 add w } } }
+set 106 { 2 { pass dr 0.08 } 4 { on turn if self.hpp <= 0.5 { heal self 0.08 * self.hp; energy self 5 } } }
+set 107 { 2 { pass dmg.Fire 0.1 } 4 { pass dmg.skill 0.12; on cast if is(ult) { buff self dmg.Fire 0.12 dur 1 id r107 } } }
+set 108 { 2 { pass dmg.Quantum 0.1 } 4 { pass defign weak(tgt, Quantum) ? 0.2 : 0.1 } }
+set 109 { 2 { pass dmg.Thunder 0.1 } 4 { on cast if is(skill) { buff self atk% 0.2 dur 1 id r109 } } }
+set 110 { 2 { pass dmg.Wind 0.1 } 4 { on cast if is(ult) { adv self 0.25 } } }
+set 111 { 2 { pass be 0.16 } 4 { pass be 0.16; on break if same(src, self) { energy self 3 } } }
+set 112 { 2 { pass dmg.Imaginary 0.1 } 4 { pass cr tgt.ndebuff > 0 ? 0.1 : 0 } }
+set 113 { 2 { pass hp% 0.12 } 4 { on struck { buff self cr 0.08 dur 2 id r113 max 2 add w } on hploss if same(src, self) { buff self cr 0.08 dur 2 id r113 max 2 } } }
+set 114 { 2 { pass spd% 0.06 } 4 { on cast if is(ult) && !self.isdps { buff allies spd% 0.12 dur 1 id r114 } } }
+set 115 { 2 { pass dmg.fua 0.2 } 4 { on before if is(fua) { drop self r115; buff self atk% 0.06 dur 3 id r115 max 8 add 4 } } }
+set 116 { 2 { pass atk% 0.12 } 4 { pass defign 0.06 * min(3, tgt.ndot) } }
+set 117 { 2 { pass dmg tgt.ndebuff > 0 ? 0.12 : 0 } 4 { pass cr 0.04; on debuffed if same(src, self) { buff self mark dur 1 id r117 } pass cd tgt.ndebuff >= 3 ? (has(self, r117) ? 0.24 : 0.12) : tgt.ndebuff == 2 ? (has(self, r117) ? 0.16 : 0.08) : 0; pass cr has(self, r117) ? 0.04 : 0 } }
+set 118 { 2 { pass be 0.16 } 4 { on cast if is(ult) && !self.isdps { buff allies be 0.3 dur 2 id r118 } } }
+set 119 { 2 { pass be 0.16 } 4 { pass defign.brk self.be >= 1.5 ? 0.1 : 0, defign.sb self.be >= 2.5 ? 0.15 : 0 } }
+set 120 { 2 { pass atk% 0.12 } 4 { pass cr 0.06; on cast if is(fua) { buff self dmg.ult 0.36 dur 1 id r120 } } }
+set 121 { 2 { pass spd% 0.06 } 4 { on cast if is(skill+ult) { buff carry cd 0.18 dur 2 id r121 max 2 } } }
+set 122 { 2 { pass cr 0.08 } 4 { pass dmg.skill+ult 0.2; on cast { if is(ult) { buff self dmg.skill 0.25 id r122 } else if is(skill) { drop self r122 } } } }
+set 123 { 2 { pass atk% 0.12 } 4 { pass spd% mem.active ? 0.06 : 0; on allyattack if same(src, mem) { buff pair cd 0.3 dur 2 id r123 } } }
+set 124 { 2 { pass dmg.Quantum 0.1 } 4 { pass spd% -0.08; pass cr self.spd < 95 ? 0.32 : self.spd < 110 ? 0.2 : 0 to pair } }
+set 125 { 2 { pass spd% 0.06 } 4 { on healed if (same(src, self) || same(src, mem)) && !same(tgt, self) { buff self mark dur 2 id r125 } pass spd% has(self, r125) ? 0.06 : 0; pass cd 0.15 to allies if has(self, r125) } }
+set 126 { 2 { pass cd 0.16 } 4 { var help max 2; on allycast if !same(src, self) && is(skill+ult) && self.isdps && nhit == 0 { help += 1 } on before if is(ult) && help >= 2 { help = 0; buff self atk% 0.48 dur 1 id r126 } } }
+set 127 { 2 { pass cr 0.08 } 4 { on cast if is(basic+skill) { if mem.active { buff pair hp% 0.24 id r127; buff allies dmg 0.15 id r127b } else { drop pair r127; drop allies r127b } } } }
+set 128 { 2 { pass shieldb 0.1 } 4 { pass shieldb 0.12; pass cd u.shielded ? 0.15 : 0 to allies } }
+set 129 { 2 { pass cd 0.16 } 4 { var pt; on punchgain { pt = min(50, pt + n) } pass defign.ela 0.1 + 0.01 * floor(pt / 5) to pair } }
+set 130 { 2 { pass spd% 0.06 } 4 { pass cr self.spd >= 160 ? 0.18 : self.spd >= 120 ? 0.1 : 0; on cast if is(els) { buff allies elation 0.1 id r130 } } }
+set 131 { 2 { pass atk% 0.12 } 4 { var st max 3; on start { st = 1 } on before if is(skill) { st += 1 } on turn { st -= 1 } on cast if is(ult) { st -= 1 } pass dmg.skill+ult 0.18 * st } }
+set 132 { 2 { pass hp% 0.12 } 4 { pass cd tgt.ndebuff > 0 ? 0.28 : 0; on attack { buff allies dmg 0.15 dur 2 id r132 } } }
+set 133 { 2 { pass spd% 0.06 } 4 { on cast if is(skill+ult) && !self.isdps { buff carry elation 0.16 dur 3 id r133; if self.banger >= 10 { buff allies cd 0.12 dur 3 id r133b } } } }
+set 134 { 2 { pass cd 0.16 } 4 { pass dmg.basic 0.36; on before if is(basic) { buff self atk% 0.2 dur 2 id r134 } } }
+
+# ============================================================ Reliques : ornements planaires
+
+set 301 { 2 { pass atk% 0.12 + (self.spd >= 120 ? 0.12 : 0) } }
+set 302 { 2 { pass hp% 0.12; pass atk% 0.08 to allies if self.spd >= 120 } }
+set 303 { 2 { pass ehr 0.1, atk% min(0.25, 0.25 * self.ehr) } }
+set 304 { 2 { pass def% 0.15 + (self.ehr >= 0.5 ? 0.15 : 0) } }
+set 305 { 2 { var used; pass cd 0.16, cr used == 0 && self.cd >= 1.2 ? 0.6 : 0; on attack { used = 1 } } }
+set 306 { 2 { pass cr 0.08, dmg.ult+fua self.cr >= 0.5 ? 0.15 : 0 } }
+set 307 { 2 { pass be 0.16 + (self.spd >= 145 ? 0.2 : 0) } }
+set 308 { 2 { pass err 0.05; on start if self.spd >= 120 { adv self 0.4 } } }
+set 309 { 2 { pass cr 0.08, dmg.basic+skill self.cr >= 0.7 ? 0.2 : 0 } }
+set 310 { 2 { pass eres 0.1; pass cd 0.1 to allies if self.eres >= 0.3 } }
+set 311 { 2 { pass atk% 0.12, dmg self.spd >= 160 ? 0.18 : self.spd >= 135 ? 0.12 : 0 } }
+set 312 { 2 { pass err 0.05
+  pass dmg (el(self, Physical) && el(u, Physical)) || (el(self, Fire) && el(u, Fire)) || (el(self, Ice) && el(u, Ice)) || (el(self, Thunder) && el(u, Thunder)) || (el(self, Wind) && el(u, Wind)) || (el(self, Quantum) && el(u, Quantum)) || (el(self, Imaginary) && el(u, Imaginary)) ? 0.1 : 0 to mates } }
+set 313 { 2 { pass cr 0.04; on kill { buff self cd 0.04 id r313 max 10 } } }
+set 314 { 2 { pass atk% 0.12
+  pass cr (path(self, Harmony) && npath(Harmony) >= 2) || (path(self, Nihility) && npath(Nihility) >= 2) || (path(self, Hunt) && npath(Hunt) >= 2) || (path(self, Erudition) && npath(Erudition) >= 2) || (path(self, Destruction) && npath(Destruction) >= 2) || (path(self, Elation) && npath(Elation) >= 2) || (path(self, Remembrance) && npath(Remembrance) >= 2) || (path(self, Abundance) && npath(Abundance) >= 2) || (path(self, Preservation) && npath(Preservation) >= 2) ? 0.12 : 0 } }
+set 315 { 2 { on allycast if is(fua) { buff self dmg.fua 0.05 id r315 max 5 } pass cd stk(self, r315) >= 5 ? 0.25 : 0 } }
+set 316 { 2 { pass spd% 0.06; on before if weak(tgt, Fire) { buff self be 0.4 dur 1 id r316 } } }
+set 317 { 2 { pass err 0.05; pass atk% self.isdps ? 0 : 0.12 to carry } }
+set 318 { 2 { pass cd 0.16 + (mem.active ? 0.32 : 0) } }
+set 319 { 2 { pass hp% 0.12; pass cd self.hp >= 5000 ? 0.28 : 0 to pair } }
+set 320 { 2 { pass spd% 0.06; pass ohb self.spd >= 180 ? 0.2 : self.spd >= 135 ? 0.12 : 0 to pair } }
+set 321 { 2 { pass dmg mem.active ? 0.09 : 0 to pair } }
+set 322 { 2 { pass atk% 0.12, dmg.dot self.atk >= 3600 ? 0.24 : self.atk >= 2400 ? 0.12 : 0 } }
+set 323 { 2 { pass cr 0.08; pass spd% 0.08 to allies if mem.active } }
+set 324 { 2 { var t; pass cd 0.16; on allyturn { t = 0 } on spused { t += n; if t >= 3 { buff self cd 0.32 dur 3 id r324 } } } }
+set 325 { 2 { pass elation 0.08, cd self.elation >= 0.8 ? 0.32 : self.elation >= 0.4 ? 0.2 : 0 } }
+set 326 { 2 { on before if is(fua) { buff self atk% 0.24 dur 2 id r326 } on kill { buff allies cd 0.12 id r326b } } }
+set 327 { 2 { pass cr 0.08 } note "Le bonus lié aux Compagnons de Pionnier n'est pas compté." }
+set 328 { 2 { pass dmg max(0, min(0.32, (self.maxenergy - 200) * 0.002)) } }
+set 329 { 2 { pass spd% 0.06; on start if self.elation >= 0.4 { adv self 0.4 } } }
+set 330 { 2 { pass spd% 0.06; pass be 0.18 to allies if self.spd >= 145 } }
+
+# ============================================================ Effets des modes de fin de jeu
+
+mode 3030150 { pass dmg.basic $1 to allies
+  note "Les dégâts bruts de la Turbulence mémorielle au début des cycles ne sont pas comptés." }
+
+# Fiction pure : la Ferveur combative est comptée pour moitié du combat.
+mode 3031222 { }
+mode 3031223 { note "Les quinze frappes de la comicompétence du niveau ne sont pas comptées."; on kill { punch $3 } }
+mode 3031224 { pass vuln $3 * 0.5 to foes; pass ahaspd $4 * 0.5; on cycle { aha $1 mult $2 }
+  note "La Ferveur combative est supposée active la moitié du temps." }
+mode 3031353 { pass vuln.ela $1 * 0.5 to foes; pass ahaspd $2 * 0.5 }
+mode 3031354 { pass dmg $1 * 0.5 to allies; on allycast if is(basic+skill) { punch $2 } }
+mode 3031366 { pass dmg.memo $1 * 0.5 to allies; on allyattack if src.ismemo { punch $2 } }
+
+# Ombre de l'Apocalypse
+mode 3110018 { pass vuln.skill $1, vuln.ela $2 to foes }
+mode 3111065 { pass defign u.ismemo ? $1 : 0 to allies }
+mode 3111066 { pass dmg.skill $1 to allies }
+mode 3111067 { on allycast if is(ult) { buff src wbe $1, cd $2 dur $3 id brise } }
+mode 3111089 { pass vuln.ela $1 to foes; pass wbe npath(Elation) > 0 ? $2 : 0 to allies }
+mode 3111092 { pass dmg.skill+ult $1 to allies; pass dmg.skill+ult $2 to carry }
+mode 3111093 { pass resdown.Wind+Thunder $1 to foes }
+mode 3111094 { pass elation npath(Elation) >= 4 ? $4 : npath(Elation) == 3 ? $3 : npath(Elation) == 2 ? $2 : npath(Elation) == 1 ? $1 : 0 to allies }
+mode 3111095 { on allycast if is(els) && same(src, carry) { buff carry merry $1 id gai; punch $2 } }
+mode 3111096 { pass dmg.skill+ult $1 to allies; on allycast if is(ult) { punch $2 } }
+
+mode 3111019 { var k max $2; on kill { k += 1 } pass vuln.brk $1 * k to foes }
+mode 3111041 { pass dmg.basic $1 to allies; on kill if src.isally { adv src $2 } }
+mode 3111068 { pass dmg.Physical $1 to allies; pass resdown.Physical $2 to foes }
+mode 3111080 { var m; on memocome { m += 1 } on memogone { m -= 1 } pass dmg m >= 3 ? $1 : 0 to allies }
+mode 3111083 { pass pen.ela $1 to allies; on break { punch $2 }
+  note "Le Panache est donné à chaque Rupture, au lieu des seules ruptures d'Armure de guerre." }
+mode 3111084 { on allycast if is(ult) { buff src cd.skill $1 dur $2 id colere } }
+
+# Arbitrage d'anomalie
+# Après deux cycles, les dégâts finaux augmentent de 50 % à chaque cycle.
+mode 900001 { var n; on cycle { n += 1 } pass mult 0.5 * max(0, n - 1) to allies }
+mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id abri } }
+mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
+mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
+mode 3033051 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
+mode 3033052 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere }
+  note "Seul le personnage le plus rapide est ralenti dans la simulation, au lieu des deux plus rapides." }
+mode 3033056 { pass mult 0 - $1 to allies; pass dr $2 to allies }
+mode 3033060 { pass elation $1 to allies; on ahaend { punch $2 } }
+mode 3033066 { pass pen.skill+ult $1 to carry }
+mode 3033072 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
+  on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
+  pass vuln 0 - $2 * max(0, stk(u, carapace)) to foes }
+mode 3033058 { on allyturn if src.isally { lose src $1 } }
+mode 3033071 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
+  on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
+  pass vuln 0 - $2 * max(0, stk(u, carapace)) to foes }
+mode 3033074 { on start { energy chars $1 * u.maxenergy raw } pass dmg.skill+ult $2 to allies }
+mode 3033088 { pass wbe -10 to allies; pass vuln.brk 0 - $1 to foes }
+mode 3033092 { pass inheal 0 - $1 to allies }
+mode 3033093 { on start { lose chars $1 * u.hp } }
+mode 3033094 { on start { lose chars $1 * u.hp } }
+mode 3033095 { var a; on allycast if is(ult) && !has(src, premier) { buff src mark id premier; punch $1 } }

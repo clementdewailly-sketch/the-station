@@ -5,6 +5,7 @@
 //! coquille fine autour.
 
 pub mod catalogue;
+pub mod combat;
 pub mod enka;
 pub mod error;
 pub mod gacha;

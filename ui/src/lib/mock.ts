@@ -181,6 +181,18 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return { status: "up_to_date", info: kits.info };
     case "kits_compare":
       return (characters.get(a.accountId) ?? []).map(sampleComparison).filter(Boolean);
+    case "combat_now":
+    case "combat_assign":
+    case "combat_analyse": {
+      // Vrais résultats du cœur, enregistrés par le test « exemple_interface ».
+      const all = (await import("./mock-combat.json")).default as any;
+      if (cmd === "combat_assign") return new Promise((r) => setTimeout(() => r(all.plans[a.mode]), 900));
+      if (cmd === "combat_analyse") return new Promise((r) => setTimeout(() => r(all.report), 900));
+      const later = now() - all.at;
+      return { ...all.now, modes: all.now.modes.map((m: any) => ({ ...m, end: m.end && m.end + later })) };
+    }
+    case "combat_update":
+      return { status: "up_to_date" };
     case "setting_get":
       return settings.get(a.key) ?? null;
     case "setting_set":

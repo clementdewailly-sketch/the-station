@@ -97,6 +97,12 @@ jobs:
           node tools/kits/construire.mjs src-tauri/catalogue/kits.json \
             || echo "::warning::Kits non rafraîchis, paquet du dépôt conservé"
 
+      - name: Boss de fin de jeu les plus récents
+        shell: bash
+        run: |
+          node tools/combat/construire.mjs src-tauri/catalogue/rotations.json \
+            || echo "::warning::Boss non rafraîchis, paquet du dépôt conservé"
+
       - name: Tests du cœur
         run: cargo test --release -p station-core -p station-ocr
 
