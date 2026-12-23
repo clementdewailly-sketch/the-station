@@ -81,7 +81,7 @@
   .portrait:hover .art img { transform: scale(1.045); }
   .q5 { --rare: var(--r5); }
   .q4 { --rare: var(--r4); }
-  .badges { position: absolute; top: var(--s2); left: var(--s2); display: flex; flex-direction: column; align-items: center; gap: 4px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+  .badges { position: absolute; top: var(--s2); left: var(--s2); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border-radius: 99px; background: rgb(10 12 18 / 0.68); }
   .eidolon {
     position: absolute;
     top: var(--s2);

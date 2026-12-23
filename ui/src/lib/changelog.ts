@@ -14,6 +14,18 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.3.0",
+    date: "23 décembre 2026",
+    notes: [
+      "Boss du moment : ennemis, faiblesses et effets en cours de la Mémoire du chaos, de Pure fiction, des Fantômes de l'apocalypse et de l'Arbitre de l'instable, à jour de la version 4.8.",
+      "Simulation : l'app cherche tes meilleures équipes contre ces boss, et tu peux tester celle que tu veux.",
+      "Analyse de chaque simulation : le combat est rejoué des milliers de fois pour classer ce qui te ferait vraiment gagner du temps.",
+      "À savoir : les temps simulés sont plutôt optimistes. Fie-toi surtout au classement des équipes et des conseils.",
+      "L'Univers divergent et la Guerre des devises ne sont pas simulés.",
+      "Nouveau bloc « Boss du moment » sur l'accueil.",
+    ],
+  },
+  {
     version: "0.2.0",
     date: "23 décembre 2026",
     notes: [
