@@ -14,6 +14,18 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.3.2",
+    date: "23 décembre 2026",
+    notes: [
+      "Lecture à l'écran : les reliques sont lues avec leurs améliorations, même quand la pastille verte touche la valeur.",
+      "Import automatique : il ne clique plus dans la liste des reliques, et ne peut pas atteindre les boutons qui retirent, changent ou améliorent un objet.",
+      "Import automatique : il revient au premier personnage, puis passe tous les autres en revue.",
+      "Si Windows bloque les clics, l'app explique pourquoi et propose de se relancer en administrateur.",
+      "Le décor animé du jeu ne gêne plus la lecture.",
+      "Nouveau bouton « Copier le diagnostic » : le texte lu sur les dernières fiches, pour corriger vite une erreur de lecture.",
+    ],
+  },
+  {
     version: "0.3.1",
     date: "23 décembre 2026",
     notes: [

@@ -487,6 +487,26 @@ fn screen_tour_stop(reader: State<Screen>) {
     reader.send(Command::StopTour);
 }
 
+/// Texte lu sur les dernières pages, à transmettre quand une lecture échoue.
+#[tauri::command]
+fn screen_diagnostic(app: tauri::AppHandle, reader: State<Screen>) -> String {
+    let status = serde_json::to_string(&reader.status()).unwrap_or_default();
+    // L'UID n'aide pas au diagnostic : il est retiré.
+    let status = status.split(',').filter(|f| !f.contains("uid") && !f.contains("account_id")).collect::<Vec<_>>().join(",");
+    format!("The Station {}\n{status}\n\n{}", app.package_info().version, reader.diagnostic())
+}
+
+/// Relance l'app en administrateur, après l'accord demandé par Windows. Le
+/// nouvel exemplaire attend la fin de celui-ci (voir [`run`]).
+#[tauri::command]
+fn restart_as_admin(app: tauri::AppHandle) -> Res<()> {
+    if !station_capture::restart_elevated(&format!("{AFTER}{}", std::process::id())) {
+        return Err(UiError("Windows n'a pas relancé The Station : l'autorisation a été refusée.".into()));
+    }
+    app.exit(0);
+    Ok(())
+}
+
 /// Dossier des captures de test, créé au besoin.
 #[tauri::command]
 fn screen_samples_dir(state: State<AppState>) -> Res<String> {
@@ -612,7 +632,15 @@ fn data_dir_open(state: State<AppState>) -> Res<String> {
     Ok(state.data_dir.to_string_lossy().to_string())
 }
 
+/// Argument donné à un exemplaire relancé : numéro du précédent.
+const AFTER: &str = "--apres=";
+
 pub fn run() {
+    if let Some(pid) = std::env::args().find_map(|a| a.strip_prefix(AFTER)?.parse().ok()) {
+        station_capture::wait_for_exit(pid);
+        // Le moteur d'affichage de l'ancien exemplaire se ferme juste après lui.
+        std::thread::sleep(Duration::from_millis(1500));
+    }
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol(images::SCHEME, images::serve)
         .plugin(tauri_plugin_dialog::init())
@@ -670,6 +698,8 @@ pub fn run() {
             screen_tour_start,
             screen_tour_stop,
             screen_samples_dir,
+            screen_diagnostic,
+            restart_as_admin,
             builds_list,
             build_delete,
             lineups_list,

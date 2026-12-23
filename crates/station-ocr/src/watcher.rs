@@ -4,6 +4,8 @@
 //! (une petite zone) sert de porte d'entrée ; le reste n'est lu que sur la
 //! fiche d'un personnage, et seulement quand l'image a changé.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use station_core::catalogue::Catalogue;
@@ -55,15 +57,43 @@ impl Signature {
     }
 }
 
+/// Agitation habituelle d'une zone : le décor du jeu bouge derrière les textes,
+/// et ce mouvement continu ne doit pas passer pour un nouvel écran.
+#[derive(Default)]
+struct Motion {
+    recent: Vec<f32>,
+}
+
+impl Motion {
+    const WINDOW: usize = 5;
+
+    /// Ajoute un écart entre deux images ; renvoie l'agitation de fond, c'est-à-dire
+    /// le plus faible des derniers écarts (0 tant qu'il y en a trop peu).
+    fn floor(&mut self, change: f32) -> f32 {
+        let full = self.recent.len() == Self::WINDOW;
+        let floor = if full { self.recent.iter().copied().fold(1.0, f32::min) } else { 0.0 };
+        if full {
+            self.recent.remove(0);
+        }
+        self.recent.push(change);
+        floor
+    }
+}
+
 const CHANGED: f32 = 0.003;
 /// Au-delà, le panneau est en pleine transition : on attend.
 const MOVING: f32 = 0.04;
+/// Une transition ne dure pas : au bout d'autant d'images, on lit quand même.
+/// Deux lectures égales restent exigées, une image de passage ne compte donc pas.
+const MAX_MOVING: u32 = 2;
 /// Lectures infructueuses d'une même image avant de passer à autre chose.
 const MAX_TRIES: u32 = 4;
 /// Essais de lecture de l'UID à chaque arrivée sur les fiches.
 const UID_TRIES: u32 = 6;
 /// Relecture de contrôle, au cas où un petit changement serait passé inaperçu.
 const RECHECK: f64 = 8.0;
+/// Même contrôle sur un décor animé, où un changement se remarque moins bien.
+const RECHECK_ANIMATED: f64 = 2.5;
 /// Intervalle de recherche d'un écran de résultat.
 const RESULT_EVERY: f64 = 2.0;
 /// Recherche de l'équipe : souvent tant qu'elle n'est pas confirmée, puis moins.
@@ -71,6 +101,10 @@ const TEAM_EVERY: f64 = 3.0;
 const TEAM_KNOWN: f64 = 12.0;
 /// Durée pendant laquelle le dernier mode de fin de jeu ouvert reste valable.
 const MODE_MEMORY: f64 = 40.0 * 60.0;
+
+/// Sans en-tête, la liste des reliques ou des cônes est peut-être ouverte : on
+/// attend tout ce temps avant de conclure que la fiche a été quittée.
+const LEAVE_AFTER: f64 = 12.0;
 
 /// Titre de la fenêtre « Détails des stats ».
 const POPUP_TITLE: Zone = Zone { x: 430.0, y: 270.0, w: 420.0, h: 76.0, anchor: Anchor::Center };
@@ -80,6 +114,8 @@ enum Seen {
     Reading(Reading),
     /// Objet reconnu, mais que le personnage ne porte pas.
     NotWorn,
+    /// Objet visible, mais lecture incomplète.
+    Unsure,
     Nothing,
 }
 
@@ -96,8 +132,17 @@ pub struct Watcher {
     session: Session,
 
     header_sig: Signature,
+    /// Onglets de la fiche visibles à gauche.
+    tabs: bool,
+    tabs_missed: bool,
+    tabs_sig: Signature,
     header: Option<Header>,
+    /// En-tête illisible sur la dernière image : à confirmer.
+    header_missed: bool,
     panel_sig: Signature,
+    motion: Motion,
+    moving: u32,
+    recheck: f64,
     context: Option<Context>,
     tries: u32,
     settled_at: Option<f64>,
@@ -118,6 +163,10 @@ pub struct Watcher {
     next_team: f64,
     team: Option<(Lineup, u32)>,
     view: View,
+    /// Texte lu sur la page en cours, puis sur chaque page : pour comprendre ce
+    /// qui n'a pas été reconnu, sans image.
+    zones: RefCell<Vec<String>>,
+    pages: BTreeMap<String, String>,
     /// Équipes vues depuis l'ouverture du mode de fin de jeu en cours.
     run_teams: Vec<Lineup>,
 }
@@ -132,8 +181,15 @@ impl Watcher {
             female: false,
             session: Session::default(),
             header_sig: Signature::default(),
+            tabs: false,
+            tabs_missed: false,
+            tabs_sig: Signature::default(),
             header: None,
+            header_missed: false,
             panel_sig: Signature::default(),
+            motion: Motion::default(),
+            moving: 0,
+            recheck: RECHECK,
             context: None,
             tries: 0,
             settled_at: None,
@@ -150,6 +206,8 @@ impl Watcher {
             next_team: 0.0,
             team: None,
             view: View::default(),
+            zones: RefCell::default(),
+            pages: BTreeMap::new(),
             run_teams: Vec::new(),
         }
     }
@@ -183,7 +241,7 @@ impl Watcher {
     /// Ce que montre l'écran, pour l'import automatique.
     pub fn view(&self) -> View {
         View {
-            header: self.header.is_some(),
+            sheet: self.tabs,
             tab: self.header.as_ref().and_then(|h| h.tab),
             character: self.context.as_ref().map(|c| c.id),
             ..self.view.clone()
@@ -214,11 +272,56 @@ impl Watcher {
     /// Lit une zone. `zoom` s'applique à l'interface de référence, pour un
     /// coût identique quelle que soit la définition de l'écran.
     fn read(&self, img: &Image, view: &Viewport, z: Zone, zoom: f32) -> Result<Vec<Line>, OcrError> {
-        let lines = self.ocr.read(img, Self::rect(view, z), zoom / view.scale)?;
-        Ok(lines
+        let lines: Vec<Line> = self
+            .ocr
+            .read(img, Self::rect(view, z), zoom / view.scale)?
             .into_iter()
             .map(|l| view.line(z.anchor, l.text, (l.rect.x, l.rect.y, l.rect.w, l.rect.h), l.confidence))
-            .collect())
+            .collect();
+        let name = match z {
+            TRACE_TREE => "traces",
+            PANEL => "panneau",
+            ACTION => "bouton",
+            _ => return Ok(lines),
+        };
+        let texts: Vec<String> =
+            lines.iter().map(|l| format!("{} [{:.0},{:.0} {:.0} %]", l.text, l.x, l.y, l.confidence * 100.0)).collect();
+        self.zones.borrow_mut().push(format!("  {name} : {}", texts.join(" | ")));
+        Ok(lines)
+    }
+
+    /// Ce qui a été lu sur les dernières pages, en texte. Ne contient ni image
+    /// ni UID.
+    pub fn diagnostic(&self) -> String {
+        self.pages.iter().map(|(page, text)| format!("{page}\n{text}\n")).collect()
+    }
+
+    /// Garde le texte de la page qui vient d'être lue.
+    fn note(&mut self, img: &Image, view: &Viewport, outcome: &Seen) {
+        let zones = self.zones.take();
+        // La liste des reliques garde parfois l'en-tête de la fiche.
+        let tab = self.header.as_ref().filter(|_| self.tabs).map(|h| h.tab);
+        let page = match tab {
+            Some(Some(t)) => format!("Onglet {t:?}"),
+            Some(None) => "Onglet inconnu".into(),
+            // Liste d'objets, ou fiche quittée : ne garder que ce qui ressemble
+            // à un panneau d'objet.
+            None if zones.iter().any(|z| z.contains("bouton") || z.contains(" +")) => "Liste".into(),
+            None => return,
+        };
+        let mut text = format!("  image : {} × {}\n{}", img.width, img.height, zones.join("\n"));
+        if tab == Some(Some(Tab::Eidolons)) {
+            let rings = eidolon_rings(|x, y| luma(img, view, x, y));
+            let rings: Vec<String> = rings.iter().map(|(b, g)| format!("{b:.0}/{g:.0}")).collect();
+            text += &format!("\n  anneaux : {}", rings.join(" "));
+        }
+        let result = match outcome {
+            Seen::Reading(r) => r.part(),
+            Seen::NotWorn => "objet non porté".into(),
+            Seen::Unsure => "relique vue, lecture incomplète".into(),
+            Seen::Nothing => "rien de reconnu".into(),
+        };
+        self.pages.insert(page, format!("{text}\n  résultat : {result}"));
     }
 
     /// Analyse une image. `now` est une horloge en secondes.
@@ -235,6 +338,35 @@ impl Watcher {
             self.read_header(img, &view, now, &mut events)?;
         }
 
+        if self.tabs {
+            self.view.bar = Signature::of(img, Self::rect(&view, AVATAR_BAR)).0;
+        }
+        if self.context.is_some() || self.header.is_some() || self.tabs {
+            let sig = Signature::of(img, Self::rect(&view, SIDEBAR));
+            if sig.difference(&self.tabs_sig) > CHANGED {
+                self.tabs_sig = sig;
+                let tabs = is_character_page(&self.read(img, &view, SIDEBAR, 0.7)?);
+                if self.tabs && !tabs && !self.tabs_missed {
+                    // À confirmer : une lueur du décor peut gêner une lecture.
+                    self.tabs_missed = true;
+                    self.tabs_sig = Signature::default();
+                } else if tabs != self.tabs {
+                    self.tabs_missed = false;
+                    // Entre la fiche et une liste d'objets : tout est à relire.
+                    self.tabs = tabs;
+                    self.renew();
+                    self.settled_at = None;
+                    self.tries = 0;
+                } else {
+                    self.tabs_missed = false;
+                }
+            }
+        }
+        if self.tabs && self.header.is_none() {
+            // Fiche d'un personnage que l'on n'a pas su nommer : surtout ne pas
+            // attribuer ses lectures au précédent.
+            self.context = None;
+        }
         if self.context.is_some() {
             self.read_sheet(img, &view, now, &mut events)?;
         }
@@ -242,7 +374,9 @@ impl Watcher {
             self.next_result = now + RESULT_EVERY;
             self.read_result(img, &view, now, &mut events)?;
         }
-        if self.header.is_none() && self.context.is_none() && self.result.is_none() && now >= self.next_team {
+        // Une équipe affichée prouve que la fiche a été quittée.
+        let away = self.context.is_none() || self.blanks >= 3;
+        if self.header.is_none() && away && self.result.is_none() && now >= self.next_team {
             self.read_team(img, &view, now, &mut events)?;
         }
         Ok(events)
@@ -250,7 +384,7 @@ impl Watcher {
 
     fn read_header(&mut self, img: &Image, view: &Viewport, now: f64, events: &mut Vec<Event>) -> Result<(), OcrError> {
         let lines = self.read(img, view, HEADER, 1.0)?;
-        self.header = parse_header(&self.names, &lines);
+        let header = parse_header(&self.names, &lines);
         if let Some(mode) = mode_on_screen(&lines) {
             // Nouveau défi : les équipes vues avant n'en font pas partie.
             if self.last_mode.is_none_or(|(m, t)| m != mode || now - t >= MODE_MEMORY) {
@@ -258,6 +392,18 @@ impl Watcher {
             }
             self.last_mode = Some((mode, now));
         }
+        if header.is_none() && self.header.is_some() && !self.header_missed {
+            // Une lueur du décor peut gêner une lecture : on regarde encore.
+            self.header_missed = true;
+            self.header_sig = Signature::default();
+            return Ok(());
+        }
+        self.header_missed = false;
+        if header.is_some() && header == self.header && self.context.is_some() {
+            // Seul le décor a bougé derrière le même titre.
+            return Ok(());
+        }
+        self.header = header;
         let Some(header) = &self.header else { return Ok(()) };
         let known = match &header.who {
             Who::Character(id) => Some(*id),
@@ -283,6 +429,8 @@ impl Watcher {
         });
         // Nouvel onglet ou nouveau personnage : tout est à relire.
         self.panel_sig = Signature::default();
+        self.motion = Motion::default();
+        self.moving = 0;
         self.settled_at = None;
         self.tries = 0;
         self.blanks = 0;
@@ -301,17 +449,25 @@ impl Watcher {
 
         let sig = Signature::of(img, Self::rect(view, PANEL));
         let change = sig.difference(&self.panel_sig);
+        // La première image d'un écran n'a pas de précédente : écart sans valeur.
+        let floor = if change < 1.0 { self.motion.floor(change) } else { 0.0 };
+        self.recheck = if floor > CHANGED { RECHECK_ANIMATED } else { RECHECK };
         if change > CHANGED {
-            let moving = change > MOVING;
             self.panel_sig = sig;
+        }
+        if change > CHANGED + 2.0 * floor {
             self.renew();
             self.settled_at = None;
             self.tries = 0;
-            if moving {
-                return Ok(());
-            }
         }
-        if self.tries >= MAX_TRIES || self.settled_at.is_some_and(|t| now - t < RECHECK) {
+        if change > MOVING + 2.0 * floor && self.moving < MAX_MOVING {
+            self.moving += 1;
+            return Ok(());
+        }
+        if change <= MOVING + 2.0 * floor {
+            self.moving = 0;
+        }
+        if self.tries >= MAX_TRIES || self.settled_at.is_some_and(|t| now - t < self.recheck) {
             // Image déjà lue ; une vérification de temps en temps suffit.
             if self.tries >= MAX_TRIES && self.settled_at.is_none() {
                 self.settled_at = Some(now);
@@ -337,11 +493,17 @@ impl Watcher {
             }
         }
 
+        self.zones.borrow_mut().clear();
         let outcome = self.read_page(img, view)?;
+        self.note(img, view, &outcome);
         match outcome {
             Seen::NotWorn => {
                 self.blanks = 0;
                 self.view.shown = Shown::NotWorn;
+            }
+            Seen::Unsure => {
+                self.blanks = 0;
+                self.view.shown = Shown::Unsure;
             }
             Seen::Reading(reading) => {
                 self.blanks = 0;
@@ -360,7 +522,7 @@ impl Watcher {
                     self.blank_since = now;
                 }
                 self.blanks += 1;
-                if self.blanks >= 3 && now - self.blank_since >= 1.5 {
+                if self.blanks >= 3 && now - self.blank_since >= LEAVE_AFTER {
                     self.context = None;
                 }
             }
@@ -373,7 +535,7 @@ impl Watcher {
     fn read_page(&self, img: &Image, view: &Viewport) -> Result<Seen, OcrError> {
         let Some(ctx) = &self.context else { return Ok(Seen::Nothing) };
         let tab = self.header.as_ref().and_then(|h| h.tab);
-        let on_page = self.header.is_some() && is_character_page(&self.read(img, view, SIDEBAR, 0.7)?);
+        let on_page = self.header.is_some() && self.tabs;
 
         if on_page && tab != Some(Tab::Details) {
             if tab.is_none() || tab == Some(Tab::Eidolons) {
@@ -392,15 +554,23 @@ impl Watcher {
             }
         }
 
-        let panel = self.read(img, view, PANEL, 1.0)?;
+        let panel = if on_page { self.read(img, view, PANEL, 1.0)? } else { self.read_item(img, view)? };
         if let Some(light_cone) = parse_light_cone(&self.names, &panel) {
             // Dans la liste des cônes, seul celui qui est porté compte.
             let worn = on_page || is_worn(&self.read(img, view, ACTION, 1.0)?);
             return Ok(if worn { Seen::Reading(Reading::LightCone { light_cone }) } else { Seen::NotWorn });
         }
-        if let Ok(relic) = parse_relic(&self.catalogue, &self.names, &panel) {
-            let worn = is_worn(&self.read(img, view, ACTION, 1.0)?);
-            return Ok(if worn { Seen::Reading(Reading::Relic { relic }) } else { Seen::NotWorn });
+        match parse_relic(&self.catalogue, &self.names, &panel) {
+            Ok(relic) => {
+                let worn = is_worn(&self.read(img, view, ACTION, 1.0)?);
+                return Ok(if worn { Seen::Reading(Reading::Relic { relic }) } else { Seen::NotWorn });
+            }
+            Err(RelicError::Unsure) => {
+                // Lu seulement pour le diagnostic.
+                self.read(img, view, ACTION, 1.0)?;
+                return Ok(Seen::Unsure);
+            }
+            Err(RelicError::NotARelic) => {}
         }
         if on_page {
             if let Some(s) = parse_summary(&panel) {
@@ -408,6 +578,28 @@ impl Watcher {
             }
         }
         Ok(Seen::Nothing)
+    }
+
+    /// Panneau d'un objet. Les pastilles vertes (nombre d'améliorations) touchent
+    /// les valeurs, qui se liraient « 7 2 » ou « 7.3%0 » : elles sont effacées
+    /// avant la lecture, puis lues à part.
+    fn read_item(&self, img: &Image, view: &Viewport) -> Result<Vec<Line>, OcrError> {
+        let badges = badges(img, Self::rect(view, BADGES));
+        if badges.is_empty() {
+            return self.read(img, view, PANEL, 1.0);
+        }
+        let mut clean = img.clone();
+        for b in &badges {
+            erase(&mut clean, *b);
+        }
+        let mut lines = self.read(&clean, view, PANEL, 1.0)?;
+        for b in badges {
+            // Le chiffre seul, sans le bord du disque.
+            let inner = Rect::new(b.x + b.w * 0.15, b.y + b.h * 0.1, b.w * 0.7, b.h * 0.8);
+            let l = self.ocr.read_line(img, inner, crate::Charset::Digits)?;
+            lines.push(view.line(Anchor::Right, l.text, (b.x, b.y, b.w, b.h), l.confidence));
+        }
+        Ok(lines)
     }
 
     /// Transmet une lecture à la mémoire ; vrai si elle est désormais sûre.
@@ -427,6 +619,7 @@ impl Watcher {
         self.next_team = now + TEAM_EVERY;
         let lines = self.read(img, view, TEAM, 0.9)?;
         let Some(team) = parse_lineup(&self.names, &lines, self.female) else { return Ok(()) };
+        self.context = None;
         let same = match &self.team {
             Some((prev, n)) if *prev == team => n + 1,
             _ => 1,
@@ -495,6 +688,50 @@ impl Watcher {
         // Tant que l'écran de résultat est là, on regarde plus souvent.
         self.next_result = now + 0.8;
         Ok(())
+    }
+}
+
+/// Rangée de portraits, en haut de la fiche.
+const AVATAR_BAR: Zone = Zone { x: 470.0, y: 30.0, w: 980.0, h: 70.0, anchor: Anchor::Center };
+
+/// Colonne des pastilles, à droite des sous-stats d'une relique.
+const BADGES: Zone = Zone { x: 1846.0, y: 325.0, w: 44.0, h: 180.0, anchor: Anchor::Right };
+
+/// Disques verts d'une zone, de haut en bas.
+fn badges(img: &Image, zone: Rect) -> Vec<Rect> {
+    let (x0, y0) = (zone.x.max(0.0) as usize, zone.y.max(0.0) as usize);
+    let (x1, y1) = (((zone.x + zone.w) as usize).min(img.width), ((zone.y + zone.h) as usize).min(img.height));
+    let green = |[r, g, b]: [u8; 3]| g > 170 && g > b && g as i32 - r as i32 > 60 && b > r;
+    let smallest = zone.w * 0.35;
+    let mut out = Vec::new();
+    let mut current: Option<(usize, usize, usize, usize)> = None;
+    for y in y0..=y1 {
+        let mut row = (x0..x1).filter(|_| y < y1).filter(|&x| green(img.pixel(x, y)));
+        if let Some(first) = row.next() {
+            let last = row.next_back().unwrap_or(first);
+            let (l, r, t, _) = current.unwrap_or((first, last, y, y));
+            current = Some((l.min(first), r.max(last), t, y));
+        } else if let Some((l, r, t, b)) = current.take() {
+            let rect = Rect::new(l as f32, t as f32, (r - l + 1) as f32, (b - t + 1) as f32);
+            // Un disque, pas un éclat du décor.
+            if rect.w >= smallest && rect.h >= smallest && (rect.w / rect.h - 1.0).abs() < 0.35 {
+                out.push(rect);
+            }
+        }
+    }
+    out
+}
+
+/// Recouvre un rectangle par ce qui le borde à gauche.
+fn erase(img: &mut Image, r: Rect) {
+    let (x0, x1) = ((r.x as usize).saturating_sub(1), ((r.x + r.w) as usize + 2).min(img.width));
+    let from = x0.saturating_sub(1);
+    for y in (r.y as usize).saturating_sub(1)..((r.y + r.h) as usize + 2).min(img.height) {
+        let color = img.pixel(from, y);
+        for x in x0..x1 {
+            let i = (y * img.width + x) * 3;
+            img.rgb[i..i + 3].copy_from_slice(&color);
+        }
     }
 }
 
