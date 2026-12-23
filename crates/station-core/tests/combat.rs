@@ -182,7 +182,7 @@ fn formule_des_degats() {
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0 };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, minions: Vec::new(), book: None };
     let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0 };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
@@ -518,4 +518,20 @@ fn film() {
         "runs": runs.iter().map(|r| (r.0, r.2)).collect::<Vec<_>>(), "film": film,
     });
     std::fs::write(std::env::var("SORTIE").unwrap_or("/tmp/film.json".into()), serde_json::to_string(&all).unwrap()).unwrap();
+}
+
+#[test]
+#[ignore]
+fn gaps() {
+    let b = station_core::combat::book::Book::from_json(&std::fs::read(std::env::var("LIVRE").unwrap()).unwrap()).unwrap();
+    let mut all = std::collections::BTreeMap::<String, usize>::new();
+    let mut l: Vec<_> = b.beasts.values().collect();
+    l.sort_by_key(|b| b.id);
+    for x in l {
+        println!("{} {} {:.1}% {:?}", x.id, x.name, x.fidelity() * 100.0, x.gaps);
+        for g in &x.gaps {
+            *all.entry(g.clone()).or_default() += 1;
+        }
+    }
+    println!("{all:#?}");
 }

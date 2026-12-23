@@ -1,4 +1,5 @@
-// Construit le paquet des combats de fin de jeu (src-tauri/catalogue/rotations.json).
+// Construit le paquet des combats de fin de jeu (src-tauri/catalogue/rotations.json)
+// et, à côté, le comportement des ennemis (comportements.json, voir scripts.mjs).
 //
 // Usage : node tools/combat/construire.mjs [sortie] [--local dossier]
 //
@@ -17,6 +18,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { comportements } from "./scripts.mjs";
+
 const FORMAT = 1;
 const RAW = "https://raw.githubusercontent.com";
 const JEU = "DimbreathBot/TurnBasedGameData";
@@ -28,6 +31,7 @@ const args = process.argv.slice(2);
 const iL = args.indexOf("--local");
 const local = iL >= 0 ? args.splice(iL, 2)[1] : null;
 const sortie = args[0] ?? "src-tauri/catalogue/rotations.json";
+const sortieScripts = path.join(path.dirname(sortie), "comportements.json");
 
 async function texte(url) {
   for (let essai = 1; ; essai++) {
@@ -64,7 +68,7 @@ const noms = [
   "ChallengeMazeTierce", "ChallengeStoryMazeTierce", "ChallengeBossMazeTierce",
   "ChallengeStoryGroupExtra", "ChallengeBossGroupExtra",
   "ChallengePeakGroupConfig", "ChallengePeakConfig", "ChallengePeakBossConfig", "BattleTargetConfig",
-  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill",
+  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig",
 ];
 const T = Object.fromEntries(await Promise.all(noms.map(async (n) => [n, await excel(n)])));
 const [FR, EN] = await Promise.all([table("TextMap/TextMapFR.json"), table("TextMap/TextMapEN.json")]);
@@ -166,6 +170,22 @@ function ennemi(id, etage, groupe) {
   ];
 }
 
+/** Ennemis que ceux d'un combat peuvent invoquer, avec les stats de cet étage. */
+function invoques(foes, etage, groupe) {
+  const vus = new Set(foes.map((f) => f[0]));
+  const file = [...vus];
+  const out = [];
+  while (file.length) {
+    for (const i of monstres.get(file.shift())?.SummonIDList ?? []) {
+      if (vus.has(i) || !monstres.has(i)) continue;
+      vus.add(i);
+      file.push(i);
+      out.push(ennemi(i, etage, groupe));
+    }
+  }
+  return out;
+}
+
 function deroule(id) {
   const s = exiger(etages.get(id), `étage ${id}`);
   const reglages = new Map(s.StageConfigData.map((x) => Object.values(x)));
@@ -188,7 +208,8 @@ function deroule(id) {
       foes: Object.values(w).filter(Boolean).map((m) => ennemi(m, s, s.EliteGroup)),
     }));
   }
-  return { level: s.Level, waves: waves.filter((w) => w.foes.length) };
+  const minions = invoques(waves.flatMap((w) => w.foes), s, s.EliteGroup);
+  return { level: s.Level, waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -329,6 +350,25 @@ for (const e of T.ElationSkill) {
 }
 
 // ---------------------------------------------------------------------------
+// Comportement des ennemis
+// ---------------------------------------------------------------------------
+
+const presents = [...new Set(rotations.flatMap((r) => r.nodes.flatMap((n) => n.waves.flatMap((w) => w.foes.map((f) => f[0])))))];
+const scripts = await comportements(presents, {
+  monstres, modeles, attaques,
+  lire: (f) => table(`Config/${f}`).catch((e) => (/code 404/.test(e.message) ? null : Promise.reject(e))),
+  dire, arrondi,
+});
+// Noms affichés par le jeu pour les états, et s'ils sont néfastes.
+scripts.titles = {};
+for (const x of T.StatusConfig) {
+  const nom = scripts.modifiers[x.ModifierName] && dire(x.StatusName);
+  if (nom) scripts.titles[x.ModifierName] = [nom, x.StatusType === "Debuff" ? 1 : 0];
+}
+const compris = presents.filter((i) => scripts.monsters[i]);
+if (compris.length < presents.length * 0.8) throw new Error(`comportements : ${compris.length} ennemis sur ${presents.length}`);
+
+// ---------------------------------------------------------------------------
 // Contrôles et écriture
 // ---------------------------------------------------------------------------
 
@@ -348,9 +388,9 @@ const contenu = { rotations, monsters: fiches, effects: effets, skills, elation 
 // La description des effets part avec les rotations : si l'une change, l'app
 // doit reprendre les deux.
 const effetsEcrits = readFileSync(new URL("../../src-tauri/catalogue/combat.txt", import.meta.url));
-const empreinte = createHash("sha256").update(JSON.stringify(contenu)).update(effetsEcrits).digest("hex").slice(0, 16);
+const empreinte = createHash("sha256").update(JSON.stringify(contenu)).update(JSON.stringify(scripts)).update(effetsEcrits).digest("hex").slice(0, 16);
 const ancien = existsSync(sortie) ? JSON.parse(readFileSync(sortie, "utf8")).info : null;
-if (ancien?.fingerprint === empreinte && ancien.revision !== "local") {
+if (ancien?.fingerprint === empreinte && existsSync(sortieScripts) && ancien.revision !== "local") {
   console.log("Rien de nouveau.");
   process.exit(0);
 }
@@ -361,8 +401,10 @@ const paquet = {
   },
   ...contenu,
 };
+scripts.info.fingerprint = empreinte;
 writeFileSync(sortie, JSON.stringify(paquet) + "\n");
+writeFileSync(sortieScripts, JSON.stringify(scripts) + "\n");
 console.log(
   `${rotations.map((r) => `${r.mode} ${r.id} (${r.nodes.length} combats)`).join(", ")} ; ` +
-    `${Object.keys(fiches).length} ennemis, ${Object.keys(skills).length} compétences`,
+    `${Object.keys(fiches).length} ennemis, ${Object.keys(skills).length} compétences, ${Object.keys(scripts.monsters).length} comportements`,
 );

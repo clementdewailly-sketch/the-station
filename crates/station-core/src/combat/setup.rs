@@ -164,6 +164,10 @@ pub struct Fight {
     pub limit: f64,
     /// Durée du premier cycle ; les suivants durent 100.
     pub first: f64,
+    /// Ennemis que ceux du combat peuvent invoquer.
+    pub minions: Vec<Foe>,
+    /// Scripts des ennemis. Sans eux, chacun enchaîne ses attaques dans l'ordre.
+    pub book: Option<Arc<super::book::Book>>,
 }
 
 impl Fight {

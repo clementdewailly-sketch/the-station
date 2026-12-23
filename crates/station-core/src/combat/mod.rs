@@ -1,6 +1,7 @@
 //! Simulation des combats de fin de jeu et analyse des améliorations.
 
 pub mod advice;
+pub mod book;
 pub mod builds;
 pub mod engine;
 pub mod lang;

@@ -100,6 +100,9 @@ pub struct Node {
     pub effects: Vec<u32>,
     pub choices: Vec<u32>,
     pub waves: Vec<WaveRow>,
+    /// Ennemis que ceux-ci peuvent invoquer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minions: Vec<FoeRow>,
 }
 
 fn first_cycle() -> f64 {
@@ -130,6 +133,9 @@ pub struct Rotations {
     pub effects: BTreeMap<u32, Effect>,
     pub skills: HashMap<u32, SkillInfo>,
     pub elation: HashMap<u32, i32>,
+    /// Scripts des ennemis, chargés à part.
+    #[serde(skip)]
+    pub book: Option<Arc<super::book::Book>>,
 }
 
 /// Décalage horaire du serveur d'un compte, en secondes.
@@ -172,7 +178,7 @@ impl Rotations {
                 if n.waves.is_empty() || n.waves.iter().any(|w| w.foes.is_empty()) {
                     return Err(Error::Catalogue(format!("{} : combat sans ennemi", rot.name)));
                 }
-                if n.waves.iter().flat_map(|w| &w.foes).any(|f| !r.monsters.contains_key(&f.0)) {
+                if n.waves.iter().flat_map(|w| &w.foes).chain(&n.minions).any(|f| !r.monsters.contains_key(&f.0)) {
                     return Err(Error::Catalogue(format!("{} : ennemi inconnu", rot.name)));
                 }
             }
@@ -207,7 +213,8 @@ impl Rotations {
             .chain((n.first > 150.0).then_some(MAYHEM))
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
-        Fight { waves, modes, limit: n.limit, first: n.first }
+        let minions = n.minions.iter().map(|f| self.foe(f, n.level)).collect();
+        Fight { waves, modes, limit: n.limit, first: n.first, minions, book: self.book.clone() }
     }
 
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {
