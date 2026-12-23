@@ -28,4 +28,5 @@ fn main() {
             println!("      → {}", format!("{e:?}").replace("character_id", "perso"));
         }
     }
+    println!("\n{}", watcher.diagnostic());
 }

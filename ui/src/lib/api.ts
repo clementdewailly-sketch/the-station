@@ -112,6 +112,8 @@ export interface SeenLineup {
 
 export interface ScreenStatus {
   supported: boolean;
+  /** The Station a été lancée en administrateur. */
+  elevated: boolean;
   phase: "off" | "loading" | "no_game" | "hidden" | "black" | "watching" | "error";
   message: string | null;
   character_id: number | null;
@@ -415,6 +417,8 @@ export const api = {
   screenTourStart: (minLevel: number) => call<void>("screen_tour_start", { minLevel }),
   screenTourStop: () => call<void>("screen_tour_stop"),
   screenSamplesDir: () => call<string>("screen_samples_dir"),
+  screenDiagnostic: () => call<string>("screen_diagnostic"),
+  restartAsAdmin: () => call<void>("restart_as_admin"),
   builds: (accountId: string, characterId: number) => call<BuildEntry[]>("builds_list", { accountId, characterId }),
   buildDelete: (accountId: string, id: string) => call<void>("build_delete", { accountId, id }),
   lineups: (accountId: string) => call<SeenLineup[]>("lineups_list", { accountId }),

@@ -98,7 +98,7 @@ function sampleComparison(o: OwnedCharacter): [number, Comparison[]] | null {
 }
 
 const screenStatus = (): ScreenStatus => ({
-  supported: true, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
+  supported: true, elevated: false, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
   character_id: pack.characters[0].id, last_character: pack.characters.find((c) => c.rarity === 5)!.id,
   parts: ["summary", "light_cone", "relic:head", "relic:hands"], needs_summary: false,
   account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0, tour: null,
@@ -233,6 +233,8 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       characters.set(a.accountId, list.filter((c) => c.character_id !== a.characterId));
       return null;
     }
+    case "screen_diagnostic":
+      return "The Station (démonstration)\nOnglet Relics\n  panneau : …";
     case "screen_status":
       return screenStatus();
     case "builds_list": {

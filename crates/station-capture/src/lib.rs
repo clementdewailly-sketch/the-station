@@ -34,6 +34,9 @@ pub enum Refused {
     NotInFront,
     /// L'utilisateur a repris la souris.
     UserMoved,
+    /// Le jeu a plus de droits que l'app (administrateur) : Windows protège ses
+    /// fenêtres des gestes d'un programme ordinaire.
+    Denied,
     /// Windows n'a pas accepté le geste.
     Failed,
 }
@@ -49,7 +52,7 @@ pub enum Key {
 pub const SUPPORTED: bool = cfg!(windows);
 
 #[cfg(windows)]
-pub use windows_impl::{lower_thread_priority, Capture};
+pub use windows_impl::{is_elevated, lower_thread_priority, restart_elevated, wait_for_exit, Capture};
 
 #[cfg(not(windows))]
 #[derive(Default)]
@@ -87,24 +90,42 @@ impl Capture {
 #[cfg(not(windows))]
 pub fn lower_thread_priority() {}
 
+#[cfg(not(windows))]
+pub fn is_elevated() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn restart_elevated(_args: &str) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn wait_for_exit(_pid: u32) {}
+
 #[cfg(windows)]
 mod windows_impl {
     use std::ptr::{null, null_mut};
     use std::thread::sleep;
     use std::time::Duration;
 
-    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
         BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GdiFlush, GetDC,
         ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
         SRCCOPY,
     };
     use windows_sys::Win32::System::Threading::{
-        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+        GetCurrentProcess, GetCurrentThread, OpenProcess, OpenProcessToken, SetProcessInformation, SetThreadPriority,
+        WaitForSingleObject, ProcessPowerThrottling, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_SYNCHRONIZE,
+        THREAD_PRIORITY_BELOW_NORMAL,
     };
+    use windows_sys::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         FindWindowW, GetAncestor, GetClientRect, GetCursorPos, GetForegroundWindow, IsIconic, IsWindowVisible,
-        SetCursorPos, WindowFromPoint, GA_ROOT,
+        SetCursorPos, WindowFromPoint, GA_ROOT, SW_SHOWNORMAL,
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
@@ -231,7 +252,13 @@ mod windows_impl {
     fn send(input: INPUT) -> Result<(), Refused> {
         // SAFETY : une seule entrée, entièrement initialisée.
         let sent = unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
-        if sent == 1 { Ok(()) } else { Err(Refused::Failed) }
+        if sent == 1 { Ok(()) } else { Err(refusal()) }
+    }
+
+    /// À appeler juste après un geste refusé par Windows.
+    fn refusal() -> Refused {
+        // SAFETY : lit seulement le dernier code d'erreur du fil.
+        if unsafe { GetLastError() } == ERROR_ACCESS_DENIED { Refused::Denied } else { Refused::Failed }
     }
 
     fn mouse(flags: u32) -> Result<(), Refused> {
@@ -322,7 +349,7 @@ mod windows_impl {
                     return Err(Refused::NotInFront);
                 }
                 if SetCursorPos(p.x, p.y) == 0 {
-                    return Err(Refused::Failed);
+                    return Err(refusal());
                 }
             }
             self.pointer = cursor();
@@ -381,6 +408,60 @@ mod windows_impl {
         // SAFETY : ne concerne que le fil appelant.
         unsafe {
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+            // Derrière un jeu en plein écran, Windows ralentit fortement les
+            // apps cachées : la lecture prendrait trop de retard.
+            let state = PROCESS_POWER_THROTTLING_STATE {
+                Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                StateMask: 0,
+            };
+            SetProcessInformation(
+                GetCurrentProcess(),
+                ProcessPowerThrottling,
+                (&raw const state).cast(),
+                std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+            );
+        }
+    }
+
+    /// Vrai si The Station a été lancée en administrateur.
+    pub fn is_elevated() -> bool {
+        // SAFETY : interroge seulement le processus de l'app ; le jeton est
+        // refermé dans tous les cas.
+        unsafe {
+            let mut token = null_mut();
+            if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+                return false;
+            }
+            let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+            let size = std::mem::size_of::<TOKEN_ELEVATION>() as u32;
+            let mut written = 0;
+            let ok = GetTokenInformation(token, TokenElevation, (&raw mut elevation).cast(), size, &mut written);
+            CloseHandle(token);
+            ok != 0 && elevation.TokenIsElevated != 0
+        }
+    }
+
+    /// Relance The Station en administrateur : Windows demande l'accord de
+    /// l'utilisateur. Faux s'il refuse.
+    pub fn restart_elevated(args: &str) -> bool {
+        let Ok(exe) = std::env::current_exe() else { return false };
+        let (verb, file, args) = (wide("runas"), wide(&exe.to_string_lossy()), wide(args));
+        // SAFETY : chaînes UTF-16 terminées par un zéro, valides pendant l'appel.
+        let r = unsafe { ShellExecuteW(null_mut(), verb.as_ptr(), file.as_ptr(), args.as_ptr(), null(), SW_SHOWNORMAL) };
+        // Au-delà de 32, le programme est lancé (règle de Windows).
+        r as usize > 32
+    }
+
+    /// Attend la fin d'un ancien exemplaire de The Station, dix secondes au plus.
+    pub fn wait_for_exit(pid: u32) {
+        // SAFETY : droit d'attente seulement ; un processus déjà fini ne s'ouvre pas.
+        unsafe {
+            let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !process.is_null() {
+                WaitForSingleObject(process, 10_000);
+                CloseHandle(process);
+            }
         }
     }
 }

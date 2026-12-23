@@ -28,7 +28,7 @@ pub use recorder::{Recorder, Target};
 pub use session::{Pending, Session};
 pub use text::normalize;
 pub use sheet::{
-    eidolons, is_character_page, is_worn, parse_header, parse_light_cone, parse_popup, parse_summary,
+    eidolon_rings, eidolons, is_character_page, is_worn, parse_header, parse_light_cone, parse_popup, parse_summary,
     parse_traces, trace_points, Header, Summary, Tab,
 };
 

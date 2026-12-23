@@ -26,12 +26,20 @@
   const ends: Record<string, string> = {
     finished: "Import terminé.",
     no_sheet: "Import annulé : aucune fiche de personnage n'a été ouverte dans le jeu.",
-    no_response: "Import arrêté : le jeu ne réagit pas aux clics. Windows les bloque quand le jeu est lancé en administrateur. Tu peux continuer en cliquant toi-même, la lecture reste active.",
+    no_response: "Import arrêté : le jeu ne réagit pas aux clics.",
+    denied: "Import arrêté : Windows bloque les clics de The Station.",
     lost: "Import arrêté : l'écran du jeu n'est pas celui attendu.",
     user: "Import arrêté : tu as repris la main.",
     not_in_front: "Import arrêté : le jeu n'est plus au premier plan.",
     failed: "Import arrêté : Windows a refusé un clic.",
   };
+
+  /** Import bloqué, très probablement parce que le jeu a plus de droits que l'app. */
+  const blocked = $derived(!!tour?.end && ["denied", "failed", "no_response"].includes(tour.end));
+
+  async function copyDiagnostic() {
+    await app.run(async () => navigator.clipboard.writeText(await api.screenDiagnostic()), "Diagnostic copié : colle-le dans la conversation avec Claude.");
+  }
 
   async function openTour() {
     accepted = (await api.settingGet("screen.tour_accepted")) === "1";
@@ -148,6 +156,17 @@
             <span class="small dim grow">L'app ouvre elle-même chaque fiche, ou tu navigues à ton rythme.</span>
           </div>
           {#if tour?.end}<p class="notice" role="status">{ends[tour.end]} {tour.characters} personnage(s) parcouru(s).</p>{/if}
+          {#if blocked && !s.elevated}
+            <div class="notice stack" style="gap: var(--s2)">
+              <p>
+                <strong>Comment débloquer l'import</strong> : Star Rail tourne sans doute en administrateur. Windows interdit alors à une app ordinaire d'y cliquer.
+                Relance The Station en administrateur, accepte la demande de Windows, puis reviens ici lancer l'import. Sinon, ouvre toi-même les fiches : la lecture marche sans ces droits.
+              </p>
+              <div class="row"><button class="primary" onclick={() => app.run(() => api.restartAsAdmin())}>Relancer en administrateur</button></div>
+            </div>
+          {:else if blocked}
+            <p class="notice">The Station est déjà en administrateur : ce n'est donc pas une question de droits. Ouvre les fiches toi-même et transmets le diagnostic ci-dessous.</p>
+          {/if}
         {/if}
       </div>
 
@@ -172,6 +191,10 @@
           </button>
           <button onclick={openSamples}>Ouvrir le dossier</button>
         </div>
+        <p class="small">
+          Plus rapide : après avoir regardé l'écran mal lu dans le jeu, copie le diagnostic. C'est le texte lu sur les dernières fiches, sans image ni UID.
+        </p>
+        <div class="row"><button onclick={copyDiagnostic}>Copier le diagnostic</button></div>
       </details>
     {/if}
   </section>

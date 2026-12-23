@@ -405,6 +405,20 @@ pub fn parse_traces(character_id: u32, path: &str, lines: &[Line]) -> Option<Vec
 /// nœud verrouillé un anneau gris ; tout le reste (animation, autre page) est
 /// refusé.
 pub fn eidolons(luma: impl Fn(f32, f32) -> f32) -> Option<u32> {
+    let mut unlocked = [false; 6];
+    for (state, (bright, gap)) in unlocked.iter_mut().zip(eidolon_rings(luma)) {
+        if bright < 100.0 || gap > bright * 0.4 || (165.0..190.0).contains(&bright) {
+            return None;
+        }
+        *state = bright >= 190.0;
+    }
+    let count = unlocked.iter().filter(|u| **u).count();
+    // Les eidolons se débloquent dans l'ordre.
+    unlocked[..count].iter().all(|u| *u).then_some(count as u32)
+}
+
+/// Luminosité de l'anneau de chaque nœud, et du vide juste à l'intérieur.
+pub fn eidolon_rings(luma: impl Fn(f32, f32) -> f32) -> [(f32, f32); 6] {
     let ring = |x: f32, y: f32, r: f32| {
         let mut v: Vec<f32> = (0..48)
             .map(|i| {
@@ -415,16 +429,9 @@ pub fn eidolons(luma: impl Fn(f32, f32) -> f32) -> Option<u32> {
         v.sort_by(f32::total_cmp);
         v[9]
     };
-    let mut unlocked = [false; 6];
-    for (state, &(x, y)) in unlocked.iter_mut().zip(&EIDOLON_NODES) {
+    EIDOLON_NODES.map(|(x, y)| {
         let bright = [38.0, 39.0, 40.0].map(|r| ring(x, y, r)).into_iter().fold(0.0, f32::max);
         let gap = [35.0, 36.0, 37.0].map(|r| ring(x, y, r)).into_iter().fold(255.0, f32::min);
-        if bright < 100.0 || gap > bright * 0.4 || (165.0..190.0).contains(&bright) {
-            return None;
-        }
-        *state = bright >= 190.0;
-    }
-    let count = unlocked.iter().filter(|u| **u).count();
-    // Les eidolons se débloquent dans l'ordre.
-    unlocked[..count].iter().all(|u| *u).then_some(count as u32)
+        (bright, gap)
+    })
 }

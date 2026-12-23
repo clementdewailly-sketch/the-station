@@ -14,7 +14,7 @@ use serde::Serialize;
 use station_capture::{Capture, Key, Refused, Unavailable};
 use station_core::catalogue::Catalogue;
 use station_core::screen::{ExtraNames, Recorder, Target, Viewport, Zone};
-use station_ocr::tour::{Action, End, Point, Tour};
+use station_ocr::tour::{is_safe, Action, End, Point, Tour};
 use station_ocr::{Event, Image, Ocr, Page, Rect, Watcher};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -33,6 +33,8 @@ const IDLE: Duration = Duration::from_millis(2500);
 /// Écran noir plus long qu'un chargement : le mode d'affichage bloque la copie.
 const BLACK_AFTER: Duration = Duration::from_secs(20);
 const SAMPLES: u32 = 12;
+/// Copies d'écran refusées de suite avant d'y voir une panne.
+const MAX_REFUSALS: u32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -63,13 +65,15 @@ pub struct TourStatus {
     started: bool,
     characters: usize,
     /// « finished », « no_sheet », « no_response », « lost », « user »,
-    /// « not_in_front », « failed ».
+    /// « not_in_front », « denied », « failed ».
     end: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Status {
     supported: bool,
+    /// L'app a été lancée en administrateur.
+    elevated: bool,
     phase: Phase,
     message: Option<String>,
     /// Personnage affiché en ce moment.
@@ -92,6 +96,7 @@ impl Status {
     fn new(phase: Phase) -> Self {
         Self {
             supported: station_capture::SUPPORTED,
+            elevated: station_capture::is_elevated(),
             phase,
             message: None,
             character_id: None,
@@ -118,18 +123,22 @@ pub enum Command {
 
 pub struct Screen {
     status: Arc<Mutex<Status>>,
+    /// Texte lu sur les dernières pages (voir `Watcher::diagnostic`).
+    diagnostic: Arc<Mutex<String>>,
     commands: Sender<Command>,
 }
 
 impl Screen {
     pub fn start(app: AppHandle) -> Self {
         let status = Arc::new(Mutex::new(Status::new(Phase::Off)));
+        let diagnostic = Arc::new(Mutex::new(String::new()));
         let (commands, rx) = mpsc::channel();
         if station_capture::SUPPORTED {
             let shared = status.clone();
+            let notes = diagnostic.clone();
             let spawned = std::thread::Builder::new().name("lecture-ecran".into()).spawn(move || {
                 station_capture::lower_thread_priority();
-                Worker { app, shared, rx, samples: 0 }.run();
+                Worker { app, shared, notes, rx, samples: 0 }.run();
             });
             if let Err(e) = spawned {
                 let mut s = Status::new(Phase::Error);
@@ -137,7 +146,11 @@ impl Screen {
                 *status.lock().unwrap_or_else(|p| p.into_inner()) = s;
             }
         }
-        Self { status, commands }
+        Self { status, diagnostic, commands }
+    }
+
+    pub fn diagnostic(&self) -> String {
+        self.diagnostic.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 
     pub fn status(&self) -> Status {
@@ -165,6 +178,7 @@ struct Settings {
 struct Worker {
     app: AppHandle,
     shared: Arc<Mutex<Status>>,
+    notes: Arc<Mutex<String>>,
     rx: Receiver<Command>,
     samples: u32,
 }
@@ -272,10 +286,18 @@ impl Worker {
         let mut black_since: Option<Instant> = None;
         let mut tour: Option<Tour> = None;
         let start = Instant::now();
+        let mut refusals = 0;
 
         loop {
             let began = Instant::now();
-            let image = capture.grab().map(|f| Image::from_bgra(f.width, f.height, f.bgra));
+            let grabbed = capture.grab();
+            if matches!(grabbed, Err(Unavailable::Failed)) {
+                // Écran verrouillé, demande d'autorisation de Windows… : passager.
+                refusals += 1;
+            } else {
+                refusals = 0;
+            }
+            let image = grabbed.map(|f| Image::from_bgra(f.width, f.height, f.bgra));
             match image {
                 Ok(img) => {
                     if !game_running {
@@ -307,6 +329,7 @@ impl Worker {
                         if let Some(w) = &mut watcher {
                             let events = w.step(&img, start.elapsed().as_secs_f64()).map_err(|e| e.to_string())?;
                             self.handle(state, w, &mut recorder, &settings, events, &mut status)?;
+                            *self.notes.lock().unwrap_or_else(|p| p.into_inner()) = w.diagnostic();
                             if let Some(t) = &mut tour {
                                 let view = Viewport::new(img.width, img.height);
                                 let end = play(t, w, &mut capture, &view, start.elapsed().as_secs_f64());
@@ -337,6 +360,7 @@ impl Worker {
                         self.handle(state, w, &mut recorder, &settings, Vec::new(), &mut status)?;
                     }
                 }
+                Err(Unavailable::Failed) if refusals < MAX_REFUSALS => status.phase = Phase::Hidden,
                 Err(Unavailable::Failed) => return Err("Windows a refusé la capture de l'écran".into()),
             }
             // Le jeu n'est plus visible : on ne clique pas à l'aveugle.
@@ -452,6 +476,7 @@ fn play(tour: &mut Tour, watcher: &Watcher, capture: &mut Capture, view: &Viewpo
     let refused = |r: Refused| match r {
         Refused::NotInFront => "not_in_front",
         Refused::UserMoved => "user",
+        Refused::Denied => "denied",
         Refused::Failed => "failed",
     };
     if tour.started() {
@@ -468,6 +493,8 @@ fn play(tour: &mut Tour, watcher: &Watcher, capture: &mut Capture, view: &Viewpo
     };
     let done = match tour.step(&watcher.view(), now) {
         Action::Wait => Ok(()),
+        // Dernier garde-fou : jamais un clic près des boutons qui modifient.
+        Action::Click(p) | Action::Drag(p, _) | Action::Drag(_, p) if !is_safe(p) => Err(Refused::Failed),
         Action::Click(p) => {
             let (x, y) = pixels(p);
             capture.click(x, y)
