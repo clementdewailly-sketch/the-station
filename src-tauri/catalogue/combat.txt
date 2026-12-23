@@ -1342,7 +1342,7 @@ char 1214 { role dps          # Xueyi
 char 1221 { role dps          # Yunli
   var parry; var cull
   cap $03.8
-  over self.maxenergy - $03.8
+  over 240 - $03.8
   ultif parry == 0
   use skill if sp >= 1
   use basic
@@ -1812,3 +1812,272 @@ char 8005 8006 { role support # Pionnier (Harmonie)
   e2 { pass err 0.25 if time < 300 }
   e4 { pass be 0.15 * self.be to mates }
 }
+
+# ============================================================ Cônes de lumière, cinq étoiles
+# Les bonus fixes (taux critique, ATQ en %, etc.) viennent des fiches : ne rien recopier ici.
+
+cone 23000 { pass atk% $2 * min(5, nfoes); on break { buff self dmg $1 dur 1 id c23000 } }
+cone 23001 { pass dmg.basic+skill $3 * min($5, max(0, floor((self.spd - 100) / $2))), cd.ult $4 * min($5, max(0, floor((self.spd - 100) / $2))) }
+cone 23002 { on kill if same(src, self) { buff self dmg $3 dur 1 id c23002; heal self $2 * self.atk } on struck { buff self dmg $3 * w dur 1 id c23002; heal self $2 * self.atk * w } }
+cone 23003 { var u2; on allycast if same(src, self) { if is(ult) { u2 += 1; if u2 == 1 || u2 == 3 { u2 = 1; sp 1 } } if is(skill) { buff carry dmg $2 dur $3 id c23003 } } }
+cone 23004 { pass dmg tgt.ndebuff > 0 ? $1 : 0, atk%.skill $3, ehr.skill $2 }
+cone 23005 { pass aggro 2; on struck { buff self def% $3 * w dur 1 id c23005 } }
+cone 23006 { on attack { buff self spd% $3 id c23006 max $4; dot tgt erode23006 $1 atk el Thunder dur $5 chance 1 } }
+cone 23007 { pass cr tgt.ndebuff >= $4 ? $5 : 0; on cast if is(basic+skill+ult) { debuff rnd vuln $3 dur 1 id c23007 chance $2 } }
+cone 23008 { on attack { energy self $3 * min($4, nhit) } on cast if is(ult) { buff allies spd $2 dur 1 id c23008 } }
+cone 23009 { var on9; on struck { on9 = w } on hploss if same(src, self) { on9 = 1 } pass dmg $3 * on9; on attack { on9 = 0 } }
+cone 23010 { var som; pass dmg.skill+ult $2, dmg.fua som > 0 ? $3 : 0; on cast { if is(skill+ult) { som = 1 } else if is(fua) { som = 0 } } }
+cone 23011 { on hploss if same(src, self) { buff allies dmg $2 dur $5 id c23011 } on wave { heal chars $3 * (u.hp - u.curhp) } }
+cone 23012 { var cool; on turn { cool -= 1 } on attack if is(basic+skill) && cool <= 0 && self.cr < 0.95 { cool = $4; buff self cr $2 * (1 - self.cr) dur $3 id c23012 } }
+cone 23013 { var acc; on healed if same(src, self) { acc += n } on allyattack if acc > 0 { hit tgt min(acc, 20000) * $3 flat as add crit 0, 0; acc = 0 } }
+cone 23014 { var ecl max $2; on allystruck if !same(src, self) { ecl += w } on hploss if !same(src, self) { ecl += 0.5 * w } pass dmg $3 * floor(ecl), defign ecl >= $2 ? $4 : 0; on attack { ecl = 0 } }
+cone 23015 { on cast if is(basic) { buff self atk% $4, err $5 dur $2 id c23015 max $3 } }
+cone 23016 { pass dmg.fua $2; on cast if is(fua) { debuff tgt mark id doc max $4 } pass cd $3 * stk(tgt, doc) to allies }
+cone 23017 { on allycast if is(ult) { heal low $2 * 12000 } on healed if same(src, self) { buff tgt atk% $3 dur $5 id c23017 max $4 } }
+cone 23018 { pass dmg.ult $2 * min($3, self.maxenergy) }
+cone 23019 { var st; on cast if is(ult) { buff allies dmg $2 dur $3 id c23019; if self.be >= $4 { sp 1 } } on wave { energy chars $5 } on start { energy chars $5 } }
+cone 23020 { pass cd $2 * min($3, tgt.ndebuff); on before if is(ult) { buff self dmg $4, defign.fua $5 dur $6 id c23020 } }
+cone 23021 { var flame; on start { buff mates cr $5, cd $2 dur $6 id c23021 } on spgain if same(src, self) { flame += n; if flame >= $4 { flame = 0; buff mates cr $5, cd $2 dur $3 id c23021 } } }
+cone 23022 { pass atk% $2 * min($4, tgt.ndot), defign.dot $3 * $4 }
+cone 23023 { on cast if is(skill+ult) { buff self cd $2 dur $3 id c23023 } on attack if is(fua) { debuff tgt vuln $5 dur $6 id c23023b chance $4 } }
+cone 23024 { pass dmg $2, dmg.ult $3 }
+cone 23025 { on break { debuff tgt vuln.brk $2, spd% -$3 dur $4 id c23025 } on attack if tgt.broken { debuff tgt vuln.brk $2, spd% -$3 dur $4 id c23025 } }
+cone 23026 { var can max $2; on allyattack { can += 1 } pass err $1 * can; on cast if is(ult) { can = 0; buff self atk% $4 dur $5 id c23026; buff allies dmg $3 dur $5 id c23026b } }
+cone 23027 { pass defign.brk $3, spd% self.be >= $2 ? $4 : 0 }
+cone 23028 { pass dmg.fua $4 * min($5, max(0, floor((self.cd - $2) / $3))); on start { buff self defign.ult+fua $6 dur $7 id c23028 } on cast if is(basic) { buff self defign.ult+fua $6 dur $7 id c23028 } }
+cone 23029 { on attack if is(basic+skill+ult) { debuff tgt vuln $3 + (tgt.ndot > 0 ? $6 * min(1, $5 * (1 + self.ehr)) : 0) dur $4 id c23029 chance $2 } }
+cone 23030 { pass aggro 3; on cast if is(ult) { buff self dmg.fua $3 dur 2 id c23030 max $2 } }
+cone 23031 { var lum max $3; on before if is(fua) { lum += 1 } pass defign.ult $2 * lum; on turnend { lum -= 1 } }
+cone 23032 { on attack if is(ult) { debuff foes vuln $2 + (self.be >= $3 ? $4 : 0) dur $5 id c23032 } }
+cone 23033 { var ra; var nb; on start { energy self $2 } on cast { if is(ult) { ra = 1; nb = 0 } else if is(basic) && ra > 0 { nb += 1; if nb >= 2 { ra = 0; nb = 0; adv self $3 } } } }
+cone 23034 { var ns; on cast if is(skill+ult) { energy self $1; buff carry dmg $2 dur $4 id c23034 max $3; ns += 1; if ns >= $5 { ns = 0; sp 1 } } }
+cone 23035 { on break { debuff tgt vuln.brk $3 dur $4 id c23035 max $5 } }
+cone 23036 { on allyattack if same(src, self) || same(src, mem) { buff self mark id c23036 max $2 } pass cd $4 * stk(self, c23036), dmg.basic stk(self, c23036) >= $2 ? $3 * $2 : 0 to pair }
+cone 23037 { on before if is(ult) { buff self dmg.skill+ult $4 dur $5 id c23037 } on cast if is(ult) && self.maxenergy >= $3 { sp 1 } }
+cone 23038 { on start { energy self $5; buff self mark dur $6 id c23038 } on cast if is(fua) { energy self $2; buff self mark dur $3 id c23038 } pass cd $4 to allies if has(self, c23038) }
+cone 23039 { on before if is(skill+ult) { lose self $2 * self.hp; buff self dmg $3 + ($2 * self.hp > $4 ? $5 : 0) dur 1 id c23039 } on cast if is(skill+ult) { drop self c23039 } }
+cone 23040 { var done; on hploss if same(src, self) || same(src, mem) { buff self mark dur $3 id c23040 } pass defign $2 to pair if has(self, c23040)
+  on memogone if same(src, self) && done == 0 { done = 1; adv self $4 } on cast if is(ult) { done = 0 } }
+cone 23041 { on turn { energy self $5 } pass dmg $3; on attack { debuff foes where u.active defdown $2 dur $4 id c23041 } }
+cone 23042 { var used; on allycast if same(src, self) { lose allies $2 * u.curhp; used += $2 * 20000 } on allyattack if is(memo) && same(src, mem) { hit tgt $6 * used flat as add; used = 0; debuff foes vuln $4 dur $5 id c23042 } }
+cone 23043 { on attack { debuff foes defdown $3 + (self.spd >= $7 ? $6 : 0) dur $4 id c23043 chance $2 } }
+cone 23044 { var sun; pass defign $2, dmg sun > 0 ? $3 : 0; on cast if is(ult) { sun = 1 } on turn { sun = 0 } }
+cone 23045 { on before if is(ult) { buff self atk% $6 + (self.maxenergy >= $3 ? $2 : 0) dur $4 id c23045; if self.maxenergy >= $3 { energy self $5 * self.maxenergy raw } } }
+cone 23046 { on start { if spmax >= $2 { buff self atk% $3 id c23046 } } on cast if is(skill) { buff self atk% $4 id c23046b max $5 } }
+cone 23047 { on allyattack { if same(src, self) { debuff foes mark dur $3 id c23047 chance $2 } if has(tgt, c23047) { buff src spd% $6 dur $7 id c23047b } } pass vuln.dot has(u, c23047) ? $4 * min($5, max(1, u.ndebuff)) : 0 to foes }
+cone 23048 { on cast { if is(ult) { sp $3 } if is(skill) { buff carry dmg.skill $4 dur $5 id c23048 } } }
+cone 23049 { var noc; on allycast if same(src, mem) { noc = 1 } pass defign.memo noc > 0 ? $2 : 0 to allies; pass dmg $3 to pair; on memogone if same(src, self) { energy self $4 } }
+cone 23050 { var got; pass brkdmg $2; pass brkdmg $2 to carry; on cast if is(skill+ult) { if is(ult) { got = 0 } if got == 0 { got = 1; sp 1 } } }
+cone 23051 { on cast if is(ult) { heal chars $5 * self.atk; heal low $6 * self.atk; buff allies dmg $2 + $3 * 0.5 dur $4 id c23051 } }
+cone 23052 { var bl; var ve; on allycast if same(src, mem) { if nhit > 0 { ve = 1 } else { bl = 1 } } pass vuln $3 * (bl > 0 && ve > 0 ? 1 + $4 : 1) to foes if bl > 0; pass cd $2 * (bl > 0 && ve > 0 ? 1 + $4 : 1) to allies if ve > 0 }
+cone 23053 { var spent; on start { spmax min($3, npath(Elation)) } on spused if same(src, self) { buff self defign.ela $6 id c23053 max $5 add n; if n >= $7 { spent = 1 } } on turn { spent = 0 } pass elation $4 to allies if stk(self, c23053) >= $7 }
+cone 23054 { on start { buff self mark dur $4 id c23054; energy self $6 } on wave { energy self $6 } on cast if is(ult) { buff self mark dur $4 id c23054 } pass cr $2, cd $3 to allies if has(self, c23054); pass err $5 if has(self, c23054) }
+cone 23055 { on cast if is(els) { debuff foes vuln $4 dur $3 id c23055; energy self $2; heal chars $5 * self.def } }
+cone 23056 { var nf; on start { buff self atk% $4 dur $3 id c23056 } on cast if is(fua) { nf += 1; if nf >= $2 { nf = 0; buff self atk% $4 dur $3 id c23056 } } pass vuln $5 to foes if has(self, c23056) }
+cone 23057 { var used; var nb; pass defign.ela $2; on cast { if is(ult) && used == 0 { used = 1; nb = 0; punch $3 } if is(basic) && !is(els) { nb += 1; if nb >= $4 { used = 0; nb = 0 } } } }
+cone 23058 { pass err $4 + $6 * min($7, max(0, self.maxenergy - $5)) / 10; on cast if is(els) { debuff foes vuln $2 dur $3 id c23058 } }
+cone 23059 { var en; on turn if en == 0 { en = 1; energy self $2 raw } on wave { en = 0 } on cast if is(skill) { debuff foes mark dur $3 id purga } pass cd has(tgt, purga) ? $4 : 0 to allies; pass cd has(tgt, purga) ? $5 : 0 }
+cone 23060 { pass defign $7, dmg.skill $4 * stk(self, c23060), dmg.ult stk(self, c23060) >= $5 ? $6 * $5 : 0; on cast if is(skill) { energy self $2; buff self mark dur 2 id c23060 max $3 } }
+cone 23061 { var t61; on allyturn { t61 = 0 } on spused { t61 += n; if t61 >= $3 { buff self mark dur $4 id c23061 } } pass defign $5 to allies if has(self, c23061); pass dmg.skill $2 if has(self, c23061) }
+cone 23062 { pass dmg.ult min($6, $3 * self.maxenergy); on start { buff self mark dur $4 id c23062 } on before if is(ult) { buff self mark dur $4 id c23062 } pass cd $5 to allies if has(self, c23062) }
+cone 23063 { on start { adv self $2; buff self mark dur $4 id c23063 } on cast if is(ult) { sp 1 } pass spd% $3 to allies if has(self, c23063) }
+cone 23064 { var ne; on cast if is(els) { buff self spd% $2 id c23064; if ne > 0 { buff self elation $3 id c23064b } ne += 1; if ne >= $4 { ne = 0.5; sp 1 } } on wave { sp 1 } on start { sp 1 } }
+cone 23065 { var cool; var act; on turn { cool -= 1 } on cast if is(skill) { act = 1; if cool <= 0 { cool = $3; punch $2 } } pass defign $4 to allies if act > 0 }
+
+cone 24000 { on attack { buff self atk% $1 id c24000 max $2 } on break if same(src, self) { buff self dmg $3 dur $4 id c24000b } }
+cone 24001 { pass cr tgt.hpp <= $2 ? $3 : 0; on kill if same(src, self) { buff self atk% $4 dur $5 id c24001 } }
+cone 24002 { var cool; on turn { cool -= 1 } on struck if cool <= 0 { cool = $4; shield self $2 * self.hp dur $3 } }
+cone 24003 { on cast if is(ult) { buff self dmg.dot $2 dur $3 id c24003 } on kill { energy self $4 } }
+cone 24004 { on attack { buff self atk% $2 * min(5, nhit) id c24004; if nhit >= $3 { buff self spd% $4 dur $5 id c24004b } } }
+cone 24005 { on cast if is(skill) { buff allies dmg $2 dur $3 id c24005 } }
+cone 24006 { on cast if is(skill+ult) { buff carry elation $2 dur $3 id c24006 } }
+
+# ============================================================ Cônes de lumière, quatre étoiles
+
+cone 21000 { on before if is(ult) { buff self ohb $2 dur 1 id c21000 } }
+cone 21001 { pass dmg $1 * min($2, tgt.ndebuff) }
+cone 21002 { pass dr $2 to allies }
+cone 21003 { pass cr nfoes <= 2 ? $2 : 0 }
+cone 21004 { var tu; on turn { tu = 0 } on allyturn { tu = 0 } on attack if tu == 0 { tu = 1; energy self $2 } }
+cone 21005 { var a; var b; var c; on attack { if is(basic) { a = 1 } if is(skill) { b = 1 } if is(ult) { c = 1 } } pass atk% $1 * (a + b + c) }
+cone 21006 { pass dmg.fua $1 + (tgt.hpp <= $2 ? $3 : 0) }
+cone 21007 { on cast if is(skill) { energy allies $2 } }
+cone 21008 { pass dmg.dot $2 }
+cone 21009 { pass aggro 2, dr $2 }
+cone 21010 { on attack { buff self dmg $1 id c21010 max $2 } on kill { drop self c21010 } }
+cone 21011 { pass dmg $1; pass dmg $1 to carry }
+cone 21012 { pass dmg tgt.hpp >= self.hpp ? $2 : 0 }
+cone 21013 { on start { energy self $2 } pass dmg.ult $1 }
+cone 21014 { pass ohb min($3, 0.3 * $2) }
+cone 21015 { on attack { debuff tgt defdown $2 dur $3 id c21015 chance $1 } }
+cone 21016 { on struck { dot tgt c21016 $3 * w def el Fire dur $4 chance $2 } }
+cone 21017 { pass dmg.basic+skill $1 + (self.energy >= self.maxenergy ? $2 : 0) }
+cone 21018 { on cast if is(ult) { adv allies $1 } }
+cone 21019 { on kill if same(src, self) { buff self cr $2 dur $3 id c21019 } }
+cone 21020 { on kill if same(src, self) { buff self cd $2 dur $3 id c21020 } }
+cone 21021 { on turn { energy mates where u.energy < $1 * u.maxenergy $2 / 3 } }
+cone 21022 { pass dmg tgt.ndot > 0 ? $2 : 0 }
+cone 21023 { on start { buff allies dr $2 dur $3 id c21023; heal chars $1 * (u.hp - u.curhp) } }
+cone 21024 { pass spd% $1 * 0.8, dmg $2 * 0.8 }
+cone 21025 { on cast if is(skill) { buff carry dmg $1 dur $2 id c21025 } }
+cone 21026 { pass dmg tgt.ndot > 0 ? $2 : 0 }
+cone 21027 { on kill if same(src, self) { buff self atk% $2 id c21027 max $3 } }
+cone 21028 { on cast if is(basic+skill) { heal chars $2 * u.hp } }
+cone 21029 { on attack if is(basic+skill) { hit tgt $1 atk as add } }
+cone 21030 { on cast if is(ult) { hit foes $2 * nhit / nfoes def as add } }
+cone 21031 { }
+cone 21032 { pass atk% $1 / 3, cd $2 / 3, err $3 / 3 to allies }
+cone 21033 { on kill if same(src, self) { heal self $2 * self.atk } }
+cone 21034 { pass dmg $1 * min($2, self.maxenergy) }
+cone 21035 { on cast if is(basic) { heal self $2 * self.hp + $3 } }
+cone 21036 { var kind; on cast { if is(basic) { kind = 1 } if is(skill) { kind = 2 } if is(ult) { kind = 3 } } pass dmg.basic $1 to allies if kind == 1; pass dmg.skill $1 to allies if kind == 2; pass dmg.ult $1 to allies if kind == 3 }
+cone 21037 { on attack { buff self cd $2 dur 1 id c21037 max $3 add self.cr } }
+cone 21038 { var cool; on turn { cool -= 1 } on hploss if same(src, self) && cool <= 0 && n >= $1 * self.hp { cool = $5; heal self $3 * self.hp; buff self dmg $2 dur $4 id c21038 } }
+cone 21039 { pass dmg min($4, floor(self.def / $2) * $3) }
+cone 21040 { on attack if nhit >= 2 { buff self cd $2 dur $3 id c21040 } }
+cone 21041 { on debuffed if same(src, self) { buff self dmg $1 dur $3 id c21041 max $2 } pass atk% self.ehr >= $4 ? $5 : 0 }
+cone 21042 { on before if is(ult) { buff self cr $2 dur $3 id c21042 } }
+cone 21043 { pass dmg $2 * 4 }
+cone 21044 { pass cd tgt.ndebuff > 0 ? $2 : 0 }
+cone 21045 { on cast if is(ult) { buff self spd% $2 dur $3 id c21045 } }
+cone 21046 { pass cd $2 to allies if (path(u, Harmony) && npath(Harmony) >= 2) || (path(u, Nihility) && npath(Nihility) >= 2) || (path(u, Hunt) && npath(Hunt) >= 2) || (path(u, Erudition) && npath(Erudition) >= 2) || (path(u, Destruction) && npath(Destruction) >= 2) || (path(u, Elation) && npath(Elation) >= 2) || (path(u, Remembrance) && npath(Remembrance) >= 2) }
+cone 21047 { on start { buff self spd% $2 dur $3 id c21047 } on break if same(src, self) { buff self spd% $2 dur $3 id c21047 } }
+cone 21048 { on attack if tgt.broken { energy self $2 } }
+cone 21050 { on allycast if same(src, mem) { buff allies dmg $2 dur $3 id c21050 } }
+cone 21051 { on cast if is(ult) { buff pair dmg.basic $2 dur $3 id c21051 } }
+cone 21052 { pass dmg $2 to pair if mem.active }
+cone 21053 { pass shieldb $1; pass dmg u.shielded ? $2 : 0 to allies }
+cone 21054 { on allyattack if same(src, mem) { buff pair ohb $2 dur $3 id c21054 } }
+cone 21055 { pass dmg u.hpp >= $2 ? $3 : 0 to allies }
+cone 21056 { pass brkdmg $1 to allies }
+cone 21057 { pass cd.memo $2 to pair }
+cone 21058 { pass dmg.skill+ult $2 }
+cone 21060 { pass dmg.ult+fua $2 }
+cone 21061 { on attack { debuff tgt vuln $3 dur $4 id c21061 chance $2 } }
+cone 21062 { pass dmg.skill+fua $2 }
+cone 21064 { on cast if is(els) { debuff foes vuln.ela $2 dur $3 id c21064 } }
+cone 21065 { on cast if is(els) { buff self elation $2 id c21065 max $3 } }
+cone 21066 { pass defign.els $2 }
+cone 22000 { on attack { energy self $2 * 0.7 } }
+cone 22001 { on before if is(skill) { buff self ohb $2 dur $3 id c22001 } }
+cone 22002 { on cast if is(ult) { buff self dmg $2 dur $3 id c22002 } }
+cone 22003 { on hploss if same(src, self) { buff self cd $2 dur $3 id c22003 } on healed if same(tgt, self) { buff self cd $2 dur $3 id c22003 } }
+cone 22004 { pass dmg $2 * (weak(tgt, Physical) + weak(tgt, Fire) + weak(tgt, Ice) + weak(tgt, Thunder) + weak(tgt, Wind) + weak(tgt, Quantum) + weak(tgt, Imaginary)) }
+cone 22005 { on cast if is(skill) { buff self atk% $2 id c22005 max $3 } }
+cone 22006 { pass dmg charid(self, 8007) || charid(self, 8008) ? $2 : 0 to allies }
+cone 22007 { on cast if is(ult) { buff allies elation $2 dur $3 id c22007 } }
+cone 22008 { on cast if is(fua) { buff self cd $2 dur $3 id c22008 max $4 } }
+cone 22009 { pass cd $1 * npath(Elation) }
+
+# ============================================================ Reliques : cavernes
+
+set 101 { 2 { pass ohb 0.1 } 4 { on start { sp 1 } } }
+set 102 { 2 { pass atk% 0.12 } 4 { pass spd% 0.06, dmg.basic 0.1 } }
+set 103 { 2 { pass def% 0.15 } 4 { pass shieldb 0.2 } }
+set 104 { 2 { pass dmg.Ice 0.1 } 4 { on cast if is(ult) { buff self cd 0.25 dur 2 id r104 } } }
+set 105 { 2 { pass dmg.Physical 0.1 } 4 { on attack { buff self atk% 0.05 id r105 max 5 } on struck { buff self atk% 0.05 id r105 max 5 add w } } }
+set 106 { 2 { pass dr 0.08 } 4 { on turn if self.hpp <= 0.5 { heal self 0.08 * self.hp; energy self 5 } } }
+set 107 { 2 { pass dmg.Fire 0.1 } 4 { pass dmg.skill 0.12; on cast if is(ult) { buff self dmg.Fire 0.12 dur 1 id r107 } } }
+set 108 { 2 { pass dmg.Quantum 0.1 } 4 { pass defign weak(tgt, Quantum) ? 0.2 : 0.1 } }
+set 109 { 2 { pass dmg.Thunder 0.1 } 4 { on cast if is(skill) { buff self atk% 0.2 dur 1 id r109 } } }
+set 110 { 2 { pass dmg.Wind 0.1 } 4 { on cast if is(ult) { adv self 0.25 } } }
+set 111 { 2 { pass be 0.16 } 4 { pass be 0.16; on break if same(src, self) { energy self 3 } } }
+set 112 { 2 { pass dmg.Imaginary 0.1 } 4 { pass cr tgt.ndebuff > 0 ? 0.1 : 0 } }
+set 113 { 2 { pass hp% 0.12 } 4 { on struck { buff self cr 0.08 dur 2 id r113 max 2 add w } on hploss if same(src, self) { buff self cr 0.08 dur 2 id r113 max 2 } } }
+set 114 { 2 { pass spd% 0.06 } 4 { on cast if is(ult) && !self.isdps { buff allies spd% 0.12 dur 1 id r114 } } }
+set 115 { 2 { pass dmg.fua 0.2 } 4 { on before if is(fua) { drop self r115; buff self atk% 0.06 dur 3 id r115 max 8 add 4 } } }
+set 116 { 2 { pass atk% 0.12 } 4 { pass defign 0.06 * min(3, tgt.ndot) } }
+set 117 { 2 { pass dmg tgt.ndebuff > 0 ? 0.12 : 0 } 4 { pass cr 0.04; on debuffed if same(src, self) { buff self mark dur 1 id r117 } pass cd tgt.ndebuff >= 3 ? (has(self, r117) ? 0.24 : 0.12) : tgt.ndebuff == 2 ? (has(self, r117) ? 0.16 : 0.08) : 0; pass cr has(self, r117) ? 0.04 : 0 } }
+set 118 { 2 { pass be 0.16 } 4 { on cast if is(ult) && !self.isdps { buff allies be 0.3 dur 2 id r118 } } }
+set 119 { 2 { pass be 0.16 } 4 { pass defign.brk self.be >= 1.5 ? 0.1 : 0, defign.sb self.be >= 2.5 ? 0.15 : 0 } }
+set 120 { 2 { pass atk% 0.12 } 4 { pass cr 0.06; on cast if is(fua) { buff self dmg.ult 0.36 dur 1 id r120 } } }
+set 121 { 2 { pass spd% 0.06 } 4 { on cast if is(skill+ult) { buff carry cd 0.18 dur 2 id r121 max 2 } } }
+set 122 { 2 { pass cr 0.08 } 4 { pass dmg.skill+ult 0.2; on cast { if is(ult) { buff self dmg.skill 0.25 id r122 } else if is(skill) { drop self r122 } } } }
+set 123 { 2 { pass atk% 0.12 } 4 { pass spd% mem.active ? 0.06 : 0; on allyattack if same(src, mem) { buff pair cd 0.3 dur 2 id r123 } } }
+set 124 { 2 { pass dmg.Quantum 0.1 } 4 { pass spd% -0.08; pass cr self.spd < 95 ? 0.32 : self.spd < 110 ? 0.2 : 0 to pair } }
+set 125 { 2 { pass spd% 0.06 } 4 { on healed if (same(src, self) || same(src, mem)) && !same(tgt, self) { buff self mark dur 2 id r125 } pass spd% has(self, r125) ? 0.06 : 0; pass cd 0.15 to allies if has(self, r125) } }
+set 126 { 2 { pass cd 0.16 } 4 { var help max 2; on allycast if !same(src, self) && is(skill+ult) && self.isdps && nhit == 0 { help += 1 } on before if is(ult) && help >= 2 { help = 0; buff self atk% 0.48 dur 1 id r126 } } }
+set 127 { 2 { pass cr 0.08 } 4 { on cast if is(basic+skill) { if mem.active { buff pair hp% 0.24 id r127; buff allies dmg 0.15 id r127b } else { drop pair r127; drop allies r127b } } } }
+set 128 { 2 { pass shieldb 0.1 } 4 { pass shieldb 0.12; pass cd u.shielded ? 0.15 : 0 to allies } }
+set 129 { 2 { pass cd 0.16 } 4 { var pt; on punchgain { pt = min(50, pt + n) } pass defign.ela 0.1 + 0.01 * floor(pt / 5) to pair } }
+set 130 { 2 { pass spd% 0.06 } 4 { pass cr self.spd >= 160 ? 0.18 : self.spd >= 120 ? 0.1 : 0; on cast if is(els) { buff allies elation 0.1 id r130 } } }
+set 131 { 2 { pass atk% 0.12 } 4 { var st max 3; on start { st = 1 } on before if is(skill) { st += 1 } on turn { st -= 1 } on cast if is(ult) { st -= 1 } pass dmg.skill+ult 0.18 * st } }
+set 132 { 2 { pass hp% 0.12 } 4 { pass cd tgt.ndebuff > 0 ? 0.28 : 0; on attack { buff allies dmg 0.15 dur 2 id r132 } } }
+set 133 { 2 { pass spd% 0.06 } 4 { on cast if is(skill+ult) && !self.isdps { buff carry elation 0.16 dur 3 id r133; if self.banger >= 10 { buff allies cd 0.12 dur 3 id r133b } } } }
+set 134 { 2 { pass cd 0.16 } 4 { pass dmg.basic 0.36; on before if is(basic) { buff self atk% 0.2 dur 2 id r134 } } }
+
+# ============================================================ Reliques : ornements planaires
+
+set 301 { 2 { pass atk% 0.12 + (self.spd >= 120 ? 0.12 : 0) } }
+set 302 { 2 { pass hp% 0.12; pass atk% 0.08 to allies if self.spd >= 120 } }
+set 303 { 2 { pass ehr 0.1, atk% min(0.25, 0.25 * self.ehr) } }
+set 304 { 2 { pass def% 0.15 + (self.ehr >= 0.5 ? 0.15 : 0) } }
+set 305 { 2 { var used; pass cd 0.16, cr used == 0 && self.cd >= 1.2 ? 0.6 : 0; on attack { used = 1 } } }
+set 306 { 2 { pass cr 0.08, dmg.ult+fua self.cr >= 0.5 ? 0.15 : 0 } }
+set 307 { 2 { pass be 0.16 + (self.spd >= 145 ? 0.2 : 0) } }
+set 308 { 2 { pass err 0.05; on start if self.spd >= 120 { adv self 0.4 } } }
+set 309 { 2 { pass cr 0.08, dmg.basic+skill self.cr >= 0.7 ? 0.2 : 0 } }
+set 310 { 2 { pass eres 0.1; pass cd 0.1 to allies if self.eres >= 0.3 } }
+set 311 { 2 { pass atk% 0.12, dmg self.spd >= 160 ? 0.18 : self.spd >= 135 ? 0.12 : 0 } }
+set 312 { 2 { pass err 0.05
+  pass dmg (el(self, Physical) && el(u, Physical)) || (el(self, Fire) && el(u, Fire)) || (el(self, Ice) && el(u, Ice)) || (el(self, Thunder) && el(u, Thunder)) || (el(self, Wind) && el(u, Wind)) || (el(self, Quantum) && el(u, Quantum)) || (el(self, Imaginary) && el(u, Imaginary)) ? 0.1 : 0 to mates } }
+set 313 { 2 { pass cr 0.04; on kill { buff self cd 0.04 id r313 max 10 } } }
+set 314 { 2 { pass atk% 0.12
+  pass cr (path(self, Harmony) && npath(Harmony) >= 2) || (path(self, Nihility) && npath(Nihility) >= 2) || (path(self, Hunt) && npath(Hunt) >= 2) || (path(self, Erudition) && npath(Erudition) >= 2) || (path(self, Destruction) && npath(Destruction) >= 2) || (path(self, Elation) && npath(Elation) >= 2) || (path(self, Remembrance) && npath(Remembrance) >= 2) || (path(self, Abundance) && npath(Abundance) >= 2) || (path(self, Preservation) && npath(Preservation) >= 2) ? 0.12 : 0 } }
+set 315 { 2 { on allycast if is(fua) { buff self dmg.fua 0.05 id r315 max 5 } pass cd stk(self, r315) >= 5 ? 0.25 : 0 } }
+set 316 { 2 { pass spd% 0.06; on before if weak(tgt, Fire) { buff self be 0.4 dur 1 id r316 } } }
+set 317 { 2 { pass err 0.05; pass atk% self.isdps ? 0 : 0.12 to carry } }
+set 318 { 2 { pass cd 0.16 + (mem.active ? 0.32 : 0) } }
+set 319 { 2 { pass hp% 0.12; pass cd self.hp >= 5000 ? 0.28 : 0 to pair } }
+set 320 { 2 { pass spd% 0.06; pass ohb self.spd >= 180 ? 0.2 : self.spd >= 135 ? 0.12 : 0 to pair } }
+set 321 { 2 { pass dmg mem.active ? 0.09 : 0 to pair } }
+set 322 { 2 { pass atk% 0.12, dmg.dot self.atk >= 3600 ? 0.24 : self.atk >= 2400 ? 0.12 : 0 } }
+set 323 { 2 { pass cr 0.08; pass spd% 0.08 to allies if mem.active } }
+set 324 { 2 { var t; pass cd 0.16; on allyturn { t = 0 } on spused { t += n; if t >= 3 { buff self cd 0.32 dur 3 id r324 } } } }
+set 325 { 2 { pass elation 0.08, cd self.elation >= 0.8 ? 0.32 : self.elation >= 0.4 ? 0.2 : 0 } }
+set 326 { 2 { on before if is(fua) { buff self atk% 0.24 dur 2 id r326 } on kill { buff allies cd 0.12 id r326b } } }
+set 327 { 2 { pass cr 0.08 } note "Le bonus lié aux Compagnons de Pionnier n'est pas compté." }
+set 328 { 2 { pass dmg max(0, min(0.32, (self.maxenergy - 200) * 0.002)) } }
+set 329 { 2 { pass spd% 0.06; on start if self.elation >= 0.4 { adv self 0.4 } } }
+set 330 { 2 { pass spd% 0.06; pass be 0.18 to allies if self.spd >= 145 } }
+
+# ============================================================ Effets des modes de fin de jeu
+
+mode 3030150 { pass dmg.basic $1 to allies
+  note "Les dégâts bruts de la Turbulence mémorielle au début des cycles ne sont pas comptés." }
+
+# Fiction pure : la Ferveur combative est comptée pour moitié du combat.
+mode 3031222 { }
+mode 3031223 { note "Les quinze frappes de la comicompétence du niveau ne sont pas comptées."; on kill { punch $3 } }
+mode 3031224 { pass vuln $3 * 0.5 to foes; pass ahaspd $4 * 0.5; on cycle { aha $1 mult $2 }
+  note "La Ferveur combative est supposée active la moitié du temps." }
+mode 3031353 { pass vuln.ela $1 * 0.5 to foes; pass ahaspd $2 * 0.5 }
+mode 3031354 { pass dmg $1 * 0.5 to allies; on allycast if is(basic+skill) { punch $2 } }
+mode 3031366 { pass dmg.memo $1 * 0.5 to allies; on allyattack if src.ismemo { punch $2 } }
+
+# Ombre de l'Apocalypse
+mode 3110018 { pass vuln.skill $1, vuln.ela $2 to foes }
+mode 3111065 { pass defign u.ismemo ? $1 : 0 to allies }
+mode 3111066 { pass dmg.skill $1 to allies }
+mode 3111067 { on allycast if is(ult) { buff src wbe $1, cd $2 dur $3 id brise } }
+mode 3111089 { pass vuln.ela $1 to foes; pass wbe npath(Elation) > 0 ? $2 : 0 to allies }
+mode 3111092 { pass dmg.skill+ult $1 to allies; pass dmg.skill+ult $2 to carry }
+mode 3111093 { pass resdown.Wind+Thunder $1 to foes }
+mode 3111094 { pass elation npath(Elation) >= 4 ? $4 : npath(Elation) == 3 ? $3 : npath(Elation) == 2 ? $2 : npath(Elation) == 1 ? $1 : 0 to allies }
+mode 3111095 { on allycast if is(els) && same(src, carry) { buff carry merry $1 id gai; punch $2 } }
+mode 3111096 { pass dmg.skill+ult $1 to allies; on allycast if is(ult) { punch $2 } }
+
+# Arbitrage d'anomalie
+mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id abri } }
+mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
+mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
+mode 3033058 { on allyturn if src.isally { lose src $1 } }
+mode 3033071 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
+  on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
+  pass vuln 0 - $2 * max(0, stk(u, carapace)) to foes }
+mode 3033074 { on start { energy chars $1 * u.maxenergy raw } pass dmg.skill+ult $2 to allies }
+mode 3033088 { pass wbe -10 to allies; pass vuln.brk 0 - $1 to foes }
+mode 3033092 { pass inheal 0 - $1 to allies }
+mode 3033093 { on start { lose chars $1 * u.hp } }
+mode 3033094 { on start { lose chars $1 * u.hp } }
+mode 3033095 { var a; on allycast if is(ult) && !has(src, premier) { buff src mark id premier; punch $1 } }

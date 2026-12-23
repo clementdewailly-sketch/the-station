@@ -646,6 +646,7 @@ impl<'a> Sim<'a> {
             Func::Cd => self.stat(u, Stat::Cd, &nested),
             Func::Be => self.stat(u, Stat::Be, &nested),
             Func::Ehr => self.stat(u, Stat::Ehr, &nested),
+            Func::Eres => self.stat(u, Stat::Eres, &nested),
             Func::Ela => self.stat(u, Stat::Ela, &nested),
             Func::Ohb => self.stat(u, Stat::Ohb, &nested),
             Func::Energy => unit.energy,
