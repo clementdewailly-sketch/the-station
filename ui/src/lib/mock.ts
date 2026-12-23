@@ -173,6 +173,8 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return pack;
     case "catalogue_update":
       return { status: "up_to_date", info: pack.info };
+    case "sheets_pack":
+      return JSON.parse((await import("../../../src-tauri/catalogue/fiches.json?raw")).default);
     case "kits_pack":
       return kits;
     case "kits_update":

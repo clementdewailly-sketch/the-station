@@ -1,11 +1,11 @@
 <script lang="ts">
   // Le build du joueur : cône, reliques, traces, stats, équipes, historique.
-  import type { OwnedCharacter } from "../lib/api";
-  import { catalogue } from "../lib/store.svelte";
-  import { slotNames, statName, statValue } from "../lib/format";
-  import GameImage from "./GameImage.svelte";
-  import Stars from "./Stars.svelte";
-  import Term from "./Term.svelte";
+  import type { OwnedCharacter } from "../../lib/api";
+  import { catalogue } from "../../lib/store.svelte";
+  import { gendered, slotNames, statName, statValue } from "../../lib/format";
+  import GameImage from "../GameImage.svelte";
+  import Stars from "../Stars.svelte";
+  import Term from "../Term.svelte";
   import BuildExtras from "./BuildExtras.svelte";
 
   let { owned }: { owned: OwnedCharacter } = $props();
@@ -26,9 +26,9 @@
     <h2><Term word="Cône de lumière" /></h2>
     {#if lc && owned.light_cone}
       <div class="row">
-        <GameImage path={lc.icon} alt={lc.name} size={48} />
-        <div class="grow"><strong>{lc.name}</strong> <Stars n={lc.rarity} /></div>
-        <span class="num"><Term word="Superposition">S</Term>{owned.light_cone.superimposition} · Niv. {owned.light_cone.level}</span>
+        <GameImage path={lc.icon} alt="" size={48} />
+        <div class="grow"><strong>{gendered(lc.name)}</strong> <Stars n={lc.rarity} /></div>
+        <span class="num">S{owned.light_cone.superimposition} · Niv. {owned.light_cone.level}</span>
       </div>
     {:else}
       <p class="dim">Aucun cône équipé.</p>
@@ -40,7 +40,7 @@
     {#if sets.length}
       <ul class="sets">
         {#each sets as s}
-          <li><strong>{s.set!.name}</strong> <span class="tag">{s.n} pièces</span>
+          <li><strong>{gendered(s.set!.name)}</strong> <span class="tag">{s.n} pièces</span>
             <span class="small dim">{s.set!.desc.slice(0, s.n >= 4 ? 2 : 1).join(" ")}</span></li>
         {/each}
       </ul>
@@ -53,7 +53,7 @@
           {@const piece = catalogue.relics.get(r.piece_id)}
           <article class="relic fill">
             <div class="row" style="flex-wrap: nowrap">
-              <GameImage path={piece?.icon ?? ""} alt={piece?.name ?? ""} size={40} />
+              <GameImage path={piece?.icon ?? ""} alt="" size={40} />
               <div class="grow">
                 <div class="small dim">{slotNames[r.slot] ?? r.slot}</div>
                 <div class="small"><Stars n={r.rarity} /> +{r.level}</div>

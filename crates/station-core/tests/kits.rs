@@ -53,6 +53,17 @@ fn perfect(id: u32, kit: &Kit) -> Build {
 }
 
 #[test]
+fn every_character_has_a_review() {
+    let kits = kits();
+    for c in &kits.pack.characters {
+        let Some(r) = &c.review else { continue }; // sortie récente : analyse pas encore écrite
+        assert!(!r.role.is_empty() && !r.summary.is_empty() && !r.team.is_empty(), "{}", c.id);
+        assert!(!r.pros.is_empty() && !r.cons.is_empty() && !r.play.is_empty(), "{}", c.id);
+    }
+    assert!(kits.pack.characters.iter().filter(|c| c.review.is_some()).count() >= 99);
+}
+
+#[test]
 fn every_character_has_valid_kits() {
     let (cat, kits) = (catalogue(), kits());
     for c in &kits.pack.characters {

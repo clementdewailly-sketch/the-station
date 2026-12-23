@@ -2,7 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
-import type { Comparison, KitPack, Pack, PackInfo } from "./types";
+import type { Comparison, KitPack, Pack, PackInfo, SheetPack } from "./types";
 
 export interface Account {
   id: string;
@@ -240,6 +240,7 @@ export const api = {
   cataloguePack: () => callPack<Pack>("catalogue_pack"),
   catalogueUpdate: (force: boolean) => call<CatalogueUpdate>("catalogue_update", { force }),
 
+  sheetsPack: () => callPack<SheetPack>("sheets_pack"),
   kitsPack: () => callPack<KitPack>("kits_pack"),
   kitsUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"]; info: KitPack["info"] }>("kits_update", { force }),
   /** Ouvre un lien dans le navigateur par défaut. */

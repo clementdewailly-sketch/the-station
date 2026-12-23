@@ -130,6 +130,18 @@ export interface CharacterKits {
   enhanced: boolean;
   kits: Kit[];
   teams: { id: number; cone: number }[][];
+  review?: Review;
+}
+
+/** Analyse écrite pour l'app (tools/kits/analyses.json). */
+export interface Review {
+  role: string;
+  tags: string[];
+  summary: string;
+  pros: string[];
+  cons: string[];
+  play: string[];
+  team: string;
 }
 
 export interface KitPack {
@@ -158,4 +170,79 @@ export interface Comparison {
   relics: { slot: SlotId; main_ok: boolean; set_ok: boolean; level_ok: boolean; rolls: number }[];
   relics_known: boolean;
   traces_known: boolean;
+}
+
+// Fiches détaillées (miroir de station-core/src/sheets.rs).
+// Les champs vides sont absents du paquet.
+
+/** Valeur au niveau 1, puis gain par niveau. */
+export type Growth = [base: number, step: number];
+/** Objet du jeu et quantité. */
+export type Cost = [item: number, count: number];
+
+export interface Promotion { hp: Growth; atk: Growth; def: Growth; /** Pour passer au palier suivant. */ cost?: Cost[] }
+
+export type SkillKind = "Normal" | "BPSkill" | "Ultra" | "Talent" | "Maze" | "MemospriteSkill" | "MemospriteTalent" | "ElationDamage" | "Assist";
+
+export interface Skill {
+  id: number;
+  name: string;
+  kind: SkillKind;
+  kind_text: string;
+  effect?: string;
+  element?: string;
+  max_level: number;
+  /** Les valeurs sont des repères « #1[i]% », à remplir avec `params[niveau - 1]`. */
+  desc: string;
+  params?: number[][];
+  icon: string;
+  /** Trace dont elle suit le niveau. */
+  point: number;
+}
+
+export interface Eidolon { rank: number; name: string; desc: string; icon: string; boosts?: [skill: number, levels: number][] }
+
+export interface TracePoint {
+  id: number;
+  name?: string;
+  desc?: string;
+  params?: number[];
+  icon: string;
+  max_level: number;
+  after?: number[];
+  levels: { promotion: number; level: number; stats?: [property: string, value: number][]; cost?: Cost[] }[];
+}
+
+export interface Variant { skills: Skill[]; eidolons: Eidolon[]; points: TracePoint[] }
+
+export interface Sheet {
+  id: number;
+  energy?: number;
+  preview: string;
+  speed: number;
+  crit_rate: number;
+  crit_dmg: number;
+  taunt: number;
+  promotions: Promotion[];
+  base: Variant;
+  /** Version renforcée, pour les personnages remis à niveau par le jeu. */
+  enhanced?: Variant;
+}
+
+export interface ConeSheet {
+  id: number;
+  promotions: Promotion[];
+  skill: string;
+  desc: string;
+  params: number[][];
+  stats?: [string, number][][];
+}
+
+export interface GameItem { id: number; name: string; rarity: number; icon: string; from?: string[] }
+
+export interface SheetPack {
+  info: PackInfo & { game_version: string };
+  characters: Sheet[];
+  cones: ConeSheet[];
+  items: GameItem[];
 }

@@ -1,6 +1,6 @@
 // Textes et repères des kits recommandés.
 
-import { characterName, slotNames, statName } from "./format";
+import { characterName, gendered, slotNames, statName } from "./format";
 import { catalogue } from "./store.svelte";
 import type { Improvement, Kit, LightCone, Target, Tier, TraceName } from "./types";
 
@@ -32,8 +32,8 @@ const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 export const isAccessible = (c: LightCone) => c.rarity < 5 || (c.id >= 24000 && c.id < 25000);
 
 const list = (items: string[], max = 2) => items.slice(0, max).join(" ou ");
-const coneNames = (ids: number[]) => ids.flatMap((id) => catalogue.lightCones.get(id)?.name ?? []);
-export const setName = (id: number) => catalogue.relicSets.get(id)?.name ?? `Ensemble ${id}`;
+const coneNames = (ids: number[]) => ids.flatMap((id) => gendered(catalogue.lightCones.get(id)?.name ?? "") || []);
+export const setName = (id: number) => gendered(catalogue.relicSets.get(id)?.name ?? `Ensemble ${id}`);
 
 /** Phrase courte : quoi faire, avec l'état actuel et l'objectif. */
 export function improvementText(i: Improvement): string {
@@ -44,7 +44,7 @@ export function improvementText(i: Improvement): string {
       return `Monter ${traceNames[i.index]} du niveau ${i.from} au niveau ${i.to}`;
     case "cone": {
       const to = list(coneNames(i.to));
-      const from = i.from === null ? "" : (catalogue.lightCones.get(i.from)?.name ?? "le cône actuel");
+      const from = i.from === null ? "" : (gendered(catalogue.lightCones.get(i.from)?.name ?? "le cône actuel"));
       return from ? `Remplacer « ${from} » par ${to}` : `Équiper un cône de lumière : ${to}`;
     }
     case "cone_level":
@@ -77,7 +77,7 @@ export function subPriority(kit: Kit): { property: string; weight: number }[] {
 
 const traceLabels: Record<TraceName, string> = {
   basic: "attaque normale", skill: "compétence", ult: "ultime", talent: "talent",
-  memo_skill: "compétence du mémosprite", memo_talent: "talent du mémosprite", elation: "compétence d'Exaltation",
+  memo_skill: "compétence du mnémesprit", memo_talent: "talent du mnémesprit", elation: "comicompétence",
 };
 
 /** « A, B ou C » */
@@ -94,7 +94,7 @@ export function targetText(t: Target): string {
   const v = (x: number) => (/Delta$/.test(t.property) ? nf1.format(x) : `${nf1.format(x * 100)} %`);
   if (t.min === undefined) return `moins de ${v(t.max!)}`;
   if (t.max !== undefined) return `${v(t.min)} à ${v(t.max)}`;
-  const also = t.also?.length ? `, autres paliers : ${t.also.map(v).join(", ")}` : "";
+  const also = t.also?.length ? `, autres paliers\u00a0: ${t.also.map(v).join(", ")}` : "";
   return `${v(t.min)}${t.also?.length ? also : " ou plus"}`;
 }
 
