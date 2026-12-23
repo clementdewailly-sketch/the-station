@@ -215,3 +215,114 @@ fn lineups_are_kept_once_and_shared_names_follow_the_account() {
     db.delete_lineup(&a.id, &all[0].id).unwrap();
     assert!(db.lineups(&a.id).unwrap().is_empty());
 }
+
+fn worn(slot: Slot, piece_id: u32, crit: f64) -> Relic {
+    let Reading::Relic { relic } = relic(slot, piece_id, crit) else { unreachable!() };
+    relic
+}
+
+/// Une relique remplacée rejoint le sac, et en sort quand elle est reportée.
+#[test]
+fn replaced_relics_go_to_the_bag() {
+    use station_core::db::BagEffect;
+    let (mut db, a) = setup();
+    db.apply_reading(&a.id, FIREFLY, &summary(80, 134.0)).unwrap();
+    db.apply_reading(&a.id, FIREFLY, &relic(Slot::Head, 61191, 0.1296)).unwrap();
+    assert!(db.bag(&a.id).unwrap().is_empty());
+    db.apply_reading(&a.id, FIREFLY, &relic(Slot::Head, 61191, 0.2203)).unwrap();
+    let bag = db.bag(&a.id).unwrap();
+    assert_eq!(bag.len(), 1);
+    assert_eq!(bag[0].relic.subs[0].value, 0.1296);
+    assert_eq!(db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.1296), "ecran").unwrap(), BagEffect::Known);
+    assert_eq!(db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.2203), "ecran").unwrap(), BagEffect::Known, "portée");
+    db.apply_reading(&a.id, FIREFLY, &relic(Slot::Head, 61191, 0.1296)).unwrap();
+    let bag = db.bag(&a.id).unwrap();
+    assert_eq!(bag.len(), 1);
+    assert_eq!(bag[0].relic.subs[0].value, 0.2203);
+    // Seules les reliques non portées peuvent être oubliées.
+    let id = db.characters(&a.id).unwrap()[0].relics[0].id.clone();
+    db.delete_bag_relics(&a.id, &[id, bag[0].relic.id.clone()]).unwrap();
+    assert!(db.bag(&a.id).unwrap().is_empty());
+    assert_eq!(db.characters(&a.id).unwrap()[0].relics.len(), 1);
+}
+
+/// Monter une relique ne la dédouble pas.
+#[test]
+fn a_leveled_relic_stays_one_relic() {
+    use station_core::db::BagEffect;
+    let (mut db, a) = setup();
+    let low = Relic { level: 12, ..worn(Slot::Head, 61191, 0.1296) };
+    let high = |crit| {
+        let mut r = worn(Slot::Head, 61191, crit);
+        r.subs[0].rolls = 3;
+        r
+    };
+    assert_eq!(db.save_bag_relic(&a.id, &low, "manuel").unwrap(), BagEffect::Added);
+    assert_eq!(db.save_bag_relic(&a.id, &high(0.19), "ecran").unwrap(), BagEffect::Updated);
+    assert_eq!(db.bag(&a.id).unwrap().len(), 1);
+    // Équipée à +12 puis montée : l'ancienne ne reste pas dans le sac.
+    db.delete_bag_relics(&a.id, &[db.bag(&a.id).unwrap()[0].relic.id.clone()]).unwrap();
+    db.apply_reading(&a.id, FIREFLY, &summary(80, 134.0)).unwrap();
+    db.apply_reading(&a.id, FIREFLY, &Reading::Relic { relic: low }).unwrap();
+    db.apply_reading(&a.id, FIREFLY, &Reading::Relic { relic: high(0.19) }).unwrap();
+    assert!(db.bag(&a.id).unwrap().is_empty());
+}
+
+/// La vitrine relue à l'identique ne remplit pas le sac.
+#[test]
+fn the_showcase_moves_relics_without_copies() {
+    let (mut db, a) = setup();
+    let character = |id, relics| enka::CharacterState {
+        id,
+        level: 80,
+        promotion: 6,
+        eidolon: 0,
+        light_cone: None,
+        traces: vec![],
+        relics,
+    };
+    let showcase = |characters| enka::Showcase {
+        uid: "700123456".into(),
+        nickname: String::new(),
+        level: 70,
+        world_level: 6,
+        signature: String::new(),
+        achievement_count: 0,
+        character_count: 0,
+        characters,
+        skipped: 0,
+        ttl: 60,
+    };
+    let (x, y) = (worn(Slot::Head, 61191, 0.1296), worn(Slot::Head, 61191, 0.2203));
+    let first = showcase(vec![character(FIREFLY, vec![x.clone()]), character(1005, vec![y.clone()])]);
+    db.apply_showcase(&a.id, &first).unwrap();
+    db.apply_showcase(&a.id, &first).unwrap();
+    assert!(db.bag(&a.id).unwrap().is_empty());
+    // Échange entre les deux, puis une seule des deux reste portée.
+    db.apply_showcase(&a.id, &showcase(vec![character(FIREFLY, vec![y.clone()]), character(1005, vec![x])])).unwrap();
+    assert!(db.bag(&a.id).unwrap().is_empty());
+    db.apply_showcase(&a.id, &showcase(vec![character(1005, vec![])])).unwrap();
+    assert_eq!(db.bag(&a.id).unwrap().len(), 1);
+}
+
+/// « C'est fait » : la relique prise à un autre est échangée, comme en jeu.
+#[test]
+fn wearing_a_relic_swaps_it() {
+    let (mut db, a) = setup();
+    for (id, crit) in [(FIREFLY, 0.1296), (1306, 0.2203)] {
+        db.apply_reading(&a.id, id, &summary(80, 134.0)).unwrap();
+        db.apply_reading(&a.id, id, &relic(Slot::Head, 61191, crit)).unwrap();
+    }
+    db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.1), "manuel").unwrap();
+    let of = |db: &Db, id| db.characters(&a.id).unwrap().into_iter().find(|c| c.character_id == id).unwrap();
+    let crit = |db: &Db, id| of(db, id).relics.iter().map(|r| r.subs[0].value).collect::<Vec<_>>();
+    let taken = of(&db, 1306).relics[0].id.clone();
+    db.wear_relics(&a.id, FIREFLY, &[taken]).unwrap();
+    assert_eq!((crit(&db, FIREFLY), crit(&db, 1306)), (vec![0.2203], vec![0.1296]));
+    assert!(of(&db, 1306).stats.is_none(), "stats périmées");
+    let bag = db.bag(&a.id).unwrap()[0].relic.id.clone();
+    db.wear_relics(&a.id, FIREFLY, &[bag]).unwrap();
+    assert_eq!(crit(&db, FIREFLY), [0.1]);
+    assert_eq!(db.bag(&a.id).unwrap()[0].relic.subs[0].value, 0.2203);
+    assert!(db.wear_relics(&a.id, FIREFLY, &["inconnue".into()]).is_err());
+}
