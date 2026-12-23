@@ -2674,6 +2674,7 @@ impl<'a> Sim<'a> {
         }
         if u < self.n_chars {
             self.out.allies[u].lowest_hp = 0.0;
+            self.lost = (0..self.n_chars).all(|i| !self.units[i].active);
         }
     }
 

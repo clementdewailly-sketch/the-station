@@ -335,6 +335,14 @@ pub struct Sim<'a> {
     over: bool,
     hp_scale: f64,
     dealt: f64,
+    /// Un soigneur choisit son action : temps qui le sépare de son prochain tour.
+    foresee: Option<f64>,
+    /// Dégâts subis par chaque personnage depuis le début du combat.
+    toll: Vec<f64>,
+    /// Dégâts subis pendant le tour ennemi en cours, et le pire tour jusqu'ici.
+    burst: Vec<(f64, f64)>,
+    /// Tous les alliés sont tombés.
+    lost: bool,
     slot: Slot,
     /// Dernière compétence lancée par chaque personnage.
     last_skill: Vec<Option<Ready>>,
@@ -442,6 +450,10 @@ impl<'a> Sim<'a> {
             trace,
             over: false,
             hp_scale: style.foe_hp,
+            foresee: None,
+            toll: vec![0.0; fighters.len()],
+            burst: vec![(0.0, 0.0); fighters.len()],
+            lost: false,
             aha_from: 0.0,
             dice: 0,
             crits: None,
@@ -773,7 +785,7 @@ impl<'a> Sim<'a> {
             Expr::Sp => self.sp,
             Expr::SpMax => self.sp_max,
             Expr::Spare => {
-                if c.me == self.carry {
+                if c.me == self.carry || self.urgent() {
                     self.sp
                 } else {
                     self.sp - self.style.reserve
@@ -838,7 +850,8 @@ impl<'a> Sim<'a> {
             Func::AhaDmg => return self.out.damage - self.aha_from,
             Func::LowHp => {
                 return (0..self.n_chars)
-                    .map(|i| self.units[i].hp / self.max_hp(i).max(1.0))
+                    .filter(|&i| self.units[i].active || self.units[i].paused)
+                    .map(|i| self.units[i].hp / self.max_hp(i).max(1.0) - self.foresee.map_or(0.0, |h| self.menace(i, h)))
                     .fold(1.0, f64::min)
             }
             Func::NPath => return self.fighters.iter().filter(|f| f.path == arg).count() as f64,
@@ -2361,7 +2374,10 @@ impl<'a> Sim<'a> {
                 }
                 if let Some(e) = &self.ult_if[i] {
                     let c = Ctx { tgt: self.main_foe(), ..self.ctx(self.first_inst(i), i) };
-                    if self.eval(e, &c) == 0.0 {
+                    self.foresee = self.horizon(i);
+                    let ok = self.eval(e, &c) != 0.0;
+                    self.foresee = None;
+                    if !ok {
                         continue;
                     }
                 }
@@ -2393,7 +2409,38 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Délai avant le prochain tour d'un soigneur ; rien pour les autres.
+    fn horizon(&self, u: usize) -> Option<f64> {
+        (self.den.is_some() && u < self.n_chars && self.fighters[u].role == Role::Sustain).then(|| GAUGE / self.speed(u).max(1.0))
+    }
+
+    /// Part de ses PV qu'un allié devrait perdre dans le délai donné, boucliers
+    /// déduits : d'après les coups déjà reçus et la force des ennemis présents.
+    fn menace(&self, u: usize, delay: f64) -> f64 {
+        // Avant les premiers coups, on se fie à l'attaque des ennemis.
+        const TRUST: f64 = 100.0;
+        let guess: f64 = self.foes().map(|f| 0.5 * self.units[f].st.base_atk * self.speed(f) / GAUGE).sum();
+        let rate = (self.toll[u] + guess * TRUST) / (self.time + TRUST);
+        let shield = self.units[u].shield.iter().map(|s| s.1).fold(0.0, f64::max);
+        let peak = self.burst[u].1;
+        ((rate * delay).max(peak) - shield).max(0.0) / self.max_hp(u).max(1.0)
+    }
+
+    /// Un allié risque de tomber avant le prochain tour du soigneur qui joue.
+    fn urgent(&self) -> bool {
+        self.foresee.is_some_and(|h| {
+            (0..self.n_chars).any(|i| self.units[i].active && self.units[i].hp / self.max_hp(i).max(1.0) < 1.5 * self.menace(i, h))
+        })
+    }
+
     fn choose(&mut self, u: usize) -> Option<Ready> {
+        self.foresee = self.horizon(u);
+        let a = self.pick_play(u);
+        self.foresee = None;
+        a
+    }
+
+    fn pick_play(&mut self, u: usize) -> Option<Ready> {
         let plays = self.plays[u].clone();
         let c = Ctx { tgt: self.main_foe(), ..self.ctx(self.first_inst(self.units[u].owner), u) };
         for (name, cond) in &plays.uses {
@@ -2568,6 +2615,7 @@ impl<'a> Sim<'a> {
 
     fn foe_turn(&mut self, f: usize) {
         self.current = f;
+        self.burst.iter_mut().for_each(|b| b.0 = 0.0);
         self.film("turn", f, String::new(), 0);
         self.units[f].rem = GAUGE;
         self.turn_begins(f);
@@ -2794,6 +2842,10 @@ impl<'a> Sim<'a> {
         left = (left - best).max(0.0);
         if owner < self.n_chars && self.units[u].entity == 0 {
             self.out.allies[owner].taken += dmg;
+            self.toll[owner] += dmg;
+            let b = &mut self.burst[owner];
+            b.0 += dmg;
+            b.1 = b.1.max(b.0);
         }
         if left <= 0.0 {
             return;
@@ -2843,7 +2895,7 @@ impl<'a> Sim<'a> {
         let mut cycle_at = self.fight.first;
         let limit = self.fight.limit;
         let mut guard = 0u32;
-        while !self.over && self.time < limit {
+        while !self.over && !self.lost && self.time < limit {
             guard += 1;
             if guard > 20_000 {
                 self.out.snags.push("combat sans fin".into());
@@ -2912,7 +2964,7 @@ impl<'a> Sim<'a> {
         o.time = self.time;
         o.broken_share = if self.time > 0.0 { self.broken_time / self.time } else { 0.0 };
         let done = (o.useful / total.max(1.0)).min(1.0);
-        o.clear_time = if o.cleared { self.slot.smooth() } else { o.time / done.max(1e-4) };
+        o.clear_time = if o.cleared { self.slot.smooth() } else { (if self.lost { limit } else { o.time }) / done.max(1e-4) };
         o
     }
 

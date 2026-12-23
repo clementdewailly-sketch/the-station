@@ -68,7 +68,8 @@ fn show(b: &Bench, o: &Outcome) {
         }
         let hits: Vec<_> = hits.iter().map(|(u, (d, n))| format!("{} {:.0}k×{n}", name(f, *u), d / 1000.0)).collect();
         let marks: Vec<_> = f.marks.iter().map(|(k, u, v)| format!("{k} {} {v:.0}", name(f, *u))).collect();
-        println!("{:6.1} {:<6} {} « {} » SP{} {} | {}", f.at, f.kind, name(f, f.who), f.label, f.sp, hits.join(", "), marks.join(", "));
+        let life: Vec<_> = f.state.iter().filter(|s| s.foe == 0).map(|s| format!("{:.0}", 100.0 * s.hp / s.max_hp)).collect();
+        println!("{:6.1} {:<6} {} « {} » SP{:.1} [{}] {} | {}", f.at, f.kind, name(f, f.who), f.label, f.sp, life.join(" "), hits.join(", "), marks.join(", "));
         for s in &f.state {
             let fx: std::collections::BTreeSet<String> = s.effects.iter().map(|e| format!("{}:{}", e.0, e.1)).collect();
             let line = format!(
