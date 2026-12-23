@@ -39,7 +39,7 @@
   });
 </script>
 
-<svelte:window {onkeydown} {onmouseup} />
+<svelte:window {onkeydown} {onmouseup} onblur={() => (document.documentElement.dataset.idle = "")} onfocus={() => delete document.documentElement.dataset.idle} />
 <Backdrop />
 
 {#if app.fatal}

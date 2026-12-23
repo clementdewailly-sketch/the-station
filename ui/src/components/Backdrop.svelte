@@ -72,6 +72,8 @@
   :global([data-scheme="light"]) .sky { filter: invert(1); opacity: 0.35; }
   .layer { position: absolute; inset: 0 calc(var(--tile) * -1) 0 0; background-size: var(--tile) var(--tile); }
   .moving .layer { animation: drift linear infinite; will-change: transform; }
+  /* Le jeu tourne souvent à côté : ciel figé dès que l'app n'est plus au premier plan. */
+  :global([data-idle]) .moving > * { animation-play-state: paused; }
   @keyframes drift { to { transform: translateX(calc(var(--tile) * -1)); } }
   .comet {
     position: absolute;

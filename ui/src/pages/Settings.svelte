@@ -2,13 +2,50 @@
   import { api } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { date, pageTitle } from "../lib/format";
-  import { defaultTheme, elementColors, palettes, sanitizeTheme, type BaseTheme, type ThemeSettings } from "../lib/theme";
+  import { defaultTheme, elementColors, fonts, palettes, sanitizeTheme, type BaseTheme, type Font, type ThemeSettings } from "../lib/theme";
+  import { menu, route, type Page } from "../lib/routes";
   import { checkApp, checkCatalogue, checkKits } from "../lib/updates";
   import { openFile, saveFile } from "../lib/dialogs";
+  import Icon from "../components/Icon.svelte";
+  import PageHeader from "../components/PageHeader.svelte";
+  import Segmented from "../components/Segmented.svelte";
+  import Switch from "../components/Switch.svelte";
+  import Tabs from "../components/Tabs.svelte";
+
+  const tabs = [
+    { id: "look", label: "Apparence", icon: "palette" },
+    { id: "layout", label: "Menu et textes", icon: "customize" },
+    { id: "updates", label: "Mises à jour", icon: "refresh" },
+    { id: "data", label: "Mes données", icon: "data" },
+  ] as const;
+  const tab = $derived(tabs.find((t) => t.id === app.params.tab)?.id ?? "look");
+  const t = $derived(app.theme);
 
   // Toute modification est appliquée et enregistrée immédiatement.
   function set<K extends keyof ThemeSettings>(key: K, value: ThemeSettings[K]) {
     void app.saveTheme({ ...app.theme, [key]: value });
+  }
+
+  /** Ambiances toutes prêtes : une base et les réglages qui vont avec. */
+  const presets: { name: string; hint: string; theme: Partial<ThemeSettings> }[] = [
+    { name: "The Station", hint: "Le réglage de départ", theme: {} },
+    { name: "Écran du jeu", hint: "Noir, vitré, coins coupés", theme: { base: "express", corners: "cut", surface: "glass", font: "condensed" } },
+    { name: "Minimal", hint: "Contours fins, fond uni", theme: { base: "express", surface: "outline", background: "plain", corners: "round", nav: "compact" } },
+    { name: "Rêve de Penacony", hint: "Rose et doux", theme: { base: "penacony", buttons: "accent", font: "sora" } },
+    { name: "Plein jour", hint: "Clair, menu en haut", theme: { base: "clair", background: "gradient", nav: "top" } },
+    { name: "Tableau de bord", hint: "Dense, toute la largeur", theme: { base: "jarilo", density: "compact", cards: "compact", wide: true, corners: "round", nav: "compact" } },
+  ];
+  const usePreset = (p: Partial<ThemeSettings>) => void app.saveTheme({ ...defaultTheme, textSize: t.textSize, motion: t.motion, image: t.image, ...p });
+
+  let themeName = $state("");
+  function keepTheme(e: Event) {
+    e.preventDefault();
+    const name = themeName.trim();
+    if (!name) return;
+    const others = app.prefs.savedThemes.filter((s) => s.name !== name);
+    void app.savePrefs({ savedThemes: [...others, { name, theme: $state.snapshot(app.theme) }] });
+    themeName = "";
+    app.toast("ok", `Thème « ${name} » enregistré.`);
   }
 
   let checking = $state(false);
@@ -65,151 +102,179 @@
 
   const elementNames = $derived(new Map((catalogue.pack?.elements ?? []).map((e) => [e.id, e.name])));
   const info = $derived(app.info);
+  const pagesInMenu = (["account", "endgame", "collection"] as const).flatMap((g) => menu(g));
+  const togglePage = (p: Page, on: boolean) =>
+    void app.savePrefs({ hiddenPages: on ? app.prefs.hiddenPages.filter((x) => x !== p) : [...app.prefs.hiddenPages, p] });
 </script>
 
-<header class="head">
-  <h1>{pageTitle("settings")}</h1>
-  <p class="dim">Tout est enregistré dès que tu changes une option.</p>
-</header>
+{#snippet option(label: string, hint: string, control: import("svelte").Snippet)}
+  <div class="option">
+    <div><span>{label}</span>{#if hint}<span class="small dim">{hint}</span>{/if}</div>
+    {@render control()}
+  </div>
+{/snippet}
 
-<div class="cols">
+<PageHeader title={pageTitle("settings")}>Chaque changement s'applique et s'enregistre tout de suite.</PageHeader>
+<Tabs label="Réglages" {tabs} value={tab} onchange={(id) => app.setParams({ tab: id })} />
+
+{#key tab}
+<div class="page rise">
+{#if tab === "look"}
   <section class="panel stack">
-    <h2>Apparence</h2>
-
-    <fieldset>
-      <legend>Ambiance</legend>
-      <div class="themes">
-        {#each Object.entries(palettes) as [id, p] (id)}
-          <button class="swatch" class:selected={app.theme.base === id} aria-pressed={app.theme.base === id} onclick={() => set("base", id as BaseTheme)}>
-            <span class="chip" style:background={p.bg} style:border-color={p.accent}><i style:background={p.accent}></i></span>
-            {p.label}
-          </button>
-        {/each}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Couleur d'accent</legend>
-      <div class="row">
-        <button class:selected={!app.theme.accent} onclick={() => set("accent", "")}>Celle de l'ambiance</button>
-        <label>Libre <input type="color" value={app.theme.accent || palettes[app.theme.base].accent} onchange={(e) => set("accent", e.currentTarget.value)} /></label>
-      </div>
-      <div class="row elements" aria-label="Accent tiré d'un élément">
-        {#each Object.entries(elementColors) as [el, color] (el)}
-          <button class="el" onclick={() => set("accent", color)} title="Accent {elementNames.get(el) ?? el}">
-            <i style:background={color}></i>{elementNames.get(el) ?? el}
-          </button>
-        {/each}
-      </div>
-      {#if app.accentAdjusted}
-        <p class="small dim">Couleur légèrement ajustée pour rester lisible (contraste minimum 4,5:1).</p>
-      {/if}
-    </fieldset>
-
-    <fieldset>
-      <legend>Taille du texte</legend>
-      <div class="row">
-        {#each [1, 2, 3, 4, 5] as n}
-          <button class="size" class:selected={app.theme.textSize === n} aria-pressed={app.theme.textSize === n} onclick={() => set("textSize", n as ThemeSettings["textSize"])} style:font-size="{0.75 + n * 0.1}rem">Aa</button>
-        {/each}
-      </div>
-    </fieldset>
-
-    <div class="row">
-      <label class="field">
-        <span>Densité</span>
-        <select value={app.theme.density} onchange={(e) => set("density", e.currentTarget.value as ThemeSettings["density"])}>
-          <option value="compact">Compacte</option>
-          <option value="normal">Normale</option>
-          <option value="airy">Aérée</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Coins</span>
-        <select value={app.theme.corners} onchange={(e) => set("corners", e.currentTarget.value as ThemeSettings["corners"])}>
-          <option value="cut">Coupés en biais</option>
-          <option value="round">Arrondis</option>
-          <option value="square">Droits</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Animations</span>
-        <select value={app.theme.motion} onchange={(e) => set("motion", e.currentTarget.value as ThemeSettings["motion"])}>
-          <option value="full">Complètes</option>
-          <option value="reduced">Réduites</option>
-          <option value="none">Aucune</option>
-        </select>
-      </label>
+    <h2>Styles tout prêts</h2>
+    <div class="presets">
+      {#each presets as p (p.name)}
+        {@const c = palettes[p.theme.base ?? defaultTheme.base]}
+        {@const top = p.theme.nav === "top"}
+        <button class="preset" onclick={() => usePreset(p.theme)}>
+          <span class="mini" class:top style:background="radial-gradient(circle at 90% 0, {c.bg2}, {c.bg} 70%)" style:--c={c.text} style:--a={c.accent} style:--p={c.panel}>
+            <i class="menu"></i><i class="title"></i><i class="box"></i><i class="box"></i>
+          </span>
+          <strong>{p.name}</strong><span class="small dim">{p.hint}</span>
+        </button>
+      {/each}
     </div>
-
-    <fieldset>
-      <legend>Fond</legend>
+    {#if app.prefs.savedThemes.length}
+      <h3>Mes thèmes</h3>
       <div class="row">
-        <select value={app.theme.background} aria-label="Type de fond" onchange={(e) => set("background", e.currentTarget.value as ThemeSettings["background"])}>
-          <option value="plain">Uni</option>
-          <option value="gradient">Dégradé</option>
-          <option value="stars">Ciel étoilé</option>
-          <option value="image" disabled={!app.theme.image}>Image</option>
-        </select>
-        <label class="btn">Choisir une image… <input type="file" accept="image/*" class="sr-only" onchange={pickImage} /></label>
+        {#each app.prefs.savedThemes as s (s.name)}
+          <span class="saved">
+            <button onclick={() => app.saveTheme(sanitizeTheme(s.theme))}><i class="dot" style:background={s.theme.accent || palettes[s.theme.base]?.accent}></i>{s.name}</button>
+            <button class="ghost icon-only" aria-label="Supprimer le thème {s.name}" title="Supprimer" onclick={() => app.savePrefs({ savedThemes: app.prefs.savedThemes.filter((x) => x.name !== s.name) })}><Icon name="close" size={15} /></button>
+          </span>
+        {/each}
       </div>
-      {#if app.theme.background === "image"}
-        <div class="row">
-          <label class="field grow"><span>Flou : {app.theme.imageBlur} px</span>
-            <input type="range" min="0" max="30" value={app.theme.imageBlur} onchange={(e) => set("imageBlur", +e.currentTarget.value)} /></label>
-          <label class="field grow"><span>Opacité : {app.theme.imageOpacity} %</span>
-            <input type="range" min="5" max="100" value={app.theme.imageOpacity} onchange={(e) => set("imageOpacity", +e.currentTarget.value)} /></label>
-        </div>
-      {/if}
-    </fieldset>
-
-    <div class="row">
-      <button onclick={exportTheme}>Exporter le thème</button>
-      <button onclick={importTheme}>Importer un thème</button>
+    {/if}
+    <form class="row" onsubmit={keepTheme}>
+      <input aria-label="Nom du thème" placeholder="Nom de mon thème" maxlength="30" bind:value={themeName} />
+      <button type="submit" disabled={!themeName.trim()}><Icon name="save" size={16} />Enregistrer l'apparence actuelle</button>
       <span class="grow"></span>
-      <button class="ghost" onclick={() => app.saveTheme({ ...defaultTheme })}>Thème par défaut</button>
-    </div>
+      <button type="button" class="ghost" onclick={importTheme}><Icon name="upload" size={16} />Importer</button>
+      <button type="button" class="ghost" onclick={exportTheme}><Icon name="download" size={16} />Exporter</button>
+    </form>
   </section>
 
-  <div class="stack">
+  <div class="cols">
     <section class="panel stack">
-      <h2>Lecture</h2>
-      <label><input type="checkbox" checked={app.prefs.plainNames} onchange={(e) => app.savePrefs({ plainNames: e.currentTarget.checked })} /> Noms simples dans le menu (« Vœux » au lieu de « Registre des vœux »)</label>
-      <label class="field">
-        <span>Personnage principal (textes du jeu)</span>
-        <select value={app.prefs.trailblazer} onchange={(e) => app.savePrefs({ trailblazer: e.currentTarget.value as "M" | "F" })}>
-          <option value="M">Pionnier</option>
-          <option value="F">Pionnière</option>
-        </select>
-      </label>
+      <h2>Couleurs</h2>
+      <div class="swatches" role="group" aria-label="Ambiance">
+        {#each Object.entries(palettes) as [id, p] (id)}
+          <button class="swatch" aria-pressed={t.base === id} onclick={() => set("base", id as BaseTheme)}>
+            <i class="disc" style:background="linear-gradient(135deg, {p.bg2}, {p.bg})"><b style:background={p.accent}></b></i>{p.label}
+          </button>
+        {/each}
+      </div>
+      <h3>Accent</h3>
+      <div class="row accents" role="group" aria-label="Couleur d'accent">
+        <button aria-pressed={!t.accent} onclick={() => set("accent", "")}>Celui de l'ambiance</button>
+        {#each Object.entries(elementColors) as [el, color] (el)}
+          <button class="icon-only" aria-pressed={t.accent === color} aria-label="Accent {elementNames.get(el) ?? el}" title={elementNames.get(el) ?? el} onclick={() => set("accent", color)}><i class="dot" style:background={color}></i></button>
+        {/each}
+        <input type="color" aria-label="Accent libre" title="Couleur libre" value={t.accent || palettes[t.base].accent} onchange={(e) => set("accent", e.currentTarget.value)} />
+      </div>
+      {#if app.accentAdjusted}<p class="small dim">Couleur légèrement ajustée pour rester lisible.</p>{/if}
+      {#snippet buttons()}<Segmented label="Boutons principaux" value={t.buttons} options={[{ id: "pale", label: "Neutres" }, { id: "accent", label: "Accent" }]} onchange={(v) => set("buttons", v)} />{/snippet}
+      {@render option("Boutons principaux", "", buttons)}
+      <Switch label="Teinte d'élément" hint="Les fiches prennent la couleur de l'élément du personnage" checked={t.elementTint} onchange={(v) => set("elementTint", v)} />
     </section>
 
     <section class="panel stack">
-      <h2>Mises à jour</h2>
-      <label class="field">
-        <span>Nouvelles versions de l'app</span>
-        <select value={app.prefs.appUpdates} onchange={(e) => app.savePrefs({ appUpdates: e.currentTarget.value as "auto" | "ask" | "off" })}>
-          <option value="auto">Installer automatiquement (recommandé)</option>
-          <option value="ask">Me demander avant d'installer</option>
-          <option value="off">Ne pas vérifier</option>
-        </select>
-      </label>
-      <div class="row"><button onclick={() => checkApp(true)}>Vérifier l'app maintenant</button></div>
-      <p class="small dim">
-        Catalogue du jeu : données du {info ? date(info.catalogue.built_at) : "?"}
-        (révision <span class="num">{info?.catalogue.revision.slice(0, 7)}</span>{info?.catalogue_from_disk ? ", téléchargée" : ", intégrée à l'app"}).
-        Kits recommandés : version du {catalogue.kitPack ? date(catalogue.kitPack.info.built_at) : "?"}.
-        Vérifié automatiquement toutes les 24 h ; tes données ne sont jamais touchées.
-      </p>
-      <div class="row"><button disabled={checking} onclick={forceCatalogue}>{checking ? "Vérification…" : "Vérifier le catalogue et les kits maintenant"}</button></div>
+      <h2>Formes</h2>
+      {#snippet corners()}<Segmented label="Coins" value={t.corners} options={[{ id: "soft", label: "Doux" }, { id: "round", label: "Arrondis" }, { id: "cut", label: "Coupés" }, { id: "square", label: "Droits" }]} onchange={(v) => set("corners", v)} />{/snippet}
+      {@render option("Coins", "", corners)}
+      {#snippet surface()}<Segmented label="Blocs" value={t.surface} options={[{ id: "soft", label: "Doux" }, { id: "glass", label: "Vitrés" }, { id: "outline", label: "Contours" }]} onchange={(v) => set("surface", v)} />{/snippet}
+      {@render option("Blocs", "", surface)}
+      {#snippet density()}<Segmented label="Espacement" value={t.density} options={[{ id: "compact", label: "Serré" }, { id: "normal", label: "Normal" }, { id: "airy", label: "Aéré" }]} onchange={(v) => set("density", v)} />{/snippet}
+      {@render option("Espacement", "", density)}
+      {#snippet cards()}<Segmented label="Personnages" value={t.cards} options={[{ id: "portrait", label: "Illustrations", icon: "grid" }, { id: "compact", label: "Liste", icon: "list" }]} onchange={(v) => set("cards", v)} />{/snippet}
+      {@render option("Personnages", "", cards)}
+      <Switch label="Toute la largeur" hint="Le contenu occupe toute la fenêtre" checked={t.wide} onchange={(v) => set("wide", v)} />
     </section>
 
+    <section class="panel stack">
+      <h2>Texte</h2>
+      {#snippet size()}<Segmented label="Taille du texte" value={t.textSize} options={([1, 2, 3, 4, 5] as const).map((n) => ({ id: n, label: ["Très petite", "Petite", "Normale", "Grande", "Très grande"][n - 1] }))} onchange={(v) => set("textSize", v)} />{/snippet}
+      {@render option("Taille", "", size)}
+      <div class="fonts" role="group" aria-label="Police">
+        {#each Object.entries(fonts) as [id, f] (id)}
+          <button aria-pressed={t.font === id} onclick={() => set("font", id as Font)}><span class="sample" style:font-family={f.display}>Express 47</span><span class="small dim">{f.label}</span></button>
+        {/each}
+      </div>
+    </section>
+
+    <section class="panel stack">
+      <h2>Fond et mouvement</h2>
+      {#snippet back()}<Segmented label="Fond" value={t.background} options={[{ id: "stars", label: "Étoiles" }, { id: "gradient", label: "Dégradé" }, { id: "plain", label: "Uni" }, ...(t.image ? [{ id: "image" as const, label: "Image" }] : [])]} onchange={(v) => set("background", v)} />{/snippet}
+      {@render option("Fond", "", back)}
+      {#if t.background === "stars"}
+        <label class="field"><span>Quantité d'étoiles</span><input type="range" min="10" max="100" value={t.stars} onchange={(e) => set("stars", +e.currentTarget.value)} /></label>
+        <Switch label="Ciel en mouvement" checked={t.starsMove} onchange={(v) => set("starsMove", v)} />
+      {:else if t.background === "image"}
+        <label class="field"><span>Flou : {t.imageBlur} px</span><input type="range" min="0" max="30" value={t.imageBlur} oninput={(e) => set("imageBlur", +e.currentTarget.value)} /></label>
+        <label class="field"><span>Opacité : {t.imageOpacity} %</span><input type="range" min="5" max="100" value={t.imageOpacity} oninput={(e) => set("imageOpacity", +e.currentTarget.value)} /></label>
+      {/if}
+      <div><label class="btn"><Icon name="image" size={16} />{t.image ? "Changer d'image" : "Utiliser une image"}<input type="file" accept="image/*" class="sr-only" onchange={pickImage} /></label></div>
+      {#snippet motion()}<Segmented label="Animations" value={t.motion} options={[{ id: "full", label: "Complètes" }, { id: "reduced", label: "Brèves" }, { id: "none", label: "Aucune" }]} onchange={(v) => set("motion", v)} />{/snippet}
+      {@render option("Animations", "", motion)}
+    </section>
+  </div>
+{:else if tab === "layout"}
+  <div class="cols">
+    <section class="panel stack">
+      <h2>Menu</h2>
+      {#snippet nav()}<Segmented label="Position du menu" value={t.nav} options={[{ id: "full", label: "À gauche" }, { id: "compact", label: "Icônes" }, { id: "top", label: "En haut" }]} onchange={(v) => set("nav", v)} />{/snippet}
+      {@render option("Position", "", nav)}
+      <Switch label="Noms de gare" hint="« Registre des vœux » au lieu de « Vœux »" checked={!app.prefs.plainNames} onchange={(v) => app.savePrefs({ plainNames: !v })} />
+      <label class="option"><span>Page au démarrage</span>
+        <select value={app.prefs.startPage} onchange={(e) => app.savePrefs({ startPage: e.currentTarget.value as Page })}>
+          {#each pagesInMenu as p (p)}<option value={p}>{pageTitle(p)}</option>{/each}
+        </select>
+      </label>
+      <h3>Pages affichées</h3>
+      {#each pagesInMenu.filter((p) => p !== "home") as p (p)}
+        <Switch label={pageTitle(p)} checked={!app.prefs.hiddenPages.includes(p)} onchange={(v) => togglePage(p, v)} />
+      {/each}
+    </section>
+    <div class="stack side">
+      <section class="panel stack">
+        <h2>Accueil</h2>
+        <p class="dim">Les blocs se déplacent, s'élargissent et se masquent directement sur l'accueil, avec le bouton « Personnaliser ».</p>
+        <div><button onclick={() => app.go("home")}>Ouvrir l'accueil</button></div>
+      </section>
+      <section class="panel stack">
+        <h2>Textes du jeu</h2>
+        {#snippet hero()}<Segmented label="Personnage principal" value={app.prefs.trailblazer} options={[{ id: "M", label: "Pionnier" }, { id: "F", label: "Pionnière" }]} onchange={(v) => app.savePrefs({ trailblazer: v })} />{/snippet}
+        {@render option("Personnage principal", "", hero)}
+      </section>
+    </div>
+  </div>
+{:else if tab === "updates"}
+  <section class="panel stack">
+    <h2>Mises à jour</h2>
+    <label class="field">
+      <span>Nouvelles versions de l'app</span>
+      <select value={app.prefs.appUpdates} onchange={(e) => app.savePrefs({ appUpdates: e.currentTarget.value as "auto" | "ask" | "off" })}>
+        <option value="auto">Installer automatiquement (recommandé)</option>
+        <option value="ask">Me demander avant d'installer</option>
+        <option value="off">Ne pas vérifier</option>
+      </select>
+    </label>
+    <div class="row"><button onclick={() => checkApp(true)}>Vérifier l'app maintenant</button></div>
+    <p class="small dim">
+      Catalogue du jeu : données du {info ? date(info.catalogue.built_at) : "?"}
+      (révision <span class="num">{info?.catalogue.revision.slice(0, 7)}</span>{info?.catalogue_from_disk ? ", téléchargée" : ", intégrée à l'app"}).
+      Kits recommandés : version du {catalogue.kitPack ? date(catalogue.kitPack.info.built_at) : "?"}.
+      Vérifié automatiquement toutes les 24 h ; tes données ne sont jamais touchées.
+    </p>
+    <div class="row"><button disabled={checking} onclick={forceCatalogue}>{checking ? "Vérification…" : "Vérifier le catalogue et les kits maintenant"}</button></div>
+  </section>
+{:else}
+  <div class="stack side">
     <section class="panel stack">
       <h2>Mes données</h2>
       <p class="small dim">Tout est stocké sur cet ordinateur, dans : <span class="path">{info?.data_dir}</span></p>
       <div class="row"><button onclick={backup}>Sauvegarder mes données…</button></div>
     </section>
-
     <section class="panel stack">
       <h2>À propos</h2>
       <p>The Station {info?.version} · base de données v{info?.schema_version}</p>
@@ -221,23 +286,44 @@
       </p>
     </section>
   </div>
+{/if}
 </div>
+{/key}
 
 <style>
-  .head { margin-bottom: var(--s5); }
-  .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
-  fieldset { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s2); }
-  legend { font-size: 0.85rem; color: var(--text-dim); margin-bottom: var(--s2); }
-  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2); }
-  .swatch { display: flex; gap: var(--s2); align-items: center; text-align: left; font-family: var(--font-body); letter-spacing: 0; }
-  .chip { width: 28px; height: 28px; border: 2px solid; border-radius: 50%; display: grid; place-items: center; flex: none; }
-  .chip i { width: 10px; height: 10px; border-radius: 50%; }
-  .selected { border-color: var(--accent) !important; background: var(--accent-soft); }
-  .elements { gap: var(--s2); }
-  .el { display: inline-flex; gap: 6px; align-items: center; font-family: var(--font-body); letter-spacing: 0; padding: var(--s1) var(--s2); font-size: 0.85rem; }
-  .el i { width: 12px; height: 12px; border-radius: 50%; }
-  .size { width: 3.2rem; }
-  .btn { display: inline-flex; cursor: pointer; }
+  .page { margin-top: var(--s4); display: flex; flex-direction: column; gap: var(--s4); }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+  .cols > .panel { height: 100%; }
+  .side { gap: var(--s4); }
+  .panel { gap: var(--s4); }
+  h3 { margin-top: var(--s1); }
+  .option { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2) var(--s4); }
+  .option > div:first-child { display: flex; flex-direction: column; }
+
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: var(--s4) var(--s3); }
+  .preset { flex-direction: column; align-items: flex-start; gap: 0; padding: 0; background: none; border: none !important; text-align: left; border-radius: var(--radius-s); font-weight: 400; }
+  .preset:hover:not(:disabled) { background: none; }
+  .preset strong { font-weight: 600; margin-top: var(--s2); }
+  .mini { position: relative; display: grid; grid-template: 12px 1fr / 18px 1fr 1fr; gap: 6px; width: 100%; aspect-ratio: 16 / 9; padding: 10px; border-radius: var(--radius-s); border: 1px solid var(--line); transition: transform var(--speed) var(--ease), border-color var(--speed); }
+  .preset:hover .mini { transform: translateY(-3px); border-color: var(--accent); }
+  .mini i { border-radius: 4px; }
+  .mini .menu { grid-row: 1 / 3; border-left: 2px solid var(--a); background: linear-gradient(var(--c), var(--c)) 6px 2px / 8px 2px no-repeat, linear-gradient(var(--c), var(--c)) 6px 9px / 8px 2px no-repeat, linear-gradient(var(--c), var(--c)) 6px 16px / 8px 2px no-repeat; opacity: 0.75; }
+  .mini .title { grid-column: 2 / 4; background: var(--c); width: 45%; height: 6px; align-self: center; }
+  .mini .box { background: var(--p); border: 1px solid color-mix(in srgb, var(--c) 16%, transparent); }
+  .mini.top { grid-template: 8px 12px 1fr / 1fr 1fr; }
+  .mini.top .menu { grid-area: 1 / 1 / 2 / 3; border-left: none; border-bottom: 2px solid var(--a); width: 60%; background: none; }
+  .mini.top .title { grid-column: 1 / 3; }
+
+  .saved { display: inline-flex; gap: 2px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; }
+  .swatches, .fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2); }
+  .swatch { justify-content: flex-start; text-align: left; padding: var(--s2); border-radius: var(--radius-s); font-weight: 400; }
+  .disc { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); }
+  .disc b { width: 12px; height: 12px; border-radius: 50%; }
+  .accents { gap: var(--s2); }
+  button[aria-pressed="true"]:is(.swatch, .fonts > *, .accents > *) { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--fill-strong); }
+  .fonts button { flex-direction: column; align-items: flex-start; gap: 2px; border-radius: var(--radius-s); padding: var(--s3); font-weight: 400; }
+  .sample { font-size: 1.25rem; font-weight: 600; }
   .path { font-family: ui-monospace, monospace; word-break: break-all; }
-  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 1080px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>

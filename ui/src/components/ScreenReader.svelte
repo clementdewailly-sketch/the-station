@@ -3,6 +3,7 @@
   import { api, inTauri } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { characterName, slotNames } from "../lib/format";
+  import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
 
   const s = $derived(app.screen);
@@ -124,7 +125,7 @@
           <p>Lu sur <strong>{characterName(last)}</strong> :</p>
           <ul class="parts">
             {#each steps as st (st.part)}
-              <li class="tag" class:ok={parts.has(st.part)}>{parts.has(st.part) ? "✓" : "○"} {st.label}</li>
+              <li class="tag" class:ok={parts.has(st.part)}>{#if parts.has(st.part)}<Icon name="check" size={13} />{/if}{st.label}</li>
             {/each}
           </ul>
           {#if next && !tour?.running}<p class="small dim">Prochain écran à ouvrir : <strong>{next.label}</strong></p>{/if}
@@ -143,7 +144,7 @@
           </div>
         {:else}
           <div class="row">
-            <button class="primary" onclick={openTour}>Importer mes personnages…</button>
+            <button onclick={openTour}>Importer mes personnages…</button>
             <span class="small dim grow">L'app ouvre elle-même chaque fiche, ou tu navigues à ton rythme.</span>
           </div>
           {#if tour?.end}<p class="notice" role="status">{ends[tour.end]} {tour.characters} personnage(s) parcouru(s).</p>{/if}
@@ -207,10 +208,8 @@
 
 <style>
   .reader { margin-top: var(--s4); }
-  .reader.on { border-color: var(--accent); }
+  .reader.on { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
   .parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
-  .notice { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: var(--s2) var(--s3); }
-  details summary { cursor: pointer; color: var(--text-dim); }
   details ol { margin: var(--s2) 0 0; padding-left: 1.2rem; }
   details p { margin: var(--s2) 0; }
 </style>
