@@ -6,7 +6,26 @@ export interface Release {
   notes: string[];
 }
 
+/** Versions parues depuis la dernière ouverte ; à la première ouverture, la version en cours. */
+export function newSince(seen: string | null, current: string): Release[] {
+  const at = releases.findIndex((r) => r.version === seen);
+  return at > 0 ? releases.slice(0, at) : releases.filter((r) => current.startsWith(r.version));
+}
+
 export const releases: Release[] = [
+  {
+    version: "0.2.0",
+    date: "23 décembre 2026",
+    notes: [
+      "Tout nouveau design, plus épuré : grandes illustrations, menu en ligne de train, animations entre les pages.",
+      "Réglages de l'apparence : 6 styles tout prêts, 9 ambiances, polices, formes, position du menu, et tes propres thèmes à enregistrer.",
+      "Accueil modulable : déplace, élargis ou masque chaque bloc avec « Personnaliser ».",
+      "Une page complète pour chaque personnage : analyse, comment le jouer, équipes, compétences niveau par niveau, eidolons, traces et matériaux restants.",
+      "Tes personnages et les kits conseillés sont réunis dans une seule page « Personnages ».",
+      "Données du jeu, kits et analyses vérifiés à chaque lancement.",
+      "Images gardées sur l'ordinateur : l'app reste utilisable sans connexion.",
+    ],
+  },
   {
     version: "0.1.0",
     date: "décembre 2026",

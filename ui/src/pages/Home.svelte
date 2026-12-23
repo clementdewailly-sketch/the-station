@@ -106,7 +106,7 @@
 {/if}
 
 {#if app.info}
-  <p class="foot small dim">{catalogue.pack?.characters.length} personnages et {catalogue.pack?.light_cones.length} cônes au catalogue, données du {date(app.info.catalogue.built_at)}.</p>
+  <p class="foot small dim">{catalogue.pack?.characters.length} personnages et {catalogue.pack?.light_cones.length} cônes au catalogue, données du {date(app.info.catalogue.built_at)}{app.data.checking ? ", vérification en cours…" : app.data.error ? ", vérification impossible pour le moment." : app.data.checkedAt ? ", à jour." : "."}</p>
 {/if}
 
 <style>
