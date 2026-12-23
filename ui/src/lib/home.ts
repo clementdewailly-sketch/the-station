@@ -35,9 +35,9 @@ interface BlockInfo {
 export const blocks: Record<string, BlockInfo> = {
   characters: { title: "Mes personnages", icon: "characters", page: "roster", size: 2, component: CharactersBlock },
   warps: { title: "Pitié", icon: "warps", page: "warps", size: 1, component: WarpsBlock },
-  upgrades: { title: "À améliorer en premier", icon: "upgrade", page: "roster", size: 2, component: UpgradesBlock },
-  endgame: { title: "Derniers résultats", icon: "endgame", page: "endgame", size: 1, component: EndgameBlock },
   bosses: { title: "Boss du moment", icon: "boss", page: "simulation", size: 2, component: BossBlock },
+  endgame: { title: "Derniers résultats", icon: "endgame", page: "endgame", size: 1, component: EndgameBlock },
+  upgrades: { title: "À améliorer en premier", icon: "upgrade", page: "roster", size: 2, component: UpgradesBlock },
   achievements: { title: "Succès", icon: "achievements", page: "achievements", size: 1, component: AchievementsBlock },
 };
 

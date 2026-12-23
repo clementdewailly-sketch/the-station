@@ -14,9 +14,15 @@
 </script>
 
 {#if best.length}
-  <div class="grid" style:--min={app.theme.cards === "portrait" ? "130px" : "240px"}>
+  <div class="cards" class:portraits={app.theme.cards === "portrait"}>
     {#each best as o (o.id)}<CharacterCard id={o.character_id} owned={o} progress={progress.get(o.character_id)} />{/each}
   </div>
 {:else}
   <Empty icon="characters" title="Aucun personnage"><button class="primary" onclick={() => app.go("account")}>Importer mes personnages</button></Empty>
 {/if}
+
+<style>
+  .cards { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .cards > :global(*) { flex: 1 1 240px; }
+  .portraits > :global(*) { flex-basis: 120px; max-width: 200px; }
+</style>

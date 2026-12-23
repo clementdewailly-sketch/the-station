@@ -23,7 +23,7 @@ const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 /** Millions lisibles : « 19,8 M ». */
 export const big = (n: number) => (n >= 1e6 ? `${nf1.format(n / 1e6)} M` : nf0.format(n));
-export const percent = (x: number) => `${nf0.format(x * 100)} %`;
+export const percent = (x: number) => `${nf0.format(x * 100)}\u00a0%`;
 
 // ---------------------------------------------------------------------------
 // Données, gardées tant que l'app est ouverte

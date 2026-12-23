@@ -224,7 +224,7 @@
   .columns { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: var(--s4); align-items: start; }
   .main, aside, .results { gap: var(--s4); min-width: 0; }
   ul { list-style: none; margin: 0 calc(var(--s2) * -1); padding: 0; display: flex; flex-direction: column; }
-  .seen { flex-flow: row wrap; }
+  .seen { flex-flow: row wrap; gap: var(--s2) var(--s4); }
   .pick { width: 100%; justify-content: flex-start; text-align: left; gap: var(--s3); padding: var(--s2); border-radius: var(--radius-s); font-weight: 400; }
   .pick[aria-pressed="true"] { background: var(--fill); }
   .col { display: flex; flex-direction: column; gap: 4px; }

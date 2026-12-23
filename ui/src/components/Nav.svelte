@@ -80,5 +80,5 @@
   .top .last { margin-left: auto; }
   .compact .stop { width: 46px; justify-content: center; padding: 0; }
   .top .account { max-width: 180px; }
-  @media (max-width: 1180px) { .top .stop:not([data-active="true"]) span, .top .brand span { display: none; } }
+  @media (max-width: 1340px) { .top .stop:not([data-active="true"]) span, .top .brand span { display: none; } }
 </style>

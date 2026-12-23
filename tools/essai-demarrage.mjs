@@ -91,8 +91,10 @@ try {
   const name = await until("Fiche d'un personnage", () => page("document.querySelector('[role=tablist]') && document.querySelector('main h1')?.innerText"));
   await page("[...document.querySelectorAll('[role=tab]')].find((t) => t.innerText.startsWith('Compétences')).click()");
   await until("Compétences", () => page("document.querySelector('main').innerText.includes('Attaque normale')"));
+  await page("document.querySelector('nav [aria-label=\"Boss et simulation\"]').click()");
+  const boss = await until("Boss du moment", () => page("document.querySelector('main li.boss strong')?.innerText"));
   const engine = await page("navigator.userAgent.match(/Chrome.([0-9]+)/)?.[1]");
-  console.log(`::notice title=Essai au démarrage::Accueil « ${title} », ${cards} personnages, ${shown} images locales affichées, fiche « ${name} » ouverte, moteur ${engine}, ${errors.length} erreur(s) dans la page ${errors.slice(0, 5).join(" | ").replaceAll("\n", " ")}`);
+  console.log(`::notice title=Essai au démarrage::Accueil « ${title} », ${cards} personnages, ${shown} images locales affichées, fiche « ${name} » ouverte, boss « ${boss} », moteur ${engine}, ${errors.length} erreur(s) dans la page ${errors.slice(0, 5).join(" | ").replaceAll("\n", " ")}`);
 } catch (e) {
   failed = true;
   console.log(`::error title=Essai au démarrage::${e.message.replaceAll("\n", " ")}%0A${diagnose().replaceAll("\n", "%0A")}`);
