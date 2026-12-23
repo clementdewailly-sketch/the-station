@@ -130,14 +130,35 @@ impl Default for Images {
 }
 
 impl Images {
-    /// Contenu d'une image PNG, ou `None` si la source ne l'a pas.
-    pub fn fetch(&self, revision: &str, path: &str) -> Result<Option<Vec<u8>>> {
+    /// Contenu d'une image, ou `None` si aucune source ne l'a. `others` :
+    /// adresses de secours, pour ce que la source habituelle n'a pas encore.
+    pub fn fetch(&self, revision: &str, path: &str, others: &[String]) -> Result<Option<Vec<u8>>> {
         let (status, body) = get(&self.agent, &catalogue::asset_url(revision, path), None)?;
         match status {
-            200 if body.starts_with(b"\x89PNG") => Ok(Some(body)),
-            404 => Ok(None),
-            _ => Err(Error::Network(format!("image refusée (code {status})"))),
+            200 if image_type(&body).is_some() => return Ok(Some(body)),
+            404 => {}
+            _ => return Err(Error::Network(format!("image refusée (code {status})"))),
         }
+        for url in others {
+            // Un hébergeur de secours en panne ne bloque ni les autres ni la suite.
+            if let Ok((200, body)) = get(&self.agent, url, None) {
+                if image_type(&body).is_some() {
+                    return Ok(Some(body));
+                }
+            }
+        }
+        Ok(None)
+    }
+}
+
+/// Type d'une image d'après ses premiers octets (`None` : pas une image attendue).
+pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG") {
+        Some("image/png")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        Some("image/webp")
+    } else {
+        None
     }
 }
 
@@ -157,6 +178,11 @@ fn download_data(file: &str) -> Result<Vec<u8>> {
 /// Paquet des kits recommandés.
 pub fn download_kits() -> Result<Vec<u8>> {
     download_data("kits.json")
+}
+
+/// Personnages, cônes et succès tout juste sortis (voir [`crate::complement`]).
+pub fn download_complement() -> Result<Vec<u8>> {
+    download_data("complement.json")
 }
 
 /// Rotations de fin de jeu, et description des effets pour la simulation.

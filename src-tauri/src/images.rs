@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use station_core::catalogue::Pack;
-use station_core::net::Images;
+use station_core::complement::Complement;
+use station_core::net::{self, Images};
 use station_core::sheets::Sheets;
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{Manager, UriSchemeContext, UriSchemeResponder, Wry};
@@ -66,13 +67,20 @@ impl Store {
         self.dir.join(path).is_file()
     }
 
+    /// Oublie les images introuvables : un nouveau complément peut les apporter.
+    pub fn retry_missing(&self) {
+        if let Ok(mut m) = self.missing.lock() {
+            m.clear();
+        }
+    }
+
     fn known_missing(&self, path: &str) -> bool {
         self.missing.lock().is_ok_and(|m| m.contains(path))
     }
 
     /// Télécharge une image et la garde. `None` : la source ne l'a pas.
-    fn download(&self, revision: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
-        let bytes = self.net.fetch(revision, path).map_err(|e| e.to_string())?;
+    fn download(&self, revision: &str, extra: &Complement, path: &str) -> Result<Option<Vec<u8>>, String> {
+        let bytes = self.net.fetch(revision, path, extra.image_urls(path)).map_err(|e| e.to_string())?;
         match &bytes {
             Some(b) => {
                 // Une copie locale ratée (disque plein…) n'empêche pas d'afficher l'image.
@@ -87,19 +95,19 @@ impl Store {
         Ok(bytes)
     }
 
-    fn get(&self, revision: &str, path: &str) -> Option<Vec<u8>> {
+    fn get(&self, revision: &str, extra: &Complement, path: &str) -> Option<Vec<u8>> {
         if let Ok(b) = std::fs::read(self.dir.join(path)) {
             return Some(b);
         }
         if self.known_missing(path) {
             return None;
         }
-        self.download(revision, path).ok().flatten()
+        self.download(revision, extra, path).ok().flatten()
     }
 
     /// Récupère les images manquantes. S'arrête si le réseau ne répond plus :
     /// la suite se fera au prochain lancement.
-    fn fill(&self, revision: &str, paths: Vec<String>) {
+    fn fill(&self, revision: &str, extra: &Complement, paths: Vec<String>) {
         let queue = Mutex::new(paths.into_iter());
         let failures = Mutex::new(0u32);
         std::thread::scope(|s| {
@@ -112,7 +120,7 @@ impl Store {
                     if self.cached(&path) || self.known_missing(&path) {
                         continue;
                     }
-                    let ok = self.download(revision, &path).is_ok();
+                    let ok = self.download(revision, extra, &path).is_ok();
                     let mut f = failures.lock().unwrap_or_else(|p| p.into_inner());
                     *f = if ok { 0 } else { *f + 1 };
                 });
@@ -150,7 +158,7 @@ pub fn prefetch(app: &tauri::AppHandle, delay: Duration) {
         let state = app.state::<AppState>();
         let cat = crate::catalogue(&state);
         let paths = wanted(&cat.pack, &crate::sheets(&state));
-        state.images.fill(&cat.info().revision, paths);
+        state.images.fill(&cat.info().revision, &crate::complement(&state), paths);
     });
 }
 
@@ -163,12 +171,12 @@ pub fn serve(ctx: UriSchemeContext<'_, Wry>, req: Request<Vec<u8>>, responder: U
             .then(|| {
                 let state = app.try_state::<AppState>()?;
                 let revision = crate::catalogue(&state).info().revision.clone();
-                state.images.get(&revision, &path)
+                state.images.get(&revision, &crate::complement(&state), &path)
             })
             .flatten();
         let r = match found {
             Some(bytes) => Response::builder()
-                .header(header::CONTENT_TYPE, "image/png")
+                .header(header::CONTENT_TYPE, net::image_type(&bytes).unwrap_or("image/png"))
                 .header(header::CACHE_CONTROL, "max-age=604800")
                 .body(bytes),
             None => Response::builder()

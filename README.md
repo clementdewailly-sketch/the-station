@@ -41,16 +41,17 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `crates/station-ocr` | Lecture du texte (modèles PP-OCRv6 dans `modeles`) et suivi des écrans. `cargo run --release -p station-ocr --example suivre -- dossier/*.png` rejoue des captures. |
 | `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`) et les fiches détaillées (`catalogue/fiches.json`) ; garde les images du jeu sur l'ordinateur. |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
+| `tools/complement` | Construit `catalogue/complement.json` depuis TurnBasedGameData : les personnages, cônes, reliques et succès sortis que StarRailRes n'a pas encore. Fusionné au chargement, sans jamais remplacer StarRailRes. `--verifier 1512,1513` compare le script à des fiches connues. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
 | `design` | Logo original (SVG). |
 | `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits et des boss. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les nouveautés puis les kits : `node tools/complement/construire.mjs`, `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`.
 
 ## Crédits
 
-- Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0). Images et noms : © HoYoverse.
+- Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0), et TurnBasedGameData (DimbreathBot) pour les nouveautés. Images et noms : © HoYoverse.
 - Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
 - Poids des sous-stats, équipes et formules de dégâts (relues puis réécrites) : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
 - Boss, effets et conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).

@@ -19,9 +19,9 @@
   const kit = $derived(data?.kits.find((k) => k.tier === current) ?? data?.kits[0]);
   const cmp = $derived(comparisons.find((c) => c.tier === kit?.tier));
   const shown = $derived(showAll ? (cmp?.improvements ?? []) : (cmp?.improvements ?? []).slice(0, 5));
-  function openGuide(e: MouseEvent) {
+  function openGuide(e: MouseEvent, url: string) {
     e.preventDefault();
-    if (kit?.guide) void app.run(() => api.openLink(kit.guide!.url));
+    void app.run(() => api.openLink(url));
   }
   const slots = [
     ["body", "Torse"],
@@ -192,7 +192,7 @@
 
     <p class="small dim">
       Source : {sourceNames[kit.source]}.
-      {#if kit.guide}<a href={kit.guide.url} onclick={openGuide}>Lire le guide sur Prydwen</a> (relevé le {new Date(kit.guide.checked).toLocaleDateString("fr-FR")}).{/if}
+      {#if kit.guide}<a href={kit.guide.url} onclick={(e) => openGuide(e, kit.guide!.url)}>Lire le guide sur Prydwen</a>{#each kit.guide.also ?? [] as g}{" "}et <a href={g.url} onclick={(e) => openGuide(e, g.url)}>{g.name}</a>{/each} (relevé le {new Date(kit.guide.checked).toLocaleDateString("fr-FR")}).{/if}
       Les objectifs de niveau et de jets sont des repères de The Station.
       {#if data.enhanced && kit.tier === "expert"}Ce kit vise la version renforcée du personnage.{/if}
     </p>

@@ -11,7 +11,8 @@
 // - fiches de Fribbels hsr-optimizer (licence MIT) → poids des sous-stats, équipes,
 //   et kit « expert » des personnages qui n'ont pas encore de guide relevé ;
 // - StarRailRes → liste des personnages sortis, effets des cônes.
-// Un personnage absent de StarRailRes n'est pas encore sorti : il est ignoré.
+// Un personnage absent de StarRailRes et du complément (tools/complement) n'est pas
+// encore sorti : il est ignoré.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -230,6 +231,11 @@ async function main() {
     duJeu("AvatarEquipRecommend"), duJeu("AvatarEquipRecommendLD"),
     res("characters"), res("light_cones"), res("light_cone_ranks"), res("relic_sets"),
   ]);
+  // Nouveautés que StarRailRes n'a pas encore (tools/complement, à lancer avant).
+  const { catalogue: neuf, sheets: neuves } = JSON.parse(readFileSync(new URL("../../src-tauri/catalogue/complement.json", import.meta.url), "utf8"));
+  for (const [table, liste] of [[persosRes, neuf.characters], [conesRes, neuf.light_cones], [setsRes, neuf.relic_sets], [rangs, neuves.cones]]) {
+    for (const x of liste) table[x.id] ??= x;
+  }
 
   const temporaire = dossier ? null : mkdtempSync(path.join(tmpdir(), "fribbels-"));
   if (temporaire) {
@@ -341,7 +347,7 @@ async function main() {
         thresholds: (fiche?.thresholds ?? []).filter((t) => !g.targets.some((x) => x.property === t.property)),
         targets: g.targets,
         traces: g.traces,
-        guide: { url: `https://www.prydwen.gg/star-rail/characters/${g.slug}`, checked: GUIDES.checked },
+        guide: { url: `https://www.prydwen.gg/star-rail/characters/${g.slug}`, checked: g.checked ?? GUIDES.checked, also: g.also?.map(([name, url]) => ({ name, url })) },
         goals: OBJECTIFS.expert,
       });
     } else sansGuide.push(id);

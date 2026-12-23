@@ -120,7 +120,7 @@
     </div>
   {/key}
   {#if versioned && catalogue.sheetPack}
-    <p class="small dim source">Données du jeu, version {catalogue.sheetPack.info.game_version}, via {catalogue.sheetPack.info.source}. © HoYoverse.</p>
+    <p class="small dim source">Données du jeu{#if sheet?.source}{" "}via {sheet.source}{:else}, version {catalogue.sheetPack.info.game_version}, via {catalogue.sheetPack.info.source}{/if}. © HoYoverse.</p>
   {/if}
 {:else}
   <Empty icon="characters" title="Personnage inconnu" text="Il n'est pas encore dans le catalogue de l'app."><button class="primary" onclick={() => app.go("roster")}>Voir tous les personnages</button></Empty>
