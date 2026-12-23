@@ -235,6 +235,8 @@ pub enum Test {
     TurnActor(Aim),
     /// Pendant une action insérée.
     Inserted,
+    /// L'action insérée est une comicompétence.
+    Comic,
     TurnStart,
     Kind(Aim, Kind),
     Element(Aim, u8),
@@ -1208,7 +1210,7 @@ impl Reader {
             "TargetFetchModifierOwner" => Aim::Owner,
             "TargetFetchParamEntity" => Aim::Param,
             "TargetFetchPassiveEntity" => Aim::ParamAt(1),
-            "TargetFetchNextSkillCaster" => Aim::None,
+            "TargetFetchNextSkillCaster" => Aim::TurnActor,
             "TargetCompute" if a["ComputeType"] == "Minus" => {
                 let l = &a["Targets"];
                 Aim::Minus(self.aim(&l[0]).into(), self.aim(&l[1]).into())
@@ -1454,6 +1456,7 @@ impl Reader {
             "ByHasSummonRelation" => Test::Summoned { by: self.aim(&a["SummonerType"]), who: self.aim(&a["ServantType"]) },
             "ByIsTurnOwnerEntity" => Test::TurnOwner(who(self)),
             "ByIsTurnActionEntity" => Test::TurnActor(who(self)),
+            "ByIsElationSkillInsert" => Test::Comic,
             "ByCurrentTurnState" => {
                 let l: Vec<&str> = a["TurnStates"].as_array().map_or(Vec::new(), |l| l.iter().filter_map(J::as_str).collect());
                 if l.iter().any(|s| s.contains("Phase1")) {
@@ -1903,6 +1906,8 @@ impl Reader {
             }
             "SetTargetUniqueName" => Op::Unique { who: who(self), name: self.sym(&text("UniqueName")) },
             "SetTargetTeamLocation" => Op::Move { who: who(self), spot: spot(&a["Location"]) },
+            // Reste dans son camp : seul son placement à l'écran change.
+            "RemoveEntityFromTeamFormation" if a["RemainInTeam"] == true => return,
             "RemoveEntityFromTeamFormation" => Op::Leave(who(self)),
             "AddEntityToTeamFormation" => Op::Join(who(self)),
             "AttachEntityUnselectable" => Op::Untargetable { who: Some(on(self)), when: None },

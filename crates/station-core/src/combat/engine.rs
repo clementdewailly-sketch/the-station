@@ -2546,11 +2546,12 @@ impl<'a> Sim<'a> {
         let mut order: Vec<usize> = (0..self.n_chars).filter(|&i| self.fighters[i].path == ELATION).collect();
         order.sort_by_key(|&i| (self.fighters[i].id == AHA, std::cmp::Reverse(self.fighters[i].els_priority)));
         for i in order.iter().copied() {
+            let saved = self.comic_begins(i);
             let tgt = self.main_foe();
-            if tgt == NONE {
-                break;
+            if tgt != NONE {
+                self.perform_named(i, ELS, tgt, p.max(0.01), mult);
             }
-            self.perform_named(i, ELS, tgt, p.max(0.01), mult);
+            self.ult_ends(i, saved);
             self.bury(i);
             if self.over {
                 self.cut();

@@ -47,6 +47,8 @@ const MASQUEES = {
     "SetDynamicValueByElationPoint",
     { DynamicKey: `#${empreinteCle(c.FHLJGDGMMHK)}`, ...(c.AMEKHLANFKP ? { ContextScope: c.AMEKHLANFKP } : {}) },
   ],
+  // Condition : l'action insérée est une comicompétence.
+  IMNNDJAAKBC: (c) => ["ByIsElationSkillInsert", c],
   ...Object.fromEntries(
     [
       "PBEMMHIOJBO", "EONGCCMIMIJ", "FFHMNHPIJNH", "LHOKPKHEBIK", "IKAHOOLKHDN", "HGHNFLIFOGP", "PGFAJJBCMDK", "FJLJAAFGCBN",

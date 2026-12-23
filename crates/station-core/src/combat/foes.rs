@@ -339,6 +339,8 @@ pub(super) struct Den<'a> {
     /// Unité qui agit.
     pub actor: usize,
     pub inserted: bool,
+    /// Une comicompétence est en cours.
+    comic: bool,
     pub turn_start: bool,
     pub kind: Sym,
     skill: Sym,
@@ -394,6 +396,7 @@ impl<'a> Den<'a> {
             tune: Tune::NONE,
             actor: NONE,
             inserted: false,
+            comic: false,
             turn_start: false,
             kind: 0,
             skill: 0,
@@ -1199,6 +1202,7 @@ impl<'a> Sim<'a> {
                 u != NONE && u == if a == NONE { self.current } else { a }
             }
             Test::Inserted => self.den().inserted,
+            Test::Comic => self.den().comic,
             Test::TurnStart => self.den().turn_start,
             Test::Kind(who, k) => {
                 let u = first(self, who);
@@ -1349,24 +1353,32 @@ impl<'a> Sim<'a> {
         }
     }
 
-    /// Un ennemi peut n'être visible que de certains alliés.
+    /// Une unité peut n'être visible que d'une partie du camp d'en face.
     fn hide(&mut self, u: usize) {
-        let viewer = if self.is_dark(self.current) || self.current == NONE { self.carry } else { self.current };
+        let actor = self.den.as_ref().filter(|d| d.inserted).map_or(self.current, |d| d.actor);
+        let foe = self.is_dark(u);
+        let viewer = if actor != NONE && self.is_dark(actor) != foe {
+            actor
+        } else if foe {
+            self.carry
+        } else {
+            NONE
+        };
         let l: Vec<_> = self.souls[u]
             .holds
             .iter()
             .filter_map(|h| if let Hold::HideFrom(t, c) = &h.2 { Some((*t, *c)) } else { None })
             .collect();
         let plain = self.souls[u].holds.iter().any(|h| matches!(h.2, Hold::Hide));
-        self.souls[u].hidden = plain || l.iter().any(|(t, c)| self.test(t, &with(c, viewer)));
+        self.souls[u].hidden = plain || (viewer != NONE && l.iter().any(|(t, c)| self.test(t, &with(c, viewer))));
     }
 
-    /// Revoit qui est visible quand un nouvel allié s'apprête à agir.
+    /// Revoit qui est visible quand une autre unité s'apprête à agir.
     pub(super) fn look(&mut self) {
         if self.den.is_none() {
             return;
         }
-        for u in self.foe0..self.foe0 + FIELD {
+        for u in 0..self.foe0 + FIELD {
             if self.units[u].active && self.souls[u].holds.iter().any(|h| matches!(h.2, Hold::HideFrom(..))) {
                 self.hide(u);
             }
@@ -2514,6 +2526,7 @@ impl<'a> Sim<'a> {
             den.targets = q.target;
             den.attack = Group::EMPTY;
             let label = self.label(u, q.what.ability);
+            self.look();
             self.tell(On::ListenInsertAbilityStart, ev);
             let shown = q.what.act.is_none() && (!label.is_empty() || self.units[u].foe);
             if shown {
@@ -2535,6 +2548,7 @@ impl<'a> Sim<'a> {
             self.tell(On::ListenInsertAbilityFinish, ev);
             let den = self.den();
             (den.actor, den.inserted, den.kind, den.skill, den.targets, den.attack) = saved;
+            self.look();
         }
         self.den().inserts.clear();
         self.den().snag(|| "trop d'actions insérées".into());
@@ -3120,13 +3134,13 @@ impl<'a> Sim<'a> {
             return (false, NONE);
         }
         let ev = Ev::of(u);
+        let d = self.den();
+        let saved = (d.inserted, d.actor);
+        (d.inserted, d.actor) = (true, u);
         self.look();
         self.emit(On::BeforeUltraSkillPrepare, u, ev);
         self.emit(On::UltraSkillPrepare, u, ev);
         self.tell(On::ListenUltraSkillPrepare, ev);
-        let d = self.den();
-        let saved = (d.inserted, d.actor);
-        (d.inserted, d.actor) = (true, u);
         self.tell(On::ListenInsertActionStart, ev);
         saved
     }
@@ -3138,7 +3152,24 @@ impl<'a> Sim<'a> {
         self.tell(On::ListenInsertActionFinish, Ev::of(u));
         let d = self.den();
         (d.inserted, d.actor) = saved;
+        d.comic = false;
+        self.look();
         self.settle();
+    }
+
+    /// Comicompétence jouée pendant l'Instant Aha : une action insérée elle aussi.
+    pub(super) fn comic_begins(&mut self, u: usize) -> (bool, usize) {
+        if self.den.is_none() {
+            return (false, NONE);
+        }
+        let ev = Ev::of(u);
+        let d = self.den();
+        let saved = (d.inserted, d.actor);
+        (d.inserted, d.actor, d.comic) = (true, u, true);
+        self.emit(On::BeforeInsertActionPrepare, u, ev);
+        self.look();
+        self.tell(On::ListenInsertActionStart, ev);
+        saved
     }
 
     pub(super) fn sp_changed(&mut self, n: f64, who: usize) {
