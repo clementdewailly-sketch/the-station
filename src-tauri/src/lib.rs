@@ -1,10 +1,13 @@
 //! Coquille de bureau : expose le cœur Rust à l'interface par des commandes.
 //! Aucune logique métier ici, seulement du câblage.
 
+mod images;
 mod screen;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
 
 use serde::Serialize;
 use station_core::catalogue::{Catalogue, PackInfo};
@@ -14,6 +17,7 @@ use station_core::db::{
 };
 use station_core::gacha::{self, PoolStats, Pull};
 use station_core::kits::{self, Build, Comparison, Kits, KitsInfo};
+use station_core::sheets::Sheets;
 use station_core::{enka, net, now_secs};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
@@ -24,9 +28,12 @@ use screen::{Command, Screen};
 const EMBEDDED_PACK: &[u8] = include_bytes!("../catalogue/fr.json");
 /// Kits recommandés embarqués (construits par tools/kits).
 const EMBEDDED_KITS: &[u8] = include_bytes!("../catalogue/kits.json");
+/// Fiches détaillées embarquées (construites avec le catalogue).
+const EMBEDDED_SHEETS: &[u8] = include_bytes!("../catalogue/fiches.json");
 const LANG: &str = "fr";
-/// Intervalle minimal entre deux vérifications automatiques du catalogue.
-const CATALOGUE_CHECK_EVERY: u64 = 24 * 3600;
+/// Les bases sont vérifiées à chaque lancement, puis à cet intervalle tant que
+/// l'app reste ouverte.
+const CHECK_EVERY: u64 = 3 * 3600;
 
 struct Loaded {
     catalogue: Arc<Catalogue>,
@@ -40,10 +47,33 @@ struct LoadedKits {
     json: Arc<Vec<u8>>,
 }
 
+struct LoadedSheets {
+    sheets: Arc<Sheets>,
+    json: Arc<Vec<u8>>,
+}
+
+/// Une base déjà vérifiée depuis le lancement attend [`CHECK_EVERY`].
+#[derive(Default)]
+struct CheckedOnce(AtomicBool);
+
+impl CheckedOnce {
+    fn is_due(&self, last_check: u64) -> bool {
+        !self.0.load(Ordering::Relaxed) || now_secs().saturating_sub(last_check) >= CHECK_EVERY
+    }
+
+    fn done(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 struct AppState {
     db: Mutex<Db>,
     loaded: RwLock<Loaded>,
     kits: RwLock<LoadedKits>,
+    sheets: RwLock<LoadedSheets>,
+    images: images::Store,
+    catalogue_checked: CheckedOnce,
+    kits_checked: CheckedOnce,
     data_dir: PathBuf,
 }
 
@@ -54,6 +84,10 @@ impl AppState {
 
     fn kits_path(&self) -> PathBuf {
         self.data_dir.join("catalogue").join("kits.json")
+    }
+
+    fn sheets_path(&self) -> PathBuf {
+        self.data_dir.join("catalogue").join("fiches.json")
     }
 }
 
@@ -75,6 +109,10 @@ fn lock_db(state: &AppState) -> Res<std::sync::MutexGuard<'_, Db>> {
 
 fn catalogue(state: &AppState) -> Arc<Catalogue> {
     state.loaded.read().map(|l| l.catalogue.clone()).unwrap_or_else(|p| p.into_inner().catalogue.clone())
+}
+
+fn sheets(state: &AppState) -> Arc<Sheets> {
+    state.sheets.read().map(|l| l.sheets.clone()).unwrap_or_else(|p| p.into_inner().sheets.clone())
 }
 
 /// Charge le catalogue : celui téléchargé s'il est valide et au moins aussi
@@ -104,12 +142,27 @@ fn load_kits(path: &std::path::Path) -> LoadedKits {
     LoadedKits { kits: Arc::new(embedded), json: Arc::new(EMBEDDED_KITS.to_vec()) }
 }
 
+/// Même règle encore pour les fiches détaillées.
+fn load_sheets(path: &std::path::Path) -> LoadedSheets {
+    let embedded = Sheets::from_json(EMBEDDED_SHEETS).expect("fiches embarquées valides");
+    if let Ok(bytes) = std::fs::read(path) {
+        if let Ok(disk) = Sheets::from_json(&bytes) {
+            if disk.pack.info.built_at >= embedded.pack.info.built_at {
+                return LoadedSheets { sheets: Arc::new(disk), json: Arc::new(bytes) };
+            }
+        }
+    }
+    LoadedSheets { sheets: Arc::new(embedded), json: Arc::new(EMBEDDED_SHEETS.to_vec()) }
+}
+
 /// Écrit un fichier d'un coup : en cas d'échec, l'ancien reste en place.
 fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let tmp = path.with_extension("json.nouveau");
+    // Un nom par écriture : deux demandes simultanées ne se mélangent pas.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let tmp = path.with_extension(format!("{}.nouveau", NEXT.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, path)
 }
@@ -149,52 +202,86 @@ fn catalogue_pack(state: State<AppState>) -> Res<Response> {
 
 #[derive(Serialize)]
 struct CatalogueUpdate {
-    /// « updated », « up_to_date » ou « skipped » (vérifié il y a moins de 24 h).
+    /// « updated », « up_to_date » ou « skipped » (vérifié il y a peu).
     status: &'static str,
     info: PackInfo,
 }
 
-/// Vérifie et installe un nouveau catalogue. Le nouveau paquet est validé,
-/// écrit dans un fichier temporaire puis mis en place d'un coup : en cas
-/// d'échec, l'ancien reste en service.
+/// Le paquet des fiches détaillées, en JSON brut.
 #[tauri::command]
-async fn catalogue_update(state: State<'_, AppState>, force: bool) -> Res<CatalogueUpdate> {
+fn sheets_pack(state: State<AppState>) -> Res<Response> {
+    let sheets = state.sheets.read().map_err(|_| UiError("fiches indisponibles".into()))?;
+    Ok(Response::new(sheets.json.as_ref().clone()))
+}
+
+/// Vérifie et installe un nouveau catalogue et les fiches qui vont avec. Les
+/// paquets sont validés, écrits dans un fichier temporaire puis mis en place
+/// d'un coup : en cas d'échec, les anciens restent en service.
+#[tauri::command]
+async fn catalogue_update(app: tauri::AppHandle, state: State<'_, AppState>, force: bool) -> Res<CatalogueUpdate> {
     let current = catalogue(&state).info().clone();
-    let last_check: u64 = lock_db(&state)?
-        .setting("catalogue.checked_at")?
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    if !force && now_secs().saturating_sub(last_check) < CATALOGUE_CHECK_EVERY {
+    let current_sheets = sheets(&state).pack.info.clone();
+    let setting = |key: &str| -> Res<u64> { Ok(lock_db(&state)?.setting(key)?.and_then(|v| v.parse().ok()).unwrap_or(0)) };
+    if !force && !state.catalogue_checked.is_due(setting("catalogue.checked_at")?) {
         return Ok(CatalogueUpdate { status: "skipped", info: current });
     }
+    let last_source = setting("catalogue.source_at")?;
 
-    let cur = current.clone();
-    let pack = tauri::async_runtime::spawn_blocking(move || -> station_core::Result<Option<_>> {
-        let revision = net::latest_revision_or_branch();
-        if revision == cur.revision && revision != net::FALLBACK_REVISION {
-            return Ok(None);
+    let (cur, cur_sheets) = (current.clone(), current_sheets.clone());
+    let (packs, source) = tauri::async_runtime::spawn_blocking(move || -> station_core::Result<_> {
+        let revision = match net::latest_revision() {
+            Ok(r) if r == cur.revision && r == cur_sheets.revision => return Ok((None, None)),
+            Ok(r) => r,
+            // GitHub limite ces demandes : la date publiée par la source suffit
+            // à savoir si quelque chose a changé depuis la dernière fois.
+            Err(_) => net::FALLBACK_REVISION.to_string(),
+        };
+        let source = net::source_version(&revision).ok().map(|v| v.timestamp);
+        if revision == net::FALLBACK_REVISION && source.is_some_and(|t| t > 0 && t == last_source) {
+            return Ok((None, source));
         }
-        let pack = net::download_pack(&revision, LANG)?;
-        if pack.info.fingerprint == cur.fingerprint {
-            return Ok(None);
-        }
-        Ok(Some(pack))
+        Ok((Some(net::download_packs(&revision, LANG)?), source))
     })
     .await
     .map_err(|e| UiError(e.to_string()))??;
 
-    lock_db(&state)?.set_setting("catalogue.checked_at", &now_secs().to_string())?;
-    let Some(pack) = pack else {
+    let checked = || -> Res<()> {
+        let db = lock_db(&state)?;
+        db.set_setting("catalogue.checked_at", &now_secs().to_string())?;
+        if let Some(t) = source {
+            db.set_setting("catalogue.source_at", &t.to_string())?;
+        }
+        state.catalogue_checked.done();
+        Ok(())
+    };
+    let Some((pack, sheet_pack)) = packs else {
+        checked()?;
         return Ok(CatalogueUpdate { status: "up_to_date", info: current });
     };
 
-    let bytes = serde_json::to_vec(&pack)?;
-    let fresh = Catalogue::from_json(&bytes)?;
-    write_atomic(&state.pack_path(), &bytes)?;
-    let info = fresh.info().clone();
-    let mut loaded = state.loaded.write().map_err(|_| UiError("catalogue indisponible".into()))?;
-    *loaded = Loaded { catalogue: Arc::new(fresh), json: Arc::new(bytes), from_disk: true };
-    Ok(CatalogueUpdate { status: "updated", info })
+    let new_pack = pack.info.fingerprint != current.fingerprint;
+    let new_sheets = sheet_pack.info.fingerprint != current_sheets.fingerprint;
+    if new_sheets {
+        let bytes = serde_json::to_vec(&sheet_pack)?;
+        let fresh = Sheets::from_json(&bytes)?;
+        write_atomic(&state.sheets_path(), &bytes)?;
+        let mut slot = state.sheets.write().map_err(|_| UiError("fiches indisponibles".into()))?;
+        *slot = LoadedSheets { sheets: Arc::new(fresh), json: Arc::new(bytes) };
+    }
+    let mut info = current;
+    if new_pack {
+        let bytes = serde_json::to_vec(&pack)?;
+        let fresh = Catalogue::from_json(&bytes)?;
+        write_atomic(&state.pack_path(), &bytes)?;
+        info = fresh.info().clone();
+        let mut loaded = state.loaded.write().map_err(|_| UiError("catalogue indisponible".into()))?;
+        *loaded = Loaded { catalogue: Arc::new(fresh), json: Arc::new(bytes), from_disk: true };
+    }
+    checked()?;
+    if new_pack || new_sheets {
+        images::prefetch(&app, Duration::from_secs(1));
+    }
+    Ok(CatalogueUpdate { status: if new_pack || new_sheets { "updated" } else { "up_to_date" }, info })
 }
 
 // ---------------------------------------------------------------------------
@@ -220,12 +307,13 @@ struct KitsUpdate {
 async fn kits_update(state: State<'_, AppState>, force: bool) -> Res<KitsUpdate> {
     let current = state.kits.read().map_err(|_| UiError("kits indisponibles".into()))?.kits.pack.info.clone();
     let last_check: u64 = lock_db(&state)?.setting("kits.checked_at")?.and_then(|v| v.parse().ok()).unwrap_or(0);
-    if !force && now_secs().saturating_sub(last_check) < CATALOGUE_CHECK_EVERY {
+    if !force && !state.kits_checked.is_due(last_check) {
         return Ok(KitsUpdate { status: "skipped", info: current });
     }
     let bytes = tauri::async_runtime::spawn_blocking(net::download_kits).await.map_err(|e| UiError(e.to_string()))??;
     let fresh = Kits::from_json(&bytes)?;
     lock_db(&state)?.set_setting("kits.checked_at", &now_secs().to_string())?;
+    state.kits_checked.done();
     let info = fresh.pack.info.clone();
     if info.fingerprint == current.fingerprint || info.built_at <= current.built_at {
         return Ok(KitsUpdate { status: "up_to_date", info: current });
@@ -524,6 +612,7 @@ fn data_dir_open(state: State<AppState>) -> Res<String> {
 
 pub fn run() {
     tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol(images::SCHEME, images::serve)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -534,12 +623,19 @@ pub fn run() {
             let db = Db::open(&data_dir.join("joueur.sqlite"))?;
             let loaded = load_catalogue(&data_dir.join("catalogue").join(format!("{LANG}.json")));
             let kits = load_kits(&data_dir.join("catalogue").join("kits.json"));
+            let sheets = load_sheets(&data_dir.join("catalogue").join("fiches.json"));
             app.manage(AppState {
                 db: Mutex::new(db),
                 loaded: RwLock::new(loaded),
                 kits: RwLock::new(kits),
+                sheets: RwLock::new(sheets),
+                images: images::Store::new(&data_dir),
+                catalogue_checked: CheckedOnce::default(),
+                kits_checked: CheckedOnce::default(),
                 data_dir,
             });
+            // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
+            images::prefetch(app.handle(), Duration::from_secs(8));
             app.manage(Screen::start(app.handle().clone()));
             Ok(())
         })
@@ -547,6 +643,7 @@ pub fn run() {
             app_info,
             catalogue_pack,
             catalogue_update,
+            sheets_pack,
             kits_pack,
             kits_update,
             kits_compare,

@@ -88,7 +88,7 @@ jobs:
         # En cas d'échec réseau, le paquet déjà présent dans le dépôt est gardé.
         run: |
           cargo run --release -p station-core --bin build-pack -- target/fr.json fr \
-            && cp target/fr.json src-tauri/catalogue/fr.json \
+            && cp target/fr.json target/fiches.json src-tauri/catalogue/ \
             || echo "::warning::Catalogue non rafraîchi, paquet du dépôt conservé"
 
       - name: Kits recommandés les plus récents
