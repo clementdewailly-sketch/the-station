@@ -2,17 +2,22 @@
   import type { HomeData } from "../../lib/home";
   import { app } from "../../lib/store.svelte";
   import { ago, endgameNames, runOutcome } from "../../lib/format";
+  import { remaining, simulation } from "../../lib/simulation.svelte";
   import { summary } from "../../lib/endgame";
 
   let { data }: { data: HomeData; size: number } = $props();
+  $effect(() => {
+    void app.revision;
+    void simulation.load();
+  });
   const modes = $derived(summary(data.runs));
 </script>
 
 <ul>
-  {#each modes as { mode, last, trend } (mode)}
+  {#each modes as { mode, last, trend, end, done } (mode)}
     <li>
-      <span class="grow"><strong>{endgameNames[mode]}</strong><span class="small dim">{last ? `${last.stage ? `Étage ${last.stage}, ` : ""}${ago(last.at)}` : "Pas encore de résultat"}</span></span>
-      {#if last}<span class="num" class:better={trend?.better} title={trend?.text}>{runOutcome(last)}</span>{/if}
+      <span class="grow"><strong>{endgameNames[mode]}</strong><span class="small dim">{end && !done ? `À faire, encore ${remaining(end)}` : last ? `${last.stage ? `Étage ${last.stage}, ` : ""}${ago(last.at)}` : "Pas encore de résultat"}</span></span>
+      {#if last && (done || !end)}<span class="num" class:better={trend?.better} title={trend?.text}>{runOutcome(last)}</span>{/if}
     </li>
   {/each}
 </ul>

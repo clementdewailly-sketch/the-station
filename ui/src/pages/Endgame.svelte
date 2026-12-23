@@ -85,9 +85,8 @@
 {:else}
   <div class="modes stagger">
     {#each modes as m (m.mode)}
-      {@const now = simulation.now?.modes.find((x) => x.mode === m.simulated)}
       <section class="panel mode">
-        <div class="row head"><h2 class="grow">{endgameNames[m.mode]}</h2>{#if now?.end}<span class="tag" title="Fin de la rotation en cours">encore {remaining(now.end)}</span>{/if}</div>
+        <div class="row head"><h2 class="grow">{endgameNames[m.mode]}</h2>{#if m.end}<span class="tag" class:ok={m.done} title={m.done ? "Déjà noté pendant cette rotation" : "Aucun résultat noté pendant cette rotation"}>{m.done ? "Fait" : "À faire"}, encore {remaining(m.end)}</span>{/if}</div>
         {#if m.last}
           <div><span class="big-num">{runOutcome(m.last).split(" ")[0]}</span> <span class="dim">{runOutcome(m.last).split(" ").slice(1).join(" ")}</span></div>
           <p class="small dim">{m.last.stage ? `Étage ${m.last.stage}, ` : ""}{ago(m.last.at)}{#if m.trend}<br /><span class={m.trend.better ? "better" : ""}>{m.trend.text}</span>{/if}</p>
@@ -185,7 +184,10 @@
 {/if}
 
 <style>
-  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); margin-bottom: var(--s4); }
+  .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-bottom: var(--s4); }
+  /* Quatre ou deux de front, jamais trois et une. */
+  @media (max-width: 1500px) { .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .modes { grid-template-columns: 1fr; } }
   .mode { display: flex; flex-direction: column; gap: var(--s2); }
   .mode h2 { font-size: 1.1rem; }
   .mode button { align-self: flex-start; margin-top: var(--s2); }
