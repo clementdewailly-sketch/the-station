@@ -1,10 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { api, type ModeView, type NodePlan, type OwnedCharacter, type Report, type SeenLineup } from "../lib/api";
+  import { api, type Live, type ModeView, type NodePlan, type OwnedCharacter, type Report, type SeenLineup } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { date, pageTitle } from "../lib/format";
-  import { cyclesFor, duration, inCycles, modeNames, remaining, simulation, verdict, type Mode } from "../lib/simulation.svelte";
+  import { cyclesFor, duration, inCycles, modeNames, percent, remaining, simulation, verdict, type Mode } from "../lib/simulation.svelte";
   import BossPanel from "../components/simulation/BossPanel.svelte";
+  import Odds from "../components/simulation/Odds.svelte";
+  import Replay from "../components/simulation/Replay.svelte";
   import ReportView from "../components/simulation/ReportView.svelte";
   import TeamPicker from "../components/simulation/TeamPicker.svelte";
   import Empty from "../components/Empty.svelte";
@@ -20,6 +22,7 @@
   let plans = $state.raw<NodePlan[] | null>(null);
   let planError = $state("");
   let report = $state.raw<Report | null>(null);
+  let live = $state.raw<Live | null>(null);
   let working = $state(false);
   let failure = $state("");
   let picking = $state(false);
@@ -78,11 +81,14 @@
     const m = view?.mode;
     const ids = team;
     report = null;
+    live = null;
     failure = "";
     working = false;
     if (!acc || !m || !node || !ids.length) return;
     let current = true;
     working = true;
+    // Les combats complets arrivent bien avant l'analyse : on les montre dès qu'ils sont là.
+    simulation.live(acc.id, m, index, ids).then((l) => { if (current) live = l; }, () => {});
     simulation.analyse(acc.id, m, index, ids).then(
       (r) => { if (current) { report = r; working = false; } },
       (e) => { if (current) { failure = e instanceof Error ? e.message : String(e); working = false; } },
@@ -151,7 +157,8 @@
                     <span class="grow"></span>
                     {#if picks[index] === t && view.distinct > 1 && index < view.distinct}<span class="tag accent" title="Chaque personnage ne sert qu'une fois entre les combats">Retenue</span>{/if}
                     <span class="num">{time(t.clear)}</span>
-                    <span class="tag {v.tone} word">{v.title}</span>
+                    {#if t.wins !== null && t.wins < 0.5}<span class="tag danger word" title="Part des combats gagnés contre le vrai comportement des ennemis">{percent(t.wins)} gagnés</span>
+                    {:else}<span class="tag {v.tone} word">{v.title}</span>{/if}
                   </button>
                 </li>
               {/each}
@@ -167,19 +174,7 @@
         </section>
 
         <div bind:this={results} class="anchor">
-        {#if working}
-          <section class="panel wait-panel" aria-live="polite">
-            <span class="disc"><Icon name="simulation" size={24} /></span>
-            <p><strong>Simulation en cours</strong></p>
-            <p class="dim small">L'app rejoue ce combat des milliers de fois en changeant un réglage à la fois.</p>
-          </section>
-        {:else if failure}
-          <p class="notice">{failure}</p>
-        {:else if report}
-          <div class="stack rise results">
-            <ReportView {report} mode={view.mode} {node} onswap={(out, into) => open({ team: team.map((x) => (x === out ? into : x)) })} />
-          </div>
-        {/if}
+          {#if live}<div class="rise"><Odds {live} mode={view.mode} {node} /></div>{/if}
         </div>
       {/if}
     </div>
@@ -208,7 +203,24 @@
     </aside>
   </div>
 
-  <p class="small dim foot">Ennemis relevés le {date(simulation.now!.info.built_at)} dans les données publiques du jeu (DimbreathBot). Seul ce qui est déjà en ligne est montré. L'Univers divergent et la Guerre des devises n'y sont pas : ces données ne disent pas quel boss est en place cette semaine, et l'équipe s'y construit en cours de partie.</p>
+  <div class="stack results below">
+    {#if live}<div class="rise"><Replay {live} mode={view.mode} /></div>{/if}
+    {#if working}
+      <section class="panel wait-panel" aria-live="polite">
+        <span class="disc"><Icon name="simulation" size={24} /></span>
+        <p><strong>{live ? "Recherche de conseils" : "Simulation en cours"}</strong></p>
+        <p class="dim small">L'app rejoue ce combat des milliers de fois en changeant un réglage à la fois.</p>
+      </section>
+    {:else if failure}
+      <p class="notice">{failure}</p>
+    {:else if report}
+      <div class="stack rise results">
+        <ReportView {report} mode={view.mode} {node} onswap={(out, into) => open({ team: team.map((x) => (x === out ? into : x)) })} />
+      </div>
+    {/if}
+  </div>
+
+  <p class="small dim foot">Ennemis relevés le {date(simulation.now!.info.built_at)} dans les données publiques du jeu (DimbreathBot), images de StarRailTextures, © HoYoverse. Seul ce qui est déjà en ligne est montré. L'Univers divergent et la Guerre des devises n'y sont pas : ces données ne disent pas quel boss est en place cette semaine, et l'équipe s'y construit en cours de partie.</p>
 {:else}
   <p class="dim">Lecture des boss…</p>
 {/if}
@@ -219,7 +231,9 @@
 
 <style>
   .anchor { scroll-margin-top: var(--s4); }
-  .anchor:empty { display: none; }
+  .anchor:not(:has(*)) { display: none; }
+  .below { margin-top: var(--s4); }
+  .below:not(:has(*)) { display: none; }
   .bar-row { margin: var(--s4) 0; }
   .columns { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: var(--s4); align-items: start; }
   .main, aside, .results { gap: var(--s4); min-width: 0; }

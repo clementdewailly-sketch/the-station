@@ -60,6 +60,11 @@ import TrainFront from "@lucide/svelte/icons/train-front";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
 import Orbit from "@lucide/svelte/icons/orbit";
+import Pause from "@lucide/svelte/icons/pause";
+import StepBack from "@lucide/svelte/icons/step-back";
+import StepForward from "@lucide/svelte/icons/step-forward";
+import SkipBack from "@lucide/svelte/icons/skip-back";
+import SkipForward from "@lucide/svelte/icons/skip-forward";
 
 export const icons = {
   home: House,
@@ -121,6 +126,11 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  pause: Pause,
+  before: StepBack,
+  after: StepForward,
+  earlier: SkipBack,
+  later: SkipForward,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

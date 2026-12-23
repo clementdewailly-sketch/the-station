@@ -6,6 +6,8 @@
 
 use std::sync::Arc;
 
+use serde::Serialize;
+
 use super::book::Book;
 use super::lang::*;
 use super::setup::{Attack, Fight, Fighter, Foe, Quirk, Shape, Style, Wave};
@@ -214,10 +216,17 @@ pub struct Tally {
     pub energy_wasted: f64,
 }
 
+/// Numéro d'une unité pour l'interface : -1 si personne.
+fn unit_or_none<S: serde::Serializer>(u: &usize, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_i64(if *u == NONE { -1 } else { *u as i64 })
+}
+
 /// Un coup porté pendant une action, pour revoir le combat.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Blow {
+    #[serde(serialize_with = "unit_or_none")]
     pub from: usize,
+    #[serde(serialize_with = "unit_or_none")]
     pub to: usize,
     pub dmg: f64,
     pub el: u8,
@@ -230,9 +239,10 @@ pub struct Blow {
 }
 
 /// État d'une unité à un instant du combat.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Shot {
     pub unit: usize,
+    #[serde(serialize_with = "unit_or_none")]
     pub owner: usize,
     pub foe: u32,
     pub hp: f64,
@@ -257,23 +267,37 @@ pub struct Shot {
 }
 
 /// Une étape du combat : tour, action, changement de cycle ou de vague.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Frame {
     pub at: f64,
     pub kind: &'static str,
+    #[serde(serialize_with = "unit_or_none")]
     pub who: usize,
     pub label: String,
     /// Numéro de l'attaque, pour un ennemi.
     pub attack: usize,
     pub blows: Vec<Blow>,
     pub marks: Vec<(&'static str, usize, f64)>,
+    /// Points de compétence, et leur maximum.
     pub sp: f64,
+    pub sp_max: f64,
     pub punch: f64,
     pub state: Vec<Shot>,
 }
 
+/// Un personnage tombé, et ce qui l'a achevé.
+#[derive(Debug, Clone)]
+pub struct Fall {
+    pub ally: usize,
+    pub at: f64,
+    /// Ennemi et nom de son attaque ; 0 pour un effet sur la durée ou un coût en PV.
+    pub by: u32,
+    pub label: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Outcome {
+    pub falls: Vec<Fall>,
     /// Déroulé complet, si demandé.
     pub film: Vec<Frame>,
     pub cleared: bool,
@@ -341,6 +365,8 @@ pub struct Sim<'a> {
     toll: Vec<f64>,
     /// Dégâts subis pendant le tour ennemi en cours, et le pire tour jusqu'ici.
     burst: Vec<(f64, f64)>,
+    /// Ennemi qui attaque et capacité utilisée.
+    blame: Option<(usize, u32)>,
     /// Tous les alliés sont tombés.
     lost: bool,
     /// Une technique est en cours : elle ne coûte pas de point de compétence.
@@ -455,6 +481,7 @@ impl<'a> Sim<'a> {
             foresee: None,
             toll: vec![0.0; fighters.len()],
             burst: vec![(0.0, 0.0); fighters.len()],
+            blame: None,
             lost: false,
             gratis: false,
             aha_from: 0.0,
@@ -545,9 +572,9 @@ impl<'a> Sim<'a> {
                 }
             })
             .collect();
-        let (sp, punch) = (self.sp, self.punch);
+        let (sp, sp_max, punch) = (self.sp, self.sp_max, self.punch);
         let f = self.out.film.last_mut().unwrap();
-        (f.sp, f.punch, f.state) = (sp, punch, state);
+        (f.sp, f.sp_max, f.punch, f.state) = (sp, sp_max, punch, state);
     }
 
     fn film(&mut self, kind: &'static str, who: usize, label: String, attack: usize) {
@@ -565,6 +592,7 @@ impl<'a> Sim<'a> {
             blows: Vec::new(),
             marks: Vec::new(),
             sp: 0.0,
+            sp_max: 0.0,
             punch: 0.0,
             state: Vec::new(),
         });

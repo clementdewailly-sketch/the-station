@@ -55,6 +55,9 @@ pub struct Text {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Monster {
     pub name: String,
+    /// Nom de fichier de ses images, sans extension.
+    #[serde(default)]
+    pub icon: String,
     /// 0 : ordinaire, 1 : élite, 2 : boss.
     pub rank: u8,
     pub weak: Vec<u8>,
@@ -197,6 +200,17 @@ impl Rotations {
                 }
             }
         }
+        Ok(r)
+    }
+
+    /// Avec le comportement des ennemis, écrit au même moment que les rotations.
+    pub fn with_scripts(bytes: &[u8], scripts: &[u8]) -> Result<Self> {
+        let mut r = Self::from_json(bytes)?;
+        let book = super::book::Book::from_json(scripts)?;
+        if book.fingerprint != r.info.fingerprint {
+            return Err(Error::Catalogue("les comportements des ennemis ne vont pas avec ces rotations".into()));
+        }
+        r.book = Some(Arc::new(book));
         Ok(r)
     }
 

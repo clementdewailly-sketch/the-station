@@ -2545,7 +2545,11 @@ impl<'a> Sim<'a> {
             (den.actor, den.inserted) = (u, true);
             den.targets = q.target;
             den.attack = Group::EMPTY;
-            let label = self.label(u, q.what.ability);
+            let label = if self.trace { self.label(u, q.what.ability) } else { String::new() };
+            let blame = self.blame;
+            if self.units[u].foe {
+                self.blame = Some((u, q.what.ability));
+            }
             self.look();
             self.tell(On::ListenInsertAbilityStart, ev);
             let shown = q.what.act.is_none() && (!label.is_empty() || self.units[u].foe);
@@ -2568,6 +2572,7 @@ impl<'a> Sim<'a> {
             self.tell(On::ListenInsertAbilityFinish, ev);
             let den = self.den();
             (den.actor, den.inserted, den.kind, den.skill, den.targets, den.attack) = saved;
+            self.blame = blame;
             self.look();
         }
         self.den().inserts.clear();
@@ -2576,9 +2581,6 @@ impl<'a> Sim<'a> {
 
     /// Nom de la compétence à laquelle appartient une capacité insérée.
     fn label(&self, u: usize, ability: Sym) -> String {
-        if !self.trace {
-            return String::new();
-        }
         let n = self.book().name(ability);
         let Some(i) = n.find("_Skill") else { return String::new() };
         let k = &n[i + 1..(i + 8).min(n.len())];
@@ -2694,6 +2696,8 @@ impl<'a> Sim<'a> {
         }
         if u < self.n_chars {
             self.out.allies[u].lowest_hp = 0.0;
+            let (by, label) = self.blame.map_or((0, String::new()), |(f, a)| (self.units[f].foe_id, self.label(f, a)));
+            self.out.falls.push(Fall { ally: u, at: self.time, by, label });
             self.lost = (0..self.n_chars).all(|i| !self.units[i].active);
         }
     }
@@ -3368,6 +3372,7 @@ impl<'a> Sim<'a> {
         };
         let label = if self.trace { s.label.clone() } else { String::new() };
         self.film("foe", f, label, 0);
+        self.blame = self.units[f].foe.then_some((f, s.ability));
         let d = self.den();
         let saved = (d.skill, d.energy);
         (d.skill, d.energy) = (name, s.energy);
@@ -3380,6 +3385,7 @@ impl<'a> Sim<'a> {
             self.after_attack(f, Group::EMPTY);
         }
         self.skill_ends(f, targets);
+        self.blame = None;
         let d = self.den();
         (d.skill, d.energy) = saved;
         self.cut();

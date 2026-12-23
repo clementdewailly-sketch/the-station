@@ -19,7 +19,11 @@ fn fixtures() -> Fixtures {
         cat: Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap(),
         sheets: Sheets::from_json(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap(),
         lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
-        rot: Rotations::from_json(include_bytes!("../../../src-tauri/catalogue/rotations.json")).unwrap(),
+        rot: Rotations::with_scripts(
+            include_bytes!("../../../src-tauri/catalogue/rotations.json"),
+            include_bytes!("../../../src-tauri/catalogue/comportements.json"),
+        )
+        .unwrap(),
     }
 }
 
@@ -164,7 +168,9 @@ fn formule_des_degats() {
         shown: None,
         assumed: false,
     };
-    let who = fighter(&d, &b).unwrap();
+    let mut who = fighter(&d, &b).unwrap();
+    // Sans sa technique, qui renforce le premier coup.
+    std::sync::Arc::make_mut(&mut who.kit).techs.clear();
     let foe = Foe {
         id: 1,
         hp: 1e9,
@@ -411,6 +417,15 @@ fn exemple_interface() {
     let all = serde_json::json!({ "at": now, "now": v, "plans": plans, "report": report });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-combat.json");
     std::fs::write(path, serde_json::to_string(&all).unwrap()).unwrap();
+    // Le combat à regarder, joué par une équipe bien réglée.
+    let ids = [1501, 1511, 1502, 1503];
+    let fighters: Vec<_> = ids
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 4.0).unwrap()).unwrap())
+        .collect();
+    let live = station_core::combat::live::live(&f.rot, &f.lib, node, &ids, &fighters);
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-live.json");
+    std::fs::write(path, serde_json::to_string(&live).unwrap()).unwrap();
 }
 
 /// Répartition d'un compte sur une rotation : temps et cohérence.
@@ -440,7 +455,7 @@ fn repartition() {
             let names: Vec<_> = t
                 .map(|t| t.team.iter().map(|i| f.cat.character(*i).unwrap().name.clone()).collect())
                 .unwrap_or_default();
-            println!("  {} : {:?} {:.0}", n.name, names, t.map_or(0.0, |t| t.clear));
+            println!("  {} : {:?} {:?}", n.name, names, t.map(|t| (t.clear.round(), t.wins)));
         }
     }
 }

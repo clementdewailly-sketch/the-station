@@ -191,6 +191,8 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       const later = now() - all.at;
       return { ...all.now, modes: all.now.modes.map((m: any) => ({ ...m, end: m.end && m.end + later })) };
     }
+    case "combat_live":
+      return new Promise((r) => setTimeout(() => void import("./mock-live.json").then((m) => r(m.default)), 400));
     case "combat_update":
       return { status: "up_to_date" };
     case "setting_get":

@@ -161,7 +161,7 @@ fn joute() {
                 let fight = b.rot.fight(n, n.choices.first().copied(), &b.lib);
                 let d = Duel { fight: &fight, lib: &b.lib, team: &b.team };
                 let t0 = std::time::Instant::now();
-                let style = d.style();
+                let style = d.style().0;
                 let search = t0.elapsed();
                 let k = var("COMBATS", 40);
                 let l = d.many(style, 1000..=999 + k);
@@ -171,10 +171,34 @@ fn joute() {
                     r.mode, r.id, n.name, 0.0,
                     if won.is_empty() { -100.0 * l.iter().map(|b| b.done).sum::<f64>() / k as f64 } else { won.iter().sum::<f64>() / won.len() as f64 },
                     won.len(),
-                    l.iter().flat_map(|b| &b.fallen).filter(|x| **x).count() as f64 / k as f64,
+                    l.iter().map(|b| b.falls.len()).sum::<usize>() as f64 / k as f64,
                     style.carry, style.reserve, style.hold, style.finish
                 );
             }
         }
+    }
+}
+
+/// Le compte rendu complet, tel que l'app l'affiche.
+#[test]
+#[ignore]
+fn direct() {
+    let ids = var("EQUIPE", "1501,1511,1502,1503".to_string());
+    let b = bench(&ids);
+    let ids: Vec<u32> = ids.split(',').map(|x| x.parse().unwrap()).collect();
+    let r = &b.rot.rotations[var("RANG", 0usize)];
+    let t = std::time::Instant::now();
+    let l = station_core::combat::live::live(&b.rot, &b.lib, &r.nodes[var("COMBAT", 0usize)], &ids, &b.team);
+    println!("{:?} ; {}/{} {:?} {:?} propre {} pertes {:?}", t.elapsed(), l.wins, l.fights, l.times, l.bars, l.clean, l.done);
+    for s in &l.team {
+        println!("{} tombe {:.0} % : {:?}", s.id, 100.0 * s.falls, s.killers);
+    }
+    for f in l.foes.values() {
+        println!("{} {} {:?}", f.name, f.icon, f.gaps);
+    }
+    let json = serde_json::to_string(&l).unwrap();
+    println!("film de {} étapes, {} Ko", l.film.len(), json.len() / 1024);
+    if let Ok(p) = std::env::var("SORTIE") {
+        std::fs::write(p, json).unwrap();
     }
 }

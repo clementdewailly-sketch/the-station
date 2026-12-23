@@ -722,6 +722,10 @@ impl Beast {
 /// Tous les scripts.
 #[derive(Debug, Clone, Default)]
 pub struct Book {
+    /// Même empreinte que les rotations construites avec lui.
+    pub fingerprint: String,
+    /// Nom affiché en jeu des états courants, et s'il s'agit d'un malus.
+    pub titles: HashMap<String, (String, u8)>,
     syms: Vec<String>,
     index: HashMap<String, Sym>,
     flags: HashMap<String, u8>,
@@ -736,6 +740,8 @@ pub struct Book {
 
 #[derive(Deserialize)]
 struct RawBook {
+    #[serde(default)]
+    titles: HashMap<String, (String, u8)>,
     monsters: HashMap<u32, RawBeast>,
     #[serde(default)]
     events: HashMap<u32, RawBeast>,
@@ -813,8 +819,11 @@ impl Book {
         if format != BOOK_FORMAT {
             return Err(Error::Catalogue(format!("format de comportements {format} non pris en charge")));
         }
+        let fingerprint = raw["info"]["fingerprint"].as_str().unwrap_or("").to_string();
         let raw: RawBook = serde_json::from_value(raw)?;
         let mut b = Reader::default();
+        b.book.fingerprint = fingerprint;
+        b.book.titles = raw.titles;
         for f in KNOWN_FLAGS {
             b.flag(f);
         }
