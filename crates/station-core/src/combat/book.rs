@@ -42,6 +42,14 @@ pub enum Tok {
     Mod,
     Neg,
     Max,
+    Min,
+    Floor,
+    Ceil,
+    Round,
+    Abs,
+    Trunc,
+    Pow,
+    Clamp,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -88,6 +96,8 @@ pub enum Scope {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Aim {
     Caster,
+    /// Le porteur de l'état qui parle, sinon le lanceur.
+    Here,
     Owner,
     Param,
     ParamList,
@@ -258,6 +268,8 @@ pub enum Prop {
     Dirty,
     /// Dégâts infligés réduits.
     Fatigue,
+    /// PV en dessous de zéro.
+    Debt,
     BaseSpeed,
     /// Vitesse imposée.
     SpeedIs,
@@ -375,6 +387,8 @@ pub enum Op {
     Heal { who: Aim, ratio: Val, flat: Val, by_healer: bool },
     SetHp { who: Aim, ratio: Option<Val>, value: Option<Val> },
     LockHp { floor: Val },
+    /// Le porteur peut continuer à agir avec des PV négatifs.
+    BelowZero,
     /// `tied` : les membres tombent avec le principal.
     ShareHp { main: Aim, subs: Aim, tied: bool },
     UnshareHp(Aim),
@@ -521,7 +535,7 @@ pub struct Modifier {
     /// Un bit par moment écouté.
     pub hears: u128,
     /// États que celui-ci pose autour de lui tant qu'il dure.
-    pub aura: Box<[(Sym, Aim)]>,
+    pub aura: Box<[AddMod]>,
     /// Réactions au changement d'une variable.
     pub watch: Box<[Watch]>,
 }
@@ -1021,6 +1035,14 @@ impl Reader {
                                 "mod" => Tok::Mod,
                                 "neg" => Tok::Neg,
                                 "max" => Tok::Max,
+                                "min" => Tok::Min,
+                                "floor" => Tok::Floor,
+                                "ceil" => Tok::Ceil,
+                                "round" => Tok::Round,
+                                "abs" => Tok::Abs,
+                                "int" => Tok::Trunc,
+                                "pow" => Tok::Pow,
+                                "clamp" => Tok::Clamp,
                                 s if s.starts_with('#') => Tok::V(key(t)),
                                 _ => {
                                     self.miss("formule");
@@ -1274,6 +1296,7 @@ impl Reader {
             "SpeedOverride" => return Prop::SpeedIs,
             "MaxHP" => return Prop::MaxHp,
             "CurrentHP" => return Prop::Hp,
+            "NegativeHP" => return Prop::Debt,
             "Attack" => return Prop::Attack,
             "BaseAttack" => return Prop::BaseAttack,
             "Defence" => return Prop::Defence,
@@ -1521,6 +1544,28 @@ impl Reader {
         out.into()
     }
 
+    fn add_mod(&mut self, name: Sym, who: Aim, a: &J) -> AddMod {
+        AddMod {
+            who,
+            name,
+            life: self.opt(&a["LifeTime"]),
+            layers: self.opt(&a["LayerAddWhenStack"]),
+            max: self.opt(&a["MaxLayer"]),
+            count: self.opt(&a["Count"]),
+            chance: self.opt(&a["Chance"]),
+            now: a["LifeStepImmediately"] == true,
+            inherit: match a["InheritCaster"].as_str() {
+                Some("TargetSelf") => Some(true),
+                Some("CasterSelf") => Some(false),
+                _ => None,
+            },
+            vars: self.vars(&a["DynamicValues"]),
+            done: self.block(&a["SuccessTaskList"]),
+            failed: self.block(&a["FailTaskList"]),
+            any_state: a["AliveOnly"] == false,
+        }
+    }
+
     fn op(&mut self, t: &str, a: &J, out: &mut Vec<Op>) {
         let text = |k: &str| a[k].as_str().unwrap_or("").to_string();
         let who = |me: &mut Self| me.aim_or(&a["TargetType"], Aim::Caster);
@@ -1529,25 +1574,8 @@ impl Reader {
         let op = match t {
             "AddModifier" => {
                 let name = self.cite(2, &text("ModifierName"));
-                Op::Add(Box::new(AddMod {
-                    who: who(self),
-                    name,
-                    life: self.opt(&a["LifeTime"]),
-                    layers: self.opt(&a["LayerAddWhenStack"]),
-                    max: self.opt(&a["MaxLayer"]),
-                    count: self.opt(&a["Count"]),
-                    chance: self.opt(&a["Chance"]),
-                    now: a["LifeStepImmediately"] == true,
-                    inherit: match a["InheritCaster"].as_str() {
-                        Some("TargetSelf") => Some(true),
-                        Some("CasterSelf") => Some(false),
-                        _ => None,
-                    },
-                    vars: self.vars(&a["DynamicValues"]),
-                    done: self.block(&a["SuccessTaskList"]),
-                    failed: self.block(&a["FailTaskList"]),
-                    any_state: a["AliveOnly"] == false,
-                }))
+                let who = who(self);
+                Op::Add(Box::new(self.add_mod(name, who, a)))
             }
             "RemoveModifier" => Op::Remove { who: who(self), name: self.sym(&text("ModifierName")), mine: a["OnlyRemoveCasterAdded"] == true },
             "RemoveSelfModifier" => Op::RemoveSelf,
@@ -1559,19 +1587,19 @@ impl Reader {
                 no: self.block(&a["FailedTaskList"]),
             },
             "DefineDynamicValue" => Op::Set {
-                who: who(self),
+                who: self.aim_or(&a["TargetType"], Aim::Here),
                 key: key(&a["DynamicKey"]),
                 scope: if a["ContextScope"].is_null() { Scope::Auto } else { self.scope(&a["ContextScope"]) },
                 value: self.val(&a["ResetValue"]),
             },
             "SetDynamicValue" => Op::Set {
-                who: who(self),
+                who: self.aim_or(&a["TargetType"], Aim::Here),
                 key: key(&a["DynamicKey"]),
                 scope: self.scope(&a["ContextScope"]),
                 value: self.val(&a["Value"]),
             },
             "SetDynamicValueByAddValue" => Op::AddVar {
-                who: who(self),
+                who: self.aim_or(&a["TargetType"], Aim::Here),
                 key: key(&a["Key"]),
                 scope: self.scope(&a["ContextScope"]),
                 value: self.val(&a["AddValue"]),
@@ -1816,6 +1844,7 @@ impl Reader {
                 by_healer: a["FormulaType"] == "HealByHealerMaxHP",
             },
             "SetHP" => Op::SetHp { who: who(self), ratio: self.opt(&a["ModifyRatio"]), value: self.opt(&a["ModifyValue"]) },
+            "EnableNegativeHP" => Op::BelowZero,
             "LockHP" => Op::LockHp { floor: self.val(&a["Threshold"]) },
             "DefineHPSharedGroup" => Op::ShareHp { main: self.aim(&a["MainTarget"]), subs: self.aim(&a["SubTargets"]), tied: a["CanMakeSubDie"] != false },
             "ClearHPSharedGroup" => Op::UnshareHp(self.aim(&a["MainTarget"])),
@@ -1870,7 +1899,7 @@ impl Reader {
             }
             "ForceKill" => Op::Kill { who: who(self), silent: a["MuteAllTriggerDeath"] == true },
             "SetDieImmediately" => Op::Vanish(who(self)),
-            "SetMonsterPhase" => Op::Phase { who: who(self), set: if a["SetMode"] == "Inc" { None } else { self.opt(&a["PhaseNum"]) } },
+            "SetMonsterPhase" => Op::Phase { who: who(self), set: (a["SetMode"] != "Inc").then(|| self.opt(&a["PhaseNum"]).unwrap_or(Val::K(1.0))) },
             "StackWeakness" if a["OPType"] == "Protected" => Op::Guard { who: who(self), els: elements(&a["WeakList"]) },
             "StackWeakness" => Op::Weak { who: who(self), els: elements(&a["WeakList"]) },
             "ClearWeakness" if a["OPType"] == "Protected" => Op::Unguard { who: who(self), els: elements(&a["WeakList"]) },
@@ -2051,7 +2080,10 @@ impl Reader {
             .cloned()
             .unwrap_or_default()
             .iter()
-            .map(|x| (self.cite(2, x["Name"].as_str().unwrap_or("")), self.aim(&x["TargetType"])))
+            .map(|x| {
+                let (name, who) = (self.cite(2, x["Name"].as_str().unwrap_or("")), self.aim(&x["TargetType"]));
+                self.add_mod(name, who, x)
+            })
             .collect();
         let mut watch = Vec::new();
         let list = |v: &J| v.as_array().cloned().unwrap_or_default();

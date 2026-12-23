@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use station_core::catalogue::Catalogue;
 use station_core::combat::book::Book;
+use station_core::combat::live::Duel;
 use station_core::combat::engine::{Outcome, Sim};
 use station_core::combat::lang::{parse, Library};
 use station_core::combat::rotations::Rotations;
@@ -145,4 +146,35 @@ fn recit() {
     let o = sim.run();
     show(&b, &o);
     println!("{} {:.0} {:.0}/{:.0} {:?}", o.cleared, o.time, o.useful, o.total_hp, o.snags);
+}
+
+/// Comme `tour`, avec la façon de jouer cherchée sur de vrais tirages.
+#[test]
+#[ignore]
+fn joute() {
+    let teams = var("EQUIPES", "1501,1511,1502,1503".to_string());
+    for t in teams.split(';') {
+        let b = bench(t);
+        println!("== {}", b.names.join(", "));
+        for r in &b.rot.rotations {
+            for n in &r.nodes {
+                let fight = b.rot.fight(n, n.choices.first().copied(), &b.lib);
+                let d = Duel { fight: &fight, lib: &b.lib, team: &b.team };
+                let t0 = std::time::Instant::now();
+                let style = d.style();
+                let search = t0.elapsed();
+                let k = var("COMBATS", 40);
+                let l = d.many(style, 1000..=999 + k);
+                let won: Vec<_> = l.iter().filter(|b| b.won).map(|b| b.time).collect();
+                println!(
+                    "{} {} {:<28} {:5.0} | {:5.0} gagnés {}/{k} tombés {:.1} {search:.1?} carry {} reserve {} hold {} finish {}",
+                    r.mode, r.id, n.name, 0.0,
+                    if won.is_empty() { -100.0 * l.iter().map(|b| b.done).sum::<f64>() / k as f64 } else { won.iter().sum::<f64>() / won.len() as f64 },
+                    won.len(),
+                    l.iter().flat_map(|b| &b.fallen).filter(|x| **x).count() as f64 / k as f64,
+                    style.carry, style.reserve, style.hold, style.finish
+                );
+            }
+        }
+    }
 }

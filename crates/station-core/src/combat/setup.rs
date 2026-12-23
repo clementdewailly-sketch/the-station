@@ -196,6 +196,14 @@ pub struct Style {
     /// PV des ennemis par rapport à la normale : 1 pour un vrai combat. De
     /// petits écarts lissent l'effet d'un coup de trop ou de moins.
     pub foe_hp: f64,
+    /// Achever d'abord l'ennemi le plus entamé, au lieu de viser le plus solide.
+    pub finish: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self { carry: 0, reserve: 1.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false }
+    }
 }
 
 // ---------------------------------------------------------------------------

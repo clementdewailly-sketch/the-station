@@ -509,7 +509,7 @@ impl<'a> Sim<'a> {
                     unit: i,
                     owner: u.owner,
                     foe: u.foe_id,
-                    hp: u.hp.max(0.0),
+                    hp: if u.active { u.hp } else { u.hp.max(0.0) },
                     max_hp: if u.foe { u.st.base_hp } else { self.max_hp(i) },
                     shield: u.shield.iter().map(|s| s.1).fold(0.0, f64::max),
                     energy: u.energy,
@@ -1101,7 +1101,10 @@ impl<'a> Sim<'a> {
         self.foes()
             .enumerate()
             .max_by(|a, b| {
-                let k = |x: &(usize, usize)| self.units[self.pool(x.1)].hp * (1.0 - 1e-6 * (x.0 as f64 - mid).abs());
+                let sign = if self.style.finish { -1.0 } else { 1.0 };
+                let k = |x: &(usize, usize)| {
+                    sign * self.units[self.pool(x.1)].hp * (1.0 - sign * 1e-6 * (x.0 as f64 - mid).abs())
+                };
                 k(a).total_cmp(&k(b))
             })
             .map_or(NONE, |x| x.1)
@@ -2856,7 +2859,9 @@ impl<'a> Sim<'a> {
             return;
         }
         let hp = self.units[u].hp;
-        if left >= hp {
+        if left >= hp && self.souls[u].below {
+            self.units[u].hp -= left;
+        } else if left >= hp {
             if u < self.n_chars {
                 self.out.allies[owner].overkill += left - hp;
             }
@@ -2877,7 +2882,8 @@ impl<'a> Sim<'a> {
             let t = &mut self.out.allies[owner];
             t.lowest_hp = t.lowest_hp.min(r);
         }
-        self.fire(Event::HpLoss, u, NONE, left.min(hp), w, 0.0, 0);
+        self.bled(u, left.min(hp - self.units[u].hp));
+        self.fire(Event::HpLoss, u, NONE, left.min(hp.max(0.0)), w, 0.0, 0);
     }
 
     // -----------------------------------------------------------------------

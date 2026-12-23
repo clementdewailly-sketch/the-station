@@ -173,6 +173,7 @@ enum Hold<'a> {
     Hide,
     HideFrom(&'a Test, Cx<'a>),
     Lock(f64),
+    BelowZero,
     /// Ultime, compétence, attaque normale interdits.
     No([bool; 3]),
 }
@@ -197,6 +198,8 @@ pub(super) struct Soul<'a> {
     pub weak: u8,
     pub guard: u8,
     pub hidden: bool,
+    /// Tient debout avec des PV négatifs.
+    pub below: bool,
     pub base_speed: Option<f64>,
     pub speed_is: Option<f64>,
     /// Part des PV max impossible à soigner.
@@ -246,6 +249,7 @@ impl Soul<'_> {
             weak: 0,
             guard: 0,
             hidden: false,
+            below: false,
             base_speed: None,
             speed_is: None,
             dirty: 0.0,
@@ -573,7 +577,8 @@ impl<'a> Sim<'a> {
                 return x;
             }
         }
-        for u in [c.caster, c.owner, self.level()] {
+        let (a, b) = if c.uid != 0 { (c.owner, c.caster) } else { (c.caster, c.owner) };
+        for u in [a, b, self.level()] {
             if u != NONE {
                 if let Some(x) = read(&self.souls[u].vars, key) {
                     return x;
@@ -685,6 +690,15 @@ impl<'a> Sim<'a> {
                             n += 1;
                         }
                         Tok::Neg if n >= 1 => s[n - 1] = -s[n - 1],
+                        Tok::Floor if n >= 1 => s[n - 1] = s[n - 1].floor(),
+                        Tok::Ceil if n >= 1 => s[n - 1] = s[n - 1].ceil(),
+                        Tok::Round if n >= 1 => s[n - 1] = s[n - 1].round(),
+                        Tok::Trunc if n >= 1 => s[n - 1] = s[n - 1].trunc(),
+                        Tok::Abs if n >= 1 => s[n - 1] = s[n - 1].abs(),
+                        Tok::Clamp if n >= 3 => {
+                            n -= 2;
+                            s[n - 1] = s[n - 1].max(s[n]).min(s[n + 1]);
+                        }
                         _ if n >= 2 => {
                             let (a, b) = (s[n - 2], s[n - 1]);
                             n -= 1;
@@ -695,6 +709,8 @@ impl<'a> Sim<'a> {
                                 Tok::Div if b != 0.0 => a / b,
                                 Tok::Mod if b != 0.0 => a % b,
                                 Tok::Max => a.max(b),
+                                Tok::Min => a.min(b),
+                                Tok::Pow => a.powf(b),
                                 _ => 0.0,
                             };
                         }
@@ -716,6 +732,7 @@ impl<'a> Sim<'a> {
     fn aim(&mut self, a: &'a Aim, c: &Cx<'a>) -> Group {
         match a {
             Aim::Caster => Group::one(c.caster),
+            Aim::Here => Group::one(if c.uid != 0 { c.owner } else { c.caster }),
             Aim::Owner => Group::one(c.owner),
             Aim::Param => Group::one(c.ev.param),
             Aim::ParamList => c.ev.list,
@@ -982,6 +999,7 @@ impl<'a> Sim<'a> {
             Prop::Dirty => self.souls[u].dirty,
             Prop::Reduce => 1.0 - self.souls[u].taken,
             Prop::Fatigue => 1.0 - self.souls[u].dealt,
+            Prop::Debt => (-self.units[u].hp).max(0.0),
             Prop::Res(e) => x.res[e as usize] + self.souls[u].res[e as usize],
             Prop::Other(_) => 0.0,
         }
@@ -1309,7 +1327,7 @@ impl<'a> Sim<'a> {
         s.stats = [0.0; N_STATS];
         s.res = [0.0; 7];
         (s.taken, s.dealt, s.weak, s.guard, s.hidden, s.dirty) = (1.0, 1.0, 0, 0, false, 0.0);
-        (s.base_speed, s.speed_is, s.lock, s.no) = (None, None, None, [false; 3]);
+        (s.base_speed, s.speed_is, s.lock, s.no, s.below) = (None, None, None, [false; 3], false);
         let mut from = false;
         for (_, _, h) in &s.holds {
             match h {
@@ -1325,6 +1343,7 @@ impl<'a> Sim<'a> {
                 Hold::Guard(w) => s.guard |= w,
                 Hold::Hide => s.hidden = true,
                 Hold::HideFrom(..) => from = true,
+                Hold::BelowZero => s.below = true,
                 Hold::Lock(x) => s.lock = Some(s.lock.map_or(*x, |y| y.max(*x))),
                 Hold::No(n) => (0..3).for_each(|i| s.no[i] |= n[i]),
             }
@@ -1519,12 +1538,12 @@ impl<'a> Sim<'a> {
     fn radiate(&mut self, u: usize, uid: u32) {
         let Some(c) = self.cx_of(u, uid, Ev::of(u)) else { return };
         let Some(def) = self.mark_at(u, uid).map(|m| m.def) else { return };
-        for (name, who) in def.aura.iter() {
-            let g = self.aim(who, &c);
+        for a in def.aura.iter() {
+            let g = self.aim(&a.who, &c);
             for v in g.iter() {
-                let there = self.souls[v].marks.iter().any(|m| m.def.name == *name && m.parent == uid);
+                let there = self.souls[v].marks.iter().any(|m| m.def.name == a.name && m.parent == uid);
                 if !there && self.there(v) {
-                    self.attach(v, *name, None, uid, &c);
+                    self.attach(v, a.name, Some(a), uid, &c);
                 }
             }
         }
@@ -2136,6 +2155,7 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
+            Op::BelowZero => self.hold(c.owner, c.uid, key, Hold::BelowZero),
             Op::LockHp { floor } => {
                 let x = self.val(floor, c);
                 self.hold(c.owner, c.uid, key, Hold::Lock(x));
@@ -2817,6 +2837,15 @@ impl<'a> Sim<'a> {
         self.den().tune = Tune::NONE;
         self.emit(On::BeforeBeingHeal, u, Ev::of(by));
         (1.0 + std::mem::replace(&mut self.den().tune, Tune::NONE).heal).max(0.0)
+    }
+
+    /// Un allié vient de perdre des PV.
+    pub(super) fn bled(&mut self, u: usize, lost: f64) {
+        if self.den.is_some() && lost > 0.0 {
+            let ev = Ev { value: -lost, ..Ev::of(u) };
+            self.emit(On::HPChange, u, ev);
+            self.tell(On::ListenHPChange, ev);
+        }
     }
 
     pub(super) fn healed(&mut self, u: usize, got: f64) {

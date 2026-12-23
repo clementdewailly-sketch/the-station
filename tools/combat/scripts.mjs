@@ -91,21 +91,31 @@ const cle = (x) => {
   return s ? `#${empreinteCle(String(s))}` : null;
 };
 
-/** Formule du jeu : opérations codées sur un octet. */
+/** Fonctions que les formules appellent par leur empreinte. */
+const FONCTIONS = new Map(["floor", "ceil", "round", "int", "abs", "min", "max", "clamp", "mod", "pow"].map((n) => [`#${empreinteCle(n)}`, n]));
+
+/** Formule du jeu : opérations codées sur un octet, en notation postfixée. */
 function formule(e) {
   const code = Buffer.from(e.OpCodes ?? "", "base64");
-  const out = [];
+  // Chaque case de la pile garde les termes de son opérande.
+  const pile = [];
+  const applique = (n, op) => pile.push([...pile.splice(-n).flat(), op]);
   for (let i = 0; i < code.length; i++) {
     const o = code[i];
-    if (o === 0) out.push(Number(e.FixedValues[code[++i]]?.Value ?? 0));
-    else if (o === 1) out.push(`#${e.DynamicHashes[code[++i]]}`);
-    else if (o >= 2 && o <= 5) out.push("+-*/"[o - 2]);
-    else if (o === 6) out.push("mod");
-    else if (o === 14) out.push("neg");
-    else if (o === 16) out.push("max");
-    else if (o === 17) break;
-    else out.push(`?${o}`);
+    if (o === 0) pile.push([Number(e.FixedValues[code[++i]]?.Value ?? 0)]);
+    else if (o === 1) pile.push([`#${e.DynamicHashes[code[++i]]}`]);
+    else if (o >= 2 && o <= 5) applique(2, "+-*/"[o - 2]);
+    else if (o === 6) applique(2, "mod");
+    else if (o === 14) applique(1, "neg");
+    else if (o === 16) {
+      const n = code[++i];
+      const args = pile.splice(-n);
+      const f = pile.pop()?.[0];
+      pile.push([...args.flat(), FONCTIONS.get(f) ?? `?${f}`]);
+    } else if (o === 17) break;
+    else pile.push([`?${o}`]);
   }
+  const out = pile.flat();
   return out.length === 1 && typeof out[0] === "number" ? out[0] : { x: out };
 }
 
@@ -214,7 +224,14 @@ function citations(x, vu) {
     for (const [k, y] of Object.entries(x)) {
       if (/^(AbilityName|StageAbilityName|EntryAbility)$/.test(k) && typeof y === "string") vu.abilities.add(y);
       else if (/^ModifierName/.test(k) && typeof y === "string") vu.modifiers.add(y);
-      else if (k === "ModifierNameList" || k === "ModifierNames") [].concat(y).forEach((z) => vu.modifiers.add(z));
+      // États maintenus autour du porteur d'un autre état.
+      else if (k === "SubModifierList") {
+        for (const z of [].concat(y)) {
+          vu.modifiers.add(z.Name);
+          vu.poses?.add(z.Name);
+        }
+        citations(y, vu);
+      } else if (k === "ModifierNameList" || k === "ModifierNames") [].concat(y).forEach((z) => vu.modifiers.add(z));
       else citations(y, vu);
     }
     // IncludeTaskListTemplate
