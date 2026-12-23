@@ -144,14 +144,27 @@ impl Images {
 /// Dépôt de l'app, qui publie aussi le paquet des kits recommandés.
 pub const APP_REPO: &str = "clementdewailly-sketch/the-station";
 
-/// Télécharge le paquet des kits publié sur la branche principale de l'app.
-pub fn download_kits() -> Result<Vec<u8>> {
-    let url = format!("https://raw.githubusercontent.com/{APP_REPO}/main/src-tauri/catalogue/kits.json");
+/// Télécharge un fichier de données publié sur la branche principale de l'app.
+fn download_data(file: &str) -> Result<Vec<u8>> {
+    let url = format!("https://raw.githubusercontent.com/{APP_REPO}/main/src-tauri/catalogue/{file}");
     let (status, body) = get(&agent(), &url, None)?;
     if status != 200 {
-        return Err(Error::Network(format!("téléchargement des kits refusé (code {status})")));
+        return Err(Error::Network(format!("téléchargement de {file} refusé (code {status})")));
     }
     Ok(body)
+}
+
+/// Paquet des kits recommandés.
+pub fn download_kits() -> Result<Vec<u8>> {
+    download_data("kits.json")
+}
+
+/// Rotations de fin de jeu, et description des effets pour la simulation.
+pub fn download_combat() -> Result<(Vec<u8>, String)> {
+    let rotations = download_data("rotations.json")?;
+    let library = String::from_utf8(download_data("combat.txt")?)
+        .map_err(|_| Error::Network("description des combats illisible".into()))?;
+    Ok((rotations, library))
 }
 
 /// Résultat brut d'une demande à Enka.

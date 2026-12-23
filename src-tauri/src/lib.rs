@@ -1,6 +1,7 @@
 //! Coquille de bureau : expose le cœur Rust à l'interface par des commandes.
 //! Aucune logique métier ici, seulement du câblage.
 
+mod combat;
 mod images;
 mod screen;
 
@@ -74,6 +75,7 @@ struct AppState {
     images: images::Store,
     catalogue_checked: CheckedOnce,
     kits_checked: CheckedOnce,
+    combat: combat::Combat,
     data_dir: PathBuf,
 }
 
@@ -632,6 +634,7 @@ pub fn run() {
                 images: images::Store::new(&data_dir),
                 catalogue_checked: CheckedOnce::default(),
                 kits_checked: CheckedOnce::default(),
+                combat: combat::Combat::new(&data_dir),
                 data_dir,
             });
             // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
@@ -647,6 +650,11 @@ pub fn run() {
             kits_pack,
             kits_update,
             kits_compare,
+            combat::combat_update,
+            combat::combat_now,
+            combat::combat_quick,
+            combat::combat_analyse,
+            combat::combat_assign,
             setting_get,
             setting_set,
             accounts_list,

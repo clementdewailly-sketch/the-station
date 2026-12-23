@@ -206,6 +206,11 @@ pub struct Data<'a> {
     pub elation: &'a HashMap<u32, i32>,
 }
 
+thread_local! {
+    /// Paramètres cités par un script mais absents du jeu, relevés en test seulement.
+    pub static MISSING: std::cell::RefCell<Vec<(u32, u8)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// Valeurs qui remplacent les paramètres d'un script.
 struct Env<'a> {
     param: &'a dyn Fn(u32, u8) -> Option<f64>,
@@ -257,7 +262,11 @@ impl Env<'_> {
         match e {
             Expr::Param(s, i) => {
                 let s = if *s == 0 { self.skill } else { *s };
-                Expr::Num((self.param)(s, *i).unwrap_or(0.0))
+                let v = (self.param)(s, *i);
+                if cfg!(debug_assertions) && v.is_none() {
+                    MISSING.with(|m| m.borrow_mut().push((s, *i)));
+                }
+                Expr::Num(v.unwrap_or(0.0))
             }
             Expr::Call(Func::Eidolon, _, n) => Expr::Num((self.eidolon >= *n) as u8 as f64),
             Expr::Call(Func::Trace, _, n) => {
@@ -612,7 +621,13 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
     let v = sheet.latest();
     let param = |suffix: u32, i: u8| {
         let id = skill_id(sheet, suffix);
-        let s = v.skills.iter().find(|s| s.id == id)?;
+        let Some(s) = v.skills.iter().find(|s| s.id == id) else {
+            // La source ne décrit le mnémesprit du Pionnier que pour une de ses deux formes.
+            let twin = d.sheets.character(b.character.checked_sub(1).filter(|t| *t >= 8000)?)?;
+            let s = twin.latest().skills.iter().find(|s| s.id == skill_id(twin, suffix))?;
+            let level = b.point_level(s.point + 1000, 6, (0, 0)).max(1) as usize;
+            return s.params.get(level - 1)?.get((i as usize).checked_sub(1)?).copied();
+        };
         s.params.get(skill_level(v, b, id) - 1)?.get((i as usize).checked_sub(1)?).copied()
     };
     let base = if sheet.enhanced.is_some() { 10_000 + sheet.id } else { sheet.id };

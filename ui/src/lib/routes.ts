@@ -24,6 +24,7 @@ export const routes = define({
   roster: { plain: "Personnages", station: "Quai des voyageurs", icon: "characters", group: "account", load: () => import("../pages/Roster.svelte") },
   character: { plain: "Personnage", station: "Personnage", icon: "characters", parent: "roster", load: () => import("../pages/Character.svelte") },
   account: { plain: "Compte et import", station: "Guichet", icon: "account", group: "account", load: () => import("../pages/Account.svelte") },
+  simulation: { plain: "Boss et simulation", station: "Salle d'entraînement", icon: "simulation", group: "endgame", load: () => import("../pages/Simulation.svelte") },
   endgame: { plain: "Fin de jeu", station: "Quai Fin de jeu", icon: "endgame", group: "endgame", load: () => import("../pages/Endgame.svelte") },
   warps: { plain: "Vœux", station: "Registre des vœux", icon: "warps", group: "collection", load: () => import("../pages/Warps.svelte") },
   achievements: { plain: "Succès", station: "Archives des succès", icon: "achievements", group: "collection", load: () => import("../pages/Achievements.svelte") },

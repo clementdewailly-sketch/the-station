@@ -41,6 +41,133 @@ fn lit_la_bibliotheque() {
     assert!(f.lib.scripts.keys().any(|k| k.0 == Kind::Character));
 }
 
+/// Chaque valeur citée dans combat.txt (`$1`, `$04.2`…) existe bien dans les
+/// données : sinon elle vaudrait zéro sans prévenir.
+#[test]
+#[cfg(debug_assertions)]
+fn les_valeurs_citees_existent() {
+    use station_core::combat::builds;
+    use station_core::combat::setup::{mode_script, ConeRef, MISSING};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let mut wrong = Vec::new();
+    let mut check = |what: String| {
+        let m = MISSING.with(|m| std::mem::take(&mut *m.borrow_mut()));
+        if !m.is_empty() {
+            wrong.push(format!("{what} : {m:?}"));
+        }
+    };
+    for (kind, id) in f.lib.scripts.keys() {
+        match kind {
+            Kind::Character => {
+                let Some(k) = kits.character(*id) else { continue };
+                let mut b = builds::model(&d, k, Tier::Expert, None, 3.0).unwrap();
+                for eidolon in [0, 6] {
+                    b.eidolon = eidolon;
+                    fighter(&d, &b).unwrap();
+                    check(format!("personnage {id} E{eidolon}"));
+                }
+            }
+            Kind::Cone => {
+                let Some(c) = f.cat.light_cone(*id) else { continue };
+                let who = f.cat.pack.characters.iter().find(|x| x.path == c.path).unwrap();
+                let Some(k) = kits.character(who.id) else { continue };
+                let mut b = builds::model(&d, k, Tier::Expert, None, 3.0).unwrap();
+                b.cone = Some(ConeRef { id: *id, level: 80, promotion: 6, rank: 1 });
+                fighter(&d, &b).unwrap();
+                check(format!("cône {id}"));
+            }
+            Kind::Mode => {
+                let Some(e) = f.rot.effects.get(id) else { continue };
+                mode_script(&f.lib, *id, &e.params).unwrap();
+                check(format!("effet {id}"));
+            }
+            Kind::Set => {}
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // Tous les effets en cours sont décrits, et tous les personnages publiés aussi.
+    let missing: Vec<_> = f.rot.effects.keys().filter(|e| !f.lib.scripts.contains_key(&(Kind::Mode, **e))).collect();
+    println!("effets sans description : {missing:?}");
+}
+
+/// Aucun personnage ne bloque la simulation, même seul et à peine monté.
+#[test]
+fn chacun_peut_jouer_seul() {
+    use station_core::combat::team::Bench;
+    let f = fixtures();
+    let d = f.data();
+    let node = &f.rot.rotations.iter().find(|r| r.mode == "moc").unwrap().nodes[0];
+    let fight = f.rot.fight(node, None, &f.lib);
+    for c in &f.cat.pack.characters {
+        for (level, promotion) in [(1, 0), (80, 6)] {
+            let b = Build {
+                character: c.id,
+                level,
+                promotion,
+                eidolon: 6,
+                cone: None,
+                traces: None,
+                relics: Vec::new(),
+                shown: None,
+                assumed: false,
+            };
+            let Some(who) = fighter(&d, &b) else { panic!("{} sans fiche", c.id) };
+            assert!(who.covered, "{} ({}) absent de combat.txt", c.name, c.id);
+            let t = Bench::new(&fight, &f.lib).quick(&[who]);
+            assert!(t.is_finite() && t > 0.0, "{} : {t}", c.id);
+        }
+    }
+}
+
+/// Repères chiffrés vérifiables à la main : dégâts d'une attaque isolée.
+#[test]
+fn formule_des_degats() {
+    use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
+    let f = fixtures();
+    let d = f.data();
+    // Seele niveau 80, sans équipement ni trace : compétence de niveau 1.
+    let b = Build {
+        character: 1102,
+        level: 80,
+        promotion: 6,
+        eidolon: 0,
+        cone: None,
+        traces: Some(Default::default()),
+        relics: Vec::new(),
+        shown: None,
+        assumed: false,
+    };
+    let who = fighter(&d, &b).unwrap();
+    let foe = Foe {
+        id: 1,
+        hp: 1e9,
+        atk: 0.0,
+        speed: 1.0,
+        level: 80.0,
+        weak: 0,
+        res: [0.2; 7],
+        toughness: 300.0,
+        phases: 1,
+        elite: true,
+        boss: true,
+        effect_res: 0.3,
+        attacks: vec![Attack { mult: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
+    };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0 };
+    let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0 };
+    let atk = who.statics.base_atk;
+    let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
+    let hits: Vec<_> = o.log.iter().map(|l| l.2.clone()).collect();
+    // ATQ × 180 % × critique moyen × DÉF (même niveau) × RÉS 20 % × non brisé.
+    let expected = atk * 1.8 * (1.0 + 0.05 * 0.5) * 0.5 * 0.8 * 0.9;
+    let dealt = hits.iter().find_map(|h| h.strip_prefix("skill ")?.parse::<f64>().ok());
+    println!("{hits:?}, attendu {expected:.1}");
+    assert!(dealt.is_some_and(|b| (b - expected).abs() <= 1.0), "{dealt:?} au lieu de {expected:.1}");
+}
+
 /// Équipes de référence contre les boss en cours : `cargo test --release -- --ignored --nocapture etalon`.
 #[test]
 #[ignore]
@@ -217,6 +344,45 @@ fn retrouve_les_erreurs() {
             assert!(has(|c| matches!(c, Change::MainStat { slot, .. } if slot == "sphere")), "sphère non signalée");
         }
     }
+}
+
+/// Écrit les données d'exemple de l'interface hors de l'app (ui/src/lib/mock-combat.json).
+#[test]
+#[ignore]
+fn exemple_interface() {
+    use station_core::combat::{advice::Context, builds, view::view};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let ctx = Context { data: &d, kits: &kits, rotations: &f.rot };
+    let now = station_core::now_secs() as i64;
+    let v = view(&f.rot, &f.lib, now, 3600);
+    let (team, _) = faulty(&f, &kits, [1015, 1306, 1508, 1217]);
+    let ids = [
+        1015, 1306, 1508, 1217, 1501, 1511, 1502, 1503, 1504, 1513, 1409, 1408, 1313, 1101, 1414, 1308, 1218, 1303,
+        1203, 1005, 1304, 1208, 1222, 1225,
+    ];
+    let roster: Vec<Build> = ids
+        .iter()
+        .map(|id| {
+            team.iter().find(|b| b.character == *id).cloned().unwrap_or_else(|| {
+                builds::model(&d, kits.character(*id).unwrap(), Tier::Recommended, None, 3.0).unwrap()
+            })
+        })
+        .map(|b| Build { assumed: false, ..b })
+        .collect();
+    let mut plans = serde_json::Map::new();
+    for mode in ["moc", "pf", "as", "aa"] {
+        let r = f.rot.current(mode, now, 3600).unwrap();
+        let p = ctx.assign(&r.nodes, &roster, &[], r.nodes.len().min(3));
+        plans.insert(mode.into(), serde_json::to_value(p).unwrap());
+    }
+    let node = &f.rot.current("moc", now, 3600).unwrap().nodes[0];
+    let report = ctx.analyse(node, &team, &roster).unwrap();
+    let all = serde_json::json!({ "at": now, "now": v, "plans": plans, "report": report });
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-combat.json");
+    std::fs::write(path, serde_json::to_string(&all).unwrap()).unwrap();
 }
 
 /// Répartition d'un compte sur une rotation : temps et cohérence.

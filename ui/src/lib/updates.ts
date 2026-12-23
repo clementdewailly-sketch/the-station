@@ -1,6 +1,7 @@
 // Mises à jour automatiques : catalogue du jeu (paquets de données) et app.
 
 import { api, inTauri } from "./api";
+import { simulation } from "./simulation.svelte";
 import { app } from "./store.svelte";
 
 const HOUR = 3600 * 1000;
@@ -16,6 +17,7 @@ export async function checkData(force = false) {
   // Le catalogue d'abord : les kits peuvent citer un personnage tout juste sorti.
   await checkCatalogue(force);
   await checkKits(force);
+  await checkCombat(force);
   app.data.checking = false;
   if (!app.data.error) app.data.checkedAt = Math.floor(Date.now() / 1000);
 }
@@ -52,6 +54,22 @@ export async function checkKits(force = false) {
     }
   } catch (e) {
     failed("Mise à jour des kits impossible", e, force);
+  }
+}
+
+/** Vérifie les boss et effets de fin de jeu. */
+export async function checkCombat(force = false) {
+  try {
+    const r = await api.combatUpdate(force);
+    if (r.status === "updated") {
+      await simulation.load();
+      app.revision++;
+      app.toast("ok", "Boss de fin de jeu mis à jour.");
+    } else if (force) {
+      app.toast("info", "Les boss de fin de jeu sont déjà à jour.");
+    }
+  } catch (e) {
+    failed("Mise à jour des boss impossible", e, force);
   }
 }
 

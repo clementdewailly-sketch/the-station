@@ -7,3 +7,4 @@ pub mod lang;
 pub mod rotations;
 pub mod setup;
 pub mod team;
+pub mod view;

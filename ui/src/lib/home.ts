@@ -8,6 +8,7 @@ import type { IconName } from "./icons";
 import type { Page } from "./routes";
 import type { Comparison } from "./types";
 import AchievementsBlock from "../components/home/AchievementsBlock.svelte";
+import BossBlock from "../components/home/BossBlock.svelte";
 import CharactersBlock from "../components/home/CharactersBlock.svelte";
 import EndgameBlock from "../components/home/EndgameBlock.svelte";
 import UpgradesBlock from "../components/home/UpgradesBlock.svelte";
@@ -36,6 +37,7 @@ export const blocks: Record<string, BlockInfo> = {
   warps: { title: "Pitié", icon: "warps", page: "warps", size: 1, component: WarpsBlock },
   upgrades: { title: "À améliorer en premier", icon: "upgrade", page: "roster", size: 2, component: UpgradesBlock },
   endgame: { title: "Derniers résultats", icon: "endgame", page: "endgame", size: 1, component: EndgameBlock },
+  bosses: { title: "Boss du moment", icon: "boss", page: "simulation", size: 2, component: BossBlock },
   achievements: { title: "Succès", icon: "achievements", page: "achievements", size: 1, component: AchievementsBlock },
 };
 

@@ -342,10 +342,19 @@ for (const m of ["moc", "pf", "as", "aa"]) {
 if (Object.keys(skills).length < 400) throw new Error("table des compétences trop courte");
 
 const contenu = { rotations, monsters: fiches, effects: effets, skills, elation };
+// La description des effets part avec les rotations : si l'une change, l'app
+// doit reprendre les deux.
+const effetsEcrits = readFileSync(new URL("../../src-tauri/catalogue/combat.txt", import.meta.url));
+const empreinte = createHash("sha256").update(JSON.stringify(contenu)).update(effetsEcrits).digest("hex").slice(0, 16);
+const ancien = existsSync(sortie) ? JSON.parse(readFileSync(sortie, "utf8")).info : null;
+if (ancien?.fingerprint === empreinte && ancien.revision !== "local") {
+  console.log("Rien de nouveau.");
+  process.exit(0);
+}
 const paquet = {
   info: {
     format: FORMAT, source: JEU, revision, built_at: Math.floor(maintenant / 1000),
-    fingerprint: createHash("sha256").update(JSON.stringify(contenu)).digest("hex").slice(0, 16),
+    fingerprint: empreinte,
   },
   ...contenu,
 };
