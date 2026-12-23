@@ -103,6 +103,13 @@ pub struct Node {
     /// Ennemis que ceux-ci peuvent invoquer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minions: Vec<FoeRow>,
+    /// Multiplicateur d'ATQ de l'étage.
+    #[serde(default = "one")]
+    pub power: f64,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 fn first_cycle() -> f64 {
@@ -112,6 +119,13 @@ fn first_cycle() -> f64 {
 /// « Mêlée du milieu de partie » de l'Arbitrage d'anomalie : écrite dans
 /// `combat.txt`, car la source des rotations ne la rattache à aucun combat.
 const MAYHEM: u32 = 900_001;
+
+/// Fiction pure : au-delà de ce nombre, les ennemis d'une vague arrivent par renforts.
+const HORDE: usize = 10;
+/// « Agrégat fictif » : jauge invisible d'une vague sans élite. Chaque ennemi
+/// vaincu lui retire un vingtième de ses PV, et sa chute finit la vague.
+const GATHERING: u32 = 8_003_060;
+const GATHERED: usize = 20;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Rotation {
@@ -200,9 +214,22 @@ impl Rotations {
         let waves = n
             .waves
             .iter()
-            .map(|w| Wave {
-                chip: w.chip,
-                foes: w.foes.iter().map(|f| self.foe(f, n.level)).collect(),
+            .map(|w| {
+                let mut foes: Vec<Foe> = w.foes.iter().map(|f| self.foe(f, n.level)).collect();
+                let horde = w.foes.len() > HORDE;
+                let mut chip = w.chip;
+                if horde && foes[0].id == GATHERING {
+                    // Vague sans élite : elle finit au bout de vingt ennemis vaincus.
+                    foes.truncate(1 + GATHERED);
+                    if self.book.is_some() {
+                        foes[0].hp = foes[1..].iter().map(|f| f.hp).sum();
+                        foes.extend(w.foes[1 + GATHERED..].iter().map(|f| self.foe(f, n.level)));
+                        chip = 1.0 / GATHERED as f64;
+                    } else {
+                        foes.remove(0);
+                    }
+                }
+                Wave { chip, foes, horde: horde && chip > 0.0 }
             })
             .collect();
         let modes = n
@@ -214,7 +241,7 @@ impl Rotations {
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
         let minions = n.minions.iter().map(|f| self.foe(f, n.level)).collect();
-        Fight { waves, modes, limit: n.limit, first: n.first, minions, book: self.book.clone() }
+        Fight { waves, modes, limit: n.limit, first: n.first, minions, guest_atk: n.power, book: self.book.clone() }
     }
 
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {

@@ -155,6 +155,8 @@ pub struct Wave {
     pub foes: Vec<Foe>,
     /// Fiction pure : part des PV de l'élite retirée par petit ennemi vaincu.
     pub chip: f64,
+    /// Fiction pure : les renforts arrivent sans fin, et la vague finit avec son élite.
+    pub horde: bool,
 }
 
 pub struct Fight {
@@ -166,13 +168,16 @@ pub struct Fight {
     pub first: f64,
     /// Ennemis que ceux du combat peuvent invoquer.
     pub minions: Vec<Foe>,
+    /// Multiplicateur d'ATQ de l'étage, pour ce qui frappe sans être un ennemi.
+    pub guest_atk: f64,
     /// Scripts des ennemis. Sans eux, chacun enchaîne ses attaques dans l'ordre.
     pub book: Option<Arc<super::book::Book>>,
 }
 
 impl Fight {
     pub fn total_hp(&self) -> f64 {
-        self.waves.iter().flat_map(|w| &w.foes).map(|f| f.hp * f.phases.max(1) as f64).sum()
+        let counted = |w: &'_ Wave, f: &Foe| !w.horde || f.elite;
+        self.waves.iter().flat_map(|w| w.foes.iter().filter(move |f| counted(w, f))).map(|f| f.hp * f.phases.max(1) as f64).sum()
     }
 }
 

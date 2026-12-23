@@ -15,6 +15,9 @@ use serde_json::Value as J;
 use super::lang::{tag, Stat};
 use crate::error::{Error, Result};
 
+/// Rang des intervenants parmi les morceaux cités.
+const EVENT: u8 = 4;
+
 pub const BOOK_FORMAT: u32 = 1;
 
 pub type Sym = u32;
@@ -101,6 +104,8 @@ pub enum Aim {
     TurnActor,
     LastSummons,
     Unselectable,
+    /// Intervenants qui ne sont pas des ennemis.
+    Events,
     Taunt,
     Unique(Sym),
     /// L'ennemi le plus haut placé.
@@ -198,6 +203,7 @@ pub enum Test {
     Template(Aim, u32),
     Monster(Aim, u32),
     Group(Aim, u32),
+    IsEvent(Aim),
     Character(Aim, u32),
     HpRatio { who: Aim, cmp: Cmp, value: Val },
     Hp { who: Aim, cmp: Cmp, value: Val },
@@ -353,6 +359,12 @@ pub enum Op {
     Template { name: Sym, param: Option<Aim>, vars: Box<[(i32, Val)]> },
     Cast { who: Aim, target: Option<Aim>, ability: Sym, vars: Box<[(i32, Val)]> },
     Insert(Box<Insert>),
+    /// Fait entrer un intervenant qui n'est pas un ennemi : compte à rebours, choix du joueur…
+    Event { id: u32, vars: Box<[(i32, Val)]>, then: Block },
+    /// L'intervenant qui agit choisit encore une fois.
+    Again,
+    /// Moment d'Aha offert par un ennemi.
+    Aha(Val),
     AbortInsert { who: Aim, ability: Sym },
     Damage { who: Aim, hit: Box<Hit> },
     LoseHp { who: Aim, ratio: Val, floor: Option<Val> },
@@ -429,6 +441,8 @@ pub struct Insert {
     /// Nombre maximal d'exemplaires en attente.
     pub unused: Option<Val>,
     pub vars: Box<[(i32, Val)]>,
+    /// Tour supplémentaire plutôt qu'une capacité : compétence à utiliser.
+    pub act: Option<Sym>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -621,6 +635,10 @@ pub struct Skill {
     pub energy: f64,
     /// Tours avant le premier usage, puis entre deux usages.
     pub cd: [f64; 2],
+    /// Cibles permises, si le jeu les restreint.
+    pub filter: Option<Aim>,
+    /// Le jeu automatique n'y pense que si ces variables valent (ou non) ces nombres.
+    pub when: Box<[(i32, f64, bool)]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -648,6 +666,8 @@ pub struct Beast {
     pub resist: Vec<(Flags, f64)>,
     pub skills: Vec<Skill>,
     pub passives: Vec<Sym>,
+    /// Capacités déclarées, qu'une règle lancera plus tard.
+    pub stock: Vec<Sym>,
     pub vars: Vec<(i32, f64)>,
     pub params: HashMap<String, Vec<f64>>,
     pub ai: Vec<Choice>,
@@ -658,6 +678,9 @@ pub struct Beast {
     /// Instructions comprises et total, pour mesurer la fidélité.
     pub known: (u32, u32),
     rename: HashMap<Sym, Sym>,
+    /// Intervenant : ATQ, VIT et jauge d'énergie, puis son camp.
+    pub base: [f64; 3],
+    pub dark: bool,
 }
 
 impl Beast {
@@ -678,6 +701,8 @@ pub struct Book {
     index: HashMap<String, Sym>,
     flags: HashMap<String, u8>,
     pub beasts: HashMap<u32, Arc<Beast>>,
+    /// Intervenants qui ne sont pas des ennemis.
+    pub events: HashMap<u32, Arc<Beast>>,
     abilities: HashMap<Sym, Arc<Ability>>,
     modifiers: HashMap<Sym, Arc<Modifier>>,
     templates: HashMap<Sym, Block>,
@@ -687,6 +712,8 @@ pub struct Book {
 #[derive(Deserialize)]
 struct RawBook {
     monsters: HashMap<u32, RawBeast>,
+    #[serde(default)]
+    events: HashMap<u32, RawBeast>,
     abilities: HashMap<String, J>,
     modifiers: HashMap<String, J>,
     alias: HashMap<String, J>,
@@ -696,9 +723,13 @@ struct RawBook {
 #[derive(Deserialize)]
 struct RawBeast {
     name: String,
+    #[serde(default)]
     template: u32,
+    #[serde(default)]
     group: u32,
+    #[serde(default)]
     rank: u8,
+    #[serde(default)]
     delay: f64,
     #[serde(default)]
     stances: u32,
@@ -711,6 +742,8 @@ struct RawBeast {
     #[serde(default)]
     passives: Vec<String>,
     #[serde(default)]
+    stock: Vec<String>,
+    #[serde(default)]
     vars: HashMap<String, f64>,
     #[serde(default)]
     params: HashMap<String, Vec<f64>>,
@@ -720,6 +753,10 @@ struct RawBeast {
     sequence: Vec<String>,
     #[serde(default)]
     rename: HashMap<String, HashMap<String, String>>,
+    #[serde(default)]
+    base: Vec<f64>,
+    #[serde(default)]
+    team: String,
 }
 
 #[derive(Deserialize)]
@@ -736,6 +773,10 @@ struct RawSkill {
     energy: f64,
     #[serde(default)]
     cd: Vec<f64>,
+    #[serde(default)]
+    filter: J,
+    #[serde(default)]
+    when: Vec<(String, f64, u8)>,
 }
 
 impl Book {
@@ -793,11 +834,20 @@ impl Book {
             b.book.abilities.insert(s, Arc::new(a));
             parts.insert((3, s), b.take());
         }
+        // Un intervenant peut en appeler un autre : ce que chacun utilise, d'abord.
+        for (id, r) in raw.events {
+            let e = b.beast(id, r);
+            let mut seen = b.take();
+            seen.cites.extend(e.passives.iter().map(|s| (3, *s)));
+            seen.cites.extend(e.skills.iter().map(|s| (3, s.ability)));
+            parts.insert((EVENT, id as Sym), seen);
+            b.book.events.insert(id, Arc::new(e));
+        }
         for (id, r) in raw.monsters {
             let mut beast = b.beast(id, r);
             let own = b.take();
             // Tout ce qui peut servir à cet ennemi.
-            let mut todo: Vec<(u8, Sym)> = beast.passives.iter().map(|s| (3, *s)).collect();
+            let mut todo: Vec<(u8, Sym)> = beast.passives.iter().chain(&beast.stock).map(|s| (3, *s)).collect();
             todo.extend(beast.skills.iter().map(|s| (3, s.ability)));
             todo.extend(own.cites.iter().copied());
             let mut done: BTreeSet<(u8, Sym)> = BTreeSet::new();
@@ -908,6 +958,12 @@ impl Reader {
         self.seen.gaps.insert(s);
         self.seen.known.0 -= 1;
         s
+    }
+
+    /// Marque un intervenant comme utilisé.
+    fn call(&mut self, id: u32) -> u32 {
+        self.seen.cites.insert((EVENT, id as Sym));
+        id
     }
 
     fn cite(&mut self, kind: u8, name: &str) -> Sym {
@@ -1163,7 +1219,8 @@ impl Reader {
             "TargetFetchAllUnselectable" => Aim::Unselectable,
             "TargetFetchByTauntAndAggro" => Aim::Taunt,
             "TargetFetchMainMonster" => Aim::MainMonster,
-            "TargetFetchNone" | "TargetFetchBattleEventEntityList" | "TargetFetchPartner" | "TargetFetchAidDefender"
+            "TargetFetchBattleEventEntityList" => Aim::Events,
+            "TargetFetchNone" | "TargetFetchPartner" | "TargetFetchAidDefender"
             | "TargetFetchAidProtector" => Aim::None,
             "TargetQuery" if a["AliveStateMask"] == "Bit_Deathrattle" || a["EntityTypeMask"] == "BattleEvent" => Aim::None,
             "TargetQuery" => {
@@ -1295,6 +1352,8 @@ impl Reader {
             "ByCompareMonsterRank" => Test::Rank { who: who(self), cmp, value: self.val(&a["CompareValue"]) },
             "ByCompareMonsterTemplateID" => Test::Template(who(self), a["TargetMonsterTemplateID"].as_u64().unwrap_or(0) as u32),
             "ByCompareMonsterID" => Test::Monster(who(self), a["TargetMonsterID"].as_u64().unwrap_or(0) as u32),
+            "ByIsBattleEventEntity" => Test::IsEvent(who(self)),
+            "ByCompareBattleEventID" => Test::Monster(who(self), a["TargetBattleEventID"].as_u64().unwrap_or(0) as u32),
             "ByCompareMonsterUniqueID" => Test::Group(who(self), a["TargetMonsterUniqueID"].as_u64().unwrap_or(0) as u32),
             "ByCompareCharacterID" => Test::Character(who(self), a["TargetCharacterID"].as_u64().unwrap_or(0) as u32),
             "ByCompareHPRatio" => Test::HpRatio { who: who(self), cmp, value: self.val(&a["CompareValue"]) },
@@ -1411,7 +1470,7 @@ impl Reader {
             "ByIsTargetUnselectable" => Test::Hidden(who(self)),
             // Toujours en combat ; pas d'autre invité ni de variante d'histoire.
             "ByInTurnBasedGameModeState" => Test::Const(true),
-            "ByCompareBattleEventID" | "ByIsBattleEventEntity" | "ByCheckCharacterFly" | "ByContainsParamFlag"
+             "ByCheckCharacterFly" | "ByContainsParamFlag"
             | "ByCompareGridFightProperty" | "ByIsSplitDamage" | "ByCompareDamageTag" | "ByIsGenderType" | "ByIsControlSkillDisable" | "ByCheckBloodLinkDead" => Test::Const(false),
             "ByCompareSomatoType" | "ByCharacterSomatoWidthType" => Test::Const(false),
             _ => {
@@ -1632,6 +1691,10 @@ impl Reader {
             }
             "PerformDelayExecute" => Op::Block(self.block(&a["PerformTaskList"])),
             "AddBuffPerform" | "SequenceConfig" => Op::Block(self.block(&a["TaskList"])),
+            // Le moteur joue lui-même les Moments d'Aha.
+            "IncludeTaskListTemplate" if a["Name"] == "Elation_StartElationTime" => {
+                Op::Aha(self.vars(&a["DynamicValues"]).first().map_or(Val::K(0.0), |v| v.1.clone()))
+            }
             "IncludeTaskListTemplate" => Op::Template {
                 name: self.cite(1, &text("Name")),
                 param: (!a["ParamTarget"].is_null()).then(|| self.aim(&a["ParamTarget"])),
@@ -1681,7 +1744,26 @@ impl Reader {
                 check: self.some_test(&a["ActivePredicate"]),
                 unused: (a["PreCheck"][0] == "TurnInsertAbilityCondition").then(|| self.val(&a["PreCheck"][1]["Count"])),
                 vars: self.vars(&a["DynamicValues"]),
+                act: None,
             })),
+            "TurnInsertAction" => Op::Insert(Box::new(Insert {
+                ability: 0,
+                who: (!a["TargetType"].is_null()).then(|| self.aim(&a["TargetType"])),
+                target: None,
+                priority: 8,
+                abort: 0,
+                limbo: false,
+                check: None,
+                unused: None,
+                vars: self.vars(&a["DynamicValues"]),
+                act: Some(self.sym(a["SkillType"].as_str().and_then(|s| s.strip_prefix("Control")).unwrap_or(""))),
+            })),
+            "UseSkillOneMore" => Op::Again,
+            "CreateBattleEvent" => Op::Event {
+                id: self.call(a["EventID"].as_u64().unwrap_or(0) as u32),
+                vars: self.vars(&a["DynamicValues"]),
+                then: self.block(&a["OnBattleEventCreate"]),
+            },
             "AbortInsertAbility" => Op::AbortInsert { who: self.aim(&a["TargetFilter"]), ability: self.sym(&text("AbilityName")) },
             "DamageByAttackProperty" => {
                 let h = &a["AttackProperty"][1];
@@ -2011,6 +2093,8 @@ impl Reader {
                 },
                 kind: self.sym(if s.kind.is_empty() { "Normal" } else { &s.kind }),
                 energy: s.energy,
+                filter: (!s.filter.is_null()).then(|| self.aim(&s.filter)),
+                when: s.when.iter().map(|(k, v, yes)| (key(&J::String(k.clone())), *v, *yes == 1)).collect(),
                 cd: [s.cd.first().copied().unwrap_or(1.0), s.cd.get(1).copied().unwrap_or(1.0)],
             })
             .collect();
@@ -2026,6 +2110,7 @@ impl Reader {
             resist: r.resist.iter().map(|(k, v)| (self.flag(k), *v)).collect(),
             skills,
             passives: r.passives.iter().map(|s| self.sym(s)).collect(),
+            stock: r.stock.iter().map(|s| self.sym(s)).collect(),
             vars: r.vars.iter().map(|(k, v)| (key(&J::String(k.clone())), *v)).collect(),
             params: r.params,
             ai: r.ai.iter().map(|x| self.choice(x)).collect(),
@@ -2039,6 +2124,8 @@ impl Reader {
                 .flatten()
                 .map(|(a, b)| (self.sym(a), self.sym(b)))
                 .collect(),
+            base: [1, 2, 3].map(|i| r.base.get(i).copied().unwrap_or(0.0)),
+            dark: r.team == "TeamDark",
         }
     }
 }

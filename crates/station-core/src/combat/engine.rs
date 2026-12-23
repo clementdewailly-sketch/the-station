@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use super::book::Book;
 use super::lang::*;
-use super::setup::{Attack, Fight, Fighter, Foe, Quirk, Shape, Style};
+use super::setup::{Attack, Fight, Fighter, Foe, Quirk, Shape, Style, Wave};
 
 #[path = "foes.rs"]
 mod foes;
@@ -19,6 +19,8 @@ pub const NONE: usize = usize::MAX;
 const GAUGE: f64 = 10_000.0;
 /// Places pour les ennemis, invocations et pièces de boss comprises.
 pub const FIELD: usize = 12;
+/// Places pour les intervenants qui ne sont ni alliés ni ennemis.
+const GUESTS: usize = 6;
 /// Ennemis d'une vague présents en même temps au maximum.
 const FRONT: usize = 5;
 /// Dégâts de faille de base au niveau 80.
@@ -295,6 +297,8 @@ pub struct Outcome {
     pub wave_times: Vec<f64>,
     pub kills: u32,
     pub log: Vec<(f64, usize, String)>,
+    /// Ennuis rencontrés par le lecteur des scripts d'ennemis.
+    pub snags: Vec<String>,
 }
 
 pub struct Sim<'a> {
@@ -646,7 +650,7 @@ impl<'a> Sim<'a> {
             self.units.push(u);
         }
         // Le niveau et les deux équipes peuvent porter des états.
-        for _ in 0..3 {
+        for _ in 0..3 + GUESTS {
             let mut u = Self::blank(0);
             u.active = false;
             self.units.push(u);
@@ -2183,7 +2187,8 @@ impl<'a> Sim<'a> {
             self.refill();
             return;
         }
-        for f in self.foe0..self.foe0 + FIELD {
+        // Deux passes : la chute d'un ennemi peut en emporter un autre.
+        for f in (self.foe0..self.foe0 + FIELD).chain(self.foe0..self.foe0 + FIELD) {
             if !self.units[f].active {
                 continue;
             }
@@ -2232,14 +2237,27 @@ impl<'a> Sim<'a> {
         self.fire(Event::Kill, by, f, 1.0, 1.0, 0.0, 0);
         self.units[f].effects.clear();
         self.units[f].dots.clear();
-        // Fiction pure : vaincre un petit ennemi entame l'élite de la vague.
-        let chip = self.fight.waves[self.wave].chip;
-        if chip > 0.0 && !self.units[f].elite && self.souls[f].summoner == NONE {
+        if self.souls[f].summoner != NONE {
+            return;
+        }
+        // Fiction pure : vaincre un petit ennemi entame l'élite de la vague, et
+        // vaincre l'élite emporte les autres.
+        let Wave { chip, horde, .. } = self.fight.waves[self.wave];
+        if self.units[f].elite && horde {
+            self.queue.clear();
+            for g in self.foe0..self.foe0 + FIELD {
+                if self.units[g].active && g != f {
+                    if self.scripted() {
+                        self.perish(g, NONE, true);
+                    } else {
+                        self.units[g].active = false;
+                    }
+                }
+            }
+        } else if chip > 0.0 && !self.units[f].elite {
             for g in self.foe0..self.foe0 + FIELD {
                 if self.units[g].active && self.units[g].elite {
-                    let d = chip * self.units[g].st.base_hp;
-                    let d = d.min(self.units[g].hp - 1.0).max(0.0);
-                    self.drain_foe(g, d);
+                    self.drain_foe(g, chip * self.units[g].st.base_hp + 0.001);
                 }
             }
         }
@@ -2822,6 +2840,7 @@ impl<'a> Sim<'a> {
         while !self.over && self.time < limit {
             guard += 1;
             if guard > 20_000 {
+                self.out.snags.push("combat sans fin".into());
                 break;
             }
             if let Some(u) = (!self.extras.is_empty()).then(|| self.extras.remove(0)) {
@@ -2845,6 +2864,7 @@ impl<'a> Sim<'a> {
                 }
             }
             if next == NONE {
+                self.out.snags.push("plus personne ne joue".into());
                 break;
             }
             if self.time + dt >= cycle_at && cycle_at < limit {
@@ -2866,6 +2886,8 @@ impl<'a> Sim<'a> {
             }
             if self.units[next].foe {
                 self.foe_turn(next);
+            } else if next > self.foe0 {
+                self.guest_turn(next);
             } else if next == self.aha {
                 self.units[next].rem = GAUGE;
                 if self.punch > 0.0 {
@@ -2879,6 +2901,7 @@ impl<'a> Sim<'a> {
         }
         self.seal();
         let mut o = self.out;
+        o.snags.extend(self.den.take().into_iter().flat_map(|d| d.snags));
         o.cleared = self.over;
         o.time = self.time;
         o.broken_share = if self.time > 0.0 { self.broken_time / self.time } else { 0.0 };

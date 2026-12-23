@@ -182,7 +182,7 @@ fn formule_des_degats() {
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, minions: Vec::new(), book: None };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, minions: Vec::new(), guest_atk: 1.0, book: None };
     let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0 };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();

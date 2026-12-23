@@ -68,7 +68,7 @@ const noms = [
   "ChallengeMazeTierce", "ChallengeStoryMazeTierce", "ChallengeBossMazeTierce",
   "ChallengeStoryGroupExtra", "ChallengeBossGroupExtra",
   "ChallengePeakGroupConfig", "ChallengePeakConfig", "ChallengePeakBossConfig", "BattleTargetConfig",
-  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig",
+  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig", "BattleEventConfig", "BattleEventSkillConfig",
 ];
 const T = Object.fromEntries(await Promise.all(noms.map(async (n) => [n, await excel(n)])));
 const [FR, EN] = await Promise.all([table("TextMap/TextMapFR.json"), table("TextMap/TextMapEN.json")]);
@@ -209,7 +209,10 @@ function deroule(id) {
     }));
   }
   const minions = invoques(waves.flatMap((w) => w.foes), s, s.EliteGroup);
-  return { level: s.Level, waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}) };
+  return {
+    level: s.Level, waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}),
+    power: arrondi(v(niveaux.get(`${s.HardLevelGroup}/${s.Level}`)?.AttackRatio ?? 1)),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +358,7 @@ for (const e of T.ElationSkill) {
 
 const presents = [...new Set(rotations.flatMap((r) => r.nodes.flatMap((n) => n.waves.flatMap((w) => w.foes.map((f) => f[0])))))];
 const scripts = await comportements(presents, {
-  monstres, modeles, attaques,
+  monstres, modeles, attaques, evenements: par(T.BattleEventConfig, "BattleEventID"), gestes: T.BattleEventSkillConfig,
   lire: (f) => table(`Config/${f}`).catch((e) => (/code 404/.test(e.message) ? null : Promise.reject(e))),
   dire, arrondi,
 });

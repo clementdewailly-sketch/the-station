@@ -344,7 +344,10 @@ pub(super) struct Den<'a> {
     /// Dégâts d'une même attaque, regroupés par allié.
     volley: Vec<(usize, f64)>,
     energy: f64,
-    pub stuck: u32,
+    /// L'intervenant qui agit a encore un choix à faire.
+    again: bool,
+    /// Ce que le lecteur a dû abandonner en route : vide si tout s'est bien passé.
+    pub snags: Vec<String>,
     who_broke: usize,
 }
 
@@ -393,8 +396,15 @@ impl<'a> Den<'a> {
             fate: 0x9E37_79B9_7F4A_7C15,
             volley: Vec::new(),
             energy: 0.0,
-            stuck: 0,
+            again: false,
+            snags: Vec::new(),
             who_broke: NONE,
+        }
+    }
+
+    fn snag(&mut self, what: impl FnOnce() -> String) {
+        if self.snags.len() < 20 {
+            self.snags.push(what());
         }
     }
 
@@ -486,12 +496,21 @@ impl<'a> Sim<'a> {
         u >= self.foe0 + FIELD
     }
 
+    /// Intervenants : comptes à rebours, choix du joueur, jauges du combat.
+    fn guests(&self) -> std::ops::Range<usize> {
+        self.dark() + 1..self.units.len()
+    }
+
+    fn is_guest(&self, u: usize) -> bool {
+        u != NONE && u > self.dark()
+    }
+
     fn there(&self, u: usize) -> bool {
-        u != NONE && (self.units[u].active || self.is_abstract(u))
+        u != NONE && (self.units[u].active || (self.is_abstract(u) && !self.is_guest(u)))
     }
 
     fn is_dark(&self, u: usize) -> bool {
-        u != NONE && (self.units[u].foe || u == self.dark())
+        u != NONE && (self.units[u].foe || u == self.dark() || (self.is_guest(u) && self.souls[u].beast.is_some_and(|b| b.dark)))
     }
 
     fn members(&self, dark: bool) -> Group {
@@ -702,6 +721,7 @@ impl<'a> Sim<'a> {
             Aim::Unselectable => (0..self.foe0 + FIELD)
                 .filter(|&u| self.units[u].active && !self.units[u].timer && (self.souls[u].out || self.souls[u].hidden))
                 .collect(),
+            Aim::Events => self.guests().filter(|&u| self.units[u].active).collect(),
             Aim::Taunt => {
                 let g = self.members(!self.is_dark(c.caster));
                 Group::one(self.lure(g, c.caster))
@@ -1031,6 +1051,7 @@ impl<'a> Sim<'a> {
                 let u = first(self, who);
                 u != NONE && self.units[u].foe && self.units[u].foe_id == *id
             }
+            Test::IsEvent(w) => self.aim(w, c).iter().any(|u| self.is_guest(u)),
             Test::Group(who, id) => {
                 let u = first(self, who);
                 u != NONE && self.souls[u].beast.is_some_and(|b| b.group == *id || b.template / 10 == *id)
@@ -1559,7 +1580,7 @@ impl<'a> Sim<'a> {
         for op in b.iter() {
             let d = self.den();
             if d.fuel == 0 {
-                d.stuck += 1;
+                d.snag(|| "boucle trop longue".into());
                 return;
             }
             d.fuel -= 1;
@@ -1985,7 +2006,6 @@ impl<'a> Sim<'a> {
             }
             Op::Learn(a) => {
                 self.learn(c.owner, *a, c.beast, false);
-                self.learn(c.owner, *a, c.beast, true);
             }
             Op::Passive(a) => {
                 let l = self.level();
@@ -1993,6 +2013,18 @@ impl<'a> Sim<'a> {
                 self.learn(l, *a, c.beast, true);
             }
             Op::Insert(i) => self.enqueue(i, c),
+            Op::Event { id, vars, then } => {
+                let vars = vars.iter().map(|(k, v)| (*k, self.val(v, c))).collect();
+                let u = self.invite(*id, vars, c);
+                if u != NONE {
+                    self.go(then, &Cx { ev: Ev::of(u), ..*c });
+                }
+            }
+            Op::Again => self.den().again = true,
+            Op::Aha(v) => {
+                let x = self.val(v, c);
+                self.aha_instant((x > 0.0).then_some(x), 1.0);
+            }
             Op::AbortInsert { who, ability } => {
                 let g = self.aim(who, c);
                 self.den().inserts.retain(|q| !(g.has(q.unit) && (*ability == 0 || q.what.ability == *ability)));
@@ -2143,7 +2175,7 @@ impl<'a> Sim<'a> {
             }
             Op::Playable { who, on } => {
                 for u in self.aim(who, c).iter() {
-                    self.units[u].paused = !on;
+                    self.units[u].paused = !on || (self.is_guest(u) && self.units[u].st.base_spd <= 0.0);
                 }
             }
             Op::Summon { list, delay } => {
@@ -2159,7 +2191,9 @@ impl<'a> Sim<'a> {
                         let u = self.admit(f, c.caster, *spot, d);
                         new.push(u);
                     } else {
-                        self.den().stuck += (id != 0) as u32;
+                        if id != 0 {
+                            self.den().snag(|| format!("ennemi {id} introuvable"));
+                        }
                     }
                 }
                 self.den().last_summons = new;
@@ -2175,7 +2209,9 @@ impl<'a> Sim<'a> {
             }
             Op::Kill { who, silent } => {
                 for u in self.aim(who, c).iter() {
-                    if self.there(u) && !self.is_abstract(u) {
+                    if self.is_guest(u) {
+                        self.dismiss(u);
+                    } else if self.there(u) && !self.is_abstract(u) {
                         if self.units[u].foe {
                             self.units[u].hp = 0.0;
                             self.souls[u].limbo = true;
@@ -2256,7 +2292,12 @@ impl<'a> Sim<'a> {
             Op::Energy { who, value, share, set } => {
                 let x = self.val(value, c);
                 for u in self.aim(who, c).iter() {
-                    if u < self.n_chars && self.units[u].active {
+                    if self.is_guest(u) {
+                        let cap = self.souls[u].beast.map_or(0.0, |b| b.base[2]);
+                        let n = if *share { x * cap } else { x };
+                        let e = &mut self.units[u].energy;
+                        *e = if *set { n } else { *e + n }.clamp(0.0, cap);
+                    } else if u < self.n_chars && self.units[u].active {
                         let n = if *share { x * self.caps[u].0 } else { x };
                         if *set {
                             self.units[u].energy = n;
@@ -2392,7 +2433,7 @@ impl<'a> Sim<'a> {
         let max = i.unused.as_ref().map(|v| self.val(v, c));
         for u in owners.iter() {
             let den = self.den();
-            let n = den.inserts.iter().filter(|q| q.unit == u && q.what.ability == i.ability).count();
+            let n = den.inserts.iter().filter(|q| q.unit == u && q.what.ability == i.ability && q.what.act.is_none() == i.act.is_none()).count();
             if max.is_some_and(|m| n as f64 >= m.max(1.0)) || den.inserts.len() > 60 {
                 continue;
             }
@@ -2411,7 +2452,13 @@ impl<'a> Sim<'a> {
         }
         for _ in 0..80 {
             let l = &self.den().inserts;
-            let Some(i) = (0..l.len()).min_by_key(|&i| l[i].rank) else { return };
+            let Some(i) = (0..l.len()).min_by_key(|&i| l[i].rank) else {
+                self.full_guests();
+                if self.den().inserts.is_empty() {
+                    return;
+                }
+                continue;
+            };
             let q = self.den().inserts.remove(i);
             let u = q.unit;
             if self.souls[u].born != q.born || self.over {
@@ -2432,11 +2479,18 @@ impl<'a> Sim<'a> {
             den.attack = Group::EMPTY;
             let label = self.label(u, q.what.ability);
             self.tell(On::ListenInsertAbilityStart, ev);
-            let shown = !label.is_empty() || self.units[u].foe;
+            let shown = q.what.act.is_none() && (!label.is_empty() || self.units[u].foe);
             if shown {
                 self.film("foe", u, label, 1);
             }
-            self.cast(u, q.what.ability, q.cx.beast, q.target.get(0), q.target, &q.vars);
+            if let Some(name) = q.what.act {
+                for (k, x) in &q.vars {
+                    write(&mut self.souls[u].vars, *k, *x);
+                }
+                self.extra_action(u, name);
+            } else {
+                self.cast(u, q.what.ability, q.cx.beast, q.target.get(0), q.target, &q.vars);
+            }
             self.land_volley(u);
             if shown {
                 self.cut();
@@ -2447,7 +2501,7 @@ impl<'a> Sim<'a> {
             (den.actor, den.inserted, den.kind, den.skill, den.targets, den.attack) = saved;
         }
         self.den().inserts.clear();
-        self.den().stuck += 1;
+        self.den().snag(|| "trop d'actions insérées".into());
     }
 
     /// Nom de la compétence à laquelle appartient une capacité insérée.
@@ -2620,7 +2674,7 @@ impl<'a> Sim<'a> {
         }
         self.units[f].hp = hp;
         let lost = (old.max(0.0) - hp.max(0.0)).max(0.0);
-        if self.souls[f].counted {
+        if self.souls[f].counted && (self.units[f].elite || !self.fight.waves[self.wave].horde) {
             self.out.useful += lost;
         }
         if self.den.is_some() && lost > 0.0 {
@@ -2848,10 +2902,11 @@ impl<'a> Sim<'a> {
         }
         let Some(b) = self.souls[u].beast else { return };
         let skip = self.den().known.break_ability;
-        for start in [false, true] {
-            for a in b.passives.iter().filter(|a| **a != skip) {
-                self.learn(u, *a, Some(b), start);
-            }
+        for a in b.passives.iter().chain(&b.stock).filter(|a| **a != skip) {
+            self.learn(u, *a, Some(b), false);
+        }
+        for a in b.passives.iter().filter(|a| **a != skip) {
+            self.learn(u, *a, Some(b), true);
         }
     }
 
@@ -2868,7 +2923,7 @@ impl<'a> Sim<'a> {
     }
 
     /// Fin d'un ennemi.
-    fn perish(&mut self, f: usize, by: usize, silent: bool) {
+    pub(super) fn perish(&mut self, f: usize, by: usize, silent: bool) {
         let ev = Ev { second: by, from: by, ..Ev::of(by) };
         if !silent {
             self.emit(On::BeforeDying, f, ev);
@@ -3161,8 +3216,8 @@ impl<'a> Sim<'a> {
         used.retain(|x| x.0 != name);
         used.push((name, acts));
         let pool = match s.reach {
-            SkillReach::Enemy | SkillReach::Enemies => self.members(false),
-            SkillReach::Friend | SkillReach::Friends => self.members(true),
+            SkillReach::Enemy | SkillReach::Enemies => self.members(!self.is_dark(f)),
+            SkillReach::Friend | SkillReach::Friends => self.members(self.is_dark(f)),
             SkillReach::Caster => Group::one(f),
         };
         let c = Cx {
@@ -3177,6 +3232,9 @@ impl<'a> Sim<'a> {
         };
         let pick = self.souls[f].picks.iter().find(|p| p.0 == name).map(|p| p.1);
         let mut near = pool;
+        if let Some(a) = &s.filter {
+            near = self.aim(a, &c);
+        }
         if let Some(sel) = pick {
             let mut g = Group::EMPTY;
             for u in pool.iter() {
@@ -3189,6 +3247,14 @@ impl<'a> Sim<'a> {
             }
         }
         let target = match s.reach {
+            // Un choix du joueur : son attaquant principal s'il doit désigner un allié.
+            SkillReach::Enemy | SkillReach::Friend if self.is_guest(f) => {
+                if near.has(self.carry) {
+                    self.carry
+                } else {
+                    near.get(0)
+                }
+            }
             SkillReach::Enemy => self.lure(near, f),
             SkillReach::Friend => self.shuffled(near).get(0),
             _ => near.get(0),
@@ -3214,6 +3280,116 @@ impl<'a> Sim<'a> {
         let d = self.den();
         (d.skill, d.energy) = saved;
         self.cut();
+    }
+
+    // -----------------------------------------------------------------------
+    // Intervenants
+    // -----------------------------------------------------------------------
+
+    /// Fait entrer un intervenant, sauf s'il est déjà là.
+    fn invite(&mut self, id: u32, vars: Vec<(i32, f64)>, c: &Cx<'a>) -> usize {
+        let Some(b) = self.book().events.get(&id) else { return NONE };
+        if self.guests().any(|u| self.units[u].active && self.units[u].foe_id == id) {
+            return NONE;
+        }
+        let Some(u) = self.guests().find(|&u| !self.units[u].active) else {
+            self.den().snag(|| "trop d'intervenants".into());
+            return NONE;
+        };
+        let mut unit = Self::blank(0);
+        unit.foe_id = id;
+        unit.active = true;
+        unit.hp = 1.0;
+        unit.st.base_hp = 1.0;
+        unit.st.base_atk = b.base[0] * self.fight.guest_atk;
+        unit.st.base_spd = b.base[1];
+        unit.paused = b.base[1] <= 0.0;
+        unit.rem = GAUGE;
+        self.units[u] = unit;
+        let mut s = Soul { born: self.souls[u].born + 1, beast: Some(&**b), summoner: c.caster, counted: false, ..Soul::new() };
+        s.vars = b.vars.clone();
+        for (k, x) in vars {
+            write(&mut s.vars, k, x);
+        }
+        self.souls[u] = s;
+        self.awaken(u);
+        self.tell(On::ListenCharacterCreate, Ev::of(u));
+        u
+    }
+
+    fn dismiss(&mut self, u: usize) {
+        self.units[u].active = false;
+        self.drop_marks(u, |_| true);
+    }
+
+    /// Tour d'un intervenant placé sur l'ordre d'action.
+    pub(super) fn guest_turn(&mut self, u: usize) {
+        let label = self.souls[u].beast.map_or(String::new(), |b| b.name.clone());
+        self.current = u;
+        self.film("event", u, label, 0);
+        self.units[u].rem = GAUGE;
+        self.turn_begins(u);
+        self.turn_opens(u);
+        self.settle();
+        if self.units[u].active {
+            self.action_begins(u);
+            self.emit(On::ActionEnd, u, Ev::of(u));
+            self.turn_ends(u);
+        }
+        self.current = NONE;
+        self.cut();
+        self.bury(NONE);
+        self.ults();
+    }
+
+    /// Action offerte à une unité ; un intervenant suit les choix du jeu automatique.
+    fn extra_action(&mut self, u: usize, name: Sym) {
+        let Some(b) = self.souls[u].beast else {
+            if u < self.n_chars {
+                self.act(u, true);
+            }
+            return;
+        };
+        let mut want = name;
+        for _ in 0..20 {
+            self.den().again = false;
+            // S'il n'y a plus de bon choix, ce qui reste permis.
+            let allowed = |strict: bool| {
+                b.skills.iter().find(|s| {
+                    let k = self.den.as_ref().unwrap().known;
+                    let barred = |n: Sym, i: usize| s.kind == n && self.souls[u].no[i];
+                    let v = |key: i32| self.den.as_ref().and_then(|d| d.scopes.iter().filter(|x| x.unit == u).find_map(|x| read(&x.vars, key)));
+                    !(barred(k.ultra, 0) || barred(k.skill, 1) || barred(k.normal, 2))
+                        && (want == 0 || s.kind != k.ultra)
+                        && (!strict
+                            || s.when.iter().all(|w| {
+                                (v(w.0).or_else(|| read(&self.souls[u].vars, w.0)).unwrap_or(0.0) == w.1) == w.2
+                            }))
+                })
+            };
+            let pick = b.skills.iter().find(|s| s.name == want).or_else(|| allowed(true)).or_else(|| allowed(false));
+            let Some(s) = pick else { return };
+            self.use_skill(u, s.name);
+            if !self.den().again || !self.units[u].active || self.over {
+                return;
+            }
+            // Choix suivant : plus celui qui a ouvert le jeu.
+            want = Sym::MAX;
+        }
+    }
+
+    /// Jauges pleines : l'intervenant se déclenche aussitôt.
+    fn full_guests(&mut self) {
+        for u in self.guests() {
+            let Some(b) = self.souls[u].beast else { continue };
+            let cap = b.base[2];
+            if self.units[u].active && cap > 0.0 && self.units[u].energy >= cap {
+                self.units[u].energy = 0.0;
+                if let Some(s) = b.skills.first() {
+                    self.use_skill(u, s.name);
+                }
+            }
+        }
     }
 
     /// Ceux qui jouent juste après cet ennemi.

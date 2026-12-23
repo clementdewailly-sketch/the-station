@@ -221,6 +221,7 @@ function citations(x, vu) {
   }
   if (Array.isArray(x)) {
     if (x[0] === "IncludeTaskListTemplate") vu.templates.add(x[1]?.Name);
+    if (x[0] === "CreateBattleEvent" && typeof x[1]?.EventID === "number") vu.events?.add(x[1].EventID);
     // Un état seulement testé peut appartenir à un ennemi absent : ce n'est pas un manque.
     if (x[0] === "AddModifier" && typeof x[1]?.ModifierName === "string") vu.poses?.add(x[1].ModifierName);
   }
@@ -231,7 +232,7 @@ function citations(x, vu) {
  *
  * `lire(chemin)` renvoie un fichier du dossier Config, ou null s'il n'existe pas.
  */
-export async function comportements(ids, { monstres, modeles, attaques, lire, dire, arrondi }) {
+export async function comportements(ids, { monstres, modeles, attaques, evenements, gestes, lire, dire, arrondi }) {
   const v = (x) => (x && typeof x === "object" ? (x.Value ?? 0) : (x ?? 0));
   const cache = new Map();
   const fichier = (p) => {
@@ -285,7 +286,7 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
     return s ? [`${s}_Ability`, `${s}_Ability_IF`, `${s}_IF_Ability`, `${s}_Ability_RL`] : [];
   };
 
-  const sortie = { monsters: {}, abilities: {}, modifiers: {}, alias: {}, templates: {}, missing: [] };
+  const sortie = { monsters: {}, events: {}, abilities: {}, modifiers: {}, alias: {}, templates: {}, missing: [] };
   const manque = new Set();
   /** Deux variantes d'un même nom peuvent différer : la seconde reçoit un suffixe. */
   const deposer = (table, n, objet) => {
@@ -295,6 +296,56 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
       if (!(k in table)) table[k] = objet;
       if (JSON.stringify(table[k]) === s) return k;
     }
+  };
+
+  /**
+   * Intervenant qui n'est pas un ennemi : compte à rebours, choix laissé au
+   * joueur, jauge du combat. Même forme qu'un ennemi.
+   */
+  const intervenant = async (id) => {
+    const t = evenements.get(id);
+    if (!t) return null;
+    const conf =
+      (await fichier(`ConfigCharacter/BattleEvent/Avatar_BattleEvent${id}_Config.json`)) ??
+      (await fichier(`ConfigCharacter/BattleEvent/Avatar_MissionBattleEvent${id}_Config.json`)) ?? {};
+    const ia = (await fichier(`ConfigAI/ComplexSkillAIGlobalGroup/BattleEvent/Avatar_BattleEvent${id}_ComplexSkillAI.json`))?.GroupsMap ?? {};
+    const lots = gestes.filter((s) => Math.floor(s.SkillID / 100) === id);
+    const params = Object.fromEntries(lots.map((s) => [s.SkillTriggerKey, (s.ParamList ?? []).map((y) => arrondi(v(y)))]));
+    // Quand le jeu automatique préfère un choix à un autre.
+    const quand = (s) =>
+      (s.ComplexSkillAI?.Groups ?? []).flatMap((g) => ia[g.GroupName]?.Factors ?? []).flatMap((f) => {
+        const k = f.Source?.DynamicValueKey;
+        if (!k) return [];
+        const refus = /Break$/.test(f.PostProcess?.$type ?? "");
+        const x = refus ? v(f.PostProcess.CompareValue) : v(f.Mapper?.Ranges?.[0]?.xmax);
+        return [[`#${empreinteCle(k)}`, x, refus ? 0 : 1]];
+      });
+    const skills = {};
+    for (const s of conf.SkillList ?? []) {
+      if (s.UseType === "Passive") continue;
+      const w = quand(s);
+      skills[s.Name] = {
+        ability: s.EntryAbility, target: s.TargetInfo?.TargetType, type: s.SkillType ?? "Normal", use: s.UseType,
+        name: dire(lots.find((l) => l.SkillTriggerKey === s.Name)?.SkillName),
+        ...(s.TargetInfo?.TargetFilter ? { filter: reduire(s.TargetInfo.TargetFilter) } : {}),
+        ...(w.length ? { when: w } : {}),
+      };
+    }
+    const vars = {};
+    for (const [k, y] of Object.entries(conf.CustomValues ?? {})) vars[`#${empreinteCle(k)}`] = v(y);
+    for (const [h, f] of Object.entries(conf.DynamicValues?.Floats ?? {})) {
+      const l = f.ReadInfo;
+      vars[`#${h}`] = l?.Type === "SkillParam" ? (params[nom(l.TriggerKey)]?.[l.Index ?? 0] ?? 0) : 0;
+    }
+    const p = Object.fromEntries((t.OverrideProperty ?? []).map((x) => [x.PropertyType, v(x.Value)]));
+    return {
+      name: dire(lots[0]?.SkillName), desc: dire(t.ActionBarDescrptionText, (t.ParamList ?? []).map(v)),
+      team: t.Team, kind: t.EventSubType,
+      base: [p.BaseHP ?? 0, p.BaseAttack ?? 0, p.BaseSpeed ?? 0, p.MaxSP ?? 0],
+      passives: [...(t.AbilityList ?? []), ...(conf.AbilityList ?? []), ...(conf.SkillList ?? []).filter((s) => s.UseType === "Passive").map((s) => s.EntryAbility)]
+        .filter((a, i, l) => a && l.indexOf(a) === i && !/Camera|AutoCenter/.test(a)),
+      skills, vars, params, list: (t.ParamList ?? []).map((y) => arrondi(v(y))),
+    };
   };
 
   const file = [...ids];
@@ -368,7 +419,7 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
       ...(conf.AbilityList ?? []), ...(m.AbilityNameList ?? []),
       ...(conf.SkillAbilityList ?? []).flatMap((s) => s.AbilityList), ...(conf.SkillList ?? []).map((s) => s.EntryAbility).filter(Boolean),
     ].filter((a) => !/Camera/.test(a)));
-    const vu = { abilities: new Set(depart), modifiers: new Set(), alias: new Set(), templates: new Set(), poses: new Set() };
+    const vu = { abilities: new Set(depart), modifiers: new Set(), alias: new Set(), templates: new Set(), poses: new Set(), events: new Set() };
     citations(regles, vu);
     const absents = [];
     const noms2 = { abilities: {}, modifiers: {}, alias: {}, templates: {} };
@@ -377,8 +428,16 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
       abilities: capacite, modifiers: etat,
       alias: (x) => reduire(x), templates: (x) => reduire(x ?? []),
     };
+    const faits = {};
     for (let bouge = true; bouge; ) {
       bouge = false;
+      for (const e of [...vu.events]) {
+        if (faits[e]) continue;
+        bouge = true;
+        faits[e] = (await intervenant(e)) ?? {};
+        for (const a of [...(faits[e].passives ?? []), ...Object.values(faits[e].skills ?? {}).map((y) => y.ability)]) vu.abilities.add(a);
+        citations(faits[e], vu);
+      }
       for (const genre of Object.keys(fait)) {
         for (const n of [...vu[genre]]) {
           if (!n || fait[genre].has(n)) continue;
@@ -406,6 +465,10 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
       if (genre === "templates" || (genre === "modifiers" && vu.poses.has(n)) || (genre === "abilities" && !depart.has(n))) manque.add(a);
     }
     const renomme = Object.fromEntries(Object.entries(noms2).filter(([, y]) => Object.keys(y).length));
+    const toutes = [...(conf.SkillList ?? []).filter((s) => s.UseType === "Passive").map((s) => s.EntryAbility), ...(m.AbilityNameList ?? []), ...(conf.AbilityList ?? [])]
+      .filter((a, i, l) => a && l.indexOf(a) === i && !/Camera/.test(a));
+    const passives = toutes.filter((a) => !conf.AbilityList?.includes(a) || conf.SkillList?.some((s) => s.UseType === "Passive" && s.EntryAbility === a));
+    const reserve = toutes.filter((a) => !passives.includes(a));
     sortie.monsters[id] = {
       name: dire(m.MonsterName) || String(id),
       template: m.MonsterTemplateID,
@@ -416,8 +479,9 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
       phases: conf.MaxMonsterPhase ?? 1,
       ...(m.DebuffResist?.length ? { resist: Object.fromEntries(m.DebuffResist.map((r) => [r.Key, v(r.Value)])) } : {}),
       skills: capas,
-      passives: [...(conf.AbilityList ?? []), ...(m.AbilityNameList ?? []), ...(conf.SkillList ?? []).filter((s) => s.UseType === "Passive").map((s) => s.EntryAbility)]
-        .filter((a, i, l) => a && l.indexOf(a) === i && !/Camera/.test(a)),
+      passives,
+      // Capacités seulement déclarées : une règle les lancera plus tard.
+      ...(reserve.length ? { stock: reserve } : {}),
       vars,
       params,
       ...(regles.length ? { ai: regles } : {}),
@@ -425,6 +489,10 @@ export async function comportements(ids, { monstres, modeles, attaques, lire, di
       ...(m.SummonIDList?.length ? { summons: m.SummonIDList.filter((s) => monstres.has(s)) } : {}),
       ...(Object.keys(renomme).length ? { rename: renomme } : {}),
     };
+    for (const [e, x] of Object.entries(faits)) {
+      if (x.name === undefined) manque.add(`event ${e}`);
+      else sortie.events[e] ??= { ...x, ...(Object.keys(renomme).length ? { rename: renomme } : {}) };
+    }
   }
   // Alias que seul un autre ennemi définit (un boss et ses invocations se citent).
   const cites = { abilities: new Set(), modifiers: new Set(), alias: new Set(), templates: new Set() };
