@@ -1,154 +1,131 @@
 <script lang="ts">
-  import { api, type EndgameRun, type OwnedCharacter, type PoolStats } from "../lib/api";
-  import { app, catalogue } from "../lib/store.svelte";
-  import { ago, date, endgameNames, int, pageTitle, poolNames } from "../lib/format";
+  // Accueil modulable : les blocs se déplacent, s'élargissent et se masquent.
+  import { flip } from "svelte/animate";
+  import { cubicOut } from "svelte/easing";
+  import { api } from "../lib/api";
+  import { app, catalogue, type HomeBlock } from "../lib/store.svelte";
+  import { date } from "../lib/format";
+  import { blocks, layoutOf, type HomeData } from "../lib/home";
+  import CharacterCard from "../components/CharacterCard.svelte";
+  import Icon from "../components/Icon.svelte";
+  import PageHeader from "../components/PageHeader.svelte";
   import Term from "../components/Term.svelte";
 
-  let characters = $state<OwnedCharacter[]>([]);
-  let stats = $state<PoolStats[]>([]);
-  let achieved = $state(0);
-  let runs = $state<EndgameRun[]>([]);
+  let data = $state.raw<HomeData | null>(null);
+  let editing = $state(false);
 
   $effect(() => {
     void app.revision;
     const acc = app.account;
     if (!acc) return;
-    void Promise.all([api.characters(acc.id), api.warps(acc.id), api.achievements(acc.id), api.endgame(acc.id)]).then(([c, w, a, e]) => {
-      characters = c;
-      stats = w.stats;
-      achieved = a.length;
-      runs = e;
-    });
+    let stale = false;
+    void app
+      .run(() => Promise.all([api.characters(acc.id), api.kitsCompare(acc.id), api.warps(acc.id), api.achievements(acc.id), api.endgame(acc.id)]))
+      .then((r) => {
+        if (stale || !r) return;
+        data = { characters: r[0], compared: r[1], pools: r[2].stats, achieved: r[3].length, runs: r[4] };
+      });
+    return () => (stale = true);
   });
 
-  const totalAch = $derived(catalogue.pack?.achievements.length ?? 0);
-  const info = $derived(app.info?.catalogue);
-  const clock = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const layout = $derived(layoutOf(app.prefs.home));
+  const visible = $derived(layout.filter((b) => !b.hidden));
+  const hidden = $derived(layout.filter((b) => b.hidden));
+  const today = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
-  function pity(pool: string) {
-    return stats.find((s) => s.pool === pool);
+  const save = (home: HomeBlock[]) => void app.savePrefs({ home });
+  const change = (id: string, p: Partial<HomeBlock>) => save(layout.map((b) => (b.id === id ? { ...b, ...p } : b)));
+
+  function move(id: string, step: number) {
+    const list = [...visible];
+    const i = list.findIndex((b) => b.id === id);
+    const [b] = list.splice(i, 1);
+    list.splice(i + step, 0, b);
+    save([...list, ...hidden]);
   }
+
+  /** Sans compte : quelques personnages récents, pour découvrir les kits. */
+  const discover = $derived((catalogue.pack?.characters ?? []).filter((c) => c.rarity === 5 && c.id < 8000 && catalogue.kits.has(c.id)).slice(-6));
 </script>
 
-<header class="head">
-  <div>
-    <p class="caps dim">{clock}</p>
-    <h1>{pageTitle("home")}</h1>
-  </div>
-</header>
-
 {#if !app.account}
-  <section class="panel accent-edge welcome stack">
-    <h2>Bienvenue à bord</h2>
-    <p>
-      Pour commencer, ajoute ton compte avec son <Term word="UID" />. The Station lira ta <Term word="Vitrine" /> publique :
-      aucun mot de passe, aucune connexion au jeu.
-    </p>
-    <div class="row">
-      <button class="primary" onclick={() => (app.page = "roster")}>Ajouter mon compte</button>
-      <button onclick={() => (app.page = "warps")}>Importer mes vœux</button>
-    </div>
-  </section>
+  <PageHeader title="Bienvenue à bord">
+    Ajoute ton compte avec son <Term word="UID" /> : The Station lit ta <Term word="Vitrine" /> publique, sans mot de passe ni connexion au jeu.
+  </PageHeader>
+  <div class="row start">
+    <button class="primary" onclick={() => app.go("account")}>Ajouter mon compte</button>
+    <button onclick={() => app.go("warps")}>Importer mes vœux</button>
+  </div>
+  <h2 class="discover">Ou découvre les kits conseillés</h2>
+  <div class="grid stagger" style="--min: 158px">
+    {#each discover as c (c.id)}<CharacterCard id={c.id} />{/each}
+  </div>
 {:else}
-  {@const acc = app.account}
-  <section class="board panel" aria-label="Tableau des départs">
-    <div class="board-head caps">
-      <span>Voie</span><span>Destination</span><span>Information</span><span>État</span>
-    </div>
+  <PageHeader title={app.account.nickname ? `Bonjour, ${app.account.nickname}` : "Bonjour"}>
+    <span class="today">{today}</span>
+    {#snippet actions()}
+      {#if editing}
+        <button onclick={() => save([])}>Remettre comme au départ</button>
+        <button class="primary" onclick={() => (editing = false)}><Icon name="check" />Terminé</button>
+      {:else}
+        <button class="ghost" onclick={() => (editing = true)}><Icon name="customize" />Personnaliser</button>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
-    <div class="line">
-      <span class="track num">01</span>
-      <span class="dest">Compte</span>
-      <span class="info">
-        <strong>{acc.nickname || "Pseudo inconnu"}</strong>
-        <span class="dim">· UID {acc.uid} · {acc.server}{acc.level ? ` · Niveau ${acc.level}, Équilibre ${acc.world_level}` : ""}</span>
-      </span>
-      <span class="state">
-        {#if acc.showcase_at}<span class="tag ok">Lu {ago(acc.showcase_at)}</span>{:else}<span class="tag">Vitrine non lue</span>{/if}
-      </span>
+  {#if data}
+    <div class="blocks" class:stagger={!editing}>
+      {#each visible as b, i (b.id)}
+        {@const info = blocks[b.id]}
+        {@const Block = info.component}
+        <section class="panel block size{b.size}" class:editing animate:flip={{ duration: app.theme.motion === "full" ? 320 : 0, easing: cubicOut }}>
+          <header>
+            <h2 class="grow">{info.title}</h2>
+            {#if editing}
+              <button class="icon-only" disabled={i === 0} aria-label="Avancer {info.title}" title="Avancer" onclick={() => move(b.id, -1)}><Icon name="left" /></button>
+              <button class="icon-only" disabled={i === visible.length - 1} aria-label="Reculer {info.title}" title="Reculer" onclick={() => move(b.id, 1)}><Icon name="right" /></button>
+              <button aria-label="Largeur de {info.title} : {b.size} sur 3" title="Changer la largeur" onclick={() => change(b.id, { size: ((b.size % 3) + 1) as HomeBlock["size"] })}><Icon name="wide" size={16} />{b.size}/3</button>
+              <button class="icon-only" aria-label="Masquer {info.title}" title="Masquer" onclick={() => change(b.id, { hidden: true })}><Icon name="hide" /></button>
+            {:else}
+              <button class="ghost icon-only" aria-label="Ouvrir : {info.title}" title="Ouvrir" onclick={() => app.go(info.page)}><Icon name="right" /></button>
+            {/if}
+          </header>
+          <div class="body" inert={editing}><Block {data} size={b.size} /></div>
+        </section>
+      {/each}
     </div>
-
-    <div class="line">
-      <span class="track num">02</span>
-      <span class="dest">Personnages</span>
-      <span class="info"><strong class="num">{characters.length}</strong> <span class="dim">enregistrés{acc.character_count ? ` sur ${acc.character_count} possédés en jeu` : ""}</span></span>
-      <span class="state"><button onclick={() => (app.page = "roster")}>Voir</button></span>
-    </div>
-
-    {#each ["character", "light_cone"] as pool}
-      {@const s = pity(pool)}
-      <div class="line">
-        <span class="track num">{pool === "character" ? "03" : "04"}</span>
-        <span class="dest">Vœux · {poolNames[pool]}</span>
-        <span class="info">
-          {#if s}
-            <Term word="Pitié" /> <strong class="num">{s.pity5}</strong><span class="dim"> / {s.hard_pity}</span>
-            <span class="bar mini" aria-hidden="true"><i style:width="{(s.pity5 / s.hard_pity) * 100}%"></i></span>
-          {:else}
-            <span class="dim">Aucun historique importé</span>
-          {/if}
-        </span>
-        <span class="state">
-          {#if s?.guaranteed}<span class="tag accent"><Term word="Garantie">Garanti</Term></span>{:else if s}<span class="tag"><Term word="50/50" /></span>{:else}<button onclick={() => (app.page = "warps")}>Importer</button>{/if}
-        </span>
-      </div>
-    {/each}
-
-    <div class="line">
-      <span class="track num">05</span>
-      <span class="dest">Succès</span>
-      <span class="info">
-        <strong class="num">{int(achieved)}</strong><span class="dim"> / {int(totalAch)} cochés</span>
-        <span class="bar mini" aria-hidden="true"><i style:width="{totalAch ? (achieved / totalAch) * 100 : 0}%"></i></span>
-      </span>
-      <span class="state"><span class="tag">{totalAch ? Math.floor((achieved / totalAch) * 100) : 0} %</span></span>
-    </div>
-
-    <div class="line">
-      <span class="track num">06</span>
-      <span class="dest">Fin de jeu</span>
-      <span class="info">
-        {#if runs.length}
-          <strong>{endgameNames[runs[0].mode]}</strong> <span class="dim">· dernier résultat {ago(runs[0].at)}</span>
-        {:else}
-          <span class="dim">Aucun résultat noté</span>
-        {/if}
-      </span>
-      <span class="state"><button onclick={() => (app.page = "endgame")}>Voir</button></span>
-    </div>
-  </section>
+    {#if editing && hidden.length}
+      <section class="panel stack hidden-blocks">
+        <h2>Blocs masqués</h2>
+        <div class="row">
+          {#each hidden as b (b.id)}<button onclick={() => change(b.id, { hidden: false })}><Icon name="plus" size={16} />{blocks[b.id].title}</button>{/each}
+        </div>
+      </section>
+    {/if}
+  {/if}
 {/if}
 
-{#if info}
-  <p class="foot small dim">
-    Catalogue du jeu : {catalogue.pack?.characters.length} personnages, {catalogue.pack?.light_cones.length} cônes, données du {date(info.built_at)}.
-    Mis à jour automatiquement.
-  </p>
+{#if app.info}
+  <p class="foot small dim">{catalogue.pack?.characters.length} personnages et {catalogue.pack?.light_cones.length} cônes au catalogue, données du {date(app.info.catalogue.built_at)}.</p>
 {/if}
 
 <style>
-  .head { display: flex; align-items: end; justify-content: space-between; margin-bottom: var(--s5); }
-  .welcome { max-width: 720px; }
-  .board { padding: 0; }
-  .board-head, .line {
-    display: grid;
-    grid-template-columns: 64px 240px 1fr 160px;
-    gap: var(--s3);
-    align-items: center;
-    padding: var(--s3) var(--s4);
+  .today::first-letter { text-transform: uppercase; }
+  .today { display: inline-block; }
+  .start { margin-bottom: var(--s6); }
+  .discover { margin-bottom: var(--s3); }
+  .blocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: var(--s4); }
+  .size2 { grid-column: span 2; }
+  .size3 { grid-column: span 3; }
+  .block { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .block header { display: flex; align-items: center; gap: var(--s1); min-height: 2.25rem; flex-wrap: wrap; }
+  .block.editing { border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+  .body { flex: 1; display: flex; flex-direction: column; min-width: 0; transition: opacity var(--speed); }
+  .editing .body { opacity: 0.45; }
+  .hidden-blocks { margin-top: var(--s4); }
+  .foot { margin-top: var(--s5); }
+  @media (max-width: 1080px) {
+    .blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .size3 { grid-column: span 2; }
   }
-  .board-head { color: var(--text-dim); border-bottom: 1px solid var(--line); font-size: 0.72rem; }
-  .line { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-  .line:last-child { border-bottom: none; }
-  .track {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.4rem;
-    color: var(--accent);
-  }
-  .dest { font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; letter-spacing: 0.03em; }
-  .info { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
-  .state { justify-self: end; }
-  .mini { width: 140px; display: inline-block; }
-  .foot { margin-top: var(--s4); }
 </style>

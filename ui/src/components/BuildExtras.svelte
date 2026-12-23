@@ -5,6 +5,7 @@
   import { dateTime, finalStat, finalStats, sourceName, traceNames } from "../lib/format";
   import { changes } from "../lib/history";
   import { ask } from "../lib/dialogs";
+  import Icon from "./Icon.svelte";
   import Team from "./Team.svelte";
   import Term from "./Term.svelte";
 
@@ -39,8 +40,8 @@
   }
 </script>
 
-<section class="stack">
-  <h3><Term word="Traces" /></h3>
+<section class="panel stack">
+  <h2><Term word="Traces" /></h2>
   {#if traces.length}
     <dl class="facts">
       {#each traces as [id, level] (id)}
@@ -53,8 +54,8 @@
 </section>
 
 {#if stats.length}
-  <section class="stack">
-    <h3>Stats finales</h3>
+  <section class="panel stack">
+    <h2>Stats finales</h2>
     <dl class="facts">
       {#each stats as [key, label, percent] (key)}
         <div><dt>{label}</dt><dd class="num">{finalStat(owned.stats![key], percent)}</dd></div>
@@ -65,15 +66,15 @@
 {/if}
 
 {#if lineups.length}
-  <section class="stack">
-    <h3>Tes équipes avec ce personnage</h3>
+  <section class="panel stack">
+    <h2>Tes équipes avec ce personnage</h2>
     {#each lineups as l (l.id)}<Team ids={l.characters} size={40} names />{/each}
   </section>
 {/if}
 
 {#if steps.length}
-  <section class="stack">
-    <h3>Historique du build</h3>
+  <section class="panel stack">
+    <h2>Historique du build</h2>
     <ol class="history">
       {#each steps as { h, diff } (h.id)}
         <li>
@@ -81,7 +82,7 @@
             <strong class="num">{dateTime(h.started_at)}</strong>
             <span class="tag">{sourceName(h.source).short}</span>
             <span class="grow"></span>
-            <button class="ghost small" aria-label="Supprimer l'étape du {dateTime(h.started_at)}" onclick={() => remove(h)}>✕</button>
+            <button class="ghost icon-only" aria-label="Supprimer l'étape du {dateTime(h.started_at)}" onclick={() => remove(h)}><Icon name="close" size={15} /></button>
           </div>
           {#if diff === null}
             <p class="small dim">Premier état connu : niveau {h.data.level}, {h.data.relics.length} relique(s).</p>
@@ -102,10 +103,15 @@
 
 <style>
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--s2) var(--s4); margin: 0; }
-  .facts > div { display: flex; justify-content: space-between; gap: var(--s2); border-bottom: 1px solid var(--line); }
+  .facts > div { display: flex; justify-content: space-between; gap: var(--s2); border-bottom: 1px solid var(--edge); padding-bottom: 2px; }
   .facts dt { color: var(--text-dim); }
   .facts dd { margin: 0; font-weight: 600; }
   .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
-  .history > li { border-left: 2px solid var(--accent); padding-left: var(--s3); }
+  .history > li { position: relative; padding-left: var(--s5); }
+  /* Un arrêt par étape, sur le même rail que le menu. */
+  .history > li::before { content: ""; position: absolute; left: 4px; top: 1rem; bottom: calc(var(--s3) * -1 - 1rem); width: 1px; background: var(--line); }
+  .history > li:last-child::before { display: none; }
+  .history > li::after { content: ""; position: absolute; left: 0; top: 0.75rem; width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); }
+  .history > li:first-child::after { background: var(--accent); }
   .history ul { list-style: none; margin: var(--s1) 0 0; padding: 0; font-size: 0.92rem; display: flex; flex-direction: column; gap: 2px; }
 </style>

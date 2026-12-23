@@ -1,9 +1,13 @@
 <script lang="ts">
   import { api, type EndgameMode, type EndgameRun, type SeenLineup } from "../lib/api";
   import { app } from "../lib/store.svelte";
-  import { ago, dateTime, endgameNames, int, pageTitle, sourceName } from "../lib/format";
+  import { ago, dateTime, endgameNames, int, pageTitle, runOutcome, sourceName } from "../lib/format";
   import { ask } from "../lib/dialogs";
+  import Empty from "../components/Empty.svelte";
+  import Icon from "../components/Icon.svelte";
   import Modal from "../components/Modal.svelte";
+  import PageHeader from "../components/PageHeader.svelte";
+  import Segmented from "../components/Segmented.svelte";
   import Team from "../components/Team.svelte";
   import Term from "../components/Term.svelte";
 
@@ -63,36 +67,28 @@
     await load();
   }
 
-  const outcome = (r: EndgameRun) => (r.score !== null ? `${int(r.score)} points` : r.cycles !== null ? `${r.cycles} cycle(s)` : "–");
 </script>
 
-<header class="head">
-  <div class="grow">
-    <h1>{pageTitle("endgame")}</h1>
-    <p class="dim">Tes résultats, lus sur l'écran de fin de défi ou saisis à la main.</p>
-  </div>
-  {#if app.account}<button class="primary" onclick={() => (editing = blank())}>+ Ajouter un résultat</button>{/if}
-</header>
+<PageHeader title={pageTitle("endgame")}>
+  Tes résultats, lus sur l'écran de fin de défi ou saisis à la main.
+  {#snippet actions()}{#if app.account}<button class="primary" onclick={() => (editing = blank())}><Icon name="plus" />Ajouter un résultat</button>{/if}{/snippet}
+</PageHeader>
 
 {#if !app.account}
-  <section class="panel stack">
-    <p>Ajoute d'abord ton compte pour suivre tes résultats.</p>
-    <div class="row"><button class="primary" onclick={() => (app.page = "roster")}>Ajouter mon compte</button></div>
-  </section>
+  <Empty icon="endgame" title="Ajoute d'abord ton compte" text="Tes résultats de fin de jeu lui seront rattachés.">
+    <button class="primary" onclick={() => app.go("account")}>Ajouter mon compte</button>
+  </Empty>
 {:else}
   <section class="panel stack">
     <div class="row">
       <h2 class="grow">Résultats</h2>
-      <select bind:value={mode} aria-label="Filtrer par mode">
-        <option value="">Tous les modes</option>
-        {#each Object.entries(endgameNames) as [id, name] (id)}<option value={id}>{name}</option>{/each}
-      </select>
+      <Segmented label="Filtrer par mode" bind:value={mode} options={[{ id: "", label: "Tous" }, ...Object.entries(endgameNames).map(([id, label]) => ({ id: id as EndgameMode, label }))]} />
     </div>
-    {#if toCheck}<p class="small dim">{toCheck} résultat(s) lu(s) à l'écran à vérifier : ouvre-les pour confirmer et noter les étoiles.</p>{/if}
+    {#if toCheck}<p class="notice small">{toCheck > 1 ? `${toCheck} résultats lus à l'écran sont à vérifier` : "Un résultat lu à l'écran est à vérifier"} : ouvre pour confirmer et noter les étoiles.</p>{/if}
     {#if shown.length === 0}
-      <p class="dim">Aucun résultat pour l'instant. Active la lecture à l'écran dans « Compte et personnages », ou ajoute un résultat.</p>
+      <Empty icon="endgame" title="Aucun résultat" text="Active la lecture à l'écran dans « {pageTitle('account')} », ou ajoute un résultat à la main." />
     {:else}
-      <table>
+      <div class="scroll"><table>
         <thead><tr><th>Date</th><th>Mode</th><th>Étage</th><th>Résultat</th><th>Par nœud</th><th>Équipes</th><th>Étoiles</th><th></th></tr></thead>
         <tbody>
           {#each shown as r (r.id)}
@@ -100,21 +96,21 @@
               <td class="num dim">{dateTime(r.at)}</td>
               <td><strong>{endgameNames[r.mode]}</strong>{#if !r.success} <span class="tag danger">Échec</span>{/if}</td>
               <td class="num">{r.stage ?? "–"}</td>
-              <td class="num">{outcome(r)}</td>
+              <td class="num">{runOutcome(r)}</td>
               <td class="num dim">{r.nodes.length ? r.nodes.map(int).join(" + ") : "–"}</td>
               <td>
                 {#if r.teams.length}<div class="stack" style="gap: 4px">{#each r.teams as t}<Team ids={t} size={30} />{/each}</div>{:else}<span class="dim">–</span>{/if}
               </td>
               <td class="num">{r.stars !== null ? `${r.stars} ★` : "–"}</td>
               <td class="actions">
-                {#if !r.checked}<button class="primary" title={sourceName(r.source).long} onclick={() => (editing = { ...r, teams: [...r.teams] })}>À vérifier</button>
+                {#if !r.checked}<button class="check" title={sourceName(r.source).long} onclick={() => (editing = { ...r, teams: [...r.teams] })}>À vérifier</button>
                 {:else}<button onclick={() => (editing = { ...r, teams: [...r.teams] })}>Modifier</button>{/if}
-                <button class="ghost" aria-label="Supprimer le résultat du {dateTime(r.at)}" onclick={() => remove(r)}>✕</button>
+                <button class="ghost icon-only" title="Supprimer" aria-label="Supprimer le résultat du {dateTime(r.at)}" onclick={() => remove(r)}><Icon name="delete" size={16} /></button>
               </td>
             </tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
     {/if}
   </section>
   <section class="panel stack" style="margin-top: var(--s4)">
@@ -128,13 +124,12 @@
             <Team ids={l.characters} size={44} names />
             <span class="grow"></span>
             <span class="small dim">vue {ago(l.last_at)}</span>
-            <button class="ghost" aria-label="Oublier cette équipe" onclick={() => removeLineup(l)}>✕</button>
+            <button class="ghost icon-only" title="Oublier" aria-label="Oublier cette équipe" onclick={() => removeLineup(l)}><Icon name="delete" size={16} /></button>
           </li>
         {/each}
       </ul>
     {/if}
   </section>
-  <p class="small dim" style="margin-top: var(--s4)">Les rotations, les ennemis et les comptes à rebours arriveront ici à l'étape 2.</p>
 {/if}
 
 {#if editing}
@@ -157,7 +152,7 @@
           {#each editing.teams as t, i}
             <div class="row">
               <span class="dim small">Équipe {i + 1}</span><Team ids={t} size={36} names />
-              <button type="button" class="ghost" aria-label="Retirer l'équipe {i + 1}" onclick={() => editing!.teams.splice(i, 1)}>✕</button>
+              <button type="button" class="ghost icon-only" aria-label="Retirer l'équipe {i + 1}" onclick={() => editing!.teams.splice(i, 1)}><Icon name="close" size={16} /></button>
             </div>
           {/each}
         </div>
@@ -169,7 +164,9 @@
 {/if}
 
 <style>
-  .head { display: flex; gap: var(--s4); align-items: end; margin-bottom: var(--s5); }
+  .scroll { overflow-x: auto; }
+  .check { color: var(--accent); }
   .lineups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
   .actions { text-align: right; white-space: nowrap; }
+  .actions button { vertical-align: middle; }
 </style>
