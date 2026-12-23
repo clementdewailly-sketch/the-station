@@ -12,7 +12,7 @@ Projet de fan privé et non officiel, sans lien avec HoYoverse.
 
 Une fois les versions publiées (onglet **Releases**), l'app se met à jour toute seule.
 
-## Ce que fait l'app (étape 1 : fondations)
+## Ce que fait l'app
 
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
@@ -20,7 +20,7 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Page de chaque personnage** : analyse écrite pour l'app (rôle, points forts et faibles, comment le jouer, avec qui), compétences avec leurs valeurs à chaque niveau, eidolons, traces, stats par niveau, matériaux restants, kits, équipes et ton build. Tout est lisible sans connexion.
 - **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
-- **Thème** : 7 ambiances, accent libre, taille du texte, densité, coins, fond, animations ; export et import de thèmes ; contraste lisible garanti (WCAG AA).
+- **Apparence** : 6 styles tout prêts, 9 ambiances, accent libre, polices, coins, surfaces, position du menu, fond, animations ; accueil en blocs à déplacer ; thèmes à enregistrer, exporter et importer ; contraste lisible garanti (WCAG AA).
 - **Mises à jour** : catalogue du jeu, fiches, kits et analyses vérifiés à chaque lancement (puis toutes les 3 h), app mise à jour automatiquement.
 
 ## Sécurité du compte
