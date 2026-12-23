@@ -16,7 +16,8 @@ function inspect() {
   }
   const broken = [...document.querySelectorAll("img")].filter((i) => i.src && i.complete && !i.naturalWidth);
   if (broken.length) found.push(`${broken.length} image(s) absente(s), dont ${decodeURIComponent(broken[0].src)}`);
-  for (const b of document.querySelectorAll("button, h1, h2, h3, .tag")) {
+  // Les cartes illustrées sont exclues : leur image s'agrandit exprès sous la souris.
+  for (const b of document.querySelectorAll("button:not(.portrait), .portrait strong, h1, h2, h3, .tag")) {
     const r = b.getBoundingClientRect();
     if (!r.width || getComputedStyle(b).textOverflow === "ellipsis") continue;
     if (b.scrollWidth > b.clientWidth + 2 && getComputedStyle(b).display !== "inline") found.push(`texte coupé : « ${name(b)} »`);
@@ -122,7 +123,8 @@ export async function tour({ page, send, wait, until }) {
         const result = await page("document.querySelector('.verdict .big-num').innerText");
         const advice = await page("[...document.querySelectorAll('.advice')].map((a) => a.querySelector('strong').innerText + ' ' + a.querySelector('.gain b').innerText)");
         await look(`${mode}, analyse`);
-        if (!advice.length) defects.push(`${mode} : aucun conseil`);
+        const explained = await page("document.querySelector('main').innerText.includes('Aucun changement essayé')");
+        if (!advice.length && !explained) defects.push(`${mode} : aucun conseil`);
         facts.push(`${mode} : ${teams} équipes en ${search} ms, analyse en ${analysis} ms, ${result}, ${advice.length} conseils (${advice.slice(0, 3).join(" ; ")})`);
       });
     }
