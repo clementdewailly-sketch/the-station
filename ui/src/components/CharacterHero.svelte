@@ -21,7 +21,7 @@
       {#if children}<div class="more">{@render children()}</div>{/if}
       {#if actions}<div class="row actions">{@render actions()}</div>{/if}
     </div>
-    {#key id}<img class="vt-hero" src={catalogue.asset(catalogue.preview(c))} alt="" decoding="async" />{/key}
+    <div class="art vt-hero">{#key id}<img src={catalogue.asset(catalogue.preview(c))} alt="" decoding="async" />{/key}</div>
   </header>
 {/if}
 
@@ -46,5 +46,6 @@
   .text { flex: 1; display: flex; flex-direction: column; gap: var(--s3); max-width: 56%; z-index: 1; }
   h1 { font-size: clamp(2rem, 4.2vw, 3.3rem); line-height: 1.05; }
   .actions { margin-top: var(--s2); }
-  img { position: absolute; right: 7%; top: -14px; width: 330px; aspect-ratio: 376 / 512; object-fit: cover; mask: linear-gradient(#000 50%, transparent 76%), linear-gradient(90deg, transparent, #000 12% 86%, transparent); mask-composite: intersect; }
+  .art { position: absolute; top: 0; bottom: 0; right: 7%; width: 330px; overflow: hidden; }
+  img { display: block; margin-top: -14px; width: 100%; aspect-ratio: 376 / 512; object-fit: cover; mask: linear-gradient(#000 50%, transparent 76%), linear-gradient(90deg, transparent, #000 12% 86%, transparent); mask-composite: intersect; }
 </style>

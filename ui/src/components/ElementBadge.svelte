@@ -15,11 +15,12 @@
 {/if}
 {#if pa}
   <span class="badge dim">
-    <GameImage path={pa.icon} alt="" size={18} bare />{pa.text}
+    <span class="path-icon"><GameImage path={pa.icon} alt="" size={18} bare /></span>{pa.text}
   </span>
 {/if}
 
 <style>
+  .path-icon { display: contents; }
   .badge {
     display: inline-flex;
     align-items: center;

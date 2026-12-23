@@ -147,7 +147,7 @@ export const palettes: Record<BaseTheme, Palette> = {
     dark: false,
     bg: "#e9ecf2",
     bg2: "#d3dbea",
-    panel: "rgba(255, 255, 255, 0.72)",
+    panel: "rgba(255, 255, 255, 0.86)",
     panelStrong: "#ffffff",
     line: "rgba(20, 26, 54, 0.16)",
     text: "#141a36",
@@ -364,7 +364,8 @@ export function applyTheme(t: ThemeSettings, root: HTMLElement = document.docume
     "--button-ink": buttonInk,
     "--bg": p.bg,
     "--bg-2": p.bg2,
-    "--panel": p.panel,
+    // Presque opaque par défaut, pour que rien ne passe derrière le texte ; vitré sur demande.
+    "--panel": t.surface === "glass" || !p.dark ? p.panel : p.panelStrong + "e0",
     "--panel-strong": p.panelStrong,
     "--line": p.line,
     "--text": p.text,

@@ -12,7 +12,8 @@ export type Params = Record<string, string>;
 /** Un bloc de l'accueil : sa place dans la liste est sa place à l'écran. */
 export interface HomeBlock {
   id: string;
-  wide: boolean;
+  /** Nombre de colonnes occupées, sur trois. */
+  size: 1 | 2 | 3;
   hidden: boolean;
 }
 

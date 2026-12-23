@@ -91,6 +91,8 @@ h4 { font-size: 1rem; }
 p { margin: 0; }
 a { color: var(--accent); }
 .icon { flex: none; }
+/* Les icônes de voie sont blanches dans la source : inversées sur fond clair. */
+[data-scheme="light"] .path-icon img { filter: invert(0.8); }
 
 /* Chiffres alignés en colonnes partout où ils comptent. */
 .num, table, .stat { font-variant-numeric: tabular-nums; }

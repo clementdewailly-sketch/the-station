@@ -104,8 +104,8 @@
         <button class="primary" disabled={busy || wait > 0} onclick={importShowcase}>
           {wait > 0 ? `Relire dans ${wait} s` : acc.showcase_at ? "Relire ma vitrine" : "Lire ma vitrine"}
         </button>
-        <button onclick={startRename}>Renommer</button>
-        <button class="danger" onclick={remove}>Supprimer</button>
+        <button class="icon-only" title="Renommer" aria-label="Renommer le compte" onclick={startRename}><Icon name="edit" size={16} /></button>
+        <button class="danger icon-only" title="Supprimer le compte" aria-label="Supprimer le compte" onclick={remove}><Icon name="delete" size={16} /></button>
       </div>
     </div>
     <p class="small dim">
@@ -118,7 +118,7 @@
       <span>{app.accounts.length ? "Ajouter un autre compte" : "Ajoute ton compte"} : <Term word="UID" /> (9 ou 10 chiffres)</span>
       <input inputmode="numeric" pattern="[0-9]{'{'}9,10{'}'}" maxlength="10" placeholder="ex. 700123456" bind:value={uid} required />
     </label>
-    <button type="submit" class="primary" style="align-self: end" disabled={busy || !/^\d{9,10}$/.test(uid.trim())}>Ajouter et lire la vitrine</button>
+    <button type="submit" class={app.account ? "" : "primary"} style="align-self: end" disabled={busy || !/^\d{9,10}$/.test(uid.trim())}>Ajouter et lire la vitrine</button>
   </form>
 </section>
 

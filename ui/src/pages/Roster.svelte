@@ -106,7 +106,7 @@
     <span class="sep" aria-hidden="true"></span>
     <div class="icons" role="group" aria-label="Filtrer par voie">
       {#each catalogue.pack?.paths ?? [] as p (p.id)}
-        <button class="ghost icon-only path" aria-pressed={view.path === p.id} aria-label={p.text} title={p.text} onclick={() => (view.path = view.path === p.id ? "" : p.id)}>
+        <button class="ghost icon-only path-icon" aria-pressed={view.path === p.id} aria-label={p.text} title={p.text} onclick={() => (view.path = view.path === p.id ? "" : p.id)}>
           <GameImage path={p.icon} alt="" size={24} bare />
         </button>
       {/each}
@@ -143,7 +143,5 @@
   .icons button { opacity: 0.6; }
   .icons button:hover, .icons button[aria-pressed="true"] { opacity: 1; }
   .icons button[aria-pressed="true"] { background: var(--fill-strong); box-shadow: inset 0 0 0 1.5px var(--accent); }
-  /* Les icônes de voie sont blanches dans la source. */
-  :global([data-scheme="light"]) .path :global(img) { filter: invert(0.8); }
   .sep { width: 1px; height: 22px; background: var(--line); }
 </style>

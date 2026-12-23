@@ -144,9 +144,16 @@ export const endgameNames: Record<string, string> = {
   anomaly_arbitration: "Arbitre de l'instable",
 };
 
+/** Résultat d'un défi : score ou nombre de cycles, selon le mode. */
+export function runOutcome(r: { score: number | null; cycles: number | null }): string {
+  if (r.score !== null) return `${int(r.score)} points`;
+  if (r.cycles !== null) return `${r.cycles} cycle${r.cycles > 1 ? "s" : ""}`;
+  return "–";
+}
+
 export const poolNames: Record<string, string> = {
-  character: "Personnage (événement)",
-  light_cone: "Cône de lumière (événement)",
+  character: "Personnage",
+  light_cone: "Cône de lumière",
   standard: "Permanente",
   departure: "Départ",
   other: "Autre",
