@@ -217,6 +217,7 @@ impl Rotations {
             .iter()
             .map(|a| Attack {
                 mult: a.0,
+                side: 0.0,
                 shape: match a.1 {
                     0 => Shape::Single,
                     1 => Shape::Blast,
@@ -227,7 +228,7 @@ impl Rotations {
             .collect();
         // Sans attaque connue (ses invocations frappent pour lui) : une frappe moyenne.
         let attacks = if attacks.is_empty() {
-            vec![Attack { mult: 2.5, shape: Shape::Single, energy: 10.0 }].into()
+            vec![Attack { mult: 2.5, side: 0.0, shape: Shape::Single, energy: 10.0 }].into()
         } else {
             attacks
         };
@@ -244,7 +245,9 @@ impl Rotations {
             elite: m.rank >= 1,
             boss: m.rank >= 2,
             effect_res: f.5,
+            delay: None,
             attacks,
+            quirk: Default::default(),
         }
     }
 }

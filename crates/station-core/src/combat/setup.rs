@@ -100,12 +100,17 @@ pub enum Shape {
     Single,
     Blast,
     All,
+    /// Balayage : trois cibles de suite depuis la gauche, ou depuis la droite.
+    Left,
+    Right,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct Attack {
     /// Part de l'ATQ de l'ennemi.
     pub mult: f64,
+    /// Part d'ATQ sur les voisins, si elle diffère.
+    pub side: f64,
     pub shape: Shape,
     /// Énergie rendue au personnage touché.
     pub energy: f64,
@@ -126,7 +131,23 @@ pub struct Foe {
     pub elite: bool,
     pub boss: bool,
     pub effect_res: f64,
+    /// Part de la jauge à parcourir à l'arrivée, si le jeu la donne.
+    pub delay: Option<f64>,
     pub attacks: Arc<[Attack]>,
+    pub quirk: Quirk,
+}
+
+/// Comportement propre à un ennemi, écrit d'après les tables du jeu.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Quirk {
+    #[default]
+    None,
+    /// Sam : faiblesses protégées, Combustion secondaire, points calcinés.
+    Sam,
+    /// Gardien aurumaton : taux de sanction.
+    Warden,
+    /// Carapace de colère réprimée : carapace et deux actions par tour.
+    Shell,
 }
 
 #[derive(Debug, Clone)]
