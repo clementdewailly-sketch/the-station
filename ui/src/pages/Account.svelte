@@ -3,6 +3,7 @@
   import { app } from "../lib/store.svelte";
   import { ago, pageTitle } from "../lib/format";
   import { ask } from "../lib/dialogs";
+  import AccountOverview from "../components/AccountOverview.svelte";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import ScreenReader from "../components/ScreenReader.svelte";
@@ -123,6 +124,8 @@
 </section>
 
 <ScreenReader />
+
+<AccountOverview />
 
 <style>
   .accounts { gap: var(--s4); }
