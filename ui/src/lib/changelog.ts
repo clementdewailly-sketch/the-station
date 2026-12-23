@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.3.1",
+    date: "23 décembre 2026",
+    notes: [
+      "Les bulles d'aide des mots soulignés ne sont plus coupées au bord de la fenêtre.",
+      "Le menu s'élargit avec la très grande taille de texte.",
+    ],
+  },
+  {
     version: "0.3.0",
     date: "23 décembre 2026",
     notes: [
