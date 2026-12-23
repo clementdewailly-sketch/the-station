@@ -91,6 +91,19 @@ export async function tour({ page, send, wait, until }) {
     for (const t of out) defects.push(`Bulle d'aide mal placée : ${t}`);
   });
 
+  await step("Recherche rapide", async () => {
+    await open("Accueil");
+    // Le nom anglais doit mener à la fiche française : le jeu peut être en anglais.
+    await page("dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))");
+    await until("Champ de recherche", () => page("!!document.querySelector('dialog[open] input')"));
+    await page("(() => { const i = document.querySelector('dialog[open] input'); i.value = 'firefly'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await until("Résultat", () => page("document.querySelector('dialog[open] [role=option]')?.innerText.includes('Luciole')"));
+    await look("Recherche rapide");
+    await click("dialog[open] [role=option]");
+    await until("Fiche de Luciole", () => page("document.querySelector('main h1')?.innerText.includes('Luciole')"));
+    facts.push("Recherche rapide : « firefly » ouvre la fiche de Luciole");
+  });
+
   await step("Fiche", async () => {
     await open("Personnages");
     await until("Mes personnages", () => page("document.querySelectorAll('button.portrait').length"));
@@ -153,6 +166,15 @@ export async function tour({ page, send, wait, until }) {
       }
     }
     facts.push(`Réglages : ${tried} choix essayés`);
+
+    if (!real) return;
+    // L'agrandissement passe par la fenêtre elle-même : on mesure son effet.
+    const scale = async (name) => { await click('[role=group][aria-label="Taille de l\'interface"] button', name); await wait(500); return page("innerWidth"); };
+    const [small, large] = [await scale("100"), await scale("150")];
+    if (Math.abs(small / large - 1.5) > 0.03) defects.push(`Taille de l'interface sans effet (${small} puis ${large} px)`);
+    await look("Interface à 150 %");
+    await scale("Auto");
+    facts.push(`Taille de l'interface : ${small} px à 100 %, ${large} px à 150 %`);
   });
 
   // --- Petite et grande fenêtre ----------------------------------------------

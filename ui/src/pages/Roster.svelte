@@ -9,6 +9,7 @@
   import { api, type OwnedCharacter } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { characterName, pageTitle } from "../lib/format";
+  import { matches } from "../lib/names";
   import { improvementText, tiers } from "../lib/kits";
   import type { Comparison } from "../lib/types";
   import CharacterCard from "../components/CharacterCard.svelte";
@@ -44,11 +45,10 @@
 
   const shown = $derived.by(() => {
     void catalogue.kitPack;
-    const q = view.search.trim().toLowerCase();
     const name = (id: number) => characterName(catalogue.characters.get(id));
     return (catalogue.pack?.characters ?? [])
       .filter((c) => scope === "all" || owned.has(c.id))
-      .filter((c) => (!q || name(c.id).toLowerCase().includes(q)) && (!view.element || c.element === view.element) && (!view.path || c.path === view.path))
+      .filter((c) => matches(view.search, c.id, name(c.id)) && (!view.element || c.element === view.element) && (!view.path || c.path === view.path))
       .map((c) => ({ c, o: owned.get(c.id), cmp: compared.get(c.id)?.find((x) => x.tier === view.tier) }))
       .sort((a, b) => {
         const by =

@@ -19,7 +19,7 @@ export interface HomeData {
   characters: OwnedCharacter[];
   compared: [number, Comparison[]][];
   pools: PoolStats[];
-  achieved: number;
+  achieved: number[];
   runs: EndgameRun[];
 }
 

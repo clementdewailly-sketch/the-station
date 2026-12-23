@@ -2,7 +2,7 @@
   // Fond de l'app : uni, dégradé, ciel étoilé ou image choisie.
   // Les étoiles sont dessinées une seule fois dans des tuiles, puis seulement
   // déplacées par la carte graphique : aucun calcul par image.
-  import { app } from "../lib/store.svelte";
+  import { app, catalogue } from "../lib/store.svelte";
 
   const TILE = 900;
   /** Trois profondeurs : [étoiles au maximum, taille en pixels, durée d'un tour en secondes]. */
@@ -52,6 +52,9 @@
   {#if t.background === "image" && t.image}
     <div class="image" style:background-image="url({t.image})"></div>
   {/if}
+  {#if t.background === "character" && catalogue.pack}
+    {#key t.artwork}<img class="artwork" src={catalogue.asset(catalogue.characters.get(t.artwork)?.portrait ?? "")} alt="" decoding="async" />{/key}
+  {/if}
   {#if t.background === "stars"}
     <div class="sky" class:moving={t.starsMove && t.motion === "full"} style:--tile="{TILE}px">
       {#each layers as l, i (i)}<div class="layer" style:background-image={l.image} style:animation-duration="{l.time}s"></div>{/each}
@@ -62,7 +65,7 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; z-index: -1; background: var(--bg); overflow: hidden; }
-  .gradient, .stars {
+  .gradient, .stars, .character {
     background:
       radial-gradient(ellipse 90% 70% at 85% -10%, var(--bg-2), transparent 70%),
       radial-gradient(ellipse 60% 55% at 10% 110%, color-mix(in srgb, var(--bg-2) 80%, var(--accent) 8%), transparent 70%),
@@ -90,6 +93,18 @@
     0.6% { opacity: 0.9; }
     4%, 100% { opacity: 0; transform: rotate(-18deg) translateX(-110vw); }
   }
+  /* L'illustration sort du bord droit et se fond vers le contenu. */
+  .artwork {
+    position: absolute;
+    right: -6vw;
+    top: 50%;
+    height: 112%;
+    transform: translateY(-50%);
+    opacity: var(--bg-opacity);
+    mask-image: linear-gradient(90deg, transparent 4%, #000 60%);
+    animation: appear calc(var(--speed) * 4) var(--ease) both;
+  }
+  @keyframes appear { from { opacity: 0; transform: translate(24px, -50%); } }
   .image .image {
     position: absolute;
     inset: calc(var(--bg-blur) * -2);

@@ -22,6 +22,7 @@ use station_core::sheets::Sheets;
 use station_core::{enka, net, now_secs};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
+use tauri_plugin_window_state::StateFlags;
 
 use screen::{Command, Screen};
 
@@ -647,6 +648,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            // La fenêtre se rouvre là où elle était, à la même taille.
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;

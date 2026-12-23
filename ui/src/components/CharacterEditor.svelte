@@ -3,6 +3,7 @@
   import { api, type OwnedCharacter } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { characterName } from "../lib/format";
+  import { matches } from "../lib/names";
   import { ask } from "../lib/dialogs";
   import Modal from "./Modal.svelte";
   import GameImage from "./GameImage.svelte";
@@ -24,10 +25,9 @@
   const character = $derived(catalogue.characters.get(characterId));
   const ownedIds = $derived(new Set(existing.map((e) => e.character_id)));
   const choices = $derived.by(() => {
-    const q = filter.trim().toLowerCase();
     return (catalogue.pack?.characters ?? [])
       .filter((c) => (owned ? c.id === owned.character_id : !ownedIds.has(c.id)))
-      .filter((c) => !q || characterName(c).toLowerCase().includes(q))
+      .filter((c) => matches(filter, c.id, characterName(c)))
       .sort((a, b) => characterName(a).localeCompare(characterName(b), "fr"));
   });
   // Cônes de la même voie d'abord : ce sont les seuls dont l'effet s'applique.

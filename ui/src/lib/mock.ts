@@ -118,6 +118,7 @@ function sampleBuilds(o: OwnedCharacter): BuildEntry[] {
 let runs: EndgameRun[] = [
   { id: "a", at: now() - 3600, source: "ecran", checked: false, mode: "pure_fiction", success: true, stage: 4, cycles: null, score: 38452, nodes: [20000, 18452], stars: null, teams: [[1310, 1225, 1303, 1301], [1006, 1213, 1203, 1208]] },
   { id: "b", at: now() - 9 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 7, score: null, nodes: [3, 4], stars: 3, teams: [] },
+  { id: "c", at: now() - 40 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 9, score: null, nodes: [5, 4], stars: 3, teams: [] },
 ];
 
 function samplePulls(): Pull[] {
