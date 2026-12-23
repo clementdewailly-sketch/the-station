@@ -159,6 +159,11 @@ pub fn download_kits() -> Result<Vec<u8>> {
     download_data("kits.json")
 }
 
+/// Paquet du suivi : bannières et succès.
+pub fn download_suivi() -> Result<Vec<u8>> {
+    download_data("suivi.json")
+}
+
 /// Rotations de fin de jeu, et description des effets pour la simulation.
 pub fn download_combat() -> Result<(Vec<u8>, String)> {
     let rotations = download_data("rotations.json")?;

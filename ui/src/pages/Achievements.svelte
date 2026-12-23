@@ -3,148 +3,212 @@
   import { app, catalogue } from "../lib/store.svelte";
   import { date, gendered, int, pageTitle } from "../lib/format";
   import { ask } from "../lib/dialogs";
+  import { allAchievements, allSeries, loadDone, loadMarks, saveMarks, type Ach, type Marks } from "../lib/achievements.svelte";
+  import { fold } from "../lib/search";
+  import { JADES_PER_WARP } from "../lib/warps.svelte";
+  import AnimatedNumber from "../components/AnimatedNumber.svelte";
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
+  import ImportList from "../components/achievements/ImportList.svelte";
   import Meter from "../components/Meter.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import Segmented from "../components/Segmented.svelte";
   import Switch from "../components/Switch.svelte";
 
-  let done = $state(new Map<number, number>());
+  type Show = "todo" | "done" | "all" | "pinned" | "aside";
+  const NEW = -1;
+
+  let done = $state.raw(new Map<number, number>());
+  let marks = $state.raw<Marks>({ pinned: [], aside: [] });
+  let all = $state.raw<Ach[]>([]);
   let series = $state(0);
   let search = $state("");
-  let show = $state<"all" | "todo" | "done">("all");
+  let show = $state<Show>("todo");
+  let sort = $state<"game" | "jades" | "recent">("game");
   let reveal = $state(false);
   let limit = $state(100);
+  let importing = $state(false);
 
   async function load() {
     const acc = app.account;
-    done = acc ? new Map(await api.achievements(acc.id)) : new Map();
+    const [d, m] = await Promise.all([loadDone(acc?.id), acc ? loadMarks(acc.id) : { pinned: [], aside: [] }]);
+    if (acc?.id !== app.account?.id) return;
+    done = d;
+    marks = m;
+    all = allAchievements();
   }
   $effect(() => {
     void app.revision;
     void app.account?.id;
-    void load();
+    void app.run(load);
   });
   $effect(() => {
-    void series;
-    void search;
-    void show;
+    void series; void search; void show; void sort;
     limit = 100;
   });
 
-  const all = $derived(catalogue.pack?.achievements ?? []);
-  const seriesList = $derived(catalogue.pack?.achievement_series ?? []);
-  const doneBySeries = $derived.by(() => {
-    const m = new Map<number, number>();
-    for (const id of done.keys()) {
-      const a = catalogue.achievements.get(id);
-      if (a) m.set(a.series, (m.get(a.series) ?? 0) + 1);
-    }
-    return m;
-  });
+  const groups = $derived(allSeries(all));
+  const version = $derived(catalogue.suivi?.version ?? "");
+  const fresh = $derived(all.filter((a) => a.since && a.since === version));
+  const pinned = $derived(new Set(marks.pinned));
+  const aside = $derived(new Set(marks.aside));
+  const left = $derived(all.filter((a) => !done.has(a.id) && !aside.has(a.id)));
+  const jades = $derived(left.reduce((n, a) => n + a.jades, 0));
+  const obtained = $derived(all.filter((a) => done.has(a.id)).length);
+  /** Le profil du jeu donne le vrai total : l'écart dit ce qu'il reste à cocher ici. */
+  const behind = $derived((app.account?.achievement_count ?? 0) - obtained);
+  const count = (list: Ach[]) => list.reduce((n, a) => n + (done.has(a.id) ? 1 : 0), 0);
 
+  // Compteurs calculés une fois par série, pas à chaque frappe dans la recherche.
+  const shelves = $derived([
+    { id: 0, name: "Toutes les séries", n: obtained, total: all.length },
+    ...(fresh.length ? [{ id: NEW, name: `Nouveautés de la ${version}`, n: count(fresh), total: fresh.length }] : []),
+    ...groups.map((g) => ({ id: g.id, name: gendered(g.name), n: count(g.list), total: g.list.length })),
+  ]);
+
+  const inShelf = $derived(series === 0 ? all : series === NEW ? fresh : (groups.find((g) => g.id === series)?.list ?? []));
   const list = $derived.by(() => {
-    const q = search.trim().toLowerCase();
-    return all.filter((a) => {
-      if (series && a.series !== series) return false;
+    const words = fold(search).split(" ").filter(Boolean);
+    const out = inShelf.filter((a) => {
       const d = done.has(a.id);
-      if (show === "todo" && d) return false;
-      if (show === "done" && !d) return false;
-      if (q && !gendered(a.title).toLowerCase().includes(q) && !gendered(a.desc).toLowerCase().includes(q)) return false;
-      return true;
+      if (show === "todo" ? d || aside.has(a.id) : show === "done" ? !d : show === "pinned" ? !pinned.has(a.id) : show === "aside" ? !aside.has(a.id) : false) return false;
+      return words.every((w) => a.text.includes(w));
     });
+    if (sort === "jades") out.sort((a, b) => b.jades - a.jades);
+    else if (sort === "recent") out.sort((a, b) => (done.get(b.id) ?? 0) - (done.get(a.id) ?? 0) || b.id - a.id);
+    // Les épingles restent en tête de ce qu'il reste à faire.
+    if (show === "todo" && pinned.size) out.sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
+    return out;
+  });
+  const elsewhere = $derived.by(() => {
+    if (list.length || !search.trim()) return 0;
+    const words = fold(search).split(" ").filter(Boolean);
+    return all.filter((a) => words.every((w) => a.text.includes(w))).length;
   });
 
-  async function toggle(id: number, value: boolean) {
+  async function set(ids: number[], value: boolean) {
     const acc = app.account;
-    if (!acc) return;
+    if (!acc || !ids.length) return false;
     const next = new Map(done);
-    if (value) next.set(id, Math.floor(Date.now() / 1000));
-    else next.delete(id);
+    for (const id of ids) value ? next.set(id, Math.floor(Date.now() / 1000)) : next.delete(id);
     done = next;
-    const ok = await app.run(() => api.achievementsSet(acc.id, [id], value));
-    if (ok === undefined) await load();
+    const ok = await app.run(async () => { await api.achievementsSet(acc.id, ids, value); return true; });
+    if (!ok) await load();
+    return !!ok;
   }
 
-  async function markAllShown(value: boolean) {
+  async function many(ids: number[], value: boolean) {
+    // Décocher efface la date d'obtention : seule la coche s'annule d'un clic.
+    if (await set(ids, value)) app.toast("ok", `${int(ids.length)} succès ${value ? "cochés" : "décochés"}.`, value ? { label: "Annuler", run: () => void set(ids, false) } : undefined);
+  }
+
+  async function markShown(value: boolean) {
+    const ids = list.filter((a) => done.has(a.id) !== value).map((a) => a.id);
+    if (ids.length && (await ask(`${value ? "Cocher" : "Décocher"} les ${int(ids.length)} succès de cette liste ?`))) await many(ids, value);
+  }
+
+  function mark(kind: keyof Marks, id: number) {
     const acc = app.account;
     if (!acc) return;
-    const ids = list.map((a) => a.id).filter((id) => done.has(id) !== value);
-    if (!ids.length) return;
-    const verb = value ? "Cocher" : "Décocher";
-    if (!(await ask(`${verb} les ${ids.length} succès affichés ?`))) return;
-    await app.run(() => api.achievementsSet(acc.id, ids, value), `${ids.length} succès mis à jour.`);
-    await load();
+    const on = marks[kind].includes(id);
+    const other = kind === "pinned" ? "aside" : "pinned";
+    marks = { ...marks, [kind]: on ? marks[kind].filter((x) => x !== id) : [...marks[kind], id], [other]: marks[other].filter((x) => x !== id) };
+    void saveMarks(acc.id, marks);
   }
 </script>
 
 <PageHeader title={pageTitle("achievements")}>
-  <strong class="num">{int(done.size)}</strong> sur {int(all.length)} succès cochés. Coche ceux que tu as obtenus en jeu.
+  Ce que tu as obtenu, ce qu'il te reste, et les jades qui t'attendent.
+  {#snippet actions()}{#if app.account}<button onclick={() => (importing = true)}><Icon name="upload" />Importer</button>{/if}{/snippet}
 </PageHeader>
 
 {#if !app.account}
   <Empty icon="achievements" title="Ajoute d'abord ton compte" text="Tes succès cochés lui seront rattachés.">
     <button class="primary" onclick={() => app.go("account")}>Ajouter mon compte</button>
   </Empty>
-{:else}
+{:else if all.length}
+  <section class="sums">
+    <div class="panel"><p><span class="big-num"><AnimatedNumber value={obtained} /></span> <span class="dim num">/ {int(all.length)}</span></p><p class="caps">succès cochés</p></div>
+    <div class="panel"><p><span class="big-num"><AnimatedNumber value={jades} /></span></p><p class="caps">jades à gagner, soit {int(Math.floor(jades / JADES_PER_WARP))} sauts</p></div>
+    <div class="panel"><p><span class="big-num"><AnimatedNumber value={marks.pinned.filter((id) => !done.has(id)).length} /></span></p><p class="caps">épinglés à faire</p></div>
+  </section>
+  {#if behind > 0}
+    <p class="notice behind">Ton profil en jeu en compte {int(app.account.achievement_count)} : il t'en reste {int(behind)} à cocher ici pour être à jour.</p>
+  {/if}
+
   <div class="layout">
     <aside class="panel series" aria-label="Séries de succès">
-      <button class="serie" class:active={series === 0} onclick={() => (series = 0)}>
-        <span class="grow">Toutes les séries</span><span class="num dim">{done.size}/{all.length}</span>
-        <span class="bar-line"><Meter value={all.length ? (done.size / all.length) * 100 : 0} label="Toutes les séries" thin /></span>
-      </button>
-      {#each seriesList as s (s.id)}
-        {@const n = doneBySeries.get(s.id) ?? 0}
-        <button class="serie" class:active={series === s.id} onclick={() => (series = s.id)}>
-          <span class="grow">{s.name}</span><span class="num dim">{n}/{s.count}</span>
-          <span class="bar-line"><Meter value={(n / s.count) * 100} label={s.name} thin /></span>
+      {#each shelves as s (s.id)}
+        <button class="serie" class:active={series === s.id} aria-pressed={series === s.id} onclick={() => (series = s.id)}>
+          <span class="grow">{s.name}</span><span class="num dim">{s.n}/{s.total}</span>
+          <span class="bar-line"><Meter value={s.total ? (s.n / s.total) * 100 : 0} label={s.name} thin /></span>
         </button>
       {/each}
     </aside>
 
     <section class="stack">
       <div class="row">
-        <label class="search"><Icon name="search" /><input type="search" placeholder="Titre ou description" aria-label="Rechercher un succès" bind:value={search} /></label>
-        <Segmented label="Afficher" bind:value={show} options={[{ id: "all", label: "Tous" }, { id: "todo", label: "À obtenir" }, { id: "done", label: "Obtenus" }]} />
-        <span class="grow"></span>
-        <Switch bind:checked={reveal} label="Dévoiler les cachés" />
+        <label class="search"><Icon name="search" /><input type="search" placeholder="Mot, en français ou en anglais" aria-label="Rechercher un succès" bind:value={search} /></label>
+        <Segmented label="Afficher" bind:value={show} options={[{ id: "todo", label: "À obtenir" }, { id: "done", label: "Obtenus" }, { id: "pinned", label: "Épinglés" }, { id: "aside", label: "De côté" }, { id: "all", label: "Tous" }]} />
       </div>
-      <div class="row small dim">
-        <span class="grow">{int(list.length)} succès affichés</span>
-        <button class="ghost" onclick={() => markAllShown(true)}>Tout cocher</button>
-        <button class="ghost" onclick={() => markAllShown(false)}>Tout décocher</button>
+      <div class="row small">
+        <span class="grow dim">{int(list.length)} succès, {int(list.reduce((n, a) => n + a.jades, 0))} jades</span>
+        <select bind:value={sort} aria-label="Trier">
+          <option value="game">Ordre du jeu</option>
+          <option value="jades">Le plus de jades</option>
+          <option value="recent">Les plus récents</option>
+        </select>
+        <Switch bind:checked={reveal} label="Dévoiler les cachés" />
+        <button class="ghost" disabled={!list.length} onclick={() => markShown(true)}>Tout cocher</button>
+        <button class="ghost" disabled={!list.length} onclick={() => markShown(false)}>Tout décocher</button>
       </div>
 
-      <ul class="list panel">
-        {#each list.slice(0, limit) as a (a.id)}
-          {@const d = done.get(a.id)}
-          {@const hidden = a.hidden && !d && !reveal}
-          <li class="ach" class:done={d}>
-            <label class="check">
-              <input type="checkbox" checked={!!d} onchange={(e) => toggle(a.id, e.currentTarget.checked)} />
-              <span class="sr-only">Obtenu</span>
-            </label>
-            <div class="grow">
-              <div class="title">{gendered(a.title)} {#if a.hidden}<span class="tag" title="Succès caché en jeu">Caché</span>{/if}</div>
-              <div class="small dim">
-                {#if hidden}{a.hide_desc ? gendered(a.hide_desc) : "Description cachée : coche « Dévoiler » pour la lire."}{:else}{gendered(a.desc)}{/if}
+      {#if list.length}
+        <ul class="list panel">
+          {#each list.slice(0, limit) as a (a.id)}
+            {@const d = done.get(a.id)}
+            {@const secret = a.hidden && !d && !reveal}
+            <li class="ach" class:done={d}>
+              <label class="check">
+                <input type="checkbox" checked={!!d} onchange={(e) => set([a.id], e.currentTarget.checked)} />
+                <span class="sr-only">Obtenu : {gendered(a.title)}</span>
+              </label>
+              <div class="grow">
+                <div class="title">{gendered(a.title)} {#if a.en && a.en !== a.title}<span class="en small">{gendered(a.en)}</span>{/if}{#if a.hidden}<span class="tag" title="Succès caché en jeu">Caché</span>{/if}</div>
+                <div class="small dim desc">
+                  {#if secret}{a.hideDesc ? gendered(a.hideDesc) : "Description cachée. Active « Dévoiler les cachés » pour la lire."}{:else}{gendered(a.desc)}{/if}
+                </div>
               </div>
-            </div>
-            {#if d}<span class="tag ok" title="Coché le {date(d)}"><Icon name="check" size={13} />{date(d)}</span>{/if}
-          </li>
-        {/each}
-      </ul>
-      {#if list.length > limit}
-        <button onclick={() => (limit += 200)}>Afficher plus ({int(list.length - limit)} restants)</button>
+              {#if d}<span class="tag ok" title="Coché le {date(d)}"><Icon name="check" size={13} />{date(d)}</span>
+              {:else}
+                <button class="ghost icon-only mark" aria-pressed={pinned.has(a.id)} aria-label={pinned.has(a.id) ? "Retirer l'épingle" : "Épingler"} title={pinned.has(a.id) ? "Retirer l'épingle" : "Épingler"} onclick={() => mark("pinned", a.id)}><Icon name="pin" size={16} /></button>
+                <button class="ghost icon-only mark" aria-pressed={aside.has(a.id)} aria-label={aside.has(a.id) ? "Ne plus mettre de côté" : "Mettre de côté"} title={aside.has(a.id) ? "Ne plus mettre de côté" : "Mettre de côté : ne compte plus dans ce qu'il reste"} onclick={() => mark("aside", a.id)}><Icon name="aside" size={16} /></button>
+              {/if}
+              <span class="jades num" title="{a.jades} jades stellaires">{a.jades}<Icon name="jade" size={13} /></span>
+            </li>
+          {/each}
+        </ul>
+        {#if list.length > limit}
+          <button onclick={() => (limit += 200)}>Afficher plus ({int(list.length - limit)} restants)</button>
+        {/if}
+      {:else if elsewhere}
+        <div class="panel"><Empty icon="search" title="Rien dans cette liste" text="{elsewhere} succès correspondent ailleurs.">
+          <button onclick={() => { series = 0; show = "all"; }}>Chercher partout</button>
+        </Empty></div>
+      {:else}
+        <div class="panel"><Empty icon="achievements" title={show === "pinned" ? "Aucune épingle" : show === "aside" ? "Rien de côté" : "Aucun succès"} text={show === "pinned" ? "Épingle les succès que tu veux faire bientôt : ils passent en tête de liste." : show === "aside" ? "Mets ici les succès que tu ne peux ou ne veux pas obtenir." : show === "todo" && !search ? "Tu as tout obtenu ici." : "Essaie un autre mot ou un autre filtre."} /></div>
       {/if}
     </section>
   </div>
 {/if}
 
+{#if importing}<ImportList list={all} {done} onadd={(ids) => void many(ids, true)} onclose={() => (importing = false)} />{/if}
+
 <style>
+  .sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
+  .behind { margin-bottom: var(--s4); }
   .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: var(--s5); align-items: start; }
-  .series { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--s2); }
+  .series { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--s2); max-height: 100vh; overflow-y: auto; }
   .serie { display: grid; grid-template-columns: 1fr auto; gap: 5px var(--s2); text-align: left; background: none; border-radius: var(--radius-s); padding: var(--s2) var(--s3); font-weight: 400; }
   .serie:hover:not(:disabled) { background: var(--fill); }
   .serie.active { background: var(--fill-strong); font-weight: 600; }
@@ -153,6 +217,15 @@
   .ach { display: flex; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--edge); content-visibility: auto; contain-intrinsic-height: auto 62px; }
   .ach:last-child { border-bottom: none; }
   .ach.done .title { color: var(--text-dim); }
-  .title { font-weight: 600; display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+  .title { font-weight: 600; display: flex; gap: 2px var(--s2); align-items: baseline; flex-wrap: wrap; }
+  .en { font-weight: 400; color: var(--text-dim); }
+  .desc { white-space: pre-line; }
   .check input { width: 1.3rem; height: 1.3rem; }
+  .mark { color: var(--text-dim); }
+  .mark[aria-pressed="true"] { color: var(--accent); }
+  .jades { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 2.6rem; font-weight: 600; }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .series { position: static; max-height: 260px; }
+  }
 </style>

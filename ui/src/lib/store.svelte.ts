@@ -5,7 +5,7 @@ import { tick, type Component } from "svelte";
 import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
 import { route, routes, type Page } from "./routes";
 import { applyTheme, defaultTheme, sanitizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
-import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack } from "./types";
+import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack, SuiviPack } from "./types";
 
 export type { Page };
 export type Params = Record<string, string>;
@@ -82,6 +82,26 @@ class Catalogue {
       },
     );
     return this.reading;
+  }
+
+  /** Bannières, jades et titres anglais des succès : lus à la première page qui les demande. */
+  suivi = $state.raw<SuiviPack | null>(null);
+  private readingSuivi: Promise<void> | null = null;
+
+  needSuivi(): Promise<void> {
+    this.readingSuivi ??= api.suiviPack().then(
+      (p) => void (this.suivi = p),
+      (e) => {
+        this.readingSuivi = null;
+        throw e;
+      },
+    );
+    return this.readingSuivi;
+  }
+
+  async refreshSuivi() {
+    this.readingSuivi = null;
+    await this.needSuivi();
   }
 
   /** Relit les fiches après une mise à jour, si une page les a déjà demandées. */

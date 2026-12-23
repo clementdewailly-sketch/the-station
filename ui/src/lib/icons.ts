@@ -19,6 +19,7 @@ import ChevronUp from "@lucide/svelte/icons/chevron-up";
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import Info from "@lucide/svelte/icons/info";
 import Plus from "@lucide/svelte/icons/plus";
+import Minus from "@lucide/svelte/icons/minus";
 import Pencil from "@lucide/svelte/icons/pencil";
 import Trash from "@lucide/svelte/icons/trash";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
@@ -59,6 +60,9 @@ import Ticket from "@lucide/svelte/icons/ticket";
 import TrainFront from "@lucide/svelte/icons/train-front";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
+import Pin from "@lucide/svelte/icons/pin";
+import Archive from "@lucide/svelte/icons/archive";
+import Gem from "@lucide/svelte/icons/gem";
 import Orbit from "@lucide/svelte/icons/orbit";
 
 export const icons = {
@@ -80,6 +84,7 @@ export const icons = {
   down: ChevronDown,
   info: Info,
   plus: Plus,
+  minus: Minus,
   edit: Pencil,
   delete: Trash,
   refresh: RefreshCw,
@@ -121,6 +126,9 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  pin: Pin,
+  aside: Archive,
+  jade: Gem,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

@@ -944,11 +944,21 @@ impl Context<'_> {
     /// Classe les équipes sur chaque combat d'une rotation, puis les répartit.
     /// `distinct` : nombre de combats, au début, qui se partagent les personnages.
     pub fn assign(&self, nodes: &[Node], roster: &[Build], played: &[Vec<u32>], distinct: usize) -> Vec<NodePlan> {
+        let mut plans = self.rank(nodes, roster, &self.candidates(roster, played));
+        settle(&mut plans, distinct);
+        for p in &mut plans {
+            let keep = p.pick.map_or(5, |i| (i + 1).max(5));
+            p.ranked.truncate(keep);
+        }
+        plans
+    }
+
+    /// Joue ces équipes sur chaque combat et les classe, sans les répartir.
+    pub fn rank(&self, nodes: &[Node], roster: &[Build], teams: &[Vec<u32>]) -> Vec<NodePlan> {
         let by_id: HashMap<u32, &Build> = roster.iter().map(|b| (b.character, b)).collect();
-        let teams = self.candidates(roster, played);
         let build = |t: &[u32]| -> Option<Vec<Build>> { t.iter().map(|i| by_id.get(i).map(|b| (*b).clone())).collect() };
         // Premier tri rapide de toutes les équipes, réparti sur les cœurs.
-        let quick: Vec<Vec<f64>> = parallel(&teams, |t| {
+        let quick: Vec<Vec<f64>> = parallel(teams, |t| {
             let f = build(t).and_then(|b| self.team(&b));
             nodes
                 .iter()
@@ -995,15 +1005,15 @@ impl Context<'_> {
         for p in &mut plans {
             p.ranked.sort_by(|a, b| a.clear.total_cmp(&b.clear));
         }
-        pick(&mut plans[..distinct]);
-        for p in &mut plans[distinct..] {
-            p.pick = (!p.ranked.is_empty()).then_some(0);
-        }
-        for p in &mut plans {
-            let keep = p.pick.map_or(5, |i| (i + 1).max(5));
-            p.ranked.truncate(keep);
-        }
         plans
+    }
+}
+
+/// Retient une équipe par combat ; les `distinct` premiers se partagent les personnages.
+pub fn settle(plans: &mut [NodePlan], distinct: usize) {
+    pick(&mut plans[..distinct]);
+    for p in &mut plans[distinct..] {
+        p.pick = (!p.ranked.is_empty()).then_some(0);
     }
 }
 

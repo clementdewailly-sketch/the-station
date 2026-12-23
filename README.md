@@ -43,10 +43,11 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
+| `tools/suivi` | Construit `catalogue/suivi.json` : bannières et succès. Les dates, prises dans les annonces officielles, se tiennent à la main dans `calendrier.json` ; voir son `LISEZMOI.md`. |
 | `design` | Logo original (SVG). |
-| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits et des boss. |
+| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits, des boss, des bannières et des succès. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les kits : `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`. Régénérer les bannières et les succès : `node tools/suivi/construire.mjs`.
 
 ## Crédits
 

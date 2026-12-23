@@ -4,6 +4,7 @@
 mod combat;
 mod images;
 mod screen;
+mod suivi;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -76,6 +77,7 @@ struct AppState {
     catalogue_checked: CheckedOnce,
     kits_checked: CheckedOnce,
     combat: combat::Combat,
+    suivi: suivi::Store,
     data_dir: PathBuf,
 }
 
@@ -567,7 +569,11 @@ struct WarpImport {
 #[tauri::command]
 fn warps_import(state: State<AppState>, path: String) -> Res<Vec<WarpImport>> {
     let bytes = std::fs::read(&path).map_err(|e| UiError(format!("lecture du fichier impossible : {e}")))?;
-    let files = gacha::parse_file(&bytes)?;
+    let mut files = gacha::parse_file(&bytes)?;
+    let cat = catalogue(&state);
+    for f in &mut files {
+        gacha::complete(&mut f.pulls, &cat)?;
+    }
     let mut db = lock_db(&state)?;
     let mut out = Vec::with_capacity(files.len());
     for f in files {
@@ -587,7 +593,7 @@ struct Warps {
 #[tauri::command]
 fn warps_get(state: State<AppState>, account_id: String) -> Res<Warps> {
     let pulls = lock_db(&state)?.pulls(&account_id)?;
-    Ok(Warps { stats: gacha::stats(&pulls), pulls })
+    Ok(Warps { stats: gacha::stats(&pulls, &state.suivi.get().featured), pulls })
 }
 
 // ---------------------------------------------------------------------------
@@ -663,6 +669,7 @@ pub fn run() {
                 catalogue_checked: CheckedOnce::default(),
                 kits_checked: CheckedOnce::default(),
                 combat: combat::Combat::new(&data_dir),
+                suivi: suivi::Store::new(&data_dir),
                 data_dir,
             });
             // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
@@ -683,6 +690,12 @@ pub fn run() {
             combat::combat_quick,
             combat::combat_analyse,
             combat::combat_assign,
+            combat::combat_gains,
+            suivi::suivi_pack,
+            suivi::suivi_update,
+            suivi::warps_banners,
+            suivi::warps_plan,
+            suivi::warps_export,
             setting_get,
             setting_set,
             accounts_list,

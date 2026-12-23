@@ -130,6 +130,43 @@ export async function tour({ page, send, wait, until }) {
     }
   });
 
+  // --- Vœux et succès --------------------------------------------------------
+  await step("Vœux", async () => {
+    await open("Vœux");
+    await click("main [role=tab]", "Qui tirer");
+    await until("bannières du moment", () => page("document.querySelectorAll('.banner').length"));
+    await look("Vœux, bannières");
+    const start = Date.now();
+    await click("main button", "Lancer le classement");
+    const ranked = await until("classement", () => page("document.querySelectorAll('main table tbody tr').length"), 180);
+    facts.push(`Qui tirer : ${ranked} personnages classés en ${Date.now() - start} ms`);
+    await look("Vœux, classement");
+
+    await click("main [role=tab]", "Mon plan");
+    await click("main button", "Choisir un objectif");
+    await until("choix", () => page("document.querySelectorAll('dialog .item').length"));
+    await look("Vœux, choix d'un objectif");
+    for (let i = 0; i < 3; i++) await page(`document.querySelectorAll('dialog .item')[${i}].click()`);
+    await click("dialog button", "Terminé");
+    await page("(() => { const i = document.querySelector('main aside input'); i.value = '14400'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    const odds = await until("chances", () => page("[...document.querySelectorAll('main .goal .big-num')].map((n) => n.innerText).join(' ; ')"), 30);
+    await look("Vœux, plan");
+    facts.push(`Plan de vœux : ${odds}`);
+    await click("main [role=tab]", "Historique");
+    await look("Vœux, historique");
+  });
+
+  await step("Succès", async () => {
+    await open("Succès");
+    const count = await until("liste", () => page("document.querySelectorAll('.ach').length"));
+    await page("(() => { const i = document.querySelector('main input[type=search]'); i.value = 'my universities'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await until("recherche en anglais", () => page("document.querySelectorAll('.ach').length === 1"));
+    await page("document.querySelector('.ach input').click()");
+    await look("Succès, recherche");
+    await page("(() => { const i = document.querySelector('main input[type=search]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    facts.push(`Succès : ${count} lignes affichées, recherche en anglais juste`);
+  });
+
   // --- Réglages : chaque choix doit s'appliquer ------------------------------
   await step("Réglages", async () => {
     await open("Réglages");
