@@ -9,7 +9,7 @@
 //! La syntaxe complète est décrite dans `tools/combat/LISEZMOI.md`.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::error::{Error, Result};
 
@@ -375,7 +375,7 @@ pub enum Stmt {
     Shatter { sel: Sel, mult: Expr },
 }
 
-pub type Block = Rc<[Stmt]>;
+pub type Block = Arc<[Stmt]>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SetOp {
@@ -561,7 +561,7 @@ pub enum Kind {
 }
 
 pub struct Library {
-    pub scripts: HashMap<(Kind, u32), Rc<Script>>,
+    pub scripts: HashMap<(Kind, u32), Arc<Script>>,
     pub names: Names,
 }
 
@@ -728,7 +728,7 @@ pub fn parse(src: &str) -> Result<Library> {
         s.vars = std::mem::take(&mut p.vars);
         for id in ids {
             let s = Script { id, ..s.clone() };
-            if scripts.insert((kind, id), Rc::new(s)).is_some() {
+            if scripts.insert((kind, id), Arc::new(s)).is_some() {
                 return Err(p.fail(&format!("{id} décrit deux fois")));
             }
         }

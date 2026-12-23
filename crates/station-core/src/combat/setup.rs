@@ -6,7 +6,9 @@
 //! nombres.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
 
 use super::engine::{Prepared, Ready, Statics};
 use super::lang::*;
@@ -18,7 +20,7 @@ use crate::sheets::{promotion_for, Sheet, Sheets, Variant};
 // Builds
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConeRef {
     pub id: u32,
     pub level: u32,
@@ -27,7 +29,7 @@ pub struct ConeRef {
     pub rank: u32,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RelicRef {
     pub set_id: u32,
     /// head, hands, body, feet, sphere, rope.
@@ -124,7 +126,7 @@ pub struct Foe {
     pub elite: bool,
     pub boss: bool,
     pub effect_res: f64,
-    pub attacks: Rc<[Attack]>,
+    pub attacks: Arc<[Attack]>,
 }
 
 #[derive(Debug, Clone)]
@@ -136,9 +138,11 @@ pub struct Wave {
 
 pub struct Fight {
     pub waves: Vec<Wave>,
-    pub modes: Vec<Rc<Script>>,
+    pub modes: Vec<Arc<Script>>,
     /// Valeur d'action disponible.
     pub limit: f64,
+    /// Durée du premier cycle ; les suivants durent 100.
+    pub first: f64,
 }
 
 impl Fight {
@@ -159,6 +163,9 @@ pub struct Style {
     pub hold: bool,
     /// Part de la jauge à parcourir par les ennemis à leur arrivée.
     pub foe_delay: f64,
+    /// PV des ennemis par rapport à la normale : 1 pour un vrai combat. De
+    /// petits écarts lissent l'effet d'un coup de trop ou de moins.
+    pub foe_hp: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -174,8 +181,8 @@ pub struct Fighter {
     pub energy: f64,
     pub taunt: f64,
     pub statics: Statics,
-    pub kit: Rc<Script>,
-    pub gear: Vec<Rc<Script>>,
+    pub kit: Arc<Script>,
+    pub gear: Vec<Arc<Script>>,
     pub plays: Vec<Prepared>,
     pub els_priority: i32,
     /// Ce que la simulation ne reproduit pas pour ce personnage.
@@ -185,7 +192,7 @@ pub struct Fighter {
 }
 
 impl Fighter {
-    pub fn scripts(&self) -> impl Iterator<Item = &Rc<Script>> {
+    pub fn scripts(&self) -> impl Iterator<Item = &Arc<Script>> {
         std::iter::once(&self.kit).chain(&self.gear)
     }
 }
@@ -419,8 +426,8 @@ impl Env<'_> {
         }
     }
 
-    fn script(&self, s: &Script) -> Rc<Script> {
-        Rc::new(Script {
+    fn script(&self, s: &Script) -> Arc<Script> {
+        Arc::new(Script {
             id: s.id,
             role: s.role,
             main: self.entity(&s.main),
@@ -436,7 +443,7 @@ impl Env<'_> {
 }
 
 /// Script d'un mode de jeu ou d'un buff, avec ses paramètres.
-pub fn mode_script(lib: &Library, id: u32, params: &[f64]) -> Option<Rc<Script>> {
+pub fn mode_script(lib: &Library, id: u32, params: &[f64]) -> Option<Arc<Script>> {
     let s = lib.scripts.get(&(Kind::Mode, id))?;
     let param = |_: u32, i: u8| params.get((i as usize).wrapping_sub(1)).copied();
     Some(Env { param: &param, skill: 0, eidolon: 0, traces: [false; 3], pieces: 0 }.script(s))
@@ -631,7 +638,7 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
         }
         None => {
             gaps.push("Kit pas encore décrit : seules ses stats comptent.".into());
-            Rc::new(Script { id: b.character, role: Role::Support, ..Default::default() })
+            Arc::new(Script { id: b.character, role: Role::Support, ..Default::default() })
         }
     };
     let mut gear = Vec::new();

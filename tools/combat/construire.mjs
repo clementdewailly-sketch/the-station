@@ -275,25 +275,28 @@ mode("as", T.ScheduleDataChallengeBoss, T.ChallengeBossGroupConfig, T.ChallengeB
 // Arbitrage d'anomalie : la source ne donne pas de dates, seulement la dernière édition.
 {
   const g = T.ChallengePeakGroupConfig.at(-1);
+  // Particularité du mode : le premier cycle dure 300 au lieu de 150.
+  const first = 300;
+  const cycles = (n) => first + 100 * (n - 1);
   const niveau = (id) => exiger(T.ChallengePeakConfig.find((x) => x.ID === id), `arbitrage ${id}`);
   const tours = (ids) => {
     const l = ids.map((i) => cibles.get(i)).filter((c) => /TurnLimit/.test(c?.AbilityName ?? "")).map((c) => c.TargetParam);
     return l.length ? Math.min(...l) : 4;
   };
   const noeuds = g.PreLevelIDList.map(niveau).map((n) => ({
-    name: dire(n.Title), advised: bits(n.DamageType), limit: valeur(6), goal: valeur(tours(n.NormalTargetList)),
-    effects: liste(n.TagList), choices: [], ...deroule(n.EventIDList[0]),
+    name: dire(n.Title), advised: bits(n.DamageType), limit: cycles(6), goal: cycles(tours(n.NormalTargetList)),
+    first, effects: liste(n.TagList), choices: [], ...deroule(n.EventIDList[0]),
   }));
   const roi = niveau(g.BossLevelID);
   const dur = T.ChallengePeakBossConfig.find((x) => x.ID === g.BossLevelID);
   noeuds.push({
-    name: dire(roi.Title), advised: bits(roi.DamageType), limit: valeur(6), goal: valeur(tours(roi.NormalTargetList)),
-    effects: liste(roi.TagList), choices: liste(dur?.BuffList), ...deroule(roi.EventIDList[0]),
+    name: dire(roi.Title), advised: bits(roi.DamageType), limit: cycles(6), goal: cycles(tours(roi.NormalTargetList)),
+    first, effects: liste(roi.TagList), choices: liste(dur?.BuffList), ...deroule(roi.EventIDList[0]),
   });
   if (dur) {
     noeuds.push({
-      name: dire(dur.HardTitle), advised: bits(roi.DamageType), limit: valeur(6), goal: valeur(cibles.get(dur.HardTarget)?.TargetParam ?? 2),
-      effects: liste(dur.HardTagList), choices: liste(dur.BuffList), ...deroule(dur.HardEventIDList[0]),
+      name: dire(dur.HardTitle), advised: bits(roi.DamageType), limit: cycles(6), goal: cycles(cibles.get(dur.HardTarget)?.TargetParam ?? 2),
+      first, effects: liste(dur.HardTagList), choices: liste(dur.BuffList), ...deroule(dur.HardEventIDList[0]),
     });
   }
   rotations.push({ mode: "aa", id: g.ID, name: dire(g.Title), begin: null, end: null, nodes: noeuds });

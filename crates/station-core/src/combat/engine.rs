@@ -4,7 +4,7 @@
 //! comptent pour leur moyenne. Une petite amélioration de build se voit donc
 //! telle qu'elle est, sans être noyée dans la chance.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::lang::*;
 use super::setup::{Fighter, Foe, Attack, Shape, Fight, Style};
@@ -95,7 +95,7 @@ struct Unit {
     phases: u32,
     elite: bool,
     boss: bool,
-    attacks: Rc<[Attack]>,
+    attacks: Arc<[Attack]>,
     next_attack: usize,
     foe_id: u32,
 }
@@ -223,7 +223,7 @@ pub struct Sim<'a> {
     insts: Vec<Inst>,
     passives: Vec<Vec<PRef>>,
     handlers: Vec<Vec<HRef>>,
-    plays: Vec<Rc<Plays>>,
+    plays: Vec<Arc<Plays>>,
     ult_if: Vec<Option<Expr>>,
     caps: Vec<(f64, f64, bool)>,
     n_chars: usize,
@@ -250,6 +250,7 @@ pub struct Sim<'a> {
     over: bool,
     hp_scale: f64,
     dealt: f64,
+    slot: Slot,
     /// Dernière compétence lancée par chaque personnage.
     last_skill: Vec<Option<Ready>>,
     /// Dégâts déjà infligés au début du dernier instant d'Aha.
@@ -343,9 +344,10 @@ impl<'a> Sim<'a> {
             broken_time: 0.0,
             trace,
             over: false,
-            hp_scale: 1.0,
+            hp_scale: style.foe_hp,
             aha_from: 0.0,
             dealt: 0.0,
+            slot: Slot::default(),
             last_skill: vec![None; n_chars],
         };
         s.sub = (0..n_chars)
@@ -420,7 +422,7 @@ impl<'a> Sim<'a> {
             u.active = false;
             self.aha = self.units.len();
             self.units.push(u);
-            self.plays.push(Rc::new(Plays { abilities: Vec::new(), uses: Vec::new() }));
+            self.plays.push(Arc::new(Plays { abilities: Vec::new(), uses: Vec::new() }));
         }
         self.foe0 = self.units.len();
         for _ in 0..FIELD {
@@ -453,7 +455,7 @@ impl<'a> Sim<'a> {
         self.insts.iter().position(|i| i.unit == unit).unwrap_or(0)
     }
 
-    fn install(&mut self, s: &Rc<Script>, unit: usize) {
+    fn install(&mut self, s: &Arc<Script>, unit: usize) {
         let inst = self.insts.len();
         self.insts.push(Inst {
             unit,
@@ -910,6 +912,11 @@ impl<'a> Sim<'a> {
         let left = self.units[f].hp;
         self.units[f].hp -= dmg;
         self.out.useful += dmg.min(left.max(0.0));
+        if self.time > self.slot.at {
+            self.slot = Slot { before: self.slot.at, at: self.time, dealt: 0.0, useful: 0.0 };
+        }
+        self.slot.dealt += dmg;
+        self.slot.useful += dmg.min(left.max(0.0));
         let owner = self.units[a].owner;
         if owner < self.n_chars {
             let t = &mut self.out.allies[owner];
@@ -1668,8 +1675,11 @@ impl<'a> Sim<'a> {
         self.dealt = self.out.damage - before;
         let e = self.eval(&a.energy, &c);
         self.give_energy(owner, e, false);
-        self.fire(Event::Cast, u, tgt, sp_used, 1.0, nhit, a.tags);
-        self.fire(Event::AllyCast, u, tgt, sp_used, 1.0, nhit, a.tags);
+        // Un simple effet du kit (sans type ni dégâts) n'est pas une capacité utilisée.
+        if attack || a.tags & tag::TAGS != 0 {
+            self.fire(Event::Cast, u, tgt, sp_used, 1.0, nhit, a.tags);
+            self.fire(Event::AllyCast, u, tgt, sp_used, 1.0, nhit, a.tags);
+        }
         if attack {
             self.fire(Event::Attack, u, tgt, sp_used, 1.0, nhit, a.tags);
             self.fire(Event::AllyAttack, u, tgt, sp_used, 1.0, nhit, a.tags);
@@ -2091,7 +2101,7 @@ impl<'a> Sim<'a> {
     // -----------------------------------------------------------------------
 
     pub fn run(mut self) -> Outcome {
-        let total: f64 = self.fight.total_hp();
+        let total: f64 = self.fight.total_hp() * self.hp_scale;
         self.out.total_hp = total;
         self.load_wave();
         self.fire(Event::Start, NONE, NONE, 0.0, 1.0, 0.0, 0);
@@ -2101,7 +2111,7 @@ impl<'a> Sim<'a> {
         }
         self.bury(0);
         self.ults();
-        let mut cycle_at = 150.0;
+        let mut cycle_at = self.fight.first;
         let limit = self.fight.limit;
         let mut guard = 0u32;
         while !self.over && self.time < limit {
@@ -2164,7 +2174,7 @@ impl<'a> Sim<'a> {
         o.time = self.time;
         o.broken_share = if self.time > 0.0 { self.broken_time / self.time } else { 0.0 };
         let done = (o.useful / total.max(1.0)).min(1.0);
-        o.clear_time = if o.cleared { o.time } else { o.time / done.max(1e-4) };
+        o.clear_time = if o.cleared { self.slot.smooth() } else { o.time / done.max(1e-4) };
         o
     }
 
@@ -2186,6 +2196,24 @@ pub const ELATION: u32 = 8;
 /// Aeon ★ Aha : mène l'instant d'Aha quand elle est dans l'équipe.
 pub const AHA: u32 = 1511;
 
+/// Dégâts du dernier instant de jeu, pour savoir de combien le combat est gagné.
+#[derive(Debug, Clone, Copy, Default)]
+struct Slot {
+    before: f64,
+    at: f64,
+    dealt: f64,
+    useful: f64,
+}
+
+impl Slot {
+    /// Un combat fini avec une grosse marge sur le dernier coup compte un peu
+    /// moins de temps : sans cela, un petit progrès ne se verrait qu'une fois
+    /// sur deux, quand il économise une action entière.
+    fn smooth(&self) -> f64 {
+        self.before + (self.at - self.before) * (self.useful / self.dealt.max(1.0))
+    }
+}
+
 impl Ready {
     #[allow(clippy::too_many_arguments)]
     pub fn new(name: u16, tags: Mask, sp: Expr, energy: Expr, tough: [f64; 3], body: Block) -> Self {
@@ -2194,17 +2222,17 @@ impl Ready {
 }
 
 /// Compétences d'une unité, prêtes pour le moteur.
-pub struct Prepared(Rc<Plays>);
+pub struct Prepared(Arc<Plays>);
 
 impl Prepared {
     #[allow(private_interfaces)]
     pub fn new(abilities: Vec<Ready>, uses: Vec<(u16, Option<Expr>)>) -> Self {
-        Self(Rc::new(Plays { abilities, uses }))
+        Self(Arc::new(Plays { abilities, uses }))
     }
 }
 
 impl Fighter {
-    fn plays_of(&self, entity: usize) -> Rc<Plays> {
+    fn plays_of(&self, entity: usize) -> Arc<Plays> {
         self.plays[entity].0.clone()
     }
 }

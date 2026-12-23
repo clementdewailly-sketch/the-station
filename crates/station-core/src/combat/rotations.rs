@@ -4,7 +4,7 @@
 //! l'app et remplacé par une version plus récente quand le réseau le permet.
 
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -93,11 +93,22 @@ pub struct Node {
     pub limit: f64,
     /// Valeur d'action à ne pas dépasser pour la note maximale.
     pub goal: f64,
+    /// Durée du premier cycle.
+    #[serde(default = "first_cycle")]
+    pub first: f64,
     /// Effets toujours actifs, puis effets au choix.
     pub effects: Vec<u32>,
     pub choices: Vec<u32>,
     pub waves: Vec<WaveRow>,
 }
+
+fn first_cycle() -> f64 {
+    150.0
+}
+
+/// « Mêlée du milieu de partie » de l'Arbitrage d'anomalie : écrite dans
+/// `combat.txt`, car la source des rotations ne la rattache à aucun combat.
+const MAYHEM: u32 = 900_001;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Rotation {
@@ -193,14 +204,15 @@ impl Rotations {
             .iter()
             .copied()
             .chain(choice)
+            .chain((n.first > 150.0).then_some(MAYHEM))
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
-        Fight { waves, modes, limit: n.limit }
+        Fight { waves, modes, limit: n.limit, first: n.first }
     }
 
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {
         let m = &self.monsters[&f.0];
-        let attacks: Rc<[Attack]> = m
+        let attacks: Arc<[Attack]> = m
             .attacks
             .iter()
             .map(|a| Attack {

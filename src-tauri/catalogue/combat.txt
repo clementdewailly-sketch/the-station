@@ -337,22 +337,20 @@ char 1409 { role sustain      # Hyacine
 char 1413 { role dps          # Evernight
   var mem0; var riddle; var zone; var got
   use skill
-  skill { lose self $6 * self.curhp; summon evey; heal mem $4 * mem.hp; zone = $2; got = $3 + (riddle > 0 ? $5 : 0); do gain }
+  skill { lose self $6 * self.curhp; summon evey; heal mem $4 * mem.hp; zone = $2; got = $3 + (riddle > 0 ? $5 : 0); mem0 += got + (e(2) ? 2 : 0) }
   basic { hit one $1 hp }
-  ab gain { mem0 += got + (e(2) ? 2 : 0) }
   pass cd ($02.1 + 0) * self.cd + (tr(3) ? (npath(Remembrance) >= 4 ? 0.65 : npath(Remembrance) == 3 ? 0.5 : npath(Remembrance) == 2 ? 0.15 : 0.05) : 0) to memos if zone > 0
   on turn { zone -= 1; if riddle <= 0 && dark > 0 { dark = 0 } drop self envol }
   var dark
   ult { summon evey; hit foes $1 hp by mem as memo; riddle = $2 + (e(2) ? 2 : 0); dark = 1 }
   pass vuln $03.4 to foes if dark > 0
   pass dmg $03.3 to pair if dark > 0
-  on hploss if same(src, self) || same(src, mem) { got = $1; do gain; buff pair cd $2 dur $3 id chagrin }
+  on hploss if same(src, self) || same(src, mem) { got = $1; mem0 += got + (e(2) ? 2 : 0); buff pair cd $2 dur $3 id chagrin }
   on start { summon evey }
   memo evey hp $04.5 * owner.hp spd $04.4 {
     use dream if mem0 >= $107.3
     use dusk
-    ab dusk memo 101 { hit one $1 + $2 * floor(mem0 / $3) hp; got = $4; do gain }
-    ab gain { mem0 += got + (e(2) ? 2 : 0) }
+    ab dusk memo 101 { hit one $1 + $2 * floor(mem0 / $3) hp; got = $4; mem0 += got + (e(2) ? 2 : 0) }
     ab dream memo 107 { hit one $1 * mem0 hp; hit rest $2 * mem0 hp; used = mem0; mem0 = e(6) ? 0.3 * mem0 : 0; riddle -= 1
       buff owner spd% $106.1 + min($106.3, used) * $106.2 dur 1 id envol; if tr(1) { sp 1 } dismiss evey }
   }
@@ -362,8 +360,8 @@ char 1413 { role dps          # Evernight
   pass dmg $103.1 to pair if mem.active
   t1 { pass cr 0.35 to pair
     on cast { lose self 0.05 * self.curhp; buff pair cd 0.15 dur 2 id nuit } }
-  t2 { on start { energy self 70 raw; got = 1; do gain }
-    on allycast if same(src, self) || src.ismemo { energy self 5; got = 1; do gain } }
+  t2 { on start { energy self 70 raw; got = 1; mem0 += got + (e(2) ? 2 : 0) }
+    on allycast if same(src, self) || src.ismemo { energy self 5; got = 1; mem0 += got + (e(2) ? 2 : 0) } }
   e1 { pass mult nfoes >= 4 ? 0.2 : nfoes == 3 ? 0.25 : nfoes == 2 ? 0.3 : 0.5 to memos }
   e2 { pass cd 0.4 to pair }
   e4 { pass wbe 0.25 to memos; pass wbe 0.25 to mem }
@@ -2068,6 +2066,8 @@ mode 3111095 { on allycast if is(els) && same(src, carry) { buff carry merry $1 
 mode 3111096 { pass dmg.skill+ult $1 to allies; on allycast if is(ult) { punch $2 } }
 
 # Arbitrage d'anomalie
+# Après deux cycles, les dégâts finaux augmentent de 50 % à chaque cycle.
+mode 900001 { var n; on cycle { n += 1 } pass mult 0.5 * max(0, n - 1) to allies }
 mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id abri } }
 mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
