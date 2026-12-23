@@ -2,7 +2,7 @@
   // Image de la source communautaire, avec repli lisible si elle ne charge pas.
   import { catalogue } from "../lib/store.svelte";
 
-  let { path, alt, size = 48, round = false }: { path: string; alt: string; size?: number; round?: boolean } = $props();
+  let { path, alt, size = 48, round = false, bare = false }: { path: string; alt: string; size?: number; round?: boolean; /** Sans fond : icônes d'élément, de voie… */ bare?: boolean } = $props();
   let failed = $state(false);
   const src = $derived(catalogue.asset(path));
   const initials = $derived(
@@ -20,19 +20,20 @@
 </script>
 
 {#if src && !failed}
-  <img {src} {alt} width={size} height={size} class:round loading="lazy" decoding="async" onerror={() => (failed = true)} />
+  <img {src} {alt} width={size} height={size} class:round class:bare loading="lazy" decoding="async" onerror={() => (failed = true)} />
 {:else}
-  <span class="fallback" class:round style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.36}px" role="img" aria-label={alt}>{initials}</span>
+  <span class="fallback" class:round class:bare style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.36}px" role="img" aria-label={alt}>{initials}</span>
 {/if}
 
 <style>
   img, .fallback {
     flex: none;
     object-fit: cover;
-    background: color-mix(in srgb, var(--text) 6%, transparent);
-    border-radius: var(--radius);
+    background: var(--fill);
+    border-radius: var(--radius-s);
   }
   .round { border-radius: 50%; }
+  .bare { background: none; }
   .fallback {
     display: inline-grid;
     place-items: center;

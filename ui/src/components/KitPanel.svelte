@@ -253,8 +253,8 @@
 
 <style>
   .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s2); }
-  .tabs button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: var(--s2) var(--s3); }
-  .tabs button.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .tabs button { align-items: flex-start; justify-content: flex-start; border-radius: var(--radius-s); display: flex; flex-direction: column; gap: 2px; text-align: left; padding: var(--s2) var(--s3); }
+  .tabs button.selected { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--fill-strong); }
   .tabs button.selected .tname { color: var(--accent); }
   .tname { font-size: 1.05rem; }
   .thint { font-family: var(--font-body); font-weight: 400; letter-spacing: 0; font-size: 0.8rem; color: var(--text-dim); line-height: 1.25; }
@@ -265,7 +265,8 @@
   .gain { min-width: 3.2em; text-align: right; color: var(--accent); font-weight: 600; white-space: nowrap; }
   .sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s5); }
   .sheet section { min-width: 0; }
-  h4 { font-size: 1.02rem; color: var(--accent); }
+  h4 { font-size: 1.02rem; }
+  * + h4 { margin-top: var(--s3); }
   ul, .sheet ol { margin: 0; padding-left: 1.2rem; }
   .plain, .subs, .team { list-style: none; padding: 0; }
   .plain { display: flex; flex-direction: column; gap: var(--s3); }
@@ -280,7 +281,7 @@
   .subs li { display: grid; grid-template-columns: 1fr 90px 3.2em; gap: var(--s3); align-items: center; }
   .subs .num { text-align: right; }
   .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s3); }
-  .team { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3); }
+  .team { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); background: var(--fill); border-radius: var(--radius-s); padding: var(--s3); }
   .team li { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; min-width: 0; }
   .mname { line-height: 1.2; overflow-wrap: anywhere; }
   .have { color: var(--ok); }

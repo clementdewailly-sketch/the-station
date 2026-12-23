@@ -1,16 +1,18 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
   import { app } from "../lib/store.svelte";
+  import Icon from "./Icon.svelte";
 </script>
 
 <div class="toasts" aria-live="polite">
   {#each app.toasts as t (t.id)}
-    <div class="toast panel rise {t.kind}" role={t.kind === "error" ? "alert" : "status"}>
-      <span class="icon" aria-hidden="true">{t.kind === "ok" ? "✓" : t.kind === "error" ? "!" : "i"}</span>
+    <div class="toast panel rise {t.kind}" animate:flip={{ duration: app.theme.motion === "full" ? 200 : 0 }} role={t.kind === "error" ? "alert" : "status"}>
+      <span class="mark"><Icon name={t.kind === "ok" ? "check" : "info"} size={16} /></span>
       <p class="grow">{t.text}</p>
       {#if t.action}
         <button class="primary" onclick={() => { t.action?.run(); app.dismiss(t.id); }}>{t.action.label}</button>
       {/if}
-      <button class="ghost" aria-label="Fermer" onclick={() => app.dismiss(t.id)}>✕</button>
+      <button class="ghost icon-only" aria-label="Fermer" onclick={() => app.dismiss(t.id)}><Icon name="close" size={16} /></button>
     </div>
   {/each}
 </div>
@@ -32,19 +34,10 @@
     align-items: center;
     background: var(--panel-strong);
     padding: var(--s3);
+    box-shadow: var(--shadow);
   }
-  .icon {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    font-weight: 700;
-  }
-  .ok .icon { color: var(--ok); }
-  .error .icon { color: var(--danger); }
-  .info .icon { color: var(--accent); }
-  .ghost { padding: var(--s1) var(--s2); }
+  .mark { flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--fill); }
+  .ok .mark { color: var(--ok); }
+  .error .mark { color: var(--danger); }
+  .info .mark { color: var(--accent); }
 </style>

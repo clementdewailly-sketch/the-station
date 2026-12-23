@@ -77,7 +77,7 @@
 {#if !app.account}
   <section class="panel stack">
     <p>Ajoute d'abord ton compte pour suivre tes résultats.</p>
-    <div class="row"><button class="primary" onclick={() => (app.page = "roster")}>Ajouter mon compte</button></div>
+    <div class="row"><button class="primary" onclick={() => app.go("roster")}>Ajouter mon compte</button></div>
   </section>
 {:else}
   <section class="panel stack">

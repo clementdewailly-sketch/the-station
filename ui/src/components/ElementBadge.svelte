@@ -10,12 +10,12 @@
 
 {#if el}
   <span class="badge" style:color="var(--el-{element.toLowerCase()})">
-    <GameImage path={el.icon} alt="" size={18} round />{el.name}
+    <GameImage path={el.icon} alt="" size={18} bare />{el.name}
   </span>
 {/if}
 {#if pa}
   <span class="badge dim">
-    <GameImage path={pa.icon} alt="" size={18} round />{pa.text}
+    <GameImage path={pa.icon} alt="" size={18} bare />{pa.text}
   </span>
 {/if}
 
@@ -28,5 +28,4 @@
     font-weight: 500;
     white-space: nowrap;
   }
-  .badge :global(img), .badge :global(.fallback) { background: transparent; }
 </style>
