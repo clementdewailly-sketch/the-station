@@ -7,9 +7,8 @@
 
 <style>
   .stars {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-weight: 600;
+    white-space: nowrap;
     font-size: 0.9rem;
   }
 </style>

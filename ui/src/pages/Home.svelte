@@ -45,8 +45,8 @@
       aucun mot de passe, aucune connexion au jeu.
     </p>
     <div class="row">
-      <button class="primary" onclick={() => (app.page = "roster")}>Ajouter mon compte</button>
-      <button onclick={() => (app.page = "warps")}>Importer mes vœux</button>
+      <button class="primary" onclick={() => app.go("roster")}>Ajouter mon compte</button>
+      <button onclick={() => app.go("warps")}>Importer mes vœux</button>
     </div>
   </section>
 {:else}
@@ -72,7 +72,7 @@
       <span class="track num">02</span>
       <span class="dest">Personnages</span>
       <span class="info"><strong class="num">{characters.length}</strong> <span class="dim">enregistrés{acc.character_count ? ` sur ${acc.character_count} possédés en jeu` : ""}</span></span>
-      <span class="state"><button onclick={() => (app.page = "roster")}>Voir</button></span>
+      <span class="state"><button onclick={() => app.go("roster")}>Voir</button></span>
     </div>
 
     {#each ["character", "light_cone"] as pool}
@@ -89,7 +89,7 @@
           {/if}
         </span>
         <span class="state">
-          {#if s?.guaranteed}<span class="tag accent"><Term word="Garantie">Garanti</Term></span>{:else if s}<span class="tag"><Term word="50/50" /></span>{:else}<button onclick={() => (app.page = "warps")}>Importer</button>{/if}
+          {#if s?.guaranteed}<span class="tag accent"><Term word="Garantie">Garanti</Term></span>{:else if s}<span class="tag"><Term word="50/50" /></span>{:else}<button onclick={() => app.go("warps")}>Importer</button>{/if}
         </span>
       </div>
     {/each}
@@ -114,7 +114,7 @@
           <span class="dim">Aucun résultat noté</span>
         {/if}
       </span>
-      <span class="state"><button onclick={() => (app.page = "endgame")}>Voir</button></span>
+      <span class="state"><button onclick={() => app.go("endgame")}>Voir</button></span>
     </div>
   </section>
 {/if}

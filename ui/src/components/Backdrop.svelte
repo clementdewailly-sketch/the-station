@@ -1,47 +1,93 @@
 <script lang="ts">
-  // Fond de l'app : uni, dégradé, ciel étoilé ou image choisie (flou et opacité réglables).
+  // Fond de l'app : uni, dégradé, ciel étoilé ou image choisie.
+  // Les étoiles sont dessinées une seule fois dans des tuiles, puis seulement
+  // déplacées par la carte graphique : aucun calcul par image.
   import { app } from "../lib/store.svelte";
+
+  const TILE = 900;
+  /** Trois profondeurs : [étoiles au maximum, taille en pixels, durée d'un tour en secondes]. */
+  const depths = [
+    [260, 0.7, 420],
+    [70, 1, 260],
+    [14, 1.4, 160],
+  ] as const;
+
+  /** Hasard reproductible : le ciel est le même à chaque ouverture. */
+  function dice(seed: number) {
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function tile(count: number, size: number, seed: number): string {
+    const c = document.createElement("canvas");
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    c.width = c.height = TILE * k;
+    const g = c.getContext("2d");
+    if (!g) return "";
+    g.scale(k, k);
+    const r = dice(seed);
+    const tints = ["#ffffff", "#ffffff", "#dfe8ff", "#ffe9c9"];
+    for (let i = 0; i < count; i++) {
+      const x = 4 + r() * (TILE - 8);
+      const y = 4 + r() * (TILE - 8);
+      const s = size * (0.6 + r() * 0.8);
+      g.globalAlpha = 0.25 + r() * 0.75;
+      g.fillStyle = tints[Math.floor(r() * tints.length)];
+      g.beginPath();
+      g.arc(x, y, s, 0, 7);
+      g.fill();
+    }
+    return `url(${c.toDataURL()})`;
+  }
+
+  const t = $derived(app.theme);
+  const layers = $derived(t.background === "stars" ? depths.map(([n, size, time], i) => ({ image: tile(Math.round((n * t.stars) / 50), size, 7 + i), time })) : []);
 </script>
 
-<div class="backdrop {app.theme.background}" aria-hidden="true">
-  {#if app.theme.background === "image" && app.theme.image}
-    <div class="image" style:background-image="url({app.theme.image})"></div>
+<div class="backdrop {t.background}" aria-hidden="true">
+  {#if t.background === "image" && t.image}
+    <div class="image" style:background-image="url({t.image})"></div>
+  {/if}
+  {#if t.background === "stars"}
+    <div class="sky" class:moving={t.starsMove && t.motion === "full"} style:--tile="{TILE}px">
+      {#each layers as l, i (i)}<div class="layer" style:background-image={l.image} style:animation-duration="{l.time}s"></div>{/each}
+      <div class="comet"></div>
+    </div>
   {/if}
 </div>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background: var(--bg);
-    overflow: hidden;
-  }
-  .gradient, .stars, .image {
+  .backdrop { position: fixed; inset: 0; z-index: -1; background: var(--bg); overflow: hidden; }
+  .gradient, .stars {
     background:
-      radial-gradient(ellipse 80% 60% at 70% 0%, var(--bg-2), transparent 70%),
-      radial-gradient(ellipse 60% 50% at 0% 100%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+      radial-gradient(ellipse 90% 70% at 85% -10%, var(--bg-2), transparent 70%),
+      radial-gradient(ellipse 60% 55% at 10% 110%, color-mix(in srgb, var(--bg-2) 80%, var(--accent) 8%), transparent 70%),
       var(--bg);
   }
-  .stars::before {
-    content: "";
+  .sky { position: absolute; inset: 0; opacity: 0.42; }
+  :global([data-scheme="light"]) .sky { filter: invert(1); opacity: 0.35; }
+  .layer { position: absolute; inset: 0 calc(var(--tile) * -1) 0 0; background-size: var(--tile) var(--tile); }
+  .moving .layer { animation: drift linear infinite; will-change: transform; }
+  @keyframes drift { to { transform: translateX(calc(var(--tile) * -1)); } }
+  .comet {
     position: absolute;
-    inset: 0;
-    opacity: 0.75;
-    background-image:
-      radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 34% 72%, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 58% 26%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 76% 64%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 88% 12%, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 22% 88%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 66% 90%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 94% 42%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 46% 48%, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 6% 52%, #fff 50%, transparent 51%);
-    background-size: 420px 420px;
+    top: 12%;
+    left: 100%;
+    width: 180px;
+    height: 1.5px;
+    background: linear-gradient(90deg, #fff, transparent);
+    opacity: 0;
   }
-  :global([data-scheme="light"]) .stars::before { opacity: 0; }
+  .moving .comet { animation: comet 23s linear 6s infinite; }
+  @keyframes comet {
+    0% { opacity: 0; transform: rotate(-18deg) translateX(0); }
+    0.6% { opacity: 0.9; }
+    4%, 100% { opacity: 0; transform: rotate(-18deg) translateX(-110vw); }
+  }
   .image .image {
     position: absolute;
     inset: calc(var(--bg-blur) * -2);

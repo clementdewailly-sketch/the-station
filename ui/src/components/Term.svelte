@@ -9,8 +9,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (info-bulle accessible au clavier) -->
 <span class="term" tabindex="0" role="note" aria-label="{word} : {def}">
-  {#if children}{@render children()}{:else}{word}{/if}
-  <span class="tip" role="tooltip">{def}</span>
+  {#if children}{@render children()}{:else}{word}{/if}<span class="tip" role="tooltip">{def}</span>
 </span>
 
 <style>
@@ -31,16 +30,14 @@
     max-width: 320px;
     padding: var(--s2) var(--s3);
     background: var(--panel-strong);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-s);
     color: var(--text);
     font-family: var(--font-body);
     font-size: 0.85rem;
     font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
     line-height: 1.4;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--shadow);
     transition: opacity var(--speed);
     pointer-events: none;
   }

@@ -1,0 +1,126 @@
+// Icônes de l'app (Lucide, licence ISC), importées une par une.
+
+import type { Component } from "svelte";
+import House from "@lucide/svelte/icons/house";
+import Users from "@lucide/svelte/icons/users";
+import IdCard from "@lucide/svelte/icons/id-card";
+import Swords from "@lucide/svelte/icons/swords";
+import FlaskConical from "@lucide/svelte/icons/flask-conical";
+import Sparkles from "@lucide/svelte/icons/sparkles";
+import Trophy from "@lucide/svelte/icons/trophy";
+import Settings from "@lucide/svelte/icons/settings";
+import Search from "@lucide/svelte/icons/search";
+import X from "@lucide/svelte/icons/x";
+import Check from "@lucide/svelte/icons/check";
+import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
+import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+import ChevronUp from "@lucide/svelte/icons/chevron-up";
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import Info from "@lucide/svelte/icons/info";
+import Plus from "@lucide/svelte/icons/plus";
+import Pencil from "@lucide/svelte/icons/pencil";
+import Trash from "@lucide/svelte/icons/trash";
+import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+import Download from "@lucide/svelte/icons/download";
+import Upload from "@lucide/svelte/icons/upload";
+import ScanEye from "@lucide/svelte/icons/scan-eye";
+import Palette from "@lucide/svelte/icons/palette";
+import Eye from "@lucide/svelte/icons/eye";
+import EyeOff from "@lucide/svelte/icons/eye-off";
+import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+import List from "@lucide/svelte/icons/list";
+import Star from "@lucide/svelte/icons/star";
+import Target from "@lucide/svelte/icons/target";
+import BookOpen from "@lucide/svelte/icons/book-open";
+import ExternalLink from "@lucide/svelte/icons/external-link";
+import Database from "@lucide/svelte/icons/database";
+import Lock from "@lucide/svelte/icons/lock";
+import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+import Skull from "@lucide/svelte/icons/skull";
+import Crosshair from "@lucide/svelte/icons/crosshair";
+import Zap from "@lucide/svelte/icons/zap";
+import Shield from "@lucide/svelte/icons/shield";
+import Heart from "@lucide/svelte/icons/heart";
+import Clock from "@lucide/svelte/icons/clock";
+import Calendar from "@lucide/svelte/icons/calendar";
+import Monitor from "@lucide/svelte/icons/monitor";
+import Save from "@lucide/svelte/icons/save";
+import Undo2 from "@lucide/svelte/icons/undo-2";
+import Play from "@lucide/svelte/icons/play";
+import Link from "@lucide/svelte/icons/link";
+import UserPlus from "@lucide/svelte/icons/user-plus";
+import Image from "@lucide/svelte/icons/image";
+import Maximize2 from "@lucide/svelte/icons/maximize-2";
+import Minimize2 from "@lucide/svelte/icons/minimize-2";
+import Gauge from "@lucide/svelte/icons/gauge";
+import Hourglass from "@lucide/svelte/icons/hourglass";
+import Ticket from "@lucide/svelte/icons/ticket";
+import TrainFront from "@lucide/svelte/icons/train-front";
+import Wrench from "@lucide/svelte/icons/wrench";
+import Move from "@lucide/svelte/icons/move";
+import Orbit from "@lucide/svelte/icons/orbit";
+
+export const icons = {
+  home: House,
+  characters: Users,
+  account: IdCard,
+  endgame: Swords,
+  simulation: FlaskConical,
+  warps: Sparkles,
+  achievements: Trophy,
+  settings: Settings,
+  search: Search,
+  close: X,
+  check: Check,
+  back: ArrowLeft,
+  right: ChevronRight,
+  left: ChevronLeft,
+  up: ChevronUp,
+  down: ChevronDown,
+  info: Info,
+  plus: Plus,
+  edit: Pencil,
+  delete: Trash,
+  refresh: RefreshCw,
+  download: Download,
+  upload: Upload,
+  scan: ScanEye,
+  palette: Palette,
+  show: Eye,
+  hide: EyeOff,
+  grid: LayoutGrid,
+  list: List,
+  star: Star,
+  target: Target,
+  guide: BookOpen,
+  external: ExternalLink,
+  data: Database,
+  lock: Lock,
+  customize: SlidersHorizontal,
+  boss: Skull,
+  weakness: Crosshair,
+  energy: Zap,
+  shield: Shield,
+  heart: Heart,
+  time: Clock,
+  calendar: Calendar,
+  screen: Monitor,
+  save: Save,
+  undo: Undo2,
+  play: Play,
+  link: Link,
+  adduser: UserPlus,
+  image: Image,
+  wide: Maximize2,
+  narrow: Minimize2,
+  gauge: Gauge,
+  turns: Hourglass,
+  ticket: Ticket,
+  train: TrainFront,
+  upgrade: Wrench,
+  move: Move,
+  orbit: Orbit,
+} satisfies Record<string, Component<any>>;
+
+export type IconName = keyof typeof icons;
