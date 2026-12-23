@@ -26,6 +26,9 @@
     border: none;
     background: transparent;
     color: var(--text);
+    /* Ouverte depuis un tableau, la fenêtre hériterait de son alignement. */
+    text-align: start;
+    white-space: normal;
     width: min(720px, calc(100vw - 48px));
     max-height: calc(100vh - 48px);
     overflow-y: auto;
