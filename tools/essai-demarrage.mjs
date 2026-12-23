@@ -2,7 +2,7 @@
 // l'interface s'affiche, les images locales se chargent, une fiche s'ouvre.
 // node tools/essai-demarrage.mjs chemin/vers/the-station.exe
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 
 const PORT = 9333;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,9 +24,30 @@ async function until(what, fn, seconds = 60) {
 
 const app = spawn(process.argv[2], {
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
-  stdio: "inherit",
+  stdio: ["ignore", "pipe", "pipe"],
 });
-app.on("exit", (code) => code && console.log(`L'app s'est fermée avec le code ${code}`));
+let output = "";
+app.stdout.on("data", (d) => (output += d));
+app.stderr.on("data", (d) => (output += d));
+
+/** Ce que Windows sait de l'app, pour comprendre un échec sans y avoir accès. */
+function diagnose() {
+  const ask = (script) => {
+    try {
+      return execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8", timeout: 30000 }).trim().replaceAll(/\s*\n\s*/g, " ; ");
+    } catch (e) {
+      return `? (${e.message.split("\n")[0]})`;
+    }
+  };
+  return [
+    `sortie : ${app.exitCode ?? "app toujours ouverte"}`,
+    `messages : ${output.slice(-800) || "aucun"}`,
+    `fenêtre : ${ask(`Get-Process -Id ${app.pid} | ForEach-Object { "$($_.MainWindowTitle) répond=$($_.Responding)" }`)}`,
+    `WebView2 : ${ask("Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine")}`,
+    `port : ${ask(`Get-NetTCPConnection -State Listen -LocalPort ${PORT} -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalAddress }`)}`,
+    `journal : ${ask("Get-WinEvent -FilterHashtable @{LogName='Application';Level=2;StartTime=(Get-Date).AddMinutes(-3)} -MaxEvents 2 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message.Substring(0,[Math]::Min(400,$_.Message.Length)) }")}`,
+  ].join("%0A");
+}
 
 let failed = false;
 try {
@@ -66,7 +87,7 @@ try {
   console.log(`::notice title=Essai au démarrage::Accueil « ${title} », ${cards} personnages, ${shown} images locales affichées, fiche « ${name} » ouverte, moteur ${engine}, ${errors.length} erreur(s) dans la page ${errors.slice(0, 5).join(" | ").replaceAll("\n", " ")}`);
 } catch (e) {
   failed = true;
-  console.log(`::error title=Essai au démarrage::${e.message}`);
+  console.log(`::error title=Essai au démarrage::${e.message.replaceAll("\n", " ")}%0A${diagnose().replaceAll("\n", "%0A")}`);
 }
 app.kill();
 process.exit(failed ? 1 : 0);
