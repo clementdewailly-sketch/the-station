@@ -2,14 +2,14 @@
   import { onMount } from "svelte";
   import { app } from "./lib/store.svelte";
   import { api } from "./lib/api";
-  import { releases } from "./lib/changelog";
+  import { newSince, type Release } from "./lib/changelog";
   import { checkApp, scheduleCatalogueChecks } from "./lib/updates";
   import Nav from "./components/Nav.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Backdrop from "./components/Backdrop.svelte";
   import Modal from "./components/Modal.svelte";
 
-  let changelog = $state<(typeof releases)[number] | null>(null);
+  let news = $state.raw<Release[]>([]);
 
   // Alt + flèche gauche, ou le bouton « précédent » de la souris : page d'avant.
   function onkeydown(e: KeyboardEvent) {
@@ -31,7 +31,7 @@
     // Après une mise à jour (ou à la première ouverture), on montre les nouveautés.
     const seen = await api.settingGet("seen_version");
     if (seen !== app.info.version) {
-      changelog = releases.find((r) => app.info!.version.startsWith(r.version)) ?? releases[0];
+      news = newSince(seen, app.info.version);
       await api.settingSet("seen_version", app.info.version);
     }
     scheduleCatalogueChecks();
@@ -65,13 +65,18 @@
   </div>
 {/if}
 
-{#if changelog}
-  <Modal title="Nouveautés de la version {changelog.version}" onclose={() => (changelog = null)}>
-    <p class="dim">{changelog.date}</p>
-    <ul class="notes">
-      {#each changelog.notes as n}<li>{n}</li>{/each}
-    </ul>
-    <div class="row"><span class="grow"></span><button class="primary" onclick={() => (changelog = null)}>En voiture !</button></div>
+{#if news.length}
+  <Modal title={news.length === 1 ? `Nouveautés de la version ${news[0].version}` : "Nouveautés depuis ta dernière visite"} onclose={() => (news = [])}>
+    {#each news as r (r.version)}
+      <section class="stack">
+        {#if news.length > 1}<h3>Version {r.version}</h3>{/if}
+        <p class="dim">{r.date}</p>
+        <ul class="notes">
+          {#each r.notes as n}<li>{n}</li>{/each}
+        </ul>
+      </section>
+    {/each}
+    <div class="row"><span class="grow"></span><button class="primary" onclick={() => (news = [])}>En voiture !</button></div>
   </Modal>
 {/if}
 

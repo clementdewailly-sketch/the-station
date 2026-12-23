@@ -2065,12 +2065,29 @@ mode 3111094 { pass elation npath(Elation) >= 4 ? $4 : npath(Elation) == 3 ? $3 
 mode 3111095 { on allycast if is(els) && same(src, carry) { buff carry merry $1 id gai; punch $2 } }
 mode 3111096 { pass dmg.skill+ult $1 to allies; on allycast if is(ult) { punch $2 } }
 
+mode 3111019 { var k max $2; on kill { k += 1 } pass vuln.brk $1 * k to foes }
+mode 3111041 { pass dmg.basic $1 to allies; on kill if src.isally { adv src $2 } }
+mode 3111068 { pass dmg.Physical $1 to allies; pass resdown.Physical $2 to foes }
+mode 3111080 { var m; on memocome { m += 1 } on memogone { m -= 1 } pass dmg m >= 3 ? $1 : 0 to allies }
+mode 3111083 { pass pen.ela $1 to allies; on break { punch $2 }
+  note "Le Panache est donné à chaque Rupture, au lieu des seules ruptures d'Armure de guerre." }
+mode 3111084 { on allycast if is(ult) { buff src cd.skill $1 dur $2 id colere } }
+
 # Arbitrage d'anomalie
 # Après deux cycles, les dégâts finaux augmentent de 50 % à chaque cycle.
 mode 900001 { var n; on cycle { n += 1 } pass mult 0.5 * max(0, n - 1) to allies }
 mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id abri } }
 mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
+mode 3033051 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
+mode 3033052 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere }
+  note "Seul le personnage le plus rapide est ralenti dans la simulation, au lieu des deux plus rapides." }
+mode 3033056 { pass mult 0 - $1 to allies; pass dr $2 to allies }
+mode 3033060 { pass elation $1 to allies; on ahaend { punch $2 } }
+mode 3033066 { pass pen.skill+ult $1 to carry }
+mode 3033072 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
+  on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
+  pass vuln 0 - $2 * max(0, stk(u, carapace)) to foes }
 mode 3033058 { on allyturn if src.isally { lose src $1 } }
 mode 3033071 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
   on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }

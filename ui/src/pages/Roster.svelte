@@ -63,7 +63,7 @@
 </script>
 
 <PageHeader title={pageTitle("roster")}>
-  {scope === "mine" ? "Tes personnages et leur progression vers le kit choisi." : "Tous les personnages du jeu. Ouvre-en un pour voir ses kits."}
+  {scope === "mine" ? "Tes personnages et leur progression vers le kit choisi." : "Tous les personnages du jeu. Ouvre-en un pour voir sa page."}
   {#snippet actions()}
     {#if app.account}<button onclick={() => (adding = true)}><Icon name="plus" />Ajouter</button>{/if}
   {/snippet}

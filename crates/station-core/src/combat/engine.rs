@@ -811,6 +811,11 @@ impl<'a> Sim<'a> {
                     .unwrap_or(0);
                 out.push(low);
             }
+            Sel::Fast | Sel::Slow => {
+                let by = |a: &usize, b: &usize| self.speed(*a).total_cmp(&self.speed(*b));
+                let who = if sel == Sel::Fast { (0..self.n_chars).max_by(by) } else { (0..self.n_chars).min_by(by) };
+                out.push(who.unwrap_or(0));
+            }
             _ => {
                 for i in 0..self.foe0 {
                     if self.units[i].active && self.covers(sel, c.me, i, c) {

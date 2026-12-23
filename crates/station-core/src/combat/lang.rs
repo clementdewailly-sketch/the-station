@@ -146,6 +146,9 @@ pub enum Sel {
     Pair,
     /// L'allié qui a le moins de PV.
     Low,
+    /// Le personnage le plus rapide, le plus lent.
+    Fast,
+    Slow,
     Foes,
     /// Ennemis voisins de la cible.
     Adj,
@@ -1036,6 +1039,8 @@ impl Parser {
             "memos" => Sel::Memos,
             "pair" => Sel::Pair,
             "low" => Sel::Low,
+            "fast" => Sel::Fast,
+            "slow" => Sel::Slow,
             "foes" => Sel::Foes,
             "adj" => Sel::Adj,
             "rest" => Sel::Rest,

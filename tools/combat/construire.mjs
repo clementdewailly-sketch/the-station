@@ -73,7 +73,10 @@ const persos = JSON.parse(
     ? readFileSync(path.join(local, "characters.json"), "utf8")
     : await texte(`${RAW}/${RES}/master/index_new/fr/characters.json`),
 );
-const revision = local ? "local" : JSON.parse(await texte(`https://api.github.com/repos/${JEU}/commits/main`)).sha;
+// Pour mémoire seulement : une panne de l'API ne doit pas empêcher la mise à jour.
+const revision = local
+  ? "local"
+  : await texte(`https://api.github.com/repos/${JEU}/commits/main`).then((t) => JSON.parse(t).sha).catch(() => "main");
 
 const etages = par(T.StageConfig, "StageID");
 const monstres = par([...T.MonsterConfig, ...T.MonsterUniqueConfig], "MonsterID");

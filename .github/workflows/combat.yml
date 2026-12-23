@@ -29,11 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Construction et contrôles
         run: node tools/combat/construire.mjs
       - name: Tests du cœur avec les nouveaux boss
-        run: cargo test -p station-core --test combat
+        run: cargo test --release -p station-core --test combat
       - uses: actions/upload-artifact@v4
         with:
           name: rotations

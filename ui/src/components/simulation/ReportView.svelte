@@ -25,7 +25,7 @@
   const builds: Advice[] = $derived(report.advices.filter((a) => a.kind !== "swap"));
   const swaps = $derived(report.advices.filter((a) => a.kind === "swap"));
   const icon = (id: number) => catalogue.characters.get(id)?.icon ?? "";
-  const special = $derived(node.waves.flat().some((f) => f.toughness <= 0));
+  const special = $derived(node.waves.flat().some((f) => f.rank === 2 && f.toughness <= 0));
   const assumed = $derived(report.allies.filter((a) => a.assumed));
   const approximations = $derived([
     ...report.allies.flatMap((a) => a.gaps.map((g) => `${who(a.id)} : ${g}`)),
@@ -59,7 +59,7 @@
       <span class="tag {v.tone}">{v.title}</span>
       <p class="big-num">{time(report.clear)}</p>
       <p>{v.text}</p>
-      <p class="small dim">Repère : {time(report.goal)}{inCycles(mode) ? " pour ce combat" : ", notre estimation d'un très bon rythme"}. {spread}</p>
+      <p class="small dim">Repère : {time(report.goal)}{inCycles(mode) ? " pour ce combat" : ", notre estimation d'un très bon rythme (VA : valeur d'action, le temps du combat)"}. {spread}</p>
     </div>
     <div class="allies">
       {#each report.allies as a (a.id)}

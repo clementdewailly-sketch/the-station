@@ -168,7 +168,7 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
   await new Promise((r) => setTimeout(r, 60));
   switch (cmd) {
     case "app_info":
-      return { version: "0.1.0-dev", data_dir: "(navigateur)", schema_version: 1, catalogue: pack.info, catalogue_from_disk: false };
+      return { version: "0.2.0-dev", data_dir: "(navigateur)", schema_version: 1, catalogue: pack.info, catalogue_from_disk: false };
     case "catalogue_pack":
       return pack;
     case "catalogue_update":

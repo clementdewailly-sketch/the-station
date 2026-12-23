@@ -1,10 +1,10 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
-  import { date, pageTitle } from "../lib/format";
+  import { ago, date, pageTitle } from "../lib/format";
   import { defaultTheme, elementColors, fonts, palettes, sanitizeTheme, type BaseTheme, type Font, type ThemeSettings } from "../lib/theme";
   import { menu, route, type Page } from "../lib/routes";
-  import { checkApp, checkCatalogue, checkKits } from "../lib/updates";
+  import { checkApp, checkData } from "../lib/updates";
   import { openFile, saveFile } from "../lib/dialogs";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -48,8 +48,6 @@
     app.toast("ok", `Thème « ${name} » enregistré.`);
   }
 
-  let checking = $state(false);
-
   async function pickImage(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -91,13 +89,6 @@
     const path = await saveFile("Sauvegarder mes données", `the-station-sauvegarde-${stamp}.sqlite`, ["sqlite"], "Sauvegarde The Station");
     if (!path) return;
     await app.run(() => api.backupSave(path), "Sauvegarde enregistrée.");
-  }
-
-  async function forceCatalogue() {
-    checking = true;
-    await checkCatalogue(true);
-    await checkKits(true);
-    checking = false;
   }
 
   const elementNames = $derived(new Map((catalogue.pack?.elements ?? []).map((e) => [e.id, e.name])));
@@ -264,9 +255,10 @@
       Catalogue du jeu : données du {info ? date(info.catalogue.built_at) : "?"}
       (révision <span class="num">{info?.catalogue.revision.slice(0, 7)}</span>{info?.catalogue_from_disk ? ", téléchargée" : ", intégrée à l'app"}).
       Kits recommandés : version du {catalogue.kitPack ? date(catalogue.kitPack.info.built_at) : "?"}.
-      Vérifié automatiquement toutes les 24 h ; tes données ne sont jamais touchées.
+      Vérifié à chaque lancement, puis toutes les 3 h{app.data.checkedAt ? ` (dernière fois ${ago(app.data.checkedAt)})` : ""}. Ton compte n'est jamais modifié par ces mises à jour.
     </p>
-    <div class="row"><button disabled={checking} onclick={forceCatalogue}>{checking ? "Vérification…" : "Vérifier le catalogue et les kits maintenant"}</button></div>
+    {#if app.data.error}<p class="notice small" role="status">{app.data.error}. Les données déjà présentes restent utilisables.</p>{/if}
+    <div class="row"><button disabled={app.data.checking} onclick={() => checkData(true)}><Icon name="refresh" size={16} />{app.data.checking ? "Vérification…" : "Vérifier les données maintenant"}</button></div>
   </section>
 {:else}
   <div class="stack side">

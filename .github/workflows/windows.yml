@@ -124,6 +124,12 @@ jobs:
         shell: bash
         run: npx tauri build $TAURI_EXTRA
 
+      - name: Essai au démarrage
+        if: ${{ env.PUBLIER != 'oui' }}
+        shell: bash
+        timeout-minutes: 5
+        run: node tools/essai-demarrage.mjs target/release/the-station.exe
+
       - name: Programme d'installation (Artifacts)
         if: ${{ env.PUBLIER != 'oui' }}
         uses: actions/upload-artifact@v4
