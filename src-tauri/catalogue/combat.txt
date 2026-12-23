@@ -4,6 +4,7 @@
 # ============================================================ Allégresse
 
 char 1501 { role dps          # Sparxie
+  tech zone { hit foes 0.5 atk; sp 2 }
   var thrill; var k max 20
   use live if sp + thrill >= 1
   basic { hit one $1 atk }
@@ -36,6 +37,7 @@ char 1501 { role dps          # Sparxie
 }
 
 char 1502 { role support      # Yao Guang
+  tech { do skill }
   var zone
   use skill if zone <= 1
   use basic
@@ -61,6 +63,7 @@ char 1502 { role support      # Yao Guang
 }
 
 char 1503 { role sustain      # Pearl
+  tech { banger self 20; charge += 2; bonus = 1 }
   var charge; var grant; var bonus
   use star if charge > 0 && path(carry, Elation)
   use wave if charge > 0
@@ -94,6 +97,7 @@ char 1503 { role sustain      # Pearl
 }
 
 char 1505 { role dps          # Evanescia
+  tech hit { hit foes 1 atk; banger self 20 }
   var acc; var lock; var over
   cap 480
   over has(self, faces) ? $29.3 : 0
@@ -124,6 +128,7 @@ char 1505 { role dps          # Evanescia
 }
 
 char 1506 { role dps          # Silver Wolf Nv. 999
+  tech each { luck2 = 1; hit split $03.3 ela punch 99; sp $03.7 / 3; punch $03.6 / 3 }
   special
   cap $1
   over has(self, faces) ? $29.1 : $2
@@ -160,6 +165,7 @@ char 1506 { role dps          # Silver Wolf Nv. 999
 }
 
 char 1511 { role sub          # Aeon ★ Aha
+  tech zone first { aha 20 }
   special
   cap $8
   over $11
@@ -186,6 +192,7 @@ char 1511 { role sub          # Aeon ★ Aha
 }
 
 char 1513 { role dps          # Aventurine • Vague ardente
+  tech hit { hit foes 1 atk; fervor += 2; banger self 20 }
   var fervor max e(2) ? 50 : 30; var fired; var allin; var calling; var trig; var uses
   skill { hit foes $1 atk; punch $2; fervor += $3; hit foes $04.2 ela; trig = 0
     if e(4) { buff allies defign 0.18 dur 3 id av4 } do check }
@@ -210,6 +217,7 @@ char 1513 { role dps          # Aventurine • Vague ardente
 }
 
 char 8009 8010 { role support # Pionnier (Allégresse)
+  tech { buff allies elation 0.2 dur 3 id tech }
   var plus; var next
   skill { banger self $2 + next; next = 0; hit foes $1 atk; hit foes $04.3 ela punch max(self.banger, carry.banger); if e(1) { plus = min(3, plus + 1) } }
   basic { hit one $1 atk }
@@ -226,6 +234,7 @@ char 8009 8010 { role support # Pionnier (Allégresse)
 # ============================================================ Souvenir et Chrysos
 
 char 1308 { role dps          # Acheron
+  tech hit each { hit foes 2 atk t 20 }
   special
   cap $1
   over tr(1) ? 3 : 0
@@ -249,6 +258,7 @@ char 1308 { role dps          # Acheron
 }
 
 char 1407 { role dps          # Castorice
+  tech hit first { summon dragon; stay = 2; breath = 0; lose chars 0.4 * u.curhp; lose mem 17000; adv mem 1 }
   special
   cap 34000
   over 0
@@ -280,6 +290,8 @@ char 1407 { role dps          # Castorice
 }
 
 char 1408 { role dps          # Phainon
+  tech hit first { energy mates 25 raw; sp 1 }
+  tech hit each { hit foes 2 atk }
   special
   cap $4
   over e(6) ? 60 : $3
@@ -312,6 +324,7 @@ char 1408 { role dps          # Phainon
 }
 
 char 1409 { role sustain      # Hyacine
+  tech { buff chars hp% 0.2 dur 2 id tech; heal chars 0.3 * self.hp + 600 }
   var tally; var rain
   use skill if spare >= 1 && (!mem.active || lowhp < 0.8)
   use basic
@@ -335,6 +348,7 @@ char 1409 { role sustain      # Hyacine
 }
 
 char 1413 { role dps          # Evernight
+  tech { zone = $02.2; mem0 += 1 }
   var mem0; var riddle; var zone; var got
   use skill
   skill { lose self $6 * self.curhp; summon evey; heal mem $4 * mem.hp; zone = $2; got = $3 + (riddle > 0 ? $5 : 0); mem0 += got + (e(2) ? 2 : 0) }
@@ -369,6 +383,7 @@ char 1413 { role dps          # Evernight
 }
 
 char 1415 { role support      # Cyrene
+  tech zone first { zone = $02.2 + 1 }
   special
   cap $4
   over $3
@@ -413,6 +428,7 @@ char 1415 { role support      # Cyrene
 }
 
 char 1412 { role support      # Cerydra
+  tech { do skill }
   var ch max 8; var coups; var coup; var first
   use skill if spare >= 1 && ch < 6
   use basic
@@ -435,6 +451,7 @@ char 1412 { role support      # Cerydra
 }
 
 char 1402 { role dps          # Aglaea
+  tech hit { energy self 30 raw; hit foes 1 atk }
   var stance; var fast max e(4) ? 7 : 6; var e2n max 3
   use kiss if stance > 0
   use skill if !mem.active && sp >= 1
@@ -460,6 +477,7 @@ char 1402 { role dps          # Aglaea
 }
 
 char 1404 { role dps          # Mydei
+  tech zone { hit foes 0.8 hp; charge += 50 }
   var charge max 200; var ven; var busy
   use kingslayer if ven > 0
   use skill
@@ -481,6 +499,7 @@ char 1404 { role dps          # Mydei
 }
 
 char 1410 { role dps          # Hysilens
+  tech zone { dot foes h_vent $04.2 atk el Wind dur $04.5 chance 1; dot foes h_feu $04.2 atk el Fire dur $04.5 chance 1 }
   var zone; var ticks; var kind; var busy
   use skill if spare >= 1
   use basic
@@ -506,6 +525,7 @@ char 1410 { role dps          # Hysilens
 }
 
 char 8007 8008 { role support # Pionnier (Souvenir)
+  tech zone { adv foes -0.5; hit foes 1 atk }
   var charge; var epic max 2; var first; var pool; var cible
   use together if epic > 0 && mem.active
   use skill if spare >= 1 && !mem.active
@@ -532,6 +552,7 @@ char 8007 8008 { role support # Pionnier (Souvenir)
 }
 
 char 1403 { role support      # Tribbie
+  tech { num = 4 }
   var num; var zone; var used
   use skill if num <= 1 && spare >= 1
   use basic
@@ -553,6 +574,7 @@ char 1403 { role support      # Tribbie
 # ============================================================ Soutiens et survie
 
 char 1303 { role support      # Ruan Mei
+  tech { do skill }
   var tone; var zone; var bloom
   use skill if tone <= 1
   use basic
@@ -569,6 +591,7 @@ char 1303 { role support      # Ruan Mei
 }
 
 char 1309 { role support      # Robin
+  tech zone each { energy self 5 raw }
   var skillon; var sing
   use skill if skillon <= 1 && spare >= 1
   use basic
@@ -586,6 +609,7 @@ char 1309 { role support      # Robin
 }
 
 char 1313 { role support      # Sunday
+  tech { buff carry dmg 0.5 dur 2 id tech }
   var saint; var first
   use skill if sp >= 1
   use basic
@@ -603,6 +627,7 @@ char 1313 { role support      # Sunday
 }
 
 char 1306 { role support      # Sparkle
+  tech { sp 3 }
   var stock max 10; var free; var used
   use skill if spare + free >= 1
   use basic
@@ -622,6 +647,7 @@ char 1306 { role support      # Sparkle
 }
 
 char 1101 { role support      # Bronya
+  tech { buff allies atk% 0.15 dur 2 id tech }
   use skill if sp >= 1
   use basic
   basic { hit one $1 atk crit tr(1) ? 1 : self.cr, self.cd; pret = 1 }
@@ -633,6 +659,7 @@ char 1101 { role support      # Bronya
 }
 
 char 1202 { role support      # Tingyun
+  tech { energy self 50 raw }
   var bene
   use skill if bene <= 1 && spare >= 1
   use basic
@@ -647,6 +674,7 @@ char 1202 { role support      # Tingyun
 }
 
 char 1217 { role sustain      # Huohuo
+  tech zone { debuff foes dmgdown 0.25 dur 2 id tech chance 1 }
   var prov; var uses; var need
   use skill if (prov <= 1 || uses <= 0) && spare >= 1
   use basic
@@ -662,6 +690,7 @@ char 1217 { role sustain      # Huohuo
 }
 
 char 1222 { role sustain      # Lingsha
+  tech { summon fuyuan; acts += $02.7; debuff foes vuln.brk $03.4 dur 2 id brume }
   var acts max $04.5; var libre
   use skill if spare >= 1 && acts <= 3
   use basic
@@ -679,6 +708,7 @@ char 1222 { role sustain      # Lingsha
 }
 
 char 1304 { role sustain      # Aventurine
+  tech { buff allies def% 0.36 dur 3 id tech }
   var bet max 10; var cool; var trig
   use skill if spare >= 1 && lowhp < 0.6
   use basic
@@ -702,6 +732,7 @@ char 1304 { role sustain      # Aventurine
 # ============================================================ Rupture
 
 char 1225 { role support      # Fugue
+  tech zone { adv self 0.4; debuff foes defdown $02.4 dur 2 id priere chance 1 }
   var torrid; var first
   use skill if torrid <= 1
   use flame if torrid > 0
@@ -723,6 +754,7 @@ char 1225 { role support      # Fugue
 }
 
 char 1321 { role support      # La Dahlia
+  tech zone first { zone = $02.2 + 1 }
   var zone; var cool; var hits
   use skill if zone <= 1
   use basic
@@ -750,6 +782,7 @@ char 1321 { role support      # La Dahlia
 }
 
 char 1301 { role sustain      # Gallagher
+  tech hit { debuff foes vuln.brk $04.1 dur 2 id soul; hit foes 0.5 atk }
   var blitz; var ivre
   use nectar if blitz > 0
   use skill if lowhp < 0.35 && spare >= 1
@@ -765,6 +798,7 @@ char 1301 { role sustain      # Gallagher
 }
 
 char 1310 { role dps          # Luciole
+  tech hit each { implant foes el Fire dur 2; hit foes 2 atk }
   var burn; var delays; var bonus
   ultif burn == 0
   use sam if burn > 0 && (sp >= 1 || e(1))
@@ -790,6 +824,7 @@ char 1310 { role dps          # Luciole
 }
 
 char 1317 { role dps          # Rappa
+  tech hit { tough foes 30; shatter foes 2; energy self 10 raw }
   var ink; var charge max e(6) ? 15 : 10
   ultif ink <= 0
   use ningu if ink > 0
@@ -809,6 +844,7 @@ char 1317 { role dps          # Rappa
 }
 
 char 1315 { role dps          # Boothill
+  tech { implant one el Physical dur 2 }
   var duel; var pocket max $04.5
   use crush if duel > 0
   use skill if sp >= 1
@@ -829,6 +865,7 @@ char 1315 { role dps          # Boothill
 # ============================================================ Chrysos (suite)
 
 char 1406 { role sub          # Cipher
+  tech hit { hit foes 1 atk }
   var tally; var trig; var kf
   use skill if spare >= 1
   use basic
@@ -849,6 +886,7 @@ char 1406 { role sub          # Cipher
 }
 
 char 1405 { role dps          # Anaxa
+  tech zone { if el(carry, Fire) { implant foes el Fire dur 3 } if el(carry, Ice) { implant foes el Ice dur 3 } if el(carry, Thunder) { implant foes el Thunder dur 3 } if el(carry, Wind) { implant foes el Wind dur 3 } if el(carry, Quantum) { implant foes el Quantum dur 3 } if el(carry, Physical) { implant foes el Physical dur 3 } if el(carry, Imaginary) { implant foes el Imaginary dur 3 } }
   var twice; var first
   use skill if sp >= 1
   use basic
@@ -868,6 +906,7 @@ char 1405 { role dps          # Anaxa
 }
 
 char 1401 { role dps          # La Herta
+  tech { buff self atk% 0.6 dur 2 id tech }
   var insp max $03.6; var interp max $04.3; var answer max 99; var full
   use hear if insp > 0 && sp >= 1
   use skill if sp >= 1
@@ -897,6 +936,7 @@ char 1401 { role dps          # La Herta
 # ============================================================ Dégâts continus et affaiblissements
 
 char 1005 { role dps          # Kafka
+  tech hit { hit foes 0.5 atk; do choc }
   var trig = 2
   use skill if sp >= 1
   use basic
@@ -914,6 +954,7 @@ char 1005 { role dps          # Kafka
 }
 
 char 1307 { role dps          # Cygne noir
+  tech { q = 1; do chargetous }
   use skill if sp >= 1 && !has(tgt, arcdef)
   use skill if spare >= 2
   use basic
@@ -938,6 +979,7 @@ char 1307 { role dps          # Cygne noir
 }
 
 char 1210 { role sub          # Guinaifen
+  tech hit { hit rnd 0.5 atk x 4; debuff foes vuln $04.4 dur $04.5 id baiser max $04.6 add 1 }
   use skill if spare >= 1
   use basic
   basic { hit one $1 atk; if tr(1) { dot one brulguin $02.4 + (e(2) ? 0.4 : 0) atk dur $02.5 chance 0.8 } }
@@ -949,6 +991,7 @@ char 1210 { role sub          # Guinaifen
 }
 
 char 1218 { role support      # Jiaoqiu
+  tech zone { hit foes 1 atk; debuff foes mark id roti max $04.4 dur $04.5 add 1 }
   var zone; var left
   use skill if spare >= 1
   use basic
@@ -971,6 +1014,7 @@ char 1218 { role support      # Jiaoqiu
 }
 
 char 1312 { role dps          # Misha
+  tech zone { hits += 2 }
   var hits = 3
   use skill if spare >= 1
   use basic
@@ -983,6 +1027,7 @@ char 1312 { role dps          # Misha
 }
 
 char 1106 { role support      # Pela
+  tech hit { hit rnd 0.8 atk; debuff foes defdown 0.2 dur 2 id tech chance 1 }
   use skill if spare >= 2 && e(4)
   use basic
   basic { hit one $1 atk }
@@ -995,6 +1040,7 @@ char 1106 { role support      # Pela
 }
 
 char 1006 { role support      # Loup d'argent
+  tech hit { hit foes 0.8 atk t 20 }
   use skill if spare >= 1
   use basic
   basic { hit one $1 atk }
@@ -1018,6 +1064,7 @@ char 1006 { role support      # Loup d'argent
 }
 
 char 1004 { role support      # Welt
+  tech zone { adv foes -0.2; debuff foes spd% -0.1 dur 1 id tech }
   use skill if spare >= 1
   use basic
   basic { hit one $1 atk; if tr(2) { hit one 0.8 * $1 atk as add } }
@@ -1032,6 +1079,7 @@ char 1004 { role support      # Welt
 }
 
 char 1108 { role sub          # Sampo
+  tech zone { adv foes -0.25 }
   use skill if spare >= 1
   use basic
   basic { hit one $1 atk }
@@ -1042,6 +1090,7 @@ char 1108 { role sub          # Sampo
 }
 
 char 1111 { role sub          # Luka
+  tech hit { hit rnd 0.5 atk; will += 1 }
   var will = 1; 
   use punch if will >= 2
   use skill if sp >= 1 && tgt.ndot == 0
@@ -1055,6 +1104,7 @@ char 1111 { role sub          # Luka
 }
 
 char 1507 { role dps          # Mortenax Blade
+  tech hit { buff self dr 0.9, aggro 5 dur 2 id tech }
   var fury; var charge
   ultif self.curhp > 0
   over tr(1) ? 80 : 0
@@ -1084,6 +1134,7 @@ char 1507 { role dps          # Mortenax Blade
 # ============================================================ Attaques de suivi, Chasse, Destruction, Érudition
 
 char 1112 { role sub          # Topaze
+  tech { energy self 60 raw }
   var bonanza
   use skill if sp >= 1 && !has(tgt, dette)
   use skill if spare >= 2
@@ -1107,6 +1158,8 @@ char 1112 { role sub          # Topaze
 }
 
 char 1220 { role dps          # Feixiao
+  tech hit { energy self 1 raw }
+  tech hit each { hit foes min(10, 1 + nfoes) atk crit 1, self.cd }
   special
   cap 6
   over 6
@@ -1128,6 +1181,7 @@ char 1220 { role dps          # Feixiao
 }
 
 char 1212 { role dps          # Jingliu
+  tech zone { energy self 15 raw; syz += 1 }
   var syz max 4 + (e(6) ? 1 : 0); var moon max $04.4; var spec; var ign
   use lune if spec > 0
   use skill if sp >= 1
@@ -1145,6 +1199,7 @@ char 1212 { role dps          # Jingliu
 }
 
 char 1201 { role dps          # Qingque
+  tech { tiles += 2 }
   var tiles
   basic { if tiles >= 4 { do cerise } else { hit one $1 atk; tiles = max(0, tiles - 0.5) } }
   use pioche if tiles >= 3.99 
@@ -1165,6 +1220,7 @@ char 1201 { role dps          # Qingque
 }
 
 char 1205 { role dps          # Blade
+  tech hit { lose self 0.2 * self.hp; hit foes 0.4 hp }
   var hell; var charge; var tally
   use forest if hell > 0
   use entre if sp >= 1
@@ -1184,6 +1240,7 @@ char 1205 { role dps          # Blade
 }
 
 char 1302 { role dps          # Argenti
+  tech zone { hit foes 0.8 atk; energy self 15 raw }
   var apo max $04.3 + (e(4) ? 2 : 0)
   use skill if sp >= 1
   use basic
@@ -1200,6 +1257,7 @@ char 1302 { role dps          # Argenti
 }
 
 char 1314 { role sub          # Jade
+  tech zone { hit foes 0.5 atk; pawn += 15 }
   var charge; var pawn max $04.2; var enh; var debt
   use skill if spare >= 1 && debt <= 0
   use basic
@@ -1218,6 +1276,7 @@ char 1314 { role sub          # Jade
 }
 
 char 1102 { role dps          # Seele
+  tech hit { amp = $04.2 + 1 }
   var amp; var auto = 1
   use skill if sp >= 1
   use basic
@@ -1234,6 +1293,7 @@ char 1102 { role dps          # Seele
 }
 
 char 1107 { role dps          # Clara
+  tech hit { buff self aggro 5 dur 2 id tech }
   var enh; var shield2
   use skill if sp >= 1
   use basic
@@ -1249,6 +1309,7 @@ char 1107 { role dps          # Clara
 }
 
 char 1305 { role dps          # Dr Ratio
+  tech zone { debuff foes spd% -0.15 dur 2 id tech chance 1 }
   var folly; var summ
   use skill if sp >= 1
   use basic
@@ -1265,6 +1326,7 @@ char 1305 { role dps          # Dr Ratio
 }
 
 char 1002 { role dps          # Dan Heng
+  tech { buff self atk% 0.4 dur 3 id tech }
   var cool
   use skill if sp >= 1
   use basic
@@ -1279,6 +1341,7 @@ char 1002 { role dps          # Dan Heng
 }
 
 char 1204 { role dps          # Jing Yuan
+  tech { hits += 3 }
   var hits = 3
   use skill if sp >= 1
   use basic
@@ -1294,6 +1357,7 @@ char 1204 { role dps          # Jing Yuan
 }
 
 char 1213 { role dps          # Dan Heng • Imbibitor Lunae
+  tech hit { hit foes 1.2 atk; squama += 1 }
   var squama max 3; var heart; var pay
   use saut if sp + squama >= 3
   use lance if sp + squama >= 2
@@ -1310,6 +1374,7 @@ char 1213 { role dps          # Dan Heng • Imbibitor Lunae
 }
 
 char 1209 { role dps          # Yanqing
+  tech { buff self dmg 0.3 dur 2 id tech }
   use skill if sp >= 1
   use basic
   basic { hit one $1 atk }
@@ -1323,6 +1388,7 @@ char 1209 { role dps          # Yanqing
 }
 
 char 1214 { role dps          # Xueyi
+  tech hit { hit foes 0.8 atk }
   var karma
   use skill if sp >= 1
   use basic
@@ -1338,6 +1404,7 @@ char 1214 { role dps          # Xueyi
 }
 
 char 1221 { role dps          # Yunli
+  tech hit { do abat }
   var parry; var cull
   cap $03.8
   over 240 - $03.8
@@ -1358,6 +1425,7 @@ char 1221 { role dps          # Yunli
 }
 
 char 1206 { role dps          # Sushang
+  tech hit { hit foes 0.8 atk }
   use skill if sp >= 1
   use basic
   basic { hit one $1 atk; do avance }
@@ -1369,6 +1437,7 @@ char 1206 { role dps          # Sushang
 }
 
 char 1224 { role sub          # March 7th (Chasse)
+  tech { energy self 30 raw; charge += 3 }
   var charge max $04.3; var more; var skilled
   use skill if skilled <= 0 && sp >= 1
   use basic
@@ -1390,6 +1459,7 @@ char 1224 { role sub          # March 7th (Chasse)
 # ============================================================ Survie (suite)
 
 char 1203 { role sustain      # Luocha
+  tech { zone = $04.3 + 1 }
   var flower; var zone; var cool
   use skill if lowhp < 0.4 && spare >= 1
   use basic
@@ -1405,6 +1475,7 @@ char 1203 { role sustain      # Luocha
 }
 
 char 1208 { role sustain      # Fu Xuan
+  tech { mat = 3 }
   var mat
   use skill if mat <= 1
   use basic
@@ -1419,6 +1490,7 @@ char 1208 { role sustain      # Fu Xuan
 }
 
 char 1414 { role sustain      # Dan Heng • Permansor Terrae
+  tech { do skill }
   var linked; var enh
   use skill if linked == 0
   use skill if spare >= 2 && lowhp < 0.5
@@ -1438,6 +1510,7 @@ char 1414 { role sustain      # Dan Heng • Permansor Terrae
 # ============================================================ Collaborations et nouveautés
 
 char 1504 { role dps          # Ashveil
+  tech zone { hit foes 1 atk; charge += 1 }
   var charge = 2 max $04.2; var glut max e(2) ? 18 : $04.6; var gained max 30; var k
   use skill if sp >= 1
   use basic
@@ -1456,6 +1529,7 @@ char 1504 { role dps          # Ashveil
 }
 
 char 1015 { role dps          # Archer
+  tech hit { hit foes 2 atk; charge += 1 }
   var charge max $03.3; var k; var cont
   use enchaine if sp >= 2
   use basic
@@ -1476,6 +1550,7 @@ char 1015 { role dps          # Archer
 }
 
 char 1014 { role dps          # Saber
+  tech { buff self atk% 0.35 dur 2 id tech; res += 2; gain += 2 }
   var res; var gain; var mana; var next; var ults; var again; var burst
 
   over tr(2) ? (e(6) ? 200 : 120) : 0
@@ -1501,6 +1576,7 @@ char 1014 { role dps          # Saber
 }
 
 char 1508 { role dps          # Rin Tohsaka
+  tech { gems += 10 }
   var gems; var stock; var used; var joint = 1; var shadow
   use magie if gems >= $04.5 || sp >= $04.4 || shadow > 0
   use skill if sp >= 1
@@ -1525,6 +1601,7 @@ char 1508 { role dps          # Rin Tohsaka
 }
 
 char 1509 { role dps          # Gilgamesh
+  tech zone { hit foes 2 atk; pts += 3; got += 3 }
   var pts max $04.2; var piqued; var got; var tally; var golden max 3
   use skill if piqued > 0
   use basic
@@ -1547,6 +1624,7 @@ char 1509 { role dps          # Gilgamesh
 }
 
 char 1510 { role dps          # Himeko • Nova
+  tech hit each { do skill }
   var sem; var src1; var cools; var charge; var ulti
   use skill if sem <= 1 && sp >= 1
   use assist
@@ -1571,6 +1649,7 @@ char 1510 { role dps          # Himeko • Nova
 }
 
 char 1512 { role support      # Robin • Summeretto
+  tech { adv self 0.2; vibes += 6; buff allies dmg 0.3 dur 2 id tech }
   var vibes max $04.5 + (e(2) ? 20 : 0); var fever; var groove; var vb
   use skill
   basic { hit one $1 hp }
@@ -1593,6 +1672,7 @@ char 1512 { role support      # Robin • Summeretto
 # ============================================================ Quatre étoiles et Pionnier
 
 char 1223 { role sub          # Moze
+  tech { buff self dmg 0.3 dur 2 id tech }
   var charge; var used; var cool
   use skill if charge <= 0 && sp >= 1
   use skill if spare >= 3
@@ -1610,6 +1690,7 @@ char 1223 { role sub          # Moze
 }
 
 char 1013 { role sub          # Herta
+  tech { buff self atk% 0.4 dur 3 id tech }
   var done; var stacks max 5
   use skill if spare >= 1
   use basic
@@ -1623,6 +1704,7 @@ char 1013 { role sub          # Herta
 }
 
 char 1110 { role sustain      # Lynx
+  tech { buff chars mark id regen dur 2 }
   use skill if (lowhp < 0.6 || !has(carry, survie)) && spare >= 1
   use basic
   basic { hit one $1 hp }
@@ -1646,6 +1728,7 @@ char 1001 { role sustain      # March 7th (Préservation)
 }
 
 char 1003 { role dps          # Himeko
+  tech zone { debuff foes vuln.Fire 0.1 dur 2 id tech }
   var charge = 1 max $04.2
   use skill if sp >= 1
   use basic
@@ -1662,6 +1745,7 @@ char 1003 { role dps          # Himeko
 }
 
 char 1008 { role dps          # Arlan
+  tech hit { hit foes 0.8 atk }
   use skill
   basic { hit one $1 atk }
   skill { lose self $1 * self.hp; hit one $2 atk }
@@ -1672,6 +1756,7 @@ char 1008 { role dps          # Arlan
 }
 
 char 1009 { role support      # Asta
+  tech hit { hit foes 0.5 atk }
   var ch max $04.2; var turns
   use skill if spare >= 1 && ch < 3
   use basic
@@ -1687,6 +1772,7 @@ char 1009 { role support      # Asta
 }
 
 char 1103 { role dps          # Serval
+  tech hit { hit rnd 0.5 atk; dot foes techserval 0.5 atk dur 3 chance 1 }
   use skill if sp >= 1
   use basic
   basic { hit one $1 atk; if e(1) { hit adj 0.3 * $1 atk } }
@@ -1699,6 +1785,7 @@ char 1103 { role dps          # Serval
 }
 
 char 1104 { role sustain      # Gepard
+  tech { shield allies 0.24 * self.def + 150 dur 2 }
   use skill if spare >= 3
   use basic
   basic { hit one $1 atk }
@@ -1709,6 +1796,7 @@ char 1104 { role sustain      # Gepard
 }
 
 char 1105 { role sustain      # Natasha
+  tech hit { hit rnd 0.8 atk; debuff foes dmgdown 0.3 dur 1 id tech chance 1 }
   use skill if lowhp < 0.6 && spare >= 1
   use basic
   basic { hit one $1 atk; if e(6) { hit one 0.4 hp } }
@@ -1718,6 +1806,7 @@ char 1105 { role sustain      # Natasha
 }
 
 char 1109 { role dps          # Hook
+  tech hit { hit rnd 0.5 atk; dot foes techhook 0.5 atk dur 3 chance 1 }
   var enh
   use grand if enh > 0 && sp >= 1
   use skill if sp >= 1
@@ -1731,6 +1820,7 @@ char 1109 { role dps          # Hook
 }
 
 char 1207 { role support      # Yukong
+  tech hit { arrows += 2 }
   var arrows; var fresh; var cool
   use skill if arrows <= 0 && spare >= 1
   use basic
@@ -1747,6 +1837,7 @@ char 1207 { role support      # Yukong
 }
 
 char 1211 { role sustain      # Bailu
+  tech { buff chars dr 0.1 dur 2 id tonus }
   use skill if lowhp < 0.6 && spare >= 1
   use basic
   basic { hit one $1 atk }
@@ -1756,6 +1847,7 @@ char 1211 { role sustain      # Bailu
 }
 
 char 1215 { role support      # Hanya
+  tech hit { burden = $02.2; half = 0 }
   var burden; var half
   use skill if burden <= 0 && spare >= 1
   use basic
@@ -1783,6 +1875,7 @@ char 8001 8002 { role dps     # Pionnier (Destruction)
 }
 
 char 8003 8004 { role sustain # Pionnier (Préservation)
+  tech { shield self 0.3 * self.def + 384 dur 1 }
   var magma max $04.3; var enh
   use grande if magma >= 4 || enh > 0
   use skill if spare >= 1
@@ -1798,6 +1891,7 @@ char 8003 8004 { role sustain # Pionnier (Préservation)
 }
 
 char 8005 8006 { role support # Pionnier (Harmonie)
+  tech { buff allies be 0.3 dur 2 id tech }
   var dance; var first
   use skill if spare >= 1
   use basic

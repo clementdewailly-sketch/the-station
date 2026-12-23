@@ -343,6 +343,8 @@ pub struct Sim<'a> {
     burst: Vec<(f64, f64)>,
     /// Tous les alliés sont tombés.
     lost: bool,
+    /// Une technique est en cours : elle ne coûte pas de point de compétence.
+    gratis: bool,
     slot: Slot,
     /// Dernière compétence lancée par chaque personnage.
     last_skill: Vec<Option<Ready>>,
@@ -454,6 +456,7 @@ impl<'a> Sim<'a> {
             toll: vec![0.0; fighters.len()],
             burst: vec![(0.0, 0.0); fighters.len()],
             lost: false,
+            gratis: false,
             aha_from: 0.0,
             dice: 0,
             crits: None,
@@ -2089,6 +2092,7 @@ impl<'a> Sim<'a> {
         self.fire(Event::Before, u, tgt, 0.0, 1.0, 0.0, a.tags);
         self.fire(Event::AllyBefore, u, tgt, 0.0, 1.0, 0.0, a.tags);
         let sp = self.eval(&a.sp, &c);
+        let sp = if self.gratis { sp.max(0.0) } else { sp };
         self.change_sp(sp, u);
         let sp_used = (-sp).max(0.0);
         let sam = (sp_used > 0.0)
@@ -2295,6 +2299,7 @@ impl<'a> Sim<'a> {
             self.cut();
             self.load_wave();
             self.fire(Event::Wave, NONE, NONE, self.wave as f64, 1.0, 0.0, 0);
+            self.techniques(true);
         }
     }
 
@@ -2879,6 +2884,42 @@ impl<'a> Sim<'a> {
     // Déroulé
     // -----------------------------------------------------------------------
 
+    /// Techniques utilisées avant le combat, puis celles qui reviennent à chaque vague.
+    fn techniques(&mut self, again: bool) {
+        let fighters = self.fighters;
+        // Une seule dimension et une seule attaque d'ouverture : la plus utile,
+        // et à égalité celle de l'attaquant principal.
+        let chosen = |kind: TechKind| {
+            (0..self.n_chars)
+                .filter(|&i| fighters[i].kit.techs.iter().any(|t| t.kind == kind))
+                .max_by_key(|&i| {
+                    let rank = fighters[i].kit.techs.iter().filter(|t| t.kind == kind).map(|t| t.rank).max();
+                    (rank, i == self.carry, std::cmp::Reverse(i))
+                })
+        };
+        let (zone, hit) = (chosen(TechKind::Zone), chosen(TechKind::Hit));
+        self.gratis = true;
+        for i in 0..self.n_chars {
+            for t in &fighters[i].kit.techs {
+                let used = match t.kind {
+                    TechKind::Free => true,
+                    TechKind::Zone => zone == Some(i),
+                    TechKind::Hit => hit == Some(i),
+                };
+                if !used || (again && !t.each) || !self.units[i].active || self.over {
+                    continue;
+                }
+                if !again {
+                    self.mark("technique", i, 0.0);
+                }
+                let c = Ctx { tgt: self.main_foe(), src: i, u: i, ..self.ctx(self.first_inst(i), i) };
+                self.run_block(&t.body, &c);
+                self.bury(i);
+            }
+        }
+        self.gratis = false;
+    }
+
     pub fn run(mut self) -> Outcome {
         let total: f64 = self.fight.total_hp() * self.hp_scale;
         self.out.total_hp = total;
@@ -2890,6 +2931,7 @@ impl<'a> Sim<'a> {
             self.units[i].hp = self.max_hp(i);
         }
         self.bury(0);
+        self.techniques(false);
         self.ults();
         self.stack.clear();
         let mut cycle_at = self.fight.first;
