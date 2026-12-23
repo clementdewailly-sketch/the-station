@@ -3,6 +3,7 @@
 // node tools/essai-demarrage.mjs chemin/vers/the-station.exe
 
 import { execFileSync, spawn } from "node:child_process";
+import { basename } from "node:path";
 
 const PORT = 9333;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,6 +21,13 @@ async function until(what, fn, seconds = 60) {
     await wait(500);
   }
   throw new Error(`${what} : rien après ${seconds} s${last ? ` (${last.message})` : ""}`);
+}
+
+// Les machines de GitHub lancent tout en administrateur : WebView2 y ignore la
+// variable d'environnement et n'écoute que cette règle du registre. Elle n'est
+// posée que là, jamais par l'app elle-même.
+if (process.env.GITHUB_ACTIONS) {
+  execFileSync("reg", ["add", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments", "/v", basename(process.argv[2]), "/t", "REG_SZ", "/d", `--remote-debugging-port=${PORT}`, "/f"]);
 }
 
 const app = spawn(process.argv[2], {
