@@ -49,7 +49,7 @@
 
 <style>
   nav { flex: none; display: flex; gap: var(--s4); }
-  .full { width: 232px; flex-direction: column; padding: var(--s4) var(--s3); overflow-y: auto; }
+  .full { width: max(232px, 14.5rem); flex-direction: column; padding: var(--s4) var(--s3); overflow-y: auto; }
   .compact { width: 76px; flex-direction: column; align-items: center; padding: var(--s4) 0; overflow-y: auto; }
   .top { align-items: center; padding: var(--s3) var(--s5); border-bottom: 1px solid var(--edge); overflow-x: auto; }
 

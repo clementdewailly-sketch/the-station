@@ -1,0 +1,189 @@
+// Deuxième partie de l'essai Windows : parcourt toute l'app avec un compte
+// fictif et relève les défauts visibles (page vide, débordement, image absente,
+// message d'erreur, réglage sans effet). Appelé par essai-demarrage.mjs.
+
+/** Équipes connues, saisies à la main dans l'app : sans reliques, comme un ajout manuel. */
+const roster = [1308, 1208, 1106, 1218, 1303, 1005, 1307, 1217, 1309, 1220, 1304, 1112];
+
+/** Exécuté dans la page : ce qui cloche sur l'écran affiché. */
+function inspect() {
+  const found = [];
+  const main = document.querySelector("main");
+  const name = (e) => (e.getAttribute("aria-label") || e.innerText || e.className || e.tagName).toString().trim().replace(/\s+/g, " ").slice(0, 40);
+  if (!main || main.innerText.trim().length < 20) found.push("page vide");
+  for (const e of [document.scrollingElement, main]) {
+    if (e && e.scrollWidth > e.clientWidth + 1) found.push(`déborde en largeur (${e.scrollWidth} pour ${e.clientWidth})`);
+  }
+  const broken = [...document.querySelectorAll("img")].filter((i) => i.src && i.complete && !i.naturalWidth);
+  if (broken.length) found.push(`${broken.length} image(s) absente(s), dont ${decodeURIComponent(broken[0].src)}`);
+  // Les cartes illustrées sont exclues : leur image s'agrandit exprès sous la souris.
+  for (const b of document.querySelectorAll("button:not(.portrait), .portrait strong, h1, h2, h3, .tag")) {
+    const r = b.getBoundingClientRect();
+    if (!r.width || getComputedStyle(b).textOverflow === "ellipsis") continue;
+    if (b.scrollWidth > b.clientWidth + 2 && getComputedStyle(b).display !== "inline") found.push(`texte coupé : « ${name(b)} »`);
+  }
+  for (const t of document.querySelectorAll("[role=alert]")) found.push(`message d'erreur : ${t.innerText.trim()}`);
+  if (/\b(undefined|NaN|null|\[object)/.test(main?.innerText ?? "")) found.push(`texte technique visible : ${main.innerText.match(/.{0,30}\b(undefined|NaN|null|\[object).{0,20}/)[0]}`);
+  return [...new Set(found)];
+}
+
+export async function tour({ page, send, wait, until }) {
+  const facts = [];
+  const defects = [];
+  const js = JSON.stringify;
+  const look = async (where) => {
+    await wait(700);
+    for (const f of await page(`(${inspect})()`)) defects.push(`${where} : ${f}`);
+  };
+  const click = async (selector, text = "") => {
+    const ok = await page(`(() => { const e = [...document.querySelectorAll(${js(selector)})].find((e) => !e.disabled && (e.innerText || "").includes(${js(text)})); e?.click(); return !!e; })()`);
+    if (!ok) throw new Error(`bouton introuvable : ${selector} ${text}`);
+  };
+  const open = async (label) => {
+    await click(`nav [aria-label=${js(label)}]`);
+    await until(label, () => page(`document.querySelector('nav [aria-label=${js(label)}]').getAttribute('aria-current') === 'page'`), 15);
+  };
+  const step = async (name, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      defects.push(`${name} : ${e.message}`);
+    }
+  };
+
+  // --- Compte fictif ---------------------------------------------------------
+  const real = await page("'__TAURI_INTERNALS__' in window");
+  if (real) {
+    await page(`(async () => {
+      const call = window.__TAURI_INTERNALS__.invoke;
+      const { id } = await call("account_add", { uid: "700000000" });
+      for (const character_id of ${js(roster)}) await call("character_save", { accountId: id, input: { character_id, level: 80, eidolon: 0, light_cone: null } });
+    })()`);
+    await page("location.reload()");
+    await wait(1500);
+  } else {
+    // Interface seule (npx vite) : le faux cœur fournit la vitrine.
+    await open("Compte et import");
+    await page("(() => { const i = document.querySelector('input[inputmode=numeric]'); i.value = '700000000'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await wait(300);
+    await click("form button", "Ajouter");
+    await wait(1500);
+  }
+  await until("Accueil avec un compte", () => page("!!document.querySelector('nav [aria-label=Accueil]')"));
+
+  // --- Tous les écrans -------------------------------------------------------
+  const pages = await page("[...document.querySelectorAll('nav .stop')].map((b) => b.getAttribute('aria-label'))");
+  for (const p of pages) await step(p, async () => { await open(p); await look(p); });
+
+  await step("Bulles d'aide", async () => {
+    await open("Vœux");
+    const out = await page(`(async () => {
+      const out = [];
+      for (const t of document.querySelectorAll("main .term")) {
+        t.dispatchEvent(new PointerEvent("pointerenter"));
+        await new Promise((r) => setTimeout(r, 60));
+        const r = t.querySelector("[popover]").getBoundingClientRect(), at = t.getBoundingClientRect();
+        if (!r.width || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || r.top < 0 || Math.abs(r.top - at.bottom) > 20 && Math.abs(r.bottom - at.top) > 20) out.push(t.innerText.trim());
+        t.dispatchEvent(new PointerEvent("pointerleave"));
+      }
+      return out;
+    })()`);
+    for (const t of out) defects.push(`Bulle d'aide mal placée : ${t}`);
+  });
+
+  await step("Fiche", async () => {
+    await open("Personnages");
+    await until("Mes personnages", () => page("document.querySelectorAll('button.portrait').length"));
+    await click("button.portrait");
+    await until("Onglets de la fiche", () => page("document.querySelectorAll('main [role=tab]').length > 5"));
+    const tabs = await page("document.querySelectorAll('main [role=tab]').length");
+    for (let i = 0; i < tabs; i++) {
+      const name = await page(`(() => { const t = document.querySelectorAll('main [role=tab]')[${i}]; t.click(); return t.innerText.trim(); })()`);
+      await look(`Fiche, ${name}`);
+    }
+    facts.push(`Fiche : ${tabs} onglets ouverts`);
+  });
+
+  // --- Simulation ------------------------------------------------------------
+  await step("Simulation", async () => {
+    await open("Boss et simulation");
+    const modes = await until("Modes", () => page("document.querySelectorAll('main [role=tab]').length"));
+    for (let i = 0; i < modes; i++) {
+      const mode = await page(`(() => { const t = document.querySelectorAll('main [role=tab]')[${i}]; t.click(); return t.innerText.trim(); })()`);
+      await step(mode, async () => {
+        await wait(300);
+        let start = Date.now();
+        const teams = await until("meilleures équipes", () => page("!document.querySelector('main .wait') && document.querySelectorAll('.main li .pick').length"), 60);
+        const search = Date.now() - start;
+        await look(`${mode}, équipes`);
+        await click(".main li .pick");
+        start = Date.now();
+        await until("analyse", () => page("!!document.querySelector('.verdict .big-num')"), 60);
+        const analysis = Date.now() - start;
+        const result = await page("document.querySelector('.verdict .big-num').innerText");
+        const advice = await page("[...document.querySelectorAll('.advice')].map((a) => a.querySelector('strong').innerText + ' ' + a.querySelector('.gain b').innerText)");
+        await look(`${mode}, analyse`);
+        const explained = await page("document.querySelector('main').innerText.includes('Aucun changement essayé')");
+        if (!advice.length && !explained) defects.push(`${mode} : aucun conseil`);
+        facts.push(`${mode} : ${teams} équipes en ${search} ms, analyse en ${analysis} ms, ${result}, ${advice.length} conseils (${advice.slice(0, 3).join(" ; ")})`);
+      });
+    }
+  });
+
+  // --- Réglages : chaque choix doit s'appliquer ------------------------------
+  await step("Réglages", async () => {
+    await open("Réglages");
+    const tabs = await page("[...document.querySelectorAll('main [role=tab]')].map((t) => t.innerText.trim())");
+    for (const t of tabs) { await click("main [role=tab]", t); await look(`Réglages, ${t}`); }
+
+    await click("main [role=tab]", tabs[0]);
+    await wait(400);
+    let tried = 0;
+    for (const group of await page("[...document.querySelectorAll('main .page [role=group]')].map((g) => g.getAttribute('aria-label'))")) {
+      const at = `main .page [role=group][aria-label=${js(group)}] button`;
+      const count = await page(`document.querySelectorAll(${js(at)}).length`);
+      const before = await page(`[...document.querySelectorAll(${js(at)})].findIndex((b) => b.getAttribute('aria-pressed') === 'true')`);
+      for (const i of [...Array(count).keys(), Math.max(before, 0)]) {
+        await page(`document.querySelectorAll(${js(at)})[${i}].click()`);
+        await wait(120);
+        const now = await page(`(() => { const b = document.querySelectorAll(${js(at)})[${i}]; return { on: b?.getAttribute('aria-pressed') === 'true', name: b?.innerText.trim() || b?.getAttribute('aria-label'), found: (${inspect})() }; })()`);
+        if (!now.on) defects.push(`Réglage ${group}, ${now.name} : non retenu`);
+        for (const f of now.found) defects.push(`Réglage ${group}, ${now.name} : ${f}`);
+        tried++;
+      }
+    }
+    facts.push(`Réglages : ${tried} choix essayés`);
+  });
+
+  // --- Petite et grande fenêtre ----------------------------------------------
+  await step("Tailles de fenêtre", async () => {
+    for (const [width, height] of [[960, 620], [1920, 1080]]) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: false });
+      for (const p of pages) { await open(p); await look(`Fenêtre ${width} × ${height}, ${p}`); }
+    }
+    await send("Emulation.clearDeviceMetricsOverride");
+    await open("Réglages");
+    facts.push("Tous les écrans vus en 960 × 620 et 1920 × 1080");
+  });
+
+  // --- Styles tout prêts, sur les écrans les plus chargés ---------------------
+  await step("Styles", async () => {
+    const count = await page("document.querySelectorAll('.preset').length");
+    for (let i = 0; i < count; i++) {
+      const name = await page(`(() => { const p = document.querySelectorAll('.preset')[${i}]; p.click(); return p.querySelector('strong').innerText; })()`);
+      for (const p of ["Accueil", "Personnages", "Boss et simulation", "Réglages"]) { await open(p); await look(`Style ${name}, ${p}`); }
+    }
+    facts.push(`${count} styles essayés sur 4 écrans`);
+    if (!real) return;
+    const theme = () => page("(() => { const s = getComputedStyle(document.documentElement); return [s.getPropertyValue('--bg'), s.getPropertyValue('--accent'), JSON.stringify(document.documentElement.dataset)].join(); })()");
+    const before = await theme();
+    await page("location.reload()");
+    await wait(1500);
+    await until("Relance", () => page("!!document.querySelector('main h1')"));
+    if ((await theme()) !== before) defects.push("Le style choisi n'est pas gardé après relance");
+    await open("Réglages");
+    await click(".preset");
+  });
+
+  return { facts, defects: [...new Set(defects)] };
+}
