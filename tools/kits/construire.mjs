@@ -6,6 +6,8 @@
 // - recommandations affichées en jeu (TurnBasedGameData) → « casu » et « recommandé » ;
 // - tools/kits/expert.json : repères des guides d'experts, relevés à la main sur
 //   Prydwen (reliques, stats visées, priorités), avec le lien de chaque guide → « expert » ;
+// - tools/kits/analyses.json : présentation de chaque personnage, écrite pour l'app
+//   à partir des textes du jeu (ne jamais y recopier le texte d'un guide) ;
 // - fiches de Fribbels hsr-optimizer (licence MIT) → poids des sous-stats, équipes,
 //   et kit « expert » des personnages qui n'ont pas encore de guide relevé ;
 // - StarRailRes → liste des personnages sortis, effets des cônes.
@@ -76,6 +78,11 @@ const unique = (l) => [...new Set(l)];
 // ---------------------------------------------------------------------------
 
 const GUIDES = JSON.parse(readFileSync(new URL("./expert.json", import.meta.url), "utf8"));
+
+const ANALYSES = JSON.parse(readFileSync(new URL("./analyses.json", import.meta.url), "utf8"));
+const ROLES = ["DPS principal", "DPS secondaire", "Amplificateur", "Affaiblisseur", "Survie"];
+/** Le Pionnier a deux identifiants par voie (8001 et 8002…) pour une seule analyse. */
+const analyse = (id) => ANALYSES[id] ?? (id > 8000 && id % 2 === 0 ? ANALYSES[id - 1] : undefined);
 
 /**
  * Poids des sous-stats : ceux de Fribbels, ajustés pour respecter l'ordre du guide.
@@ -275,6 +282,7 @@ async function main() {
   const characters = [];
   const manques = [];
   const sansGuide = [];
+  const sansAnalyse = [];
   for (const cle of Object.keys(persosRes).sort((a, b) => a - b)) {
     const id = Number(cle);
     const voie = persosRes[cle].path;
@@ -341,7 +349,9 @@ async function main() {
     const teams = (equipes.get(id) ?? [])
       .sort((a, b) => b.propre - a.propre || b.poids - a.poids)
       .slice(0, 4).map((e) => e.equipe);
-    characters.push({ id, enhanced: !!f?.renforce, kits, teams });
+    const review = analyse(id);
+    if (!review) sansAnalyse.push(id);
+    characters.push({ id, enhanced: !!f?.renforce, kits, teams, review });
   }
 
   const cone_effects = Object.keys(rangs).sort((a, b) => a - b)
@@ -349,6 +359,11 @@ async function main() {
 
   // Contrôles : tout identifiant cité doit exister dans le catalogue.
   const erreurs = [];
+  for (const [id, a] of Object.entries(ANALYSES)) {
+    if (!persosRes[id]) erreurs.push(`analyse ${id} : personnage inconnu`);
+    if (!ROLES.includes(a.role)) erreurs.push(`analyse ${id} : rôle inconnu (${a.role})`);
+    for (const k of ["tags", "summary", "pros", "cons", "play", "team"]) if (!a[k]?.length) erreurs.push(`analyse ${id} : ${k} manquant`);
+  }
   for (const p of characters) for (const k of p.kits) {
     const ou = `${p.id}/${k.tier}`;
     if (!k.cones.length) erreurs.push(`${ou} : aucun cône`);
@@ -385,6 +400,7 @@ async function main() {
   writeFileSync(sortie, JSON.stringify({ info, ...contenu }));
   console.log(`Kits écrits : ${characters.length} personnages, ${complets} fiches complètes, ${characters.filter((p) => p.teams.length).length} avec équipes.`);
   if (sansGuide.length) console.log(`Sans guide d'expert relevé (Fribbels seul) : ${sansGuide.join(", ")}`);
+  if (sansAnalyse.length) console.log(`Sans analyse (à écrire dans analyses.json) : ${sansAnalyse.join(", ")}`);
   if (manques.length) console.log(`Fiches partielles : ${manques.join(" ; ")}`);
 }
 

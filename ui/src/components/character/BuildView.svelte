@@ -1,17 +1,14 @@
 <script lang="ts">
-  import type { OwnedCharacter } from "../lib/api";
-  import { catalogue } from "../lib/store.svelte";
-  import { characterName, slotNames, sourceName, statName, statValue, dateTime } from "../lib/format";
-  import Modal from "./Modal.svelte";
-  import GameImage from "./GameImage.svelte";
-  import Stars from "./Stars.svelte";
-  import ElementBadge from "./ElementBadge.svelte";
-  import Term from "./Term.svelte";
-  import KitPanel from "./KitPanel.svelte";
+  // Le build du joueur : cône, reliques, traces, stats, équipes, historique.
+  import type { OwnedCharacter } from "../../lib/api";
+  import { catalogue } from "../../lib/store.svelte";
+  import { gendered, slotNames, statName, statValue } from "../../lib/format";
+  import GameImage from "../GameImage.svelte";
+  import Stars from "../Stars.svelte";
+  import Term from "../Term.svelte";
   import BuildExtras from "./BuildExtras.svelte";
 
-  let { owned, onclose, onedit }: { owned: OwnedCharacter; onclose: () => void; onedit: () => void } = $props();
-  const c = $derived(catalogue.characters.get(owned.character_id));
+  let { owned }: { owned: OwnedCharacter } = $props();
   const lc = $derived(owned.light_cone ? catalogue.lightCones.get(owned.light_cone.id) : undefined);
 
   // Ensembles actifs : nombre de pièces portées par ensemble.
@@ -24,43 +21,26 @@
   });
 </script>
 
-<Modal title={characterName(c)} {onclose}>
-  <div class="row head">
-    <GameImage path={c?.icon ?? ""} alt={characterName(c)} size={88} />
-    <div class="stack grow" style="gap: var(--s1)">
-      <div class="row"><Stars n={c?.rarity ?? 4} /><ElementBadge element={c?.element} path={c?.path} /></div>
-      <p>Niveau <strong class="num">{owned.level}</strong> · <Term word="Eidolon">Eidolon</Term> <strong class="num">E{owned.eidolon}</strong></p>
-      <p class="small dim">{sourceName(owned.source).long} · modifié le {dateTime(owned.updated_at)}</p>
-    </div>
-    <button onclick={onedit}>Modifier</button>
-  </div>
-
-  {#if catalogue.kits.has(owned.character_id)}
-    <section class="stack">
-      <h3>Quoi améliorer</h3>
-      <KitPanel characterId={owned.character_id} collapsed />
-    </section>
-  {/if}
-
-  <section class="stack">
-    <h3><Term word="Cône de lumière" /></h3>
+<div class="stack build">
+  <section class="panel stack">
+    <h2><Term word="Cône de lumière" /></h2>
     {#if lc && owned.light_cone}
       <div class="row">
-        <GameImage path={lc.icon} alt={lc.name} size={48} />
-        <div class="grow"><strong>{lc.name}</strong> <Stars n={lc.rarity} /></div>
-        <span class="num"><Term word="Superposition">S</Term>{owned.light_cone.superimposition} · Niv. {owned.light_cone.level}</span>
+        <GameImage path={lc.icon} alt="" size={48} />
+        <div class="grow"><strong>{gendered(lc.name)}</strong> <Stars n={lc.rarity} /></div>
+        <span class="num">S{owned.light_cone.superimposition} · Niv. {owned.light_cone.level}</span>
       </div>
     {:else}
       <p class="dim">Aucun cône équipé.</p>
     {/if}
   </section>
 
-  <section class="stack">
-    <h3>Reliques</h3>
+  <section class="panel stack">
+    <h2>Reliques</h2>
     {#if sets.length}
       <ul class="sets">
         {#each sets as s}
-          <li><strong>{s.set!.name}</strong> <span class="tag">{s.n} pièces</span>
+          <li><strong>{gendered(s.set!.name)}</strong> <span class="tag">{s.n} pièces</span>
             <span class="small dim">{s.set!.desc.slice(0, s.n >= 4 ? 2 : 1).join(" ")}</span></li>
         {/each}
       </ul>
@@ -71,11 +51,11 @@
       <div class="relics">
         {#each owned.relics as r (r.id)}
           {@const piece = catalogue.relics.get(r.piece_id)}
-          <article class="relic">
+          <article class="relic fill">
             <div class="row" style="flex-wrap: nowrap">
-              <GameImage path={piece?.icon ?? ""} alt={piece?.name ?? ""} size={40} />
+              <GameImage path={piece?.icon ?? ""} alt="" size={40} />
               <div class="grow">
-                <div class="caps dim">{slotNames[r.slot] ?? r.slot}</div>
+                <div class="small dim">{slotNames[r.slot] ?? r.slot}</div>
                 <div class="small"><Stars n={r.rarity} /> +{r.level}</div>
               </div>
             </div>
@@ -97,14 +77,14 @@
   </section>
 
   <BuildExtras {owned} />
-</Modal>
+</div>
 
 <style>
-  .head { flex-wrap: nowrap; align-items: start; }
+  .build { gap: var(--s4); }
   .sets { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
   .sets li { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: baseline; }
   .relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s3); }
-  .relic { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
+  .relic { display: flex; flex-direction: column; gap: var(--s2); }
   .main { border-bottom: 1px solid var(--line); padding-bottom: var(--s1); color: var(--accent); flex-wrap: nowrap; }
   .subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
   .subs li { flex-wrap: nowrap; gap: var(--s2); }

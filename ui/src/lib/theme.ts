@@ -2,21 +2,40 @@
 // (« jeton de design »). Les règles de lisibilité (contraste WCAG AA) sont
 // vérifiées et corrigées automatiquement : un thème ne peut pas les casser.
 
-export type BaseTheme = "nuit" | "clair" | "contraste" | "jarilo" | "luofu" | "penacony" | "amphoreus";
-export type Corners = "cut" | "round" | "square";
+export type BaseTheme = "nuit" | "express" | "clair" | "contraste" | "jarilo" | "luofu" | "penacony" | "amphoreus" | "herta";
+export type Corners = "soft" | "round" | "cut" | "square";
 export type Density = "compact" | "normal" | "airy";
 export type Motion = "full" | "reduced" | "none";
 export type Background = "plain" | "gradient" | "stars" | "image";
+export type Surface = "soft" | "glass" | "outline";
+export type Font = "barlow" | "condensed" | "sora" | "exo" | "legible";
+export type NavLayout = "full" | "compact" | "top";
+export type Buttons = "pale" | "accent";
+export type Cards = "portrait" | "compact";
 
 export interface ThemeSettings {
-  version: 1;
+  version: 2;
   base: BaseTheme;
   /** Couleur d'accent libre (#rrggbb) ; vide = accent du thème de base. */
   accent: string;
+  font: Font;
   textSize: 1 | 2 | 3 | 4 | 5;
   density: Density;
   corners: Corners;
+  surface: Surface;
+  buttons: Buttons;
+  /** Menu : colonne avec les noms, colonne d'icônes, ou barre en haut. */
+  nav: NavLayout;
+  /** Cartes de personnages : grandes illustrations ou lignes compactes. */
+  cards: Cards;
+  /** Contenu sur toute la largeur de la fenêtre. */
+  wide: boolean;
+  /** Teinte les pages de personnages avec la couleur de leur élément. */
+  elementTint: boolean;
   background: Background;
+  /** Ciel étoilé : quantité d'étoiles (0 à 100) et défilement. */
+  stars: number;
+  starsMove: boolean;
   /** Image de fond (data URL), utilisée si background = "image". */
   image: string;
   imageBlur: number;
@@ -25,18 +44,33 @@ export interface ThemeSettings {
 }
 
 export const defaultTheme: ThemeSettings = {
-  version: 1,
+  version: 2,
   base: "nuit",
   accent: "",
+  font: "barlow",
   textSize: 3,
   density: "normal",
-  corners: "cut",
+  corners: "soft",
+  surface: "soft",
+  buttons: "pale",
+  nav: "full",
+  cards: "portrait",
+  wide: false,
+  elementTint: true,
   background: "stars",
+  stars: 50,
+  starsMove: true,
   image: "",
   imageBlur: 6,
   imageOpacity: 35,
   motion: "full",
 };
+
+/** Un thème enregistré sous un nom par l'utilisateur. */
+export interface SavedTheme {
+  name: string;
+  theme: ThemeSettings;
+}
 
 interface Palette {
   label: string;
@@ -60,26 +94,60 @@ export const palettes: Record<BaseTheme, Palette> = {
   nuit: {
     label: "Nuit astrale",
     dark: true,
-    bg: "#090c18",
-    bg2: "#141a36",
-    panel: "rgba(22, 28, 58, 0.72)",
-    panelStrong: "#1a2146",
-    line: "rgba(255, 255, 255, 0.14)",
-    text: "#eef0f7",
-    textDim: "#a9b0c8",
-    accent: "#e3c27e",
+    bg: "#0f131d",
+    bg2: "#28334d",
+    panel: "rgba(38, 46, 66, 0.55)",
+    panelStrong: "#1d2433",
+    line: "rgba(226, 234, 255, 0.11)",
+    text: "#f2f1ec",
+    textDim: "#a8b0c2",
+    accent: "#f0c98a",
     r5: "#e8c477",
     r4: "#b79cf0",
     r3: "#7fb2ee",
     danger: "#ff8a8a",
     ok: "#7fdca4",
   },
+  express: {
+    label: "Express (noir)",
+    dark: true,
+    bg: "#0b0b0d",
+    bg2: "#1f1e21",
+    panel: "rgba(255, 255, 255, 0.05)",
+    panelStrong: "#1a1a1d",
+    line: "rgba(255, 255, 255, 0.1)",
+    text: "#f4f2ee",
+    textDim: "#aaa7a1",
+    accent: "#e9e4d8",
+    r5: "#e8c477",
+    r4: "#b79cf0",
+    r3: "#7fb2ee",
+    danger: "#ff8a8a",
+    ok: "#7fdca4",
+  },
+  herta: {
+    label: "Station Herta (lilas)",
+    dark: true,
+    bg: "#15131f",
+    bg2: "#3a3357",
+    panel: "rgba(64, 57, 94, 0.5)",
+    panelStrong: "#272239",
+    line: "rgba(232, 224, 255, 0.12)",
+    text: "#f4f1fa",
+    textDim: "#b6aecb",
+    accent: "#c9b3ff",
+    r5: "#e8c477",
+    r4: "#c8a8ff",
+    r3: "#8fc0f5",
+    danger: "#ff9b9b",
+    ok: "#7fdca4",
+  },
   clair: {
     label: "Clair",
     dark: false,
-    bg: "#eef0f6",
-    bg2: "#dfe4f1",
-    panel: "rgba(255, 255, 255, 0.82)",
+    bg: "#e9ecf2",
+    bg2: "#d3dbea",
+    panel: "rgba(255, 255, 255, 0.86)",
     panelStrong: "#ffffff",
     line: "rgba(20, 26, 54, 0.16)",
     text: "#141a36",
@@ -256,8 +324,17 @@ export function ensureContrast(color: string, background: string, min = 4.5): { 
 // Application
 // ---------------------------------------------------------------------------
 
-const textSizes = { 1: 13, 2: 14.5, 3: 16, 4: 17.5, 5: 19 } as const;
+const textSizes = { 1: 13, 2: 14, 3: 15.5, 4: 17, 5: 19 } as const;
 const densities = { compact: 0.75, normal: 1, airy: 1.3 } as const;
+
+const fallback = '"Noto Sans", "Segoe UI", system-ui, sans-serif';
+export const fonts: Record<Font, { label: string; body: string; display: string; figures: string }> = {
+  barlow: { label: "Barlow", body: `"Barlow", ${fallback}`, display: `"Barlow", ${fallback}`, figures: `"Barlow Condensed", "Barlow", ${fallback}` },
+  condensed: { label: "Barlow étroite", body: `"Barlow", ${fallback}`, display: `"Barlow Condensed", "Barlow", ${fallback}`, figures: `"Barlow Condensed", "Barlow", ${fallback}` },
+  sora: { label: "Sora", body: `"Barlow", ${fallback}`, display: `"Sora", ${fallback}`, figures: `"Sora", ${fallback}` },
+  exo: { label: "Exo", body: `"Exo 2", ${fallback}`, display: `"Exo 2", ${fallback}`, figures: `"Exo 2", ${fallback}` },
+  legible: { label: "Atkinson (très lisible)", body: `"Atkinson Hyperlegible Next", ${fallback}`, display: `"Atkinson Hyperlegible Next", ${fallback}`, figures: `"Atkinson Hyperlegible Next", ${fallback}` },
+};
 
 export interface AppliedTheme {
   accent: string;
@@ -276,10 +353,19 @@ export function applyTheme(t: ThemeSettings, root: HTMLElement = document.docume
   const accentInk = contrast("#000000", accent) >= contrast("#ffffff", accent) ? "#0a0a12" : "#ffffff";
 
   const dim = ensureContrast(p.textDim, panelSolid).color;
+  const f = fonts[t.font] ?? fonts.barlow;
+  const button = t.buttons === "accent" ? accent : p.text;
+  const buttonInk = t.buttons === "accent" ? accentInk : p.dark ? p.bg : "#ffffff";
   const vars: Record<string, string> = {
+    "--font-body": f.body,
+    "--font-display": f.display,
+    "--font-figures": f.figures,
+    "--button": button,
+    "--button-ink": buttonInk,
     "--bg": p.bg,
     "--bg-2": p.bg2,
-    "--panel": p.panel,
+    // Presque opaque par défaut, pour que rien ne passe derrière le texte ; vitré sur demande.
+    "--panel": t.surface === "glass" || !p.dark ? p.panel : p.panelStrong + "e0",
     "--panel-strong": p.panelStrong,
     "--line": p.line,
     "--text": p.text,
@@ -304,26 +390,46 @@ export function applyTheme(t: ThemeSettings, root: HTMLElement = document.docume
   root.dataset.corners = t.corners;
   root.dataset.motion = t.motion;
   root.dataset.background = t.background;
+  root.dataset.surface = t.base === "contraste" ? "outline" : t.surface;
+  root.dataset.wide = String(t.wide);
   root.dataset.scheme = p.dark ? "dark" : "light";
   root.style.colorScheme = p.dark ? "dark" : "light";
   return { accent, accentAdjusted: a1.adjusted || a2.adjusted };
 }
 
+const choices: { [K in keyof ThemeSettings]?: readonly ThemeSettings[K][] } = {
+  base: Object.keys(palettes) as BaseTheme[],
+  font: Object.keys(fonts) as Font[],
+  textSize: [1, 2, 3, 4, 5],
+  density: ["compact", "normal", "airy"],
+  corners: ["soft", "round", "cut", "square"],
+  surface: ["soft", "glass", "outline"],
+  buttons: ["pale", "accent"],
+  nav: ["full", "compact", "top"],
+  cards: ["portrait", "compact"],
+  wide: [true, false],
+  elementTint: [true, false],
+  background: ["plain", "gradient", "stars", "image"],
+  starsMove: [true, false],
+  motion: ["full", "reduced", "none"],
+};
+
 /** Vérifie et complète un thème importé (champs manquants ou invalides → défaut). */
 export function sanitizeTheme(input: unknown): ThemeSettings {
   const t = { ...defaultTheme };
   if (!input || typeof input !== "object") return t;
-  const o = input as Record<string, unknown>;
-  if (typeof o.base === "string" && o.base in palettes) t.base = o.base as BaseTheme;
+  const o = { ...(input as Record<string, unknown>) };
+  // Avant la version 2, les coins coupés étaient la valeur de départ, pas un choix.
+  if (o.version === 1 && o.corners === "cut") delete o.corners;
+  for (const [key, allowed] of Object.entries(choices)) {
+    if ((allowed as readonly unknown[]).includes(o[key])) Object.assign(t, { [key]: o[key] });
+  }
+  const between = (v: unknown, max: number, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : or);
   if (typeof o.accent === "string" && (o.accent === "" || /^#[0-9a-f]{6}$/i.test(o.accent))) t.accent = o.accent;
-  if (typeof o.textSize === "number" && [1, 2, 3, 4, 5].includes(o.textSize)) t.textSize = o.textSize as ThemeSettings["textSize"];
-  if (o.density === "compact" || o.density === "normal" || o.density === "airy") t.density = o.density;
-  if (o.corners === "cut" || o.corners === "round" || o.corners === "square") t.corners = o.corners;
-  if (o.background === "plain" || o.background === "gradient" || o.background === "stars" || o.background === "image") t.background = o.background;
   if (typeof o.image === "string" && (o.image === "" || o.image.startsWith("data:image/"))) t.image = o.image;
-  if (typeof o.imageBlur === "number") t.imageBlur = Math.max(0, Math.min(30, o.imageBlur));
-  if (typeof o.imageOpacity === "number") t.imageOpacity = Math.max(0, Math.min(100, o.imageOpacity));
-  if (o.motion === "full" || o.motion === "reduced" || o.motion === "none") t.motion = o.motion;
+  t.stars = between(o.stars, 100, t.stars);
+  t.imageBlur = between(o.imageBlur, 30, t.imageBlur);
+  t.imageOpacity = between(o.imageOpacity, 100, t.imageOpacity);
   if (t.background === "image" && !t.image) t.background = "stars";
   return t;
 }

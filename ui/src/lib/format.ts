@@ -1,6 +1,7 @@
 // Mise en forme lisible : stats avec unité, noms du jeu, dates, glossaire.
 
 import { app, catalogue } from "./store.svelte";
+import { route, type Page } from "./routes";
 import type { Character } from "./types";
 
 const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -143,9 +144,16 @@ export const endgameNames: Record<string, string> = {
   anomaly_arbitration: "Arbitre de l'instable",
 };
 
+/** Résultat d'un défi : score ou nombre de cycles, selon le mode. */
+export function runOutcome(r: { score: number | null; cycles: number | null }): string {
+  if (r.score !== null) return `${int(r.score)} points`;
+  if (r.cycles !== null) return `${r.cycles} cycle${r.cycles > 1 ? "s" : ""}`;
+  return "–";
+}
+
 export const poolNames: Record<string, string> = {
-  character: "Personnage (événement)",
-  light_cone: "Cône de lumière (événement)",
+  character: "Personnage",
+  light_cone: "Cône de lumière",
   standard: "Permanente",
   departure: "Départ",
   other: "Autre",
@@ -171,17 +179,7 @@ export const glossary: Record<string, string> = {
   SRGF: "Format d'échange de l'historique de vœux, produit par les outils d'export communautaires. UIGF v4 est sa version plus récente.",
 };
 
-/** Noms de navigation : version « gare » ou version simple, au choix. */
-export const pageNames = {
-  home: { station: "Tableau des départs", plain: "Accueil", hint: "Résumé de ton compte" },
-  roster: { station: "Quai des voyageurs", plain: "Compte et personnages", hint: "Comptes, vitrine, personnages" },
-  builds: { station: "Atelier des builds", plain: "Kits et builds", hint: "Kits conseillés, quoi améliorer" },
-  endgame: { station: "Quai Fin de jeu", plain: "Fin de jeu", hint: "Tes résultats par mode" },
-  warps: { station: "Registre des vœux", plain: "Vœux", hint: "Historique et pitié" },
-  achievements: { station: "Archives des succès", plain: "Succès", hint: "Progression des succès" },
-  settings: { station: "Salle des machines", plain: "Réglages", hint: "Thème, mises à jour, données" },
-} as const;
-
-export function pageTitle(p: keyof typeof pageNames): string {
-  return app.prefs.plainNames ? pageNames[p].plain : pageNames[p].station;
+/** Nom d'une page : version simple ou version « gare », au choix. */
+export function pageTitle(p: Page): string {
+  return app.prefs.plainNames ? route(p).plain : route(p).station;
 }

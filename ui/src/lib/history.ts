@@ -17,7 +17,7 @@ const cone = (d: BuildData) => {
 
 function relic(r: BuildData["relics"][number] | undefined): string {
   if (!r) return "vide";
-  const set = catalogue.relicSets.get(r.set_id)?.name ?? "Ensemble inconnu";
+  const set = gendered(catalogue.relicSets.get(r.set_id)?.name ?? "Ensemble inconnu");
   return `${gendered(set)} +${r.level} (${statName(r.main.property)})`;
 }
 

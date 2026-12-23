@@ -1,10 +1,22 @@
 // État partagé de l'interface : catalogue, comptes, réglages, notifications.
 
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { tick, type Component } from "svelte";
 import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
-import { applyTheme, defaultTheme, sanitizeTheme, type ThemeSettings } from "./theme";
-import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, RelicPiece, RelicSet } from "./types";
+import { route, routes, type Page } from "./routes";
+import { applyTheme, defaultTheme, sanitizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
+import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack } from "./types";
 
-export type Page = "home" | "roster" | "builds" | "endgame" | "warps" | "achievements" | "settings";
+export type { Page };
+export type Params = Record<string, string>;
+
+/** Un bloc de l'accueil : sa place dans la liste est sa place à l'écran. */
+export interface HomeBlock {
+  id: string;
+  /** Nombre de colonnes occupées, sur trois. */
+  size: 1 | 2 | 3;
+  hidden: boolean;
+}
 
 export interface Prefs {
   /** Noms simples (« Vœux ») plutôt que les noms de gare (« Registre des vœux »). */
@@ -14,9 +26,27 @@ export interface Prefs {
   /** Mises à jour de l'app : automatiques, demander, ou désactivées. */
   appUpdates: "auto" | "ask" | "off";
   activeAccount: string;
+  /** Pages retirées du menu. */
+  hiddenPages: Page[];
+  /** Page ouverte au démarrage. */
+  startPage: Page;
+  /** Disposition de l'accueil ; vide = celle de départ. */
+  home: HomeBlock[];
+  savedThemes: SavedTheme[];
+  version: number;
 }
 
-const defaultPrefs: Prefs = { plainNames: false, trailblazer: "M", appUpdates: "auto", activeAccount: "" };
+const defaultPrefs: Prefs = {
+  plainNames: true, trailblazer: "M", appUpdates: "auto", activeAccount: "",
+  hiddenPages: [], startPage: "home", home: [], savedThemes: [], version: 2,
+};
+
+/** Une étape de navigation, avec sa position de défilement pour le retour. */
+interface Stop {
+  page: Page;
+  params: Params;
+  scroll: number;
+}
 
 class Catalogue {
   pack = $state.raw<Pack | null>(null);
@@ -32,6 +62,34 @@ class Catalogue {
   kitPack = $state.raw<KitPack | null>(null);
   kits = new Map<number, CharacterKits>();
   coneEffects = new Map<number, KitPack["cone_effects"][number]>();
+
+  /** Fiches détaillées : lourdes, donc lues à la première page de personnage. */
+  sheetPack = $state.raw<SheetPack | null>(null);
+  sheets = new Map<number, Sheet>();
+  items = new Map<number, GameItem>();
+  private reading: Promise<void> | null = null;
+
+  needSheets(): Promise<void> {
+    this.reading ??= api.sheetsPack().then(
+      (p) => {
+        this.sheets = new Map(p.characters.map((x) => [x.id, x]));
+        this.items = new Map(p.items.map((x) => [x.id, x]));
+        this.sheetPack = p;
+      },
+      (e) => {
+        this.reading = null;
+        throw e;
+      },
+    );
+    return this.reading;
+  }
+
+  /** Relit les fiches après une mise à jour, si une page les a déjà demandées. */
+  async refreshSheets() {
+    if (!this.reading) return;
+    this.reading = null;
+    await this.needSheets();
+  }
 
   loadKits(p: KitPack) {
     this.kits = new Map(p.characters.map((x) => [x.id, x]));
@@ -51,9 +109,15 @@ class Catalogue {
     this.pack = p;
   }
 
-  /** Adresse d'une image de la source (icônes, portraits). */
+  /** Illustration verticale d'un personnage (376 × 512), légère à afficher en grille. */
+  preview(c: Character): string {
+    return `image/character_preview/${c.id}.png`;
+  }
+
+  /** Adresse d'une image du jeu. Dans l'app, elle est servie depuis l'ordinateur (images.rs). */
   asset(path: string): string {
     if (!path || !this.pack) return "";
+    if (inTauri) return convertFileSrc(path, "station");
     return `https://raw.githubusercontent.com/${this.pack.info.source}/${this.pack.info.revision}/${path}`;
   }
 }
@@ -70,7 +134,16 @@ export interface Toast {
 class AppState {
   ready = $state(false);
   fatal = $state("");
+  /** Page affichée et ses paramètres : à lire seulement, on navigue avec go() et back(). */
   page = $state<Page>("home");
+  params = $state.raw<Params>({});
+  component = $state.raw<Component | null>(null);
+  /** Personnage dont le portrait accompagne le changement de page. */
+  hero = $state(0);
+  /** Zone défilante de la page (posée par App). */
+  scroller = $state.raw<HTMLElement | null>(null);
+  private trail = $state.raw<Stop[]>([]);
+  private going = 0;
   info = $state<AppInfo | null>(null);
   accounts = $state<Account[]>([]);
   prefs = $state<Prefs>({ ...defaultPrefs });
@@ -81,10 +154,67 @@ class AppState {
   screen = $state.raw<ScreenStatus | null>(null);
   /** Incrémenté à chaque changement de données, pour recharger les pages. */
   revision = $state(0);
+  /** Vérification des données du jeu (catalogue, fiches, kits) ; `checkedAt` en secondes. */
+  data = $state<{ checking: boolean; checkedAt: number | null; error: string }>({ checking: false, checkedAt: null, error: "" });
   private nextToast = 1;
 
   get account(): Account | null {
     return this.accounts.find((a) => a.id === this.prefs.activeAccount) ?? this.accounts[0] ?? null;
+  }
+
+  get canGoBack(): boolean {
+    return this.trail.length > 0;
+  }
+
+  /** Ouvre une page. La précédente reste accessible avec back(). */
+  async go(page: Page, params: Params = {}) {
+    const here: Stop = { page: this.page, params: this.params, scroll: this.scroller?.scrollTop ?? 0 };
+    const same = page === here.page && JSON.stringify(params) === JSON.stringify(here.params);
+    if (same) {
+      this.scroller?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    await this.show({ page, params, scroll: 0 }, () => (this.trail = [...this.trail.slice(-30), here]));
+  }
+
+  async back() {
+    const last = this.trail.at(-1);
+    if (last) await this.show(last, () => (this.trail = this.trail.slice(0, -1)));
+    else await this.go("home");
+  }
+
+  /** Change un paramètre de la page ouverte (onglet…), sans étape de retour. */
+  setParams(p: Params) {
+    this.params = { ...this.params, ...p };
+  }
+
+  private async show(stop: Stop, commit: () => void) {
+    const turn = ++this.going;
+    let component: Component;
+    try {
+      component = (await route(stop.page).load()).default;
+    } catch (e) {
+      this.toast("error", `Cette page n'a pas pu s'ouvrir : ${e instanceof Error ? e.message : e}`);
+      return;
+    }
+    if (turn !== this.going) return;
+    const change = async () => {
+      commit();
+      this.page = stop.page;
+      this.params = stop.params;
+      this.component = component;
+      await tick();
+      this.scroller?.scrollTo({ top: stop.scroll });
+    };
+    const animated = this.theme.motion === "full" && !document.hidden && "startViewTransition" in document;
+    if (!animated || !this.component) return change();
+    if (stop.params.id) this.hero = Number(stop.params.id);
+    await tick();
+    const t = document.startViewTransition(change);
+    // Une transition interrompue par la suivante n'est pas une erreur.
+    t.ready.catch(() => {});
+    t.finished.catch(() => {});
+    await t.updateCallbackDone;
   }
 
   async init() {
@@ -101,9 +231,16 @@ class AppState {
       catalogue.loadKits(kits);
       this.info = info;
       this.accounts = accounts;
-      if (prefs) this.prefs = { ...defaultPrefs, ...JSON.parse(prefs) };
+      if (prefs) {
+        const saved = JSON.parse(prefs);
+        // Avant la version 2, les noms de gare étaient la valeur de départ, pas un choix.
+        if (!saved.version) delete saved.plainNames;
+        this.prefs = { ...defaultPrefs, ...saved, version: defaultPrefs.version };
+      }
       if (theme) this.theme = sanitizeTheme(JSON.parse(theme));
       this.applyTheme();
+      const start = this.prefs.startPage in routes ? this.prefs.startPage : "home";
+      await this.show({ page: start, params: {}, scroll: 0 }, () => {});
       this.ready = true;
       void this.followScreen();
     } catch (e) {
@@ -143,6 +280,7 @@ class AppState {
 
   async reloadCatalogue() {
     catalogue.load(await api.cataloguePack());
+    await catalogue.refreshSheets();
     this.info = await api.appInfo();
     this.revision++;
   }

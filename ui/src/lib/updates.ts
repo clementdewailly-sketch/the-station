@@ -5,18 +5,38 @@ import { app } from "./store.svelte";
 
 const HOUR = 3600 * 1000;
 
-/** Vérifie le catalogue (le cœur ne contacte la source qu'une fois par 24 h). */
+/**
+ * Vérifie les données du jeu : à chaque lancement, puis toutes les heures (le cœur
+ * espace lui-même les demandes à la source). `force` : demandé par l'utilisateur.
+ */
+export async function checkData(force = false) {
+  if (app.data.checking) return;
+  app.data.checking = true;
+  app.data.error = "";
+  // Le catalogue d'abord : les kits peuvent citer un personnage tout juste sorti.
+  await checkCatalogue(force);
+  await checkKits(force);
+  app.data.checking = false;
+  if (!app.data.error) app.data.checkedAt = Math.floor(Date.now() / 1000);
+}
+
+function failed(what: string, e: unknown, force: boolean) {
+  app.data.error = `${what} : ${e instanceof Error ? e.message : e}`;
+  if (force) app.toast("error", app.data.error);
+}
+
+/** Vérifie le catalogue et les fiches des personnages. */
 export async function checkCatalogue(force = false) {
   try {
     const r = await api.catalogueUpdate(force);
     if (r.status === "updated") {
       await app.reloadCatalogue();
-      app.toast("ok", "Catalogue du jeu mis à jour : nouveaux personnages, cônes et succès disponibles.");
+      app.toast("ok", "Base du jeu mise à jour : personnages, compétences, cônes et succès.");
     } else if (force) {
       app.toast("info", "Le catalogue du jeu est déjà à jour.");
     }
   } catch (e) {
-    if (force) app.toast("error", `Mise à jour du catalogue impossible : ${e instanceof Error ? e.message : e}`);
+    failed("Mise à jour du catalogue impossible", e, force);
   }
 }
 
@@ -26,20 +46,18 @@ export async function checkKits(force = false) {
     const r = await api.kitsUpdate(force);
     if (r.status === "updated") {
       await app.reloadKits();
-      app.toast("ok", "Kits recommandés mis à jour.");
+      app.toast("ok", "Kits et analyses mis à jour.");
     } else if (force) {
       app.toast("info", "Les kits recommandés sont déjà à jour.");
     }
   } catch (e) {
-    if (force) app.toast("error", `Mise à jour des kits impossible : ${e instanceof Error ? e.message : e}`);
+    failed("Mise à jour des kits impossible", e, force);
   }
 }
 
 export function scheduleCatalogueChecks() {
-  // Le catalogue d'abord : les kits peuvent citer un personnage tout juste sorti.
-  const run = () => void checkCatalogue().then(() => checkKits());
-  run();
-  setInterval(run, HOUR);
+  void checkData();
+  setInterval(() => void checkData(), HOUR);
 }
 
 /** Vérifie s'il existe une nouvelle version de l'app. */

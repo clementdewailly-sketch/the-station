@@ -8,15 +8,22 @@
   import Toasts from "./components/Toasts.svelte";
   import Backdrop from "./components/Backdrop.svelte";
   import Modal from "./components/Modal.svelte";
-  import Home from "./pages/Home.svelte";
-  import Roster from "./pages/Roster.svelte";
-  import Builds from "./pages/Builds.svelte";
-  import Endgame from "./pages/Endgame.svelte";
-  import Warps from "./pages/Warps.svelte";
-  import Achievements from "./pages/Achievements.svelte";
-  import Settings from "./pages/Settings.svelte";
 
   let changelog = $state<(typeof releases)[number] | null>(null);
+
+  // Alt + flèche gauche, ou le bouton « précédent » de la souris : page d'avant.
+  function onkeydown(e: KeyboardEvent) {
+    if (e.altKey && e.key === "ArrowLeft") {
+      e.preventDefault();
+      void app.back();
+    }
+  }
+  function onmouseup(e: MouseEvent) {
+    if (e.button === 3) {
+      e.preventDefault();
+      void app.back();
+    }
+  }
 
   onMount(async () => {
     await app.init();
@@ -32,6 +39,7 @@
   });
 </script>
 
+<svelte:window {onkeydown} {onmouseup} onblur={() => (document.documentElement.dataset.idle = "")} onfocus={() => delete document.documentElement.dataset.idle} />
 <Backdrop />
 
 {#if app.fatal}
@@ -45,23 +53,14 @@
 {:else if !app.ready}
   <main class="center" aria-busy="true">
     <img src="/logo.svg" alt="" width="96" height="96" class="pulse" />
-    <p class="caps dim">Arrivée en gare…</p>
+    <p class="dim">Arrivée en gare…</p>
   </main>
 {:else}
-  <div class="layout">
+  {@const Current = app.component}
+  <div class="layout" class:top={app.theme.nav === "top"}>
     <Nav />
-    <main class="content">
-      {#key app.page}
-        <div class="rise">
-          {#if app.page === "home"}<Home />
-          {:else if app.page === "roster"}<Roster />
-          {:else if app.page === "builds"}<Builds />
-          {:else if app.page === "endgame"}<Endgame />
-          {:else if app.page === "warps"}<Warps />
-          {:else if app.page === "achievements"}<Achievements />
-          {:else}<Settings />{/if}
-        </div>
-      {/key}
+    <main class="content" bind:this={app.scroller}>
+      <div class="vt-page">{#if Current}<Current />{/if}</div>
     </main>
   </div>
 {/if}
@@ -80,8 +79,11 @@
 
 <style>
   .layout { display: flex; height: 100vh; }
-  .content { flex: 1; overflow-y: auto; padding: var(--s5) var(--s6); }
-  .content > div { max-width: 1280px; margin: 0 auto; }
+  .layout.top { flex-direction: column; }
+  .content { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--s5) var(--s6) var(--s6); scrollbar-gutter: stable; }
+  .content > div { max-width: 1240px; margin: 0 auto; }
+  :global([data-wide="true"]) .content > div { max-width: none; }
+  @media (max-width: 1100px) { .content { padding-inline: var(--s5); } }
   .center { height: 100vh; display: grid; place-content: center; justify-items: center; gap: var(--s4); padding: var(--s5); }
   .pulse { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.5; transform: scale(0.96); } }

@@ -18,11 +18,11 @@
         "minWidth": 980,
         "minHeight": 640,
         "center": true,
-        "backgroundColor": "#090c18"
+        "backgroundColor": "#0f131d"
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' data: blob: station: http://station.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {
