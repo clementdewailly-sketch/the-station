@@ -144,7 +144,7 @@ function fiche(id) {
   fiches[id] = {
     name: dire(m.MonsterName) || String(id),
     // Fichier de ses images dans les textures du jeu.
-    icon: /\/(Monster_\w+)\.png$/.exec(t.ImagePath ?? "")?.[1] ?? "",
+    icon: /\/(Monster_(?!Unknown)\w+)\.png$/.exec(t.ImagePath ?? "")?.[1] ?? "",
     rank: boss ? 2 : elite ? 1 : 0,
     weak: m.StanceWeakList.map((e) => ELEMENTS.indexOf(e)).filter((e) => e >= 0),
     res,

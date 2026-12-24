@@ -4,7 +4,7 @@
   import Icon from "../Icon.svelte";
 
   let { icon, alt = "", figure = false, size = 44 }: { icon: string; alt?: string; /** En pied, sans cadre ; sinon un médaillon. */ figure?: boolean; size?: number } = $props();
-  const src = $derived(icon ? catalogue.asset(`monster/${figure ? "figure" : "icon"}/${icon}.png`) : "");
+  const src = $derived(icon && icon !== "Monster_Unknown" ? catalogue.asset(`monster/${figure ? "figure" : "icon"}/${icon}.png`) : "");
   let failed = $state(false);
   $effect(() => {
     void src;
