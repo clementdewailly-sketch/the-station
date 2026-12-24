@@ -22,14 +22,14 @@ mod text;
 pub use endgame::{mode_on_screen, parse_result, result_title, EndgameMode, EndgameResult};
 pub use lineup::{parse_lineup, teams_of_run, Lineup};
 pub use names::{ExtraNames, Names, Who};
-pub use relic::{parse_relic, RelicError};
+pub use relic::{is_bag, is_equipped, parse_relic, RelicError};
 #[cfg(feature = "db")]
 pub use recorder::{Recorder, Target};
 pub use session::{Pending, Session};
 pub use text::normalize;
 pub use sheet::{
     eidolon_rings, eidolons, is_character_page, is_worn, parse_header, parse_light_cone, parse_popup, parse_summary,
-    parse_traces, trace_points, Header, Summary, Tab,
+    parse_traces, sidebar_tabs, trace_points, Header, Summary, Tab,
 };
 
 use serde::{Deserialize, Serialize};
@@ -84,6 +84,9 @@ pub const SIDEBAR: Zone = zone(120.0, 130.0, 300.0, 530.0, Anchor::Left);
 pub const PANEL: Zone = zone(1470.0, 105.0, 430.0, 530.0, Anchor::Right);
 /// Bouton d'action sous le panneau (« Retirer », « Changer »…).
 pub const ACTION: Zone = zone(1470.0, 940.0, 430.0, 90.0, Anchor::Right);
+/// Relique choisie dans le Sac, puis la ligne « Équipé » en dessous.
+pub const BAG_PANEL: Zone = zone(1396.0, 118.0, 462.0, 530.0, Anchor::Right);
+pub const BAG_OWNER: Zone = zone(1396.0, 850.0, 462.0, 90.0, Anchor::Right);
 /// Arbre des traces : seuls les niveaux affichés sous les nœuds comptent.
 pub const TRACE_TREE: Zone = zone(930.0, 310.0, 520.0, 530.0, Anchor::Center);
 /// Fenêtre « Détails des stats ».
@@ -106,12 +109,34 @@ pub struct Viewport {
     pub width: f32,
     pub height: f32,
     pub scale: f32,
+    /// L'interface reste en 16:9 au milieu de l'image, au lieu de s'accrocher
+    /// aux bords.
+    pub centered: bool,
 }
 
 impl Viewport {
     pub fn new(width: usize, height: usize) -> Self {
         let (w, h) = (width as f32, height as f32);
-        Self { width: w, height: h, scale: (w / 1920.0).min(h / 1080.0) }
+        Self { width: w, height: h, scale: (w / 1920.0).min(h / 1080.0), centered: false }
+    }
+
+    /// Image plus large que 16:9 (21:9, 32:9).
+    pub fn is_wide(&self) -> bool {
+        self.width / self.scale > 1930.0
+    }
+
+    /// Hauteur en trop de chaque côté, sur une image moins large que 16:9
+    /// (16:10, 4:3), dans l'unité de l'interface de référence.
+    pub fn margin(&self) -> f32 {
+        let extra = (self.height / self.scale - 1080.0) / 2.0;
+        if extra > 5.0 { extra } else { 0.0 }
+    }
+
+    /// Zone à lire : agrandie de la marge, car on ne sait pas à quel bord un
+    /// élément est accroché.
+    pub fn grown(&self, z: Zone) -> Zone {
+        let m = self.margin();
+        Zone { y: z.y - m, h: z.h + 2.0 * m, ..z }
     }
 
     /// Fenêtre trop petite pour que le texte reste lisible.
@@ -122,6 +147,7 @@ impl Viewport {
     fn offset(&self, anchor: Anchor) -> (f32, f32) {
         let extra = self.width - 1920.0 * self.scale;
         let x = match anchor {
+            _ if self.centered => extra / 2.0,
             Anchor::Left => 0.0,
             Anchor::Center => extra / 2.0,
             Anchor::Right => extra,

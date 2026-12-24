@@ -36,6 +36,7 @@ fn a_character_sheet_ends_up_in_the_database() {
                     Event::Uid(uid) => recorder.set_uid(uid),
                     Event::Endgame { result, teams } => recorder.push_run(result, teams),
                     Event::Lineup(team) => recorder.push_lineup(team),
+                    Event::BagRelic(r) => panic!("relique du Sac inattendue : {r:?}"),
                     Event::UnknownName { name, .. } => panic!("nom non reconnu : {name}"),
                 }
             }
@@ -55,6 +56,11 @@ fn a_character_sheet_ends_up_in_the_database() {
     assert_eq!(db.lineups(&account.id).unwrap()[0].characters, [1310, 1225, 1303, 1301]);
     let runs = db.endgame_runs(&account.id).unwrap();
     assert_eq!((runs.len(), runs[0].result.mode, runs[0].result.score), (1, EndgameMode::PureFiction, Some(38452)));
+}
+
+/// Onglet touché par un clic à cette hauteur, comme dans le jeu.
+fn tab_at(y: f32) -> usize {
+    [155.0f32, 248.0, 342.0, 434.0, 528.0].iter().position(|t| (t - y).abs() < 30.0).expect("clic entre deux onglets")
 }
 
 /// L'import automatique et la lecture ensemble, sur un faux jeu qui affiche
@@ -92,11 +98,11 @@ fn the_automatic_tour_follows_what_is_read() {
         match tour.step(&watcher.view(), now) {
             Action::Click(p) if p.x == 243.0 => {
                 assert!(!std::ptr::eq(shown, &relic), "onglet cliqué au milieu de la liste des reliques");
-                shown = match p.y as u32 {
-                    155 => &details,
-                    248 => &cone,
-                    434 => &relics,
-                    342 => &traces,
+                shown = match tab_at(p.y) {
+                    0 => &details,
+                    1 => &cone,
+                    3 => &relics,
+                    2 => &traces,
                     // Pas d'écran d'eidolons ici : l'onglet ne répond pas.
                     _ => shown,
                 }
@@ -107,7 +113,10 @@ fn the_automatic_tour_follows_what_is_read() {
             Action::Done(end) => {
                 assert_eq!(end, End::Finished);
                 assert_eq!(parts, ["summary", "light_cone", "relic:head", "traces"]);
-                assert_eq!((nexts, tour.visited()), (5, 1));
+                // La relique affichée ne change jamais : un appui, un second essai, et
+                // l'import passe à la suite en disant ce qui manque.
+                assert_eq!((nexts, tour.visited()), (2, 1));
+                assert_eq!(tour.visits()[0].missed.len(), 6, "cinq reliques et les eidolons");
                 return;
             }
             _ => {}
@@ -189,13 +198,14 @@ fn real_screens_are_read_by_the_automatic_tour() {
         match tour.step(&watcher.view(), now) {
             Action::Click(p) if p.x == 243.0 => {
                 assert_eq!(relic, None, "onglet cliqué au milieu de la liste des reliques");
-                tab = [155.0, 248.0, 342.0, 434.0, 528.0].iter().position(|y| *y == p.y).unwrap();
+                tab = tab_at(p.y);
             }
             Action::Click(p) if p.y == 285.0 => relic = Some(0),
             Action::NextRelic => relic = Some((relic.unwrap() + 1) % 6),
             Action::Back => relic = None,
             Action::Done(end) => {
                 assert_eq!((end, tour.visited()), (End::Finished, 1));
+                assert!(tour.visits()[0].missed.is_empty(), "{:?}", tour.visits());
                 break;
             }
             _ => {}
@@ -221,4 +231,54 @@ fn real_screens_are_read_by_the_automatic_tour() {
     assert!(matches!(&read["light_cone"], Reading::LightCone { light_cone: Some(l) } if (l.id, l.superimposition) == (23057, 1)));
     assert_eq!(read["eidolon"], Reading::Eidolon { eidolon: 2 });
     assert!(read.contains_key("traces"));
+}
+
+/// Autres formats d'écran, simulés à partir des vraies captures en 16:9 : on ne
+/// sait pas encore comment le jeu y range ses éléments, d'où plusieurs cas.
+/// `place` donne le décalage d'un point de l'image d'origine.
+fn recomposed(img: &Image, width: usize, height: usize, place: impl Fn(usize, usize) -> (usize, usize)) -> Image {
+    let mut out = Image { width, height, rgb: [12u8, 14, 26].repeat(width * height) };
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let (dx, dy) = place(x, y);
+            let (from, to) = ((y * img.width + x) * 3, ((y + dy) * width + x + dx) * 3);
+            out.rgb[to..to + 3].copy_from_slice(&img.rgb[from..from + 3]);
+        }
+    }
+    out
+}
+
+#[test]
+fn other_screen_shapes_are_read() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data = root.join("../../src-tauri/catalogue");
+    let cat = Arc::new(Catalogue::from_json(&std::fs::read(data.join("fr.json")).unwrap()).unwrap());
+    let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
+    type Place = fn(usize, usize) -> (usize, usize);
+    let shapes: [(&str, usize, usize, Place); 4] = [
+        // 16:10 : bandes en haut et en bas, ou éléments accrochés aux bords.
+        ("16:10, bandes", 1920, 1200, |_, _| (0, 60)),
+        ("16:10, bords", 1920, 1200, |x, y| (0, if y < 108 && x < 1440 { 0 } else if y > 900 { 120 } else { 60 })),
+        // 21:9 : bandes sur les côtés, ou éléments accrochés aux bords.
+        ("21:9, bandes", 2560, 1080, |_, _| (320, 0)),
+        ("21:9, bords", 2560, 1080, |x, _| (if x < 450 { 0 } else if x < 1460 { 320 } else { 640 }, 0)),
+    ];
+    for (name, width, height, place) in shapes {
+        let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat.clone(), &extra);
+        let mut read = Vec::new();
+        let mut now = 0.0;
+        for screen in ["details", "cone", "traces", "reliques", "tete"] {
+            let img = png_util::load(&root.join(format!("tests/captures/{screen}.png")));
+            let img = recomposed(&img, width, height, place);
+            for _ in 0..8 {
+                now += 0.7;
+                for event in watcher.step(&img, now).unwrap() {
+                    if let Event::Reading { reading, .. } = event {
+                        read.push(reading.part());
+                    }
+                }
+            }
+        }
+        assert_eq!(read, ["summary", "light_cone", "traces", "relic:head"], "{name}");
+    }
 }
