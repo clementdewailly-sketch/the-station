@@ -60,6 +60,12 @@ import TrainFront from "@lucide/svelte/icons/train-front";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
 import Orbit from "@lucide/svelte/icons/orbit";
+import Sigma from "@lucide/svelte/icons/sigma";
+import Coins from "@lucide/svelte/icons/coins";
+import Dices from "@lucide/svelte/icons/dices";
+import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
+import WandSparkles from "@lucide/svelte/icons/wand-sparkles";
+import Gem from "@lucide/svelte/icons/gem";
 
 export const icons = {
   home: House,
@@ -121,6 +127,12 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  universe: Dices,
+  currency: Coins,
+  equation: Sigma,
+  swap: ArrowUpDown,
+  suggest: WandSparkles,
+  curio: Gem,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

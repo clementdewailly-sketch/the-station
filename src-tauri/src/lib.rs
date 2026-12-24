@@ -3,6 +3,7 @@
 
 mod combat;
 mod images;
+mod modes;
 mod screen;
 
 use std::path::PathBuf;
@@ -76,6 +77,7 @@ struct AppState {
     catalogue_checked: CheckedOnce,
     kits_checked: CheckedOnce,
     combat: combat::Combat,
+    modes: modes::Modes,
     data_dir: PathBuf,
 }
 
@@ -663,6 +665,7 @@ pub fn run() {
                 catalogue_checked: CheckedOnce::default(),
                 kits_checked: CheckedOnce::default(),
                 combat: combat::Combat::new(&data_dir),
+                modes: modes::Modes::new(&data_dir),
                 data_dir,
             });
             // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
@@ -683,6 +686,11 @@ pub fn run() {
             combat::combat_quick,
             combat::combat_analyse,
             combat::combat_assign,
+            modes::modes_pack,
+            modes::modes_update,
+            modes::mode_entries,
+            modes::mode_entry_save,
+            modes::mode_entry_delete,
             setting_get,
             setting_set,
             accounts_list,

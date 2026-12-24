@@ -208,7 +208,7 @@
     </aside>
   </div>
 
-  <p class="small dim foot">Ennemis relevés le {date(simulation.now!.info.built_at)} dans les données publiques du jeu (DimbreathBot). Seul ce qui est déjà en ligne est montré. L'Univers divergent et la Guerre des devises n'y sont pas : ces données ne disent pas quel boss est en place cette semaine, et l'équipe s'y construit en cours de partie.</p>
+  <p class="small dim foot">Ennemis relevés le {date(simulation.now!.info.built_at)} dans les données publiques du jeu (DimbreathBot). Seul ce qui est déjà en ligne est montré. L'Univers parallèle et les Guerres des monnaies ont leur propre page : ils ne sont pas simulés, car l'équipe s'y construit en cours de partie.</p>
 {:else}
   <p class="dim">Lecture des boss…</p>
 {/if}

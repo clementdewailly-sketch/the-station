@@ -7,6 +7,8 @@ import type { Character } from "./types";
 const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 export const int = (n: number) => nf0.format(n);
+/** « 1 membre », « 3 membres » */
+export const plural = (n: number, word: string) => `${int(n)} ${word}${n > 1 ? "s" : ""}`;
 
 /** Le jeu affiche certaines stats en pourcentage même quand la source ne le marque pas. */
 function isPercent(property: string): boolean {
@@ -176,6 +178,10 @@ export const glossary: Record<string, string> = {
   Traces: "Les niveaux des compétences du personnage. The Station note le niveau de base, sans les bonus des eidolons.",
   Cycles: "Nombre de tours de 100 points d'action utilisés pour finir un étage de Mémoire du chaos. Moins il y en a, mieux c'est.",
   Ornement: "Sphère planaire et corde de liaison : les deux emplacements d'ornements, avec leurs propres ensembles.",
+  Équation: "Bonus de l'Univers parallèle qui s'active quand tu as assez de bénédictions des Voies demandées. Une même bénédiction compte pour toutes tes équations.",
+  "Équation critique": "Équation qui demande 16 bénédictions d'une seule Voie et donne une capacité à lancer toi-même.",
+  Emblème: "Équipement des Guerres des monnaies qui donne une synergie à un personnage qui ne l'a pas.",
+  "Armure en scénarium": "Bonus choisi pour un seul personnage pendant une partie des Guerres des monnaies.",
   SRGF: "Format d'échange de l'historique de vœux, produit par les outils d'export communautaires. UIGF v4 est sa version plus récente.",
 };
 

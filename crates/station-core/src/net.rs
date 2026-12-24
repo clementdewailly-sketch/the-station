@@ -159,6 +159,11 @@ pub fn download_kits() -> Result<Vec<u8>> {
     download_data("kits.json")
 }
 
+/// Univers parallèle et Guerres des monnaies.
+pub fn download_modes() -> Result<Vec<u8>> {
+    download_data("modes.json")
+}
+
 /// Rotations de fin de jeu, et description des effets pour la simulation.
 pub fn download_combat() -> Result<(Vec<u8>, String)> {
     let rotations = download_data("rotations.json")?;

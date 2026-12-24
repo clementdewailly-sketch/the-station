@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack } from "./types";
 
 export interface Account {
@@ -375,6 +376,13 @@ async function callPack<T>(cmd: string): Promise<T> {
 }
 
 export const api = {
+  modesPack: () => callPack<ModesPack>("modes_pack"),
+  modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
+  /** Parties, compositions et objectifs notés pour un mode. */
+  modeEntries: <T>(accountId: string, mode: ModeId) => call<ModeEntry<T>[]>("mode_entries", { accountId, mode }),
+  modeEntrySave: (accountId: string, entry: ModeEntry<object>) => call<string>("mode_entry_save", { accountId, entry }),
+  modeEntryDelete: (accountId: string, id: string) => call<void>("mode_entry_delete", { accountId, id }),
+
   /** Boss et effets des modes de fin de jeu en cours. */
   combatNow: (accountId: string | null) => call<CombatView>("combat_now", { accountId }),
   combatUpdate: (force: boolean) => call<{ status: "updated" | "up_to_date" | "skipped" }>("combat_update", { force }),
