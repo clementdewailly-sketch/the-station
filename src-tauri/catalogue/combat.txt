@@ -154,7 +154,8 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   skill { punch $2; hit foes $1 atk; hit foes $04.3 ela }
   ult { god = $04.5; gained = self.energy; adv self 1; if tr(3) { energy self 20 raw; gained += 20 } }
   ab play basic 8 {
-    if self.banger > 0 { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) ela } else { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) atk }
+    # Cent rebonds dans le jeu : vingt suffisent pour répartir les dégâts entre les ennemis.
+    if self.banger > 0 { hit rnd $1 / 20 * (1 + min($7, floor(self.energy / $6)) * $8) ela x 20 t 0.5 } else { hit rnd $1 / 20 * (1 + min($7, floor(self.energy / $6)) * $8) atk x 20 t 0.5 }
     luck2 = 1; repeat $5 { do box }
     if self.banger > 0 { hit split $4 ela t 10 } else { hit split $4 atk t 10 }
     god -= 1
@@ -549,24 +550,34 @@ char 1404 { role dps          # Mydei
 
 char 1410 { role dps          # Hysilens
   tech zone { dot foes h_vent $04.2 atk el Wind dur $04.5 chance 1; dot foes h_feu $04.2 atk el Fire dur $04.5 chance 1 }
-  var zone; var ticks; var kind; var busy
+  var zone; var kind; var busy
   use skill if spare >= 1
   use basic
   basic { hit one $1 atk }
   skill { debuff foes vuln $3 dur $4 id chant chance $2; hit foes $1 atk }
-  ult { zone = $2; ticks = $5; sp 1; hit foes $1 atk; if tr(2) { proc foes 1.5 } }
-  on start { if tr(1) { zone = $03.2; ticks = $03.5; sp 1 } }
-  on turn { zone -= 1; ticks = e(6) ? 12 : $03.5 }
+  ult { zone = $2; sp 1; hit foes $1 atk; if tr(2) { proc foes 1.5 } }
+  on start { if tr(1) { zone = $03.2; sp 1 } }
+  on turn { zone -= 1 }
   pass defdown $03.3, dmgdown $03.6 to foes if zone > 0
-  on allyattack {
-    kind = kind >= 3 ? 0 : kind + 1
-    if kind == 0 { dot blast h_vent $2 * (e(1) ? 2 : 1) atk el Wind dur $5 chance $1 }
-    else if kind == 1 { dot blast h_saigne $4 * (e(1) ? 2 : 1) atk el Physical dur $5 chance $1 }
-    else if kind == 2 { dot blast h_feu $2 * (e(1) ? 2 : 1) atk el Fire dur $5 chance $1 }
-    else { dot blast h_foudre $2 * (e(1) ? 2 : 1) atk el Thunder dur $5 chance $1 }
-    if zone > 0 && ticks > 0 { hit tgt $03.4 + (e(6) ? 0.2 : 0) atk as dot x min(ticks, max(1, tgt.ndot)); ticks -= tgt.ndot }
+  # Chaque ennemi touché reçoit un des quatre états, d'abord ceux qu'il n'a pas.
+  on touch {
+    if !has(tgt, h_vent) { kind = 0 } else if !has(tgt, h_saigne) { kind = 1 } else if !has(tgt, h_feu) { kind = 2 }
+    else if !has(tgt, h_foudre) { kind = 3 } else { kind = kind >= 3 ? 0 : kind + 1 }
+    if kind == 0 { dot tgt h_vent $2 * (e(1) ? 2 : 1) atk el Wind dur $5 chance $1 }
+    else if kind == 1 { dot tgt h_saigne $4 * (e(1) ? 2 : 1) atk el Physical dur $5 chance $1 }
+    else if kind == 2 { dot tgt h_feu $2 * (e(1) ? 2 : 1) atk el Fire dur $5 chance $1 }
+    else { dot tgt h_foudre $2 * (e(1) ? 2 : 1) atk el Thunder dur $5 chance $1 }
   }
-  on dottick if zone > 0 && ticks > 0 && busy == 0 { busy = 1; hit tgt $03.4 + (e(6) ? 0.2 : 0) atk as dot; ticks -= 1; busy = 0 }
+  # La zone compte les dégâts sur la durée reçus par chaque ennemi, huit au plus par attaque ou
+  # par début de tour, et en rend autant : pendant son tour aussitôt, après l'attaque sinon.
+  on foeturn { drop tgt h_compte }
+  on dottick if zone > 0 && busy == 0 && stk(tgt, h_compte) < (e(6) ? 12 : $03.5) {
+    debuff tgt mark id h_compte max 12 add 1
+    if n > 0 { busy = 1; dot tgt h_zone $03.4 + (e(6) ? 0.2 : 0) atk el Physical dur 1; proc tgt 1 id h_zone; drop tgt h_zone; busy = 0 } }
+  on allyattack if zone > 0 { busy = 1; rendus = 0; dot foes h_zone $03.4 + (e(6) ? 0.2 : 0) atk el Physical dur 1
+    repeat 12 { proc foes stk(u, h_compte) > rendus ? 1 : 0 id h_zone; rendus += 1 }
+    drop foes h_zone; drop foes h_compte; busy = 0 }
+  var rendus
   t3 { pass dmg max(0, min(0.9, floor((self.ehr - 0.6) / 0.1) * 0.15)) }
   e1 { pass mult.dot 0.16 to allies }
   e2 { pass dmg max(0, min(0.9, floor((self.ehr - 0.6) / 0.1) * 0.15)) to others if zone > 0 }
@@ -603,7 +614,7 @@ char 8007 8008 { role support # Pionnier (Souvenir)
 
 char 1403 { role support      # Tribbie
   tech { num = 4 }
-  var num; var zone; var used
+  var num; var zone
   use skill if num <= 1 && spare >= 1
   use basic
   basic { hit one $1 hp; hit adj $2 hp }
@@ -611,13 +622,14 @@ char 1403 { role support      # Tribbie
   on turn { num -= 1; zone -= 1 }
   pass pen $02.1, defign e(4) ? 0.18 : 0 to allies if num > 0
   pass vuln $03.2 to foes if zone > 0
-  ult { zone = $4 + 1; hit foes $1 hp; used = 0; if e(6) { do poursuite } }
+  ult { zone = $4 + 1; hit foes $1 hp; drop mates trifait; if e(6) { do poursuite } }
   ab poursuite fua 4 { hit foes $1 * (e(6) ? 1 : 1) hp; if tr(1) { buff self dmg 0.72 dur 3 id tri max 3 } }
-  on allycast if is(ult) && !same(src, self) && !src.ismemo && used < 3 { used += 1; do poursuite }
+  # Une fois par équipier, jusqu'à son prochain ultime.
+  on allycast if is(ult) && !same(src, self) && !src.ismemo && !has(src, trifait) { buff src mark id trifait; do poursuite }
   on allyattack if zone > 0 { hit tgt $03.3 * (e(2) ? 1.2 : 1) hp as add x nhit * (e(2) ? 2 : 1) }
   t2 { pass hp 0.09 * 4 * carry.hp if zone > 0 }
   t3 { on start { energy self 30 } on allyattack if !same(src, self) { energy self 1.5 * nhit } }
-  e1 { pass true 0.12 to allies if zone > 0 }
+  e1 { pass true 0.24 to allies if zone > 0 }
   e6 { pass dmg.fua 7.29 }
 }
 
@@ -825,21 +837,30 @@ char 1321 { role support      # La Dahlia
   skill { zone = $2 + 1; hit one $1 atk; hit adj $1 atk }
   on turn { zone -= 1 }
   pass wbe $02.3, sbany 1 to allies if zone > 0
-  pass sbreak $04.5 to carry
-  pass sbreak e(1) ? 0.6 : 0 to allies
+  pass sbreak $04.5 to carry; pass sbreak $04.5
+  pass sbreak e(1) && !same(u, carry) && !same(u, self) ? 0.6 : 0 to allies
   ult { debuff foes defdown $3 dur $2 id fane; do graft; hit split $1 atk t 20 }
   ab graft { if el(carry, Physical) { implant foes el Physical dur $03.2 } if el(carry, Ice) { implant foes el Ice dur $03.2 }
     if el(carry, Imaginary) { implant foes el Imaginary dur $03.2 } if el(carry, Quantum) { implant foes el Quantum dur $03.2 }
-    if el(carry, Wind) { implant foes el Wind dur $03.2 } if el(carry, Thunder) { implant foes el Thunder dur $03.2 }
-    if tr(3) { buff self spd% 0.3 dur 2 id dal3 } }
+    if el(carry, Wind) { implant foes el Wind dur $03.2 } if el(carry, Thunder) { implant foes el Thunder dur $03.2 } }
   on start { energy self $4 raw; if tr(1) { buff mates be 0.24 * self.be + 0.5 dur 1 id bal } if e(2) { debuff foes defdown $03.3 dur 3 id fane } }
   on allyturn { cool = 0 }
+  # Qui pose une faiblesse accélère ; s'il est de feu, il retire aussi 20 de robustesse après
+  # son attaque et reprend un dixième de son énergie, jusqu'à la moitié.
+  t3 { on implant if src.isally {
+      buff src spd% 0.3 dur 2 id dal3
+      if el(src, Fire) && !src.ismemo { debuff tgt mark dur 1 id dalmarque; buff src mark dur 1 id dalpose } }
+    on allyattack if has(src, dalpose) { drop src dalpose
+      tough foes where has(u, dalmarque) 20 fixed; drop foes dalmarque
+      energy src max(0, min(0.1 * src.maxenergy, 0.5 * src.maxenergy - src.energy)) raw } }
   on allyattack if same(src, carry) && cool == 0 { cool = 1; do valse }
   ab valse fua 4 { hit rnd $1 atk x $2 + (e(4) ? 5 : 0) t 3; hits += 1; if tr(2) && hits >= 2 { hits = 0; sp 1 }
     if e(4) { debuff foes vuln 0.12 dur 2 id dal4 } if e(6) { adv carry 0.2; adv self 0.2 } }
   pass sbreak.fua $04.3
   t1 { on healed if same(tgt, self) && !same(src, self) { buff mates be 0.24 * self.be + 0.5 dur 3 id bal } }
-  e1 { pass sbreak 0.4 to carry }
+  e1 { pass sbreak 0.4 to carry; pass sbreak 0.4
+    on allyattack if (same(src, carry) || same(src, self)) && !has(tgt, dale1) {
+      debuff tgt mark id dale1; tough tgt max(10, min(300, tgt.maxtough / 12)) fixed } }
   e2 { pass resdown 0.2 to foes }
   e6 { pass be 1.5 to carry; pass be 1.5 }
 }
@@ -902,7 +923,7 @@ char 1317 { role dps          # Rappa
   ab ningu basic 18 en 20 { repeat 2 { hit one $1 atk t 10 * (e(2) ? 1.5 : 1); hit adj $2 atk t 5 } hit foes $3 atk t 5
     hit foes $04.3 * (1 + $04.5 / 0.6 * charge) brk; tough foes $04.4 + $04.6 * charge; charge = e(6) ? 5 : 0
     ink -= 1; if ink <= 0 && e(1) { energy self 20 } }
-  on break { charge += 1; if tr(1) { charge += 1; energy self 10 }
+  on break { charge += 1; if tr(1) && tgt.rank >= 1 { charge += 1; energy self 10 }
     if tr(3) { debuff tgt vuln.brk 0.02 + max(0, min(0.08, floor((self.atk - 2400) / 100) * 0.01)) dur 2 id feuille } }
   e6 { on start { charge = 5 } }
 }
@@ -918,7 +939,7 @@ char 1315 { role dps          # Boothill
   ab crush basic 8 { if tgt.broken { shatter one ($04.3 * (pocket >= 3) + $04.2 * (pocket == 2) + $04.1 * (pocket == 1)) * (e(6) ? 1.4 : 1); if e(6) { shatter adj 0.7 * $04.3 } }
     hit one $1 atk t 20 * (1 + $04.4 * pocket) }
   on turn { duel -= 1 }
-  pass vuln $02.1 + (e(4) ? 0.12 : 0) to foes if duel > 0
+  pass vuln $02.1 + (e(4) ? 0.12 : 0) to foes if duel > 0 && same(src, self)
   # Son adversaire le frappe plus fort, les autres moins.
   pass dr ((nfoes - 1) * (tr(2) ? 0.3 : 0) - (e(4) ? 0.03 : 0.15)) / max(1, nfoes) if duel > 0
   on break if duel > 0 { pocket += 1; duel = 0; if tr(3) { energy self 10 } if e(2) { sp 1; buff self be 0.3 dur 2 id bo2 } }

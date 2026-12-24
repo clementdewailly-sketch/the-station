@@ -14,6 +14,17 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.4",
+    date: "24 décembre 2026",
+    notes: [
+      "Crâne divin de l'indulgence : la roulette retire exactement les dégâts vus en jeu (2,5 %, 5 % puis 10 % des PV max du boss), et Perle bloque sa part quand le canon éclate.",
+      "Équipes de dégâts sur la durée : la zone de Hysilens se déclenche pour chaque ennemi, jusqu'à huit fois par attaque. Kafka, Cygne noir et Hysilens étaient trop lentes ensemble.",
+      "Le Dahlia : sa troisième trace et son premier eidolon sont pris en compte, ce qui aide surtout Luciole.",
+      "Fossoyeur, Rappa, Louve d'argent Niv. 999 et Tribbie : effets remis à leur vraie portée ou à leur vraie valeur.",
+      "À savoir : comparer des variantes d'une même équipe reste plus sûr que comparer des équipes différentes.",
+    ],
+  },
+  {
     version: "0.5.3",
     date: "24 décembre 2026",
     notes: [

@@ -440,7 +440,9 @@ impl Env<'_> {
             Stmt::Aha { n, mult } => Stmt::Aha { n: x(n), mult: x(mult) },
             Stmt::AhaAdv(n) => Stmt::AhaAdv(x(n)),
             Stmt::Els { sel, filter, n } => Stmt::Els { sel: *sel, filter: o(filter), n: x(n) },
-            Stmt::Tough { sel, n } => Stmt::Tough { sel: *sel, n: x(n) },
+            Stmt::Tough { sel, filter, n, fixed } => {
+                Stmt::Tough { sel: *sel, filter: o(filter), n: x(n), fixed: *fixed }
+            }
             Stmt::Shatter { sel, mult } => Stmt::Shatter { sel: *sel, mult: x(mult) },
             s => s.clone(),
         });

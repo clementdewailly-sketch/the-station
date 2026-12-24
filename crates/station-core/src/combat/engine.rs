@@ -1367,6 +1367,10 @@ impl<'a> Sim<'a> {
 
     /// Réduit la robustesse ; déclenche la faille ou la super faille.
     fn reduce(&mut self, a: usize, f: usize, raw: f64, el: u8, c: &Ctx) {
+        self.erode(a, f, raw, el, c, false);
+    }
+
+    fn erode(&mut self, a: usize, f: usize, raw: f64, el: u8, c: &Ctx, fixed: bool) {
         if raw <= 0.0 || self.units[f].max_tough <= 0.0 || !self.units[f].active || self.units[f].guard {
             return;
         }
@@ -1374,11 +1378,11 @@ impl<'a> Sim<'a> {
             return;
         }
         let hc = Ctx { tgt: f, u: a, src: a, tags: c.tags | tag::element(el), ..*c };
-        let amount = raw * (1.0 + self.stat(a, Stat::Wbe, &hc));
+        let amount = if fixed { raw } else { raw * (1.0 + self.stat(a, Stat::Wbe, &hc)) };
         let any = self.stat(a, Stat::NoWeak, &hc);
         let factor = if self.is_weak(f, el) { 1.0 } else { any.min(1.0) };
         if self.units[f].broken {
-            let sb = self.stat(a, Stat::SBreak, &hc);
+            let sb = if fixed { 0.0 } else { self.stat(a, Stat::SBreak, &hc) };
             if sb > 0.0 {
                 let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
                 self.strike(a, f, sb * amount / 30.0, Scale::Super, el, &sc, None, 0.0);
@@ -1391,7 +1395,7 @@ impl<'a> Sim<'a> {
                 }
             }
         } else if factor > 0.0 {
-            if self.stat(a, Stat::SbAny, &hc) > 0.0 {
+            if !fixed && self.stat(a, Stat::SbAny, &hc) > 0.0 {
                 let sb = self.stat(a, Stat::SBreak, &hc);
                 let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
                 self.strike(a, f, sb * amount * factor / 30.0, Scale::Super, el, &sc, None, 0.0);
@@ -1700,6 +1704,9 @@ impl<'a> Sim<'a> {
                 let share = if *sel == Sel::Rnd { 1.0 / targets.n.max(1) as f64 } else { 1.0 };
                 for u in targets.iter() {
                     let k = self.eval(frac, &Ctx { u, ..c }) * share;
+                    if k <= 0.0 {
+                        continue;
+                    }
                     let dots = self.units[u].dots.clone();
                     for d in dots.iter().filter(|d| id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
@@ -1929,6 +1936,7 @@ impl<'a> Sim<'a> {
                         Some(i) => i.1 = i.1.max(dur),
                         None => imp.push((el, dur)),
                     }
+                    self.fire(Event::Implant, c.me, u, 1.0, 1.0, 0.0, tag::element(el));
                 }
             }
             Stmt::Aha { n, mult } => {
@@ -1959,15 +1967,20 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            Stmt::Tough { sel, n } => {
+            Stmt::Tough { sel, filter, n, fixed } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe();
                 }
                 let el = self.units[c.me].el;
                 for u in self.select(*sel, &c).iter() {
+                    if !self.passes(filter, u, &c) {
+                        continue;
+                    }
                     let n = self.eval(n, &Ctx { u, ..c }) * 3.0;
-                    self.reduce(c.me, u, n, el, &c);
+                    let a = if *fixed && c.src != NONE && !self.units[c.src].foe { c.src } else { c.me };
+                    let el = if *fixed { self.units[a].el } else { el };
+                    self.erode(a, u, n, el, &c, *fixed);
                 }
             }
             Stmt::Shatter { sel, mult } => {
@@ -1990,6 +2003,9 @@ impl<'a> Sim<'a> {
         let first = !std::mem::replace(&mut self.action.is_attack, true);
         if self.action.hit_mask & bit == 0 {
             self.action.hit_mask |= bit;
+            if !self.units[a].foe {
+                self.fire(Event::Touch, a, f, 1.0, 1.0, 1.0, 0);
+            }
             self.before_attack(a, f, first);
         }
     }
@@ -3032,6 +3048,20 @@ impl<'a> Sim<'a> {
         if dmg > 0.0 {
             self.bear(u, dmg, w);
         }
+    }
+
+    /// Ce qui reste d'une perte de PV une fois passés les blocages et les boucliers.
+    pub(super) fn parry(&mut self, u: usize, n: f64) -> f64 {
+        let saved = std::mem::replace(&mut self.guard, 0.0);
+        self.fire(Event::Hurting, u, NONE, n, 1.0, 0.0, 0);
+        let n = (n - self.guard).max(0.0);
+        self.guard = saved;
+        let best = self.units[u].shield.iter().map(|s| s.1).fold(0.0, f64::max);
+        for s in &mut self.units[u].shield {
+            s.1 -= n;
+        }
+        self.units[u].shield.retain(|s| s.1 > 0.0);
+        (n - best).max(0.0)
     }
 
     /// Un coup fatal : un allié soigné à temps ne tombe pas.

@@ -2290,7 +2290,7 @@ impl<'a> Sim<'a> {
                     self.bite(u, hit, c);
                 }
             }
-            Op::LoseHp { who, ratio, floor } => {
+            Op::LoseHp { who, ratio, floor, blocked } => {
                 let r = self.val(ratio, c);
                 let floor = floor.as_ref().map(|f| self.val(f, c));
                 for u in self.aim(who, c).iter() {
@@ -2304,6 +2304,9 @@ impl<'a> Sim<'a> {
                         let n = n.min(self.units[u].hp - low).max(0.0);
                         self.drain_foe(u, n);
                     } else {
+                        // Jamais plus que ses PV max, même quand le tir en annonce 200 %.
+                        let n = n.min(self.top(u));
+                        let n = if *blocked { self.parry(u, n) } else { n };
                         let n = n.min(self.units[u].hp - 1.0).max(0.0);
                         self.units[u].hp -= n;
                         self.mark("touche", u, n);
@@ -2591,6 +2594,10 @@ impl<'a> Sim<'a> {
                         let e = &mut self.units[u].energy;
                         *e = if *set { n } else { *e + n }.clamp(0.0, cap);
                     } else if u < self.n_chars && self.units[u].active {
+                        // Une jauge propre au personnage n'est pas de l'énergie.
+                        if self.caps[u].2 {
+                            continue;
+                        }
                         let n = if *share { x * self.caps[u].0 } else { x };
                         if *set {
                             self.units[u].energy = n;
@@ -2854,7 +2861,7 @@ impl<'a> Sim<'a> {
         let t = std::mem::replace(&mut self.den().tune, Tune::NONE);
         let split = self.val(&h.split, c);
         let mut dmg = power * split * t.scale;
-        if !truth {
+        if !truth && !h.bare {
             let ca = self.ctx(0, a);
             let cu = self.ctx(0, u);
             if !self.is_abstract(a) {
