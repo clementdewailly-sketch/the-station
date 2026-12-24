@@ -156,6 +156,13 @@ fn backup_save(state: State<AppState>, path: String) -> Res<()> {
     Ok(lock_db(&state)?.backup_to(std::path::Path::new(&path))?)
 }
 
+/// Remplace les données du joueur par une sauvegarde. L'interface relance
+/// ensuite l'app, pour que tout reparte des nouvelles données.
+#[tauri::command]
+fn backup_restore(state: State<AppState>, path: String) -> Res<String> {
+    Ok(lock_db(&state)?.restore_from(std::path::Path::new(&path))?.to_string_lossy().to_string())
+}
+
 #[tauri::command]
 fn text_file_write(path: String, contents: String) -> Res<()> {
     Ok(std::fs::write(path, contents)?)
@@ -263,6 +270,7 @@ pub fn run() {
             screen_diagnostic,
             restart_as_admin,
             backup_save,
+            backup_restore,
             text_file_write,
             image_write,
             text_file_read,

@@ -63,22 +63,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Outils des relevés
+        run: npm ci --ignore-scripts
+
       - name: Données du jeu les plus récentes
         shell: bash
-        # Quatre relevés en même temps. Si l'un échoue, le paquet déjà présent
-        # dans le dépôt est gardé.
+        # Quatre relevés en même temps. Un refus passager (429) est retenté après
+        # une pause ; si l'échec dure, le paquet déjà présent dans le dépôt est
+        # gardé, et l'avertissement en donne la cause.
         run: |
           cd src-tauri/catalogue
           mkdir -p ../../target
           releve() {
-            local nom="$1"; shift
-            if (cd ../.. && "$@") > "../../target/$nom.log" 2>&1; then echo "$nom : à jour"
-            else echo "::warning::$nom non rafraîchi, paquet du dépôt conservé"; fi
+            local nom="$1" pause; shift
+            local journal="../../target/$nom.log"
+            for pause in 15 45 0; do
+              if (cd ../.. && "$@") > "$journal" 2>&1; then echo "$nom : à jour"; return; fi
+              if [ "$pause" = 0 ] || ! grep -q 429 "$journal"; then break; fi
+              sleep "$pause"
+            done
+            local cause; cause="$(grep -E 'Error|échec|429' "$journal" | tail -n 1)"
+            echo "::warning::$nom non rafraîchi, paquet du dépôt conservé. ${cause:-$(tail -n 1 "$journal")}"
           }
           catalogue() {
             cargo run --profile essai -p station-core --bin build-pack -- target/fr.json fr \

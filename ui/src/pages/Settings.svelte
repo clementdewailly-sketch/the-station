@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, inWeb } from "../lib/api";
+  import { api, inTauri, inWeb } from "../lib/api";
   import { phone } from "../lib/screen.svelte";
   import { app, catalogue } from "../lib/store.svelte";
   import { ago, characterName, date, pageTitle } from "../lib/format";
@@ -8,7 +8,7 @@
   import { checkApp, checkData } from "../lib/updates";
   import { scales } from "../lib/scale";
   import { settingsTabs } from "../lib/settings";
-  import { openFile, saveFile } from "../lib/dialogs";
+  import { ask, openFile, saveFile } from "../lib/dialogs";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import Segmented from "../components/Segmented.svelte";
@@ -87,6 +87,17 @@
     const path = await saveFile("Sauvegarder mes données", `the-station-sauvegarde-${stamp}.sqlite`, ["sqlite"], "Sauvegarde The Station");
     if (!path) return;
     await app.run(() => api.backupSave(path), "Sauvegarde enregistrée.");
+  }
+  let restoring = $state(false);
+  async function restore() {
+    const path = await openFile("Recharger une sauvegarde", ["sqlite"], "Sauvegarde The Station");
+    if (!path) return;
+    if (!(await ask("Remplacer tout ce qui est enregistré dans l'app (comptes, personnages, résultats, réglages) par cette sauvegarde ? Une copie de tes données actuelles est d'abord gardée dans le dossier de l'app. The Station redémarre ensuite."))) return;
+    restoring = true;
+    const done = await app.run(async () => (await api.backupRestore(path), true));
+    if (done && inTauri) await (await import("@tauri-apps/plugin-process")).relaunch();
+    else if (done) location.reload();
+    restoring = false;
   }
 
   const elementNames = $derived(new Map((catalogue.pack?.elements ?? []).map((e) => [e.id, e.name])));
@@ -284,7 +295,7 @@
     <section class="panel stack">
       <h2>Mes données</h2>
       <p class="small dim">{#if inWeb}Tout est stocké dans ce navigateur, sur cet appareil. Garde une sauvegarde de temps en temps.{:else}Tout est stocké sur cet ordinateur, dans : <span class="path">{info?.data_dir}</span>{/if}</p>
-      <div class="row"><button onclick={backup}>Sauvegarder mes données…</button></div>
+      <div class="row"><button onclick={backup}>Sauvegarder mes données…</button>{#if !inWeb}<button disabled={restoring} onclick={restore}>{restoring ? "Rechargement…" : "Recharger une sauvegarde…"}</button>{/if}</div>
     </section>
     <section class="panel stack">
       <h2>À propos</h2>

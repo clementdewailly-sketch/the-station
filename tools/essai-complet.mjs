@@ -384,5 +384,26 @@ export async function tour({ page, send, wait, until, port }) {
     await click(".preset");
   });
 
+  // --- Sauvegarde : enregistrer, changer, recharger --------------------------
+  if (real) await step("Sauvegarde", async () => {
+    const r = await page(`(async () => {
+      const call = window.__TAURI_INTERNALS__.invoke;
+      const uids = async () => (await call("core_call", { command: "accounts_list", args: {} })).map((a) => a.uid).join();
+      const path = (await call("app_info")).data_dir + "/sauvegarde été.sqlite";
+      const before = await uids();
+      await call("backup_save", { path });
+      await call("core_call", { command: "account_add", args: { uid: "700000009" } });
+      const changed = await uids();
+      const kept = await call("backup_restore", { path });
+      const after = await uids();
+      await call("backup_restore", { path: kept });
+      const undone = await uids();
+      await call("backup_restore", { path });
+      return { before, changed, after, undone };
+    })()`);
+    if (r.after !== r.before || r.changed === r.before || r.undone !== r.changed) defects.push(`Sauvegarde mal rechargée : ${js(r)}`);
+    else facts.push("Sauvegarde : rechargée, puis retour en arrière avec la copie gardée");
+  });
+
   return { facts, defects: [...new Set(defects)] };
 }

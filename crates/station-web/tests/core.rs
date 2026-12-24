@@ -27,7 +27,7 @@ fn ask(c: &mut Core, command: &str, args: Value) -> Value {
 /// Actions propres au PC que la page web traite elle-même ou n'offre pas.
 const ELSEWHERE: &[&str] = &[
     "kits_pack", "actus_pack", "kits_update", "suivi_pack", "suivi_update", "modes_pack", "modes_update", "catalogue_update", "combat_update",
-    "core_call", "core_work", "account_import_showcase", "warps_import", "restart_as_admin", "backup_save", "text_file_write", "text_file_read",
+    "core_call", "core_work", "account_import_showcase", "warps_import", "restart_as_admin", "backup_save", "backup_restore", "text_file_write", "text_file_read",
 ];
 
 /// Noms passés à une fonction de api.ts : `call<T>("nom"`.

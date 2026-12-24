@@ -165,6 +165,42 @@ fn database_file_backup_and_reopen() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_backup_replaces_the_present_account_and_keeps_a_copy() {
+    let dir = std::env::temp_dir().join(format!("station-recharge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("joueur.sqlite");
+    let uids = |db: &Db| db.accounts().unwrap().into_iter().map(|a| a.uid).collect::<Vec<_>>();
+    let mut db = Db::open(&path).unwrap();
+    db.ensure_account("800000001").unwrap();
+    db.backup_to(&dir.join("copie.sqlite")).unwrap();
+    db.ensure_account("800000002").unwrap();
+
+    // Un mauvais fichier, ou la base elle-même, ne change rien.
+    std::fs::write(dir.join("faux.sqlite"), b"bonjour").unwrap();
+    for wrong in ["faux.sqlite", "absent.sqlite", "joueur.sqlite"] {
+        assert!(db.restore_from(&dir.join(wrong)).is_err(), "{wrong}");
+    }
+    assert_eq!(uids(&db).len(), 2);
+
+    let kept = db.restore_from(&dir.join("copie.sqlite")).unwrap();
+    assert_eq!(uids(&db), ["800000001"]);
+    // Toujours utilisable, et gardée après une relance.
+    db.ensure_account("800000003").unwrap();
+    drop(db);
+    let mut db = Db::open(&path).unwrap();
+    assert_eq!(uids(&db), ["800000001", "800000003"]);
+    // Retour en arrière avec la copie.
+    db.restore_from(&kept).unwrap();
+    assert_eq!(uids(&db), ["800000001", "800000002"]);
+    // Une sauvegarde d'une ancienne version est mise à niveau.
+    std::fs::write(dir.join("v1.sqlite"), include_bytes!("donnees/joueur-v1.sqlite")).unwrap();
+    db.restore_from(&dir.join("v1.sqlite")).unwrap();
+    assert_eq!(db.schema_version().unwrap(), station_core::db::SCHEMA_VERSION);
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn pull(id: u64, gacha_type: u32, item_id: u32, rank: u8) -> String {
     format!(
         r#"{{"id":"{id}","gacha_type":"{gacha_type}","gacha_id":"2001","item_id":"{item_id}","count":"1",
