@@ -15,7 +15,7 @@ use super::lang::Role;
 use super::live::{Bout, Duel};
 use super::rotations::{Node, Rotations};
 use super::setup::{fighter, Build, ConeRef, Data, Fighter, RelicRef, Style};
-use super::team::{Bench, Played};
+use super::team::{holds, Bench, Played};
 use crate::catalogue::Slot;
 use crate::kits::{Kits, Tier};
 
@@ -386,15 +386,23 @@ impl Context<'_> {
         let score = |l: &[Bout]| l.iter().map(|b| if b.won { 2.0 } else { b.done }).sum::<f64>();
         let heat = &seeds[..TRY as usize];
         let floor = score(&base[..TRY as usize]);
-        let tried = parallel(&all, |&k| score(&play(k, heat)));
+        let tried = parallel(&all, |&k| play(k, heat));
         count += all.len() as u32 * TRY as u32;
-        let mut left: Vec<(usize, f64)> = all.into_iter().zip(tried).filter(|x| x.1 > floor).collect();
+        let mut left: Vec<(usize, f64, Vec<bool>)> = all
+            .into_iter()
+            .zip(tried)
+            .map(|(k, l)| (k, score(&l), l.iter().map(|b| b.won).collect()))
+            .filter(|x: &(usize, f64, Vec<bool>)| x.1 > floor)
+            .collect();
         left.sort_by(|a, b| b.1.total_cmp(&a.1));
         left.truncate(10);
-        let pairs: Vec<(usize, u64)> = left.iter().flat_map(|x| seeds.iter().map(move |s| (x.0, *s))).collect();
+        // Les combats du tri servent encore : il ne reste qu'à jouer les autres.
+        let rest = &seeds[TRY as usize..];
+        let pairs: Vec<(usize, u64)> = left.iter().flat_map(|x| rest.iter().map(move |s| (x.0, *s))).collect();
         let played = parallel(&pairs, |&(k, s)| play(k, &[s]).pop().is_some_and(|b| b.won));
         count += pairs.len() as u32;
-        for (x, won) in left.iter().zip(played.chunks(seeds.len())) {
+        for (x, more) in left.iter().zip(played.chunks(rest.len())) {
+            let won: Vec<bool> = x.2.iter().chain(more).copied().collect();
             let now = won.iter().filter(|w| **w).count() as f64 / won.len() as f64;
             // Mêmes tirages avant et après : seuls comptent les combats qui changent d'issue.
             let up = won.iter().zip(&base).filter(|(w, b)| **w && !b.won).count() as f64;
@@ -654,7 +662,7 @@ impl Lab<'_> {
     }
 
     fn agree(&self, p: &Played) -> f64 {
-        let ok = p.runs.iter().zip(&self.base.runs).filter(|(a, b)| **a < **b * 1.002).count();
+        let ok = p.runs.iter().zip(&self.base.runs).filter(|(a, b)| holds(**a, **b)).count();
         ok as f64 / p.runs.len().max(1) as f64
     }
 
@@ -692,17 +700,19 @@ impl Lab<'_> {
             self.relics(i, roster);
         }
         let jobs = std::mem::take(&mut self.jobs);
-        let (ctx, builds, styles, fight) = (self.ctx, self.builds, &self.styles, self.bench.fight);
+        let (ctx, builds, styles, fight, base) = (self.ctx, self.builds, &self.styles, self.bench.fight, &self.base);
         let done = parallel(&jobs, |j| {
             let mut all = builds.to_vec();
             all[j.ally] = j.build.clone();
-            Bench::new(fight, ctx.data.library).best(&ctx.team(&all)?, styles)
+            let bench = Bench::new(fight, ctx.data.library);
+            let p = ctx.team(&all).and_then(|t| bench.rival(&t, styles, base));
+            (p, bench.count.get())
         });
-        self.bench.count.set(self.bench.count.get() + (jobs.len() * styles.len() * 9) as u32);
+        self.bench.count.set(self.bench.count.get() + done.iter().map(|d| d.1).sum::<u32>());
 
         let mut wants: Vec<Vec<(String, f64)>> = vec![Vec::new(); builds.len()];
         let mut speed: Vec<Option<(f64, Change, (f64, f64))>> = vec![None; builds.len()];
-        for (j, p) in jobs.into_iter().zip(done) {
+        for (j, (p, _)) in jobs.into_iter().zip(done) {
             let Some(p) = p else { continue };
             let r = (p.clear, self.agree(&p));
             let g = self.gain(r.0);
