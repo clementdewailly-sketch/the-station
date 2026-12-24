@@ -878,6 +878,9 @@ impl<'a> Sim<'a> {
 
     fn call(&self, f: Func, w: Who, arg: u32, c: &Ctx) -> f64 {
         match f {
+            Func::NReady => {
+                return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
+            }
             Func::NFoes => return self.foes().count() as f64,
             Func::Is => return (c.tags & arg != 0) as u8 as f64,
             Func::Punch => return self.punch,
@@ -886,7 +889,7 @@ impl<'a> Sim<'a> {
             Func::AhaDmg => return self.out.damage - self.aha_from,
             Func::LowHp => {
                 return (0..self.n_chars)
-                    .filter(|&i| self.units[i].active || self.units[i].paused)
+                    .filter(|&i| (self.units[i].active || self.units[i].paused) && !self.souls[i].away)
                     .map(|i| self.units[i].hp / self.max_hp(i).max(1.0) - self.foresee.map_or(0.0, |h| self.menace(i, h)))
                     .fold(1.0, f64::min)
             }
@@ -1825,6 +1828,12 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
+            Stmt::Away { sel, on } => {
+                for u in self.select(*sel, c).iter() {
+                    self.units[u].paused = *on;
+                    self.souls[u].away = *on;
+                }
+            }
             Stmt::Pause { sel, on } => {
                 for u in self.select(*sel, c).iter() {
                     self.units[u].paused = *on;
@@ -2735,6 +2744,7 @@ impl<'a> Sim<'a> {
             i.1 -= 1;
             i.1 > 0
         });
+        self.fire(Event::FoeTurnEnd, f, f, 1.0, 1.0, 0.0, 0);
         self.turn_ends(f);
         self.current = NONE;
         self.cut();

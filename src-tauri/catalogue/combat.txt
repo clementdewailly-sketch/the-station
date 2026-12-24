@@ -305,20 +305,25 @@ char 1408 { role dps          # Phainon
   cap $4
   over e(6) ? 60 : $3
   ultif form == 0
-  var form; var scourge; var turns
+  var form; var scourge; var turns; var brule; var frappes
   skill { energy self $3 raw; hit one $1 atk; hit adj $2 atk }
   basic { hit one $1 atk }
-  ult { form = 1; turns = $4; scourge = $05.1; pause mates; pause memos; pause self; summon khaslana; implant foes el Physical dur 9
+  ult { form = 1; turns = $4; scourge = $05.1; brule = 0; retire mates; retire memos; pause self; summon khaslana; implant foes el Physical dur 9
     if e(1) { buff self cd 0.5 dur 3 id ph1 } }
   timer khaslana spd $03.4 * (e(1) ? 0.72 : $03.3) * owner.basespd {
-    on turn { turns -= 1
+    on turn { turns -= 1; if brule > 0 { do contre }
       if turns <= 0 { do fin }
       else if scourge >= 4 { do verdict } else if nfoes >= 3 { do edit } else { do creation } } }
-  ab creation basic 8 { hit one $1 atk; hit adj $2 atk; scourge += $3 }
-  ab edit skill 9 { scourge += nfoes; hit foes $1 * (1 + $5 * (1 + nfoes + (e(4) ? 4 : 0))) atk; hit rnd $4 * (1 + $5 * (1 + nfoes + (e(4) ? 4 : 0))) atk x $3 }
-  ab verdict skill 11 { hit rnd $2 atk x $3 * 4; hit split $1 atk; scourge -= 4; if e(2) { turns += 1 } }
-  ab fin ult 3 { hit split $1 atk; form = 0; dismiss khaslana; resume mates; resume memos; resume self
+  ab creation basic 8 { drop self riposte; hit one $1 atk; hit adj $2 atk; scourge += $3; heal self $05.7 * self.hp }
+  # Calcinâme : les ennemis agissent aussitôt, puis il répond, plus fort à chaque action adverse.
+  ab edit skill 9 { scourge += nfoes; brule = 1 + (e(4) ? 4 : 0); frappes = 0; drop self riposte; buff self dr $2 id calcine; adv foes 1 }
+  on foeattack if brule > 0 { brule += 1; frappes += 1 }
+  on foeturnend if brule > 0 { if frappes == 0 { brule += 1 } frappes = 0; if nready == 0 { do contre } }
+  ab contre skill 9 { buff self mark id riposte; hit foes $1 * (1 + $5 * brule) atk; hit rnd $4 * (1 + $5 * brule) atk x $3; brule = 0; drop self calcine; heal self $05.7 * self.hp }
+  ab verdict skill 11 { drop self riposte; hit rnd $2 atk x $3 * 4; hit split $1 atk; scourge -= 4; heal self $05.7 * self.hp; if e(2) { turns += 1 } }
+  ab fin ult 3 { drop self riposte; hit split $1 * (1 - $05.3 * max(0, turns)) atk; form = 0; brule = 0; if self.curhp > self.hp { lose self self.curhp - self.hp } drop self calcine; dismiss khaslana; rejoin mates; rejoin memos; resume self
     energy self (tr(1) ? 3 : 0) raw; buff allies spd% $05.6 dur 1 id aube; ralliement = 2 }
+  on fatal if same(src, self) && form == 1 { heal self $05.2 * self.hp; do fin }
   var ralliement = 1
   on struck { energy self w raw }
   on allycast if !same(src, self) && !src.isdps && (is(skill) || is(ult)) && src.isally && form == 0 { energy self 1 raw; buff self cd $1 dur $2 id regard }
@@ -448,8 +453,8 @@ char 1412 { role support      # Cerydra
   ult { ch += $2; coups = $04.4; hit foes $1 + (e(4) ? 2.4 : 0) atk }
   pass atk $2 * self.atk to carry
   pass cd.skill $02.1, pen $02.5 to carry if ch >= 6 || coup > 0
-  on allycast if same(src, carry) && coup == 0 && (is(basic) || is(skill)) {
-    if is(skill) && ch >= $02.4 { coup = 1; again carry; coup = 0; ch -= $02.4 } else { ch += $1 }
+  on allycast if same(src, carry) && coup == 0 && (is(basic) || is(skill)) && !has(src, riposte) {
+    if is(skill) && ch >= $02.4 && !has(src, calcine) { coup = 1; again carry; coup = 0; ch -= $02.4 } else { ch += $1 }
     if tr(3) { energy self 5 } }
   t2 { pass cr 1
     on allycast if same(src, carry) && is(ult) && first == 0 { first = 1; ch += 1 } }
