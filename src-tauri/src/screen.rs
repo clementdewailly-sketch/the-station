@@ -133,6 +133,10 @@ pub struct Status {
     unknown_name: Option<UnknownName>,
     /// Captures de test encore à prendre.
     samples_left: u32,
+    /// Succès lus dans la liste du jeu depuis son ouverture.
+    achievements: usize,
+    /// Reliques libres lues dans le Sac depuis l'ouverture du jeu.
+    bag: usize,
     /// Largeur et hauteur de l'image du jeu.
     image: Option<(usize, usize)>,
     tour: Option<TourStatus>,
@@ -153,6 +157,8 @@ impl Status {
             unknown_uid: None,
             unknown_name: None,
             samples_left: 0,
+            achievements: 0,
+            bag: 0,
             image: None,
             tour: None,
         }
@@ -167,6 +173,8 @@ pub enum Command {
     /// et faut-il passer les personnages lus en entier récemment.
     StartTour { min_level: u32, resume: bool },
     StopTour,
+    /// De nouveaux noms anglais sont arrivés.
+    Names,
 }
 
 pub struct Screen {
@@ -183,6 +191,9 @@ impl Screen {
         let (commands, rx) = mpsc::channel();
         if station_capture::SUPPORTED {
             let shared = status.clone();
+            let names = app.clone();
+            // Un échec attendra le prochain lancement.
+            let _ = std::thread::Builder::new().name("noms".into()).spawn(move || refresh_names(&names));
             let notes = diagnostic.clone();
             let spawned = std::thread::Builder::new().name("lecture-ecran".into()).spawn(move || {
                 station_capture::lower_thread_priority();
@@ -208,6 +219,28 @@ impl Screen {
     pub fn send(&self, c: Command) {
         // Sans fil de lecture (système non pris en charge), rien à prévenir.
         let _ = self.commands.send(c);
+    }
+}
+
+/// Derniers noms anglais téléchargés.
+fn names_path(state: &AppState) -> PathBuf {
+    state.data_dir.join("catalogue").join("noms-en.json")
+}
+
+/// Prend les noms publiés, une fois par lancement. Sans réseau, ceux d'avant
+/// restent en service.
+fn refresh_names(app: &AppHandle) {
+    let Ok(bytes) = station_core::net::download_names() else { return };
+    if serde_json::from_slice::<ExtraNames>(&bytes).is_err() {
+        return;
+    }
+    let state = app.state::<AppState>();
+    let path = names_path(&state);
+    if std::fs::read(&path).is_ok_and(|old| old == bytes) || crate::write_atomic(&path, &bytes).is_err() {
+        return;
+    }
+    if let Some(reader) = app.try_state::<Screen>() {
+        reader.send(Command::Names);
     }
 }
 
@@ -314,6 +347,11 @@ impl Worker {
         let ocr = Ocr::load(&dir, 2).map_err(|e| format!("modèles de lecture introuvables ou abîmés : {e}"))?;
         let mut extra: ExtraNames = serde_json::from_slice(EXTRA_NAMES).map_err(|e| e.to_string())?;
         let state = self.app.state::<AppState>();
+        // Les noms des nouveautés arrivent sans attendre une version de l'app.
+        let newer = std::fs::read(names_path(&state)).ok();
+        if let Some(newer) = newer.and_then(|b| serde_json::from_slice::<ExtraNames>(&b).ok()) {
+            extra.extend(&newer);
+        }
         extra.extend(&crate::complement(&state).names_en);
         Ok(Watcher::new(ocr, cat.clone(), &extra))
     }
@@ -446,6 +484,9 @@ impl Worker {
                     status.tour = Some(TourStatus::new(&t, None));
                     tour = Some(t);
                 }
+                // Un import en cours garde les noms qu'il a : ils serviront ensuite.
+                Ok(Command::Names) if tour.is_none() => return Ok(Stop::Reload),
+                Ok(Command::Names) => {}
                 Ok(Command::StopTour) => {
                     if tour.take().is_some() {
                         if let Some(t) = &mut status.tour {
@@ -492,8 +533,14 @@ impl Worker {
                     recorder.push(character_id, reading);
                 }
                 Event::UnknownName { name, path } => status.unknown_name = Some(UnknownName { name, path }),
-                // Les reliques libres n'ont pas encore de place dans la base.
-                Event::BagRelic(_) => {}
+                Event::BagRelic(relic) => {
+                    status.bag += 1;
+                    recorder.push_bag(relic);
+                }
+                Event::Achievements(ids) => {
+                    status.achievements += ids.len();
+                    recorder.push_achievements(ids);
+                }
                 Event::Uid(uid) => recorder.set_uid(uid),
                 Event::Endgame { result, teams } => recorder.push_run(result, teams),
                 Event::Lineup(team) => recorder.push_lineup(team),
