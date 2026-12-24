@@ -14,6 +14,17 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.3",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulation : moteur comparé pour la première fois à un vrai combat filmé. L'ordre d'action, l'énergie et le Panache correspondent sur toute l'ouverture.",
+      "Simulation : les bonus de traces des personnages lus à l'écran sont comptés. Ils valaient zéro, ce qui sous-estimait ces personnages.",
+      "Équipes d'Allégresse : le Panache, l'ordre des comicompétences, l'Ascension et l'ultime d'Aiôn ★ Aha suivent mieux le jeu. Les équipes avec Aha restent un peu trop rapides.",
+      "Une vingtaine de cônes et d'ensembles de reliques, et neuf personnages, appliquent leur bonus avant l'attaque et non après.",
+      "Crâne divin de l'indulgence : le premier tir de la roulette est sans risque, comme en jeu.",
+    ],
+  },
+  {
     version: "0.5.2",
     date: "24 décembre 2026",
     notes: [
