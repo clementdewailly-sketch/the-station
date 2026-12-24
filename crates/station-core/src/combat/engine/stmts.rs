@@ -101,7 +101,7 @@ impl<'a> Sim<'a> {
                 let tgt = if c.tgt != NONE && self.units[c.tgt].foe && self.units[c.tgt].active {
                     c.tgt
                 } else {
-                    self.main_foe()
+                    self.main_foe(c.me)
                 };
                 // Un compte à rebours fait agir son propriétaire.
                 let who = if self.units[c.me].timer { self.units[c.me].owner } else { c.me };
@@ -141,7 +141,7 @@ impl<'a> Sim<'a> {
                 for u in self.select(*sel, c).iter() {
                     if let Some(a) = self.last_skill.get(u).cloned().flatten() {
                         let a = Ready { sp: Expr::Num(0.0), energy: Expr::Num(0.0), ..a };
-                        let tgt = self.main_foe();
+                        let tgt = self.main_foe(u);
                         self.perform(u, &a, tgt, 0.0, 1.0);
                     }
                 }
@@ -163,7 +163,7 @@ impl<'a> Sim<'a> {
                     if !self.passes(filter, u, c) {
                         continue;
                     }
-                    let tgt = self.main_foe();
+                    let tgt = self.main_foe(u);
                     self.perform_named(u, ELS, tgt, n.max(0.01), 1.0);
                 }
             }
@@ -188,7 +188,7 @@ impl<'a> Sim<'a> {
                 }
                 let mut c = Ctx { tags: c.tags | tags, ..*c };
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 if self.units[a].entity > 0 {
                     c.tags |= tag::MEMO;
@@ -282,7 +282,7 @@ impl<'a> Sim<'a> {
             Stmt::Dot { sel, id, element, mult, scale, dur, chance, max, add } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 let targets = self.select(*sel, &c);
                 let share = if *sel == Sel::Rnd { 1.0 / targets.n.max(1) as f64 } else { 1.0 };
@@ -312,7 +312,7 @@ impl<'a> Sim<'a> {
             Stmt::Proc { sel, frac, id } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 let targets = self.select(*sel, &c);
                 let share = if *sel == Sel::Rnd { 1.0 / targets.n.max(1) as f64 } else { 1.0 };
@@ -352,7 +352,7 @@ impl<'a> Sim<'a> {
                 let dur = self.eval(dur, c) as i32;
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 for u in self.select(*sel, &c).iter() {
                     let imp = &mut self.units[u].implants;
@@ -366,7 +366,7 @@ impl<'a> Sim<'a> {
             Stmt::Tough { sel, filter, n, fixed } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 let el = self.units[c.me].el;
                 for u in self.select(*sel, &c).iter() {
@@ -382,7 +382,7 @@ impl<'a> Sim<'a> {
             Stmt::Shatter { sel, mult } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 let el = self.units[c.me].el;
                 for u in self.select(*sel, &c).iter() {
@@ -400,7 +400,7 @@ impl<'a> Sim<'a> {
             Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff } => {
                 let mut c = *c;
                 if *debuff && (c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active) {
-                    c.tgt = self.main_foe();
+                    c.tgt = self.main_foe(c.me);
                 }
                 let dur = dur.as_ref().map_or(-1, |d| self.eval(d, &c).round() as i32);
                 if dur == 0 {

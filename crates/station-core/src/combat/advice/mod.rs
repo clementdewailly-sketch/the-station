@@ -23,6 +23,8 @@ mod odds;
 mod search;
 mod teams;
 
+use odds::Start;
+pub use search::Share;
 use search::{apply, lend, tidy, twin, Job, Lab};
 pub use teams::{settle, NodePlan, TeamResult};
 
@@ -224,6 +226,15 @@ pub struct Context<'a> {
     pub rotations: &'a Rotations,
 }
 
+/// Une équipe jouée avec l'effet qui lui réussit le mieux.
+struct Study {
+    choice: Option<u32>,
+    played: Played,
+    /// Façons de jouer les plus rapides.
+    styles: Vec<Style>,
+    count: u32,
+}
+
 impl Context<'_> {
     pub fn team(&self, builds: &[Build]) -> Option<Vec<Fighter>> {
         builds.iter().map(|b| fighter(self.data, b)).collect()
@@ -231,42 +242,64 @@ impl Context<'_> {
 
     /// Joue l'équipe, avec l'effet au choix le plus favorable. Rapide.
     pub fn play(&self, node: &Node, builds: &[Build]) -> Option<(Played, Option<u32>, Vec<ChoiceReport>)> {
-        let team = self.team(builds)?;
-        let options: Vec<Option<u32>> =
-            if node.choices.is_empty() { vec![None] } else { node.choices.iter().map(|c| Some(*c)).collect() };
-        let mut best: Option<(Played, Option<u32>)> = None;
-        let mut all = Vec::new();
-        for c in options {
-            let fight = self.rotations.fight(node, c, self.data.library);
-            let p = Bench::new(&fight, self.data.library).play(&team)?;
-            if let Some(id) = c {
-                all.push(ChoiceReport { id, clear: p.clear });
-            }
-            if best.as_ref().is_none_or(|b| p.clear < b.0.clear) {
-                best = Some((p, c));
-            }
-        }
-        let (p, c) = best?;
-        Some((p, c, all))
+        let (first, choices) = self.study(node, &self.team(builds)?)?;
+        Some((first.played, first.choice, choices))
     }
 
-    /// Analyse complète. `roster` : tous les personnages du joueur.
-    pub fn analyse(&self, node: &Node, builds: &[Build], roster: &[Build]) -> Option<Report> {
-        let (_, choice, choices) = self.play(node, builds)?;
+    fn study(&self, node: &Node, team: &[Fighter]) -> Option<(Study, Vec<ChoiceReport>)> {
+        let options: Vec<Option<u32>> =
+            if node.choices.is_empty() { vec![None] } else { node.choices.iter().map(|c| Some(*c)).collect() };
+        let mut best: Option<Study> = None;
+        let mut all = Vec::new();
+        for choice in options {
+            let fight = self.rotations.fight(node, choice, self.data.library);
+            let bench = Bench::new(&fight, self.data.library);
+            let (played, styles) = bench.study(team)?;
+            if let Some(id) = choice {
+                all.push(ChoiceReport { id, clear: played.clear });
+            }
+            if best.as_ref().is_none_or(|b| played.clear < b.played.clear) {
+                best = Some(Study { choice, played, styles, count: bench.count.get() });
+            }
+        }
+        Some((best?, all))
+    }
+
+    /// Équipe où un personnage en remplace un autre, si la simulation sait la jouer.
+    fn with(&self, builds: &[Build], swap: &(usize, &Build)) -> Option<Vec<Fighter>> {
+        let mut all = builds.to_vec();
+        all[swap.0] = swap.1.clone();
+        self.team(&all).filter(|t| t.iter().all(|f| f.covered))
+    }
+
+    /// Une part de l'analyse, à réunir avec les autres dans `analyse` : un essai
+    /// sur `of`, à partir du rang `part`.
+    pub fn share(&self, node: &Node, builds: &[Build], roster: &[Build], part: usize, of: usize) -> Option<Share> {
+        let team = self.team(builds)?;
+        let (Study { choice, played: base, styles, .. }, _) = self.study(node, &team)?;
         let fight = self.rotations.fight(node, choice, self.data.library);
         let bench = Bench::new(&fight, self.data.library);
-        let team = self.team(builds)?;
-        let styles = bench.styles(&team, 3);
-        let base = bench.best(&team, &styles)?;
         let mut lab = Lab { ctx: self, bench: &bench, builds, team, styles, base, jobs: Vec::new(), advices: Vec::new() };
-        let wants = lab.run(roster);
+        Some(lab.share(roster, part, of.max(1)))
+    }
+
+    /// Analyse complète. `roster` : tous les personnages du joueur ; `shares` : les
+    /// parts déjà jouées, s'il y en a. Ce qui manque est joué ici.
+    pub fn analyse(&self, node: &Node, builds: &[Build], roster: &[Build], shares: &[Share]) -> Option<Report> {
+        let team = self.team(builds)?;
+        let (Study { choice, played: base, styles, count }, choices) = self.study(node, &team)?;
+        let fight = self.rotations.fight(node, choice, self.data.library);
+        let bench = Bench::new(&fight, self.data.library);
+        bench.count.set(count);
+        let mut lab = Lab { ctx: self, bench: &bench, builds, team, styles, base, jobs: Vec::new(), advices: Vec::new() };
+        let wants = lab.run(roster, shares);
         let findings = lab.findings(node);
         let Lab { base, mut advices, team, styles, .. } = lab;
 
         advices.sort_by(|a, b| (b.gain / b.effort.cost()).total_cmp(&(a.gain / a.effort.cost())));
         let advices = tidy(advices);
         let plan = self.plan(&bench, builds, &advices, &styles);
-        let (odds, fights) = self.odds(&bench, builds, &team, &advices, roster);
+        let (odds, fights) = self.odds(&bench, builds, &team, &advices, roster, shares.iter().find_map(|s| s.start.clone()));
         bench.count.set(bench.count.get() + fights);
 
         let o = &base.outcome;

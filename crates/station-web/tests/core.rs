@@ -123,4 +123,29 @@ fn a_simulation_runs() {
     let live = ask(&mut c, "combat_live", json!({ "accountId": id, "mode": mode, "index": 0, "members": team }));
     assert!(live["fights"].as_u64().unwrap() > 0 && !live["film"].as_array().unwrap().is_empty());
     assert!(r["tests"].as_u64().unwrap() > 0);
+
+    // Partagés entre plusieurs moteurs, les calculs donnent la même chose.
+    let close = |a: &Value, b: &Value| {
+        let near = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(1.0);
+        fn same(a: &Value, b: &Value, near: &dyn Fn(f64, f64) -> bool) -> bool {
+            match (a, b) {
+                (Value::Number(a), Value::Number(b)) => near(a.as_f64().unwrap(), b.as_f64().unwrap()),
+                (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b, near)),
+                (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w, near))),
+                _ => a == b,
+            }
+        }
+        same(a, b, &near)
+    };
+    let nodes = plans.as_array().unwrap().len();
+    let ranked: Vec<Value> = (0..nodes)
+        .map(|index| ask(&mut c, "combat_rank", json!({ "accountId": id, "mode": mode, "index": index }))[0].clone())
+        .collect();
+    let shared = ask(&mut c, "combat_assign", json!({ "accountId": id, "mode": mode, "ranked": ranked }));
+    assert!(close(&plans, &shared));
+    let shares: Vec<Value> = (0..3)
+        .map(|part| ask(&mut c, "combat_share", json!({ "accountId": id, "mode": mode, "index": 0, "members": team, "part": part, "of": 3 })))
+        .collect();
+    let again = ask(&mut c, "combat_analyse", json!({ "accountId": id, "mode": mode, "index": 0, "members": team, "shares": shares }));
+    assert!(close(&r, &again));
 }

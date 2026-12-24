@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::advice::parallel;
 use super::engine::{Fall, Frame, Outcome, Sim};
@@ -33,7 +33,7 @@ pub struct Duel<'a> {
 }
 
 /// Issue d'un combat, réduite à ce qui sert aux statistiques.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bout {
     pub seed: u64,
     pub won: bool,
@@ -58,6 +58,9 @@ impl Bout {
         }
     }
 }
+
+/// Coût des combats déjà joués, par façon de jouer, dans l'ordre des tirages (1, 2, 3…).
+type Costs = Vec<(Style, Vec<f64>)>;
 
 impl Duel<'_> {
     pub fn run(&self, style: Style, seed: u64, film: bool) -> Outcome {
@@ -88,7 +91,8 @@ impl Duel<'_> {
                 }
             }
         }
-        let (best, cost) = self.race(left, &HEATS);
+        let mut known = Costs::new();
+        let (best, cost) = self.race(left, &HEATS, &mut known);
         // Puis le moment de chaque ultime : un réglage à la fois, tant que ça aide.
         let n = self.team.len().min(4);
         let (mut tuned, mut better) = (best, cost);
@@ -98,7 +102,7 @@ impl Duel<'_> {
                 s.cue[k / n] = Some((k % n) as u8);
                 s
             });
-            let (s, c) = self.race(next.collect(), &FINE);
+            let (s, c) = self.race(next.collect(), &FINE, &mut known);
             if c >= better {
                 break;
             }
@@ -116,14 +120,29 @@ impl Duel<'_> {
         }
     }
 
-    /// Tournoi entre façons de jouer : un quart passe à chaque manche.
-    fn race(&self, mut left: Vec<Style>, heats: &[u64]) -> (Style, f64) {
+    /// Tournoi entre façons de jouer : un quart passe à chaque manche. Un combat
+    /// déjà joué (même façon, mêmes tirages) n'est jamais rejoué.
+    fn race(&self, mut left: Vec<Style>, heats: &[u64], known: &mut Costs) -> (Style, f64) {
         let mut cost = f64::MAX;
         for &n in heats {
-            let jobs: Vec<(usize, u64)> = (0..left.len()).flat_map(|i| (1..=n).map(move |s| (i, s))).collect();
-            let costs = parallel(&jobs, |&(i, s)| (i, Bout::new(s, self.run(left[i], s, false)).cost(self.fight.limit)));
-            let mut sum = vec![0.0; left.len()];
-            costs.iter().for_each(|(i, c)| sum[*i] += c);
+            let mut jobs: Vec<(Style, u64)> = Vec::new();
+            for (i, &s) in left.iter().enumerate() {
+                if !left[..i].contains(&s) {
+                    let had = known.iter().find(|k| k.0 == s).map_or(0, |k| k.1.len() as u64);
+                    jobs.extend((had + 1..=n).map(|seed| (s, seed)));
+                }
+            }
+            let costs = parallel(&jobs, |&(s, seed)| Bout::new(seed, self.run(s, seed, false)).cost(self.fight.limit));
+            for ((s, _), c) in jobs.into_iter().zip(costs) {
+                match known.iter_mut().find(|k| k.0 == s) {
+                    Some(k) => k.1.push(c),
+                    None => known.push((s, vec![c])),
+                }
+            }
+            let total = |s: &Style| {
+                known.iter().find(|k| k.0 == *s).map_or(f64::MAX, |k| k.1[..n as usize].iter().fold(0.0, |a, c| a + c))
+            };
+            let sum: Vec<f64> = left.iter().map(total).collect();
             let mut order: Vec<usize> = (0..left.len()).collect();
             order.sort_by(|a, b| sum[*a].total_cmp(&sum[*b]));
             cost = sum[order[0]] / n as f64;

@@ -1,17 +1,35 @@
 //! Conseils pour gagner plus souvent, et conseils à appliquer ensemble.
 
+use serde::Deserialize;
+
 use super::*;
+
+/// Façon de jouer retenue avec de vrais tirages, et les combats qui la mesurent.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) struct Start {
+    style: Style,
+    bouts: Vec<Bout>,
+}
+
+impl Start {
+    pub(super) fn play(duel: &Duel) -> Self {
+        let (style, _) = duel.style();
+        Self { style, bouts: duel.many(style, FIRST..=FIRST + PROOF - 1) }
+    }
+}
+
+/// Premier tirage des combats de mesure.
+const FIRST: u64 = 5001;
 
 impl Context<'_> {
     /// Chances de victoire, et changements qui les améliorent nettement. Les
     /// essais partent de ce qui fait perdre : les personnages qui tombent, le
     /// soigneur, puis le manque de dégâts.
-    pub(super) fn odds(&self, bench: &Bench, builds: &[Build], team: &[Fighter], advices: &[Advice], roster: &[Build]) -> (Odds, u32) {
+    pub(super) fn odds(&self, bench: &Bench, builds: &[Build], team: &[Fighter], advices: &[Advice], roster: &[Build], start: Option<Start>) -> (Odds, u32) {
         let (d, fight) = (self.data, bench.fight);
-        let duel = Duel { fight, lib: d.library, team };
-        let (style, _) = duel.style();
-        let seeds: Vec<u64> = (5001..5001 + PROOF).collect();
-        let base = duel.many(style, seeds[0]..=seeds[seeds.len() - 1]);
+        let start = start.filter(|s| s.bouts.len() as u64 == PROOF);
+        let Start { style, bouts: base } = start.unwrap_or_else(|| Start::play(&Duel { fight, lib: d.library, team }));
+        let seeds: Vec<u64> = (FIRST..FIRST + PROOF).collect();
         let share = |l: &[Bout]| l.iter().filter(|b| b.won).count() as f64 / l.len().max(1) as f64;
         let wins = share(&base);
         let mut odds = Odds { wins, done: base.iter().map(|b| b.done).sum::<f64>() / base.len() as f64, rescues: Vec::new() };

@@ -31,7 +31,7 @@ impl<'a> Sim<'a> {
                 if !again {
                     self.mark("technique", i, 0.0);
                 }
-                let c = Ctx { tgt: self.main_foe(), src: i, u: i, ..self.ctx(self.first_inst(i), i) };
+                let c = Ctx { tgt: self.main_foe(i), src: i, u: i, ..self.ctx(self.first_inst(i), i) };
                 self.run_block(&t.body, &c);
                 self.bury(i);
             }
@@ -64,6 +64,11 @@ impl<'a> Sim<'a> {
         let limit = self.fight.limit;
         let mut guard = 0u32;
         while !self.over && !self.lost && self.lap.counted(self.time) < limit {
+            // Un combat gagné finit au plus tôt à son avant-dernier instant de dégâts.
+            if self.slot.before > self.stop {
+                self.out.clear_time = f64::MAX;
+                return self.out;
+            }
             guard += 1;
             if guard > 20_000 {
                 self.out.snags.push("combat sans fin".into());

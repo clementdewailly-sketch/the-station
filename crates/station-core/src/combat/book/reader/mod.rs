@@ -13,6 +13,8 @@ pub(super) struct Seen {
     pub(super) cites: BTreeSet<(u8, Sym)>,
     pub(super) gaps: BTreeSet<Sym>,
     pub(super) known: (u32, u32),
+    /// Entame la robustesse d'un autre ennemi.
+    pub(super) lever: bool,
 }
 
 #[derive(Default)]

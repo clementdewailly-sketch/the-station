@@ -396,7 +396,12 @@ impl Reader {
             "ExitBreakState" => Op::EndBreak(who(self)),
             "TriggerBreak" => Op::Break(who(self)),
             "ResetStance" => Op::ResetStance(who(self)),
-            "DamageStance" => Op::Stance { who: self.aim_or(&a["DefenderTargetType"], Aim::Owner), value: self.val(&a["StanceValue"]) },
+            "DamageStance" => {
+                let who = &a["DefenderTargetType"];
+                // Celui qui l'a invoqué, ou un boss nommé (« …_Self ») : pas soi-même.
+                self.seen.lever |= who.as_str().is_some_and(|w| w.ends_with("Summoner") || w.ends_with("_Self"));
+                Op::Stance { who: self.aim_or(who, Aim::Owner), value: self.val(&a["StanceValue"]) }
+            }
             "ModifySPNew" => {
                 let who = who(self);
                 for (k, share, set) in [

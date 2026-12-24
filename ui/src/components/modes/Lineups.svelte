@@ -94,7 +94,8 @@
 
 <style>
   .all { gap: var(--s4); }
-  .head { align-items: flex-start; }
+  .head { align-items: flex-start; flex-wrap: wrap; }
+  .head .grow { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 1.1rem; }
   .rows { display: flex; flex-direction: column; gap: var(--s4); }
   .line { display: flex; flex-direction: column; gap: var(--s2); }

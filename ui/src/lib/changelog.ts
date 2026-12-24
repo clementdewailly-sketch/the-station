@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.7.1",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulations plus rapides, avec les mêmes résultats : un combat déjà joué n'est plus rejoué. Sur iPhone, le calcul est aussi partagé, et ce que tu regardes passe en premier.",
+      "Simulation : contre un boss protégé par ses bras, comme le Guide de la putréfaction, l'équipe brise d'abord les bras, comme en jeu.",
+      "Guerres des monnaies, sur iPhone : les longs titres d'équipes ne dépassent plus de l'écran.",
+    ],
+  },
+  {
     version: "0.7.0",
     date: "24 décembre 2026",
     notes: [

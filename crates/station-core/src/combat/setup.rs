@@ -194,7 +194,7 @@ impl Fight {
 
 /// Façon de jouer : essayée sous plusieurs formes, comme le ferait un joueur
 /// qui cherche la meilleure rotation.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Style {
     /// Personnage mis en avant (indice dans l'équipe).
     pub carry: usize,

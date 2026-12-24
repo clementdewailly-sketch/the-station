@@ -1,0 +1,25 @@
+name: Préparer le poste
+description: Node, Rust, dépendances de l'interface et données du jeu relevées par le travail « donnees ».
+inputs:
+  cache:
+    description: Nom du cache Rust, un par façon de compiler
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: ${{ inputs.cache }}
+    - name: Dépendances de l'interface
+      shell: bash
+      run: npm ci
+    - name: Données du jeu
+      uses: actions/download-artifact@v4
+      with:
+        name: donnees-du-jeu
+        path: src-tauri/catalogue

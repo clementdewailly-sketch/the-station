@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/station-core", "crates/station-ocr", "crates/station-capture", "crates/station-web", "src-tauri"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 rust-version = "1.94"
 
@@ -18,6 +18,12 @@ lto = true
 codegen-units = 1
 opt-level = 3
 strip = true
+
+[profile.essai]
+# Tests : aussi rapides à l'exécution, bien moins longs à compiler.
+inherits = "release"
+lto = false
+codegen-units = 16
 
 [profile.dev.package."*"]
 # Dépendances optimisées même en développement (SQLite, JSON).

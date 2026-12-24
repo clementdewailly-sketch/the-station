@@ -88,6 +88,42 @@ async function calculate(command: string, args: string): Promise<string> {
   }
 }
 
+// Ce que le joueur regarde passe d'abord : les combats rejoués, puis l'analyse,
+// et en dernier les gains des vœux, qui continuent quand on a quitté leur page.
+const urgent = ["combat_live", "combat_assign", "combat_analyse", "combat_gains"];
+const running = new Map<Promise<string>, number>();
+function inTurn(command: string, args: Record<string, unknown>): Promise<string> {
+  const rank = urgent.indexOf(command);
+  if (rank < 0) return share(command, args);
+  const before = () => [...running].filter(([, r]) => r < rank).map(([p]) => p);
+  const job = (async () => {
+    // Laisse d'abord arriver les demandes faites au même moment.
+    await new Promise((ok) => setTimeout(ok));
+    for (let wait = before(); wait.length; wait = before()) await Promise.allSettled(wait);
+    return share(command, args);
+  })();
+  running.set(job, rank);
+  const over = () => running.delete(job);
+  job.then(over, over);
+  return job;
+}
+
+/** Les plus longs calculs, partagés entre les fils : le résultat est le même. */
+async function share(command: string, args: Record<string, unknown>): Promise<string> {
+  const ask = async (c: string, a: Record<string, unknown>) => JSON.parse(await calculate(c, JSON.stringify({ ...args, ...a })));
+  if (LIMIT > 1 && command === "combat_assign") {
+    const now = JSON.parse(await main.ask<string>({ kind: "call", command: "combat_now", args: JSON.stringify(args) }));
+    const nodes: unknown[] = now.modes.find((m: { mode: string }) => m.mode === args.mode)?.nodes ?? [];
+    const ranked = await Promise.all(nodes.map(async (_, index) => (await ask("combat_rank", { index }))[0]));
+    return calculate(command, JSON.stringify({ ...args, ranked }));
+  }
+  if (LIMIT > 1 && command === "combat_analyse") {
+    const shares = await Promise.all(Array.from({ length: LIMIT }, (_, part) => ask("combat_share", { part, of: LIMIT })));
+    return calculate(command, JSON.stringify({ ...args, shares }));
+  }
+  return calculate(command, JSON.stringify(args));
+}
+
 const pack = async (file: string) => (await fetch(`${root}donnees/${file}`)).arrayBuffer();
 
 const noScreen: ScreenStatus = {
@@ -134,7 +170,7 @@ export async function invoke<T>(command: string, args: Record<string, unknown> =
   if (command in here) return (await here[command](args as Record<string, string>)) as T;
   const text = JSON.stringify(args);
   const long = ["combat_assign", "combat_analyse", "combat_live", "combat_gains", "relics_report", "relics_judge"].includes(command);
-  return JSON.parse(await (long ? calculate(command, text) : main.ask<string>({ kind: "call", command, args: text })));
+  return JSON.parse(await (long ? inTurn(command, args) : main.ask<string>({ kind: "call", command, args: text })));
 }
 
 /** Remplace tout par une sauvegarde faite sur le PC. */
