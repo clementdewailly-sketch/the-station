@@ -538,7 +538,7 @@ fn film() {
 #[test]
 #[ignore]
 fn gaps() {
-    let b = station_core::combat::book::Book::from_json(&std::fs::read(std::env::var("LIVRE").unwrap()).unwrap()).unwrap();
+    let b = station_core::combat::book::Book::from_json(&std::fs::read(std::env::var("LIVRE").unwrap_or(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src-tauri/catalogue/comportements.json").into())).unwrap()).unwrap();
     let mut all = std::collections::BTreeMap::<String, usize>::new();
     let mut l: Vec<_> = b.beasts.values().collect();
     l.sort_by_key(|b| b.id);

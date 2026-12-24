@@ -418,7 +418,13 @@ impl Env<'_> {
             Stmt::Sp(n) => Stmt::Sp(x(n)),
             Stmt::SpMax(n) => Stmt::SpMax(x(n)),
             Stmt::Heal { sel, n } => Stmt::Heal { sel: *sel, n: x(n) },
-            Stmt::Shield { sel, n, dur, id } => Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id },
+            Stmt::Shield { sel, n, dur, id, cap } => {
+                Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id, cap: o(cap) }
+            }
+            Stmt::Absorb(n) => Stmt::Absorb(x(n)),
+            Stmt::Suffer { sel, n } => Stmt::Suffer { sel: *sel, n: x(n) },
+            Stmt::Cleanse { sel, n } => Stmt::Cleanse { sel: *sel, n: x(n) },
+            Stmt::Ward { sel, n, team } => Stmt::Ward { sel: *sel, n: x(n), team: *team },
             Stmt::Lose { sel, n } => Stmt::Lose { sel: *sel, n: x(n) },
             Stmt::Punch(n) => Stmt::Punch(x(n)),
             Stmt::Banger { sel, n, dur } => Stmt::Banger { sel: *sel, n: x(n), dur: x(dur) },

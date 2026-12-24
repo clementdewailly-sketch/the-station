@@ -383,6 +383,8 @@ pub struct Sim<'a> {
     stack: Vec<usize>,
     /// Dernière cible d'une rafale ennemie en cours.
     last_aim: Option<usize>,
+    /// Part absorbée du coup en cours.
+    guard: f64,
     /// Ennemis dans leur ordre de gauche à droite.
     line: Vec<usize>,
     /// Scripts des ennemis, s'ils sont connus.
@@ -490,6 +492,7 @@ impl<'a> Sim<'a> {
             parts: [1.0; 9],
             stack: Vec::new(),
             last_aim: None,
+            guard: 0.0,
             line: Vec::new(),
             den: fight.book.as_deref().map(|b: &Book| Den::new(b)),
             souls: Vec::new(),
@@ -1192,6 +1195,7 @@ impl<'a> Sim<'a> {
             _ => {
                 let (cr, cd) =
                     crit.unwrap_or_else(|| (self.stat(a, Stat::Cr, &c).clamp(0.0, 1.0), self.stat(a, Stat::Cd, &c)));
+                let cr = tune.crit.unwrap_or(cr);
                 let crit = if c.tags & tag::DOT != 0 {
                     1.0
                 } else if self.dice != 0 {
@@ -1730,13 +1734,15 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            Stmt::Shield { sel, n, dur, id } => {
+            Stmt::Shield { sel, n, dur, id, cap } => {
                 let dur = self.eval(dur, c) as i32;
                 for u in self.select(*sel, c).iter() {
                     if self.units[u].timer {
                         continue;
                     }
-                    let n = self.eval(n, &Ctx { u, ..*c }) * (1.0 + self.stat(c.me, Stat::ShieldB, c));
+                    let more = 1.0 + self.stat(c.me, Stat::ShieldB, c);
+                    let n = self.eval(n, &Ctx { u, ..*c }) * more;
+                    let cap = cap.as_ref().map(|x| self.eval(x, &Ctx { u, ..*c }) * more);
                     let owner = self.units[c.me].owner;
                     if owner < self.n_chars {
                         self.out.allies[owner].shielding += n;
@@ -1745,11 +1751,33 @@ impl<'a> Sim<'a> {
                     let sh = &mut self.units[u].shield;
                     match sh.iter_mut().find(|s| s.0 == *id) {
                         Some(s) => {
-                            s.1 = s.1.max(n);
+                            s.1 = cap.map_or(s.1.max(n), |x| (s.1 + n).min(x.max(s.1)));
                             s.2 = dur + fresh;
                         }
                         None => sh.push((*id, n, dur + fresh)),
                     }
+                }
+            }
+            Stmt::Absorb(n) => self.guard += self.eval(n, c).max(0.0),
+            Stmt::Suffer { sel, n } => {
+                for u in self.select(*sel, c).iter() {
+                    let n = self.eval(n, &Ctx { u, ..*c });
+                    if n > 0.0 && !self.units[u].timer {
+                        self.bear(u, n, c.w);
+                    }
+                }
+            }
+            Stmt::Cleanse { sel, n } => {
+                for u in self.select(*sel, c).iter() {
+                    let n = self.eval(n, &Ctx { u, ..*c });
+                    self.cleanse(u, n as usize);
+                }
+            }
+            Stmt::Ward { sel, n, team } => {
+                for u in self.select(*sel, c).iter() {
+                    let n = self.eval(n, &Ctx { u, ..*c });
+                    let soul = &mut self.souls[u];
+                    *if *team { &mut soul.shared_ward } else { &mut soul.ward } = n;
                 }
             }
             Stmt::Lose { sel, n } => {
@@ -2033,7 +2061,18 @@ impl<'a> Sim<'a> {
     }
 
     fn add_banger(&mut self, u: usize, n: f64, dur: i32) {
-        if u >= self.n_chars || n <= 0.0 {
+        if u >= self.n_chars || n == 0.0 {
+            return;
+        }
+        if n < 0.0 {
+            // Dépensé : les plus anciens partent d'abord.
+            let mut left = -n;
+            for b in &mut self.units[u].bangers {
+                let x = left.min(b.0);
+                b.0 -= x;
+                left -= x;
+            }
+            self.units[u].bangers.retain(|b| b.0 > 1e-6);
             return;
         }
         let fresh = (u == self.current) as i32;
@@ -2329,6 +2368,7 @@ impl<'a> Sim<'a> {
             self.film("wave", NONE, String::new(), self.wave);
             self.cut();
             self.load_wave();
+            self.tell(super::book::On::WaveMonster, Ev::NOTHING);
             self.fire(Event::Wave, NONE, NONE, self.wave as f64, 1.0, 0.0, 0);
             self.techniques(true);
         }
@@ -2866,7 +2906,25 @@ impl<'a> Sim<'a> {
         self.cut();
     }
 
+    /// Un allié subit des dégâts : les kits peuvent en absorber ou en reporter.
     fn hurt(&mut self, u: usize, dmg: f64, w: f64) {
+        let saved = std::mem::replace(&mut self.guard, 0.0);
+        self.fire(Event::Hurting, u, NONE, dmg, w, 0.0, 0);
+        let dmg = (dmg - self.guard).max(0.0);
+        self.guard = saved;
+        if dmg > 0.0 {
+            self.bear(u, dmg, w);
+        }
+    }
+
+    /// Un coup fatal : un allié soigné à temps ne tombe pas.
+    fn rescued(&mut self, u: usize, w: f64) -> bool {
+        self.units[u].hp = 0.0;
+        self.fire(Event::Fatal, u, NONE, 0.0, w, 0.0, 0);
+        self.units[u].hp > 0.0
+    }
+
+    fn bear(&mut self, u: usize, dmg: f64, w: f64) {
         let owner = self.units[u].owner;
         let mut left = dmg;
         // Un seul bouclier actif compte : le plus épais absorbe, tous s'usent.
@@ -2893,7 +2951,7 @@ impl<'a> Sim<'a> {
             if u < self.n_chars {
                 self.out.allies[owner].overkill += left - hp;
             }
-            if self.spare(u) {
+            if self.rescued(u, w) || self.spare(u) {
                 return;
             }
             if self.dice != 0 && !self.units[u].timer {
@@ -2983,6 +3041,7 @@ impl<'a> Sim<'a> {
                 }
                 continue;
             }
+            self.sense();
             self.seal();
             let mut next = NONE;
             let mut dt = f64::MAX;
@@ -3014,6 +3073,7 @@ impl<'a> Sim<'a> {
             }
             self.advance(dt);
             self.time += dt;
+            self.clock();
             if self.time >= limit {
                 self.time = limit;
                 break;

@@ -367,11 +367,12 @@ const scripts = await comportements(presents, {
   lire: (f) => table(`Config/${f}`).catch((e) => (/code 404/.test(e.message) ? null : Promise.reject(e))),
   dire, arrondi,
 });
-// Noms affichés par le jeu pour les états, et s'ils sont néfastes.
+// Noms affichés par le jeu pour les états, et s'ils sont néfastes
+// (1 : un soigneur peut les retirer, 2 : non).
 scripts.titles = {};
 for (const x of T.StatusConfig) {
   const nom = scripts.modifiers[x.ModifierName] && dire(x.StatusName);
-  if (nom) scripts.titles[x.ModifierName] = [nom, x.StatusType === "Debuff" ? 1 : 0];
+  if (nom) scripts.titles[x.ModifierName] = [nom, x.StatusType !== "Debuff" ? 0 : x.CanDispel ? 1 : 2];
 }
 const compris = presents.filter((i) => scripts.monsters[i]);
 if (compris.length < presents.length * 0.8) throw new Error(`comportements : ${compris.length} ennemis sur ${presents.length}`);
