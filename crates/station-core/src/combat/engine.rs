@@ -3191,6 +3191,7 @@ impl Ready {
 }
 
 /// Compétences d'une unité, prêtes pour le moteur.
+#[derive(Clone)]
 pub struct Prepared(Arc<Plays>);
 
 impl Prepared {

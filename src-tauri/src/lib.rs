@@ -1,6 +1,11 @@
 //! Coquille de bureau : expose le cœur Rust à l'interface par des commandes.
 //! Aucune logique métier ici, seulement du câblage.
 
+/// Le simulateur réserve sans cesse de petits bouts de mémoire sur tous les cœurs,
+/// ce que l'allocateur de Windows fait lentement.
+#[global_allocator]
+static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod combat;
 mod images;
 mod relics;

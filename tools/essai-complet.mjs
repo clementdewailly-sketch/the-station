@@ -195,8 +195,10 @@ export async function tour({ page, send, wait, until }) {
     await look("Vœux, bannières");
     const start = Date.now();
     await click("main button", "Lancer le classement");
-    const ranked = await until("classement", () => page("document.querySelectorAll('main table tbody tr').length"), 180);
-    facts.push(`Qui tirer : ${ranked} personnages classés en ${Date.now() - start} ms`);
+    await until("premiers résultats", () => page("document.querySelectorAll('main table tbody tr').length"), 60);
+    const first = Date.now() - start;
+    const ranked = await until("classement", () => page("!document.querySelector('main').innerText.includes('Calcul en cours') && document.querySelectorAll('main table tbody tr').length"), 180);
+    facts.push(`Qui tirer : ${ranked} personnages classés en ${Date.now() - start} ms, premiers résultats après ${first} ms`);
     await look("Vœux, classement");
 
     await click("main [role=tab]", "Mon plan");

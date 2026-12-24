@@ -4,10 +4,10 @@
 
 use serde::Serialize;
 
-use super::advice::{settle, Context, NodePlan};
+use super::advice::{parallel, settle, Context, NodePlan};
 use super::builds::model;
 use super::rotations::Node;
-use super::setup::{Build, ConeRef};
+use super::setup::{Build, ConeRef, Fight};
 use crate::kits::Tier;
 
 /// Ce que le joueur obtiendrait.
@@ -45,6 +45,8 @@ pub struct Gain {
 pub struct Baseline {
     plans: Vec<NodePlan>,
     distinct: usize,
+    /// Chaque combat, avec chacun de ses effets au choix.
+    fights: Vec<Vec<(Option<u32>, Fight)>>,
 }
 
 fn picked(p: &NodePlan) -> Option<&super::advice::TeamResult> {
@@ -55,7 +57,14 @@ impl Context<'_> {
     pub fn baseline(&self, nodes: &[Node], roster: &[Build], played: &[Vec<u32>], distinct: usize) -> Baseline {
         let mut plans = self.rank(nodes, roster, &self.candidates(roster, played));
         settle(&mut plans, distinct);
-        Baseline { plans, distinct }
+        let fights = nodes
+            .iter()
+            .map(|n| {
+                let options = if n.choices.is_empty() { vec![None] } else { n.choices.iter().copied().map(Some).collect() };
+                options.into_iter().map(|c| (c, self.rotations.fight(n, c, self.data.library))).collect()
+            })
+            .collect();
+        Baseline { plans, distinct, fights }
     }
 
     /// Build prêté au joueur : le sien s'il a déjà le personnage, sinon celui du kit.
@@ -73,8 +82,26 @@ impl Context<'_> {
         model(self.data, self.kits.character(r.character)?, Tier::Recommended, r.cone, 3.0)
     }
 
+    /// Gains de plusieurs personnages, un par cœur. `each` reçoit chaque résultat
+    /// dès qu'il est prêt, dans le désordre.
+    pub fn gains(
+        &self,
+        base: &Baseline,
+        roster: &[Build],
+        played: &[Vec<u32>],
+        list: &[Recruit],
+        each: impl Fn(Recruit, Option<&Gain>) + Sync,
+    ) -> Vec<Gain> {
+        let all = parallel(list, |&r| {
+            let g = self.gain(base, roster, played, r);
+            each(r, g.as_ref());
+            g
+        });
+        all.into_iter().flatten().collect()
+    }
+
     /// Gain d'un personnage sur les combats d'un mode. `None` s'il n'est pas simulé.
-    pub fn gain(&self, base: &Baseline, nodes: &[Node], roster: &[Build], played: &[Vec<u32>], r: Recruit) -> Option<Gain> {
+    pub fn gain(&self, base: &Baseline, roster: &[Build], played: &[Vec<u32>], r: Recruit) -> Option<Gain> {
         let lent = self.recruit(roster, r)?;
         self.team(std::slice::from_ref(&lent)).filter(|t| t[0].covered)?;
         let mut with: Vec<Build> = roster.iter().filter(|b| b.character != r.character).cloned().collect();
@@ -82,7 +109,8 @@ impl Context<'_> {
         // Les équipes sans lui sont déjà jouées : seules les nouvelles comptent.
         let teams: Vec<Vec<u32>> =
             self.candidates(&with, played).into_iter().filter(|t| t.contains(&r.character)).collect();
-        let mut plans = self.rank(nodes, &with, &teams);
+        let bar: Vec<f64> = base.plans.iter().map(|p| picked(p).map_or(f64::INFINITY, |t| t.clear)).collect();
+        let mut plans = self.scout(&base.fights, &bar, &with, &teams);
         for (p, b) in plans.iter_mut().zip(&base.plans) {
             // Un personnage déjà possédé garde aussi ses anciens résultats, s'ils sont meilleurs.
             p.ranked.extend(b.ranked.iter().cloned());

@@ -11,7 +11,7 @@ Une partie vient des tables publiques du jeu (vedettes de chaque bannière, succ
    - `sauts` : identifiants des bannières dans les tables du jeu ; le script signale ceux qu'il ne trouve pas.
    - Une date avec son fuseau (`+08:00`) est la même pour tous. Une date sans fuseau est à l'heure du serveur : citer alors le champ dans `serveur`.
 3. Lancer `node tools/suivi/construire.mjs`, puis `cargo test --release -p station-core --test suivi`.
-4. Pour contrôler les conseils de recrutement : `cargo test --release -p station-core --test recruit -- --ignored --nocapture classement`.
+4. Pour contrôler les conseils de recrutement : `cargo test --release -p station-core --test recruit -- --ignored --nocapture classement`. Avec `TOUS=1`, garder la sortie avant et après une modification du calcul pour comparer les gains.
 
 Sans dates à jour, l'app n'invente rien : les bannières terminées disparaissent et le plan demande une date à la main.
 
