@@ -97,6 +97,7 @@ export async function tour({ page, send, wait, until, port }) {
   await step("Actualités", async () => {
     await open("Accueil");
     await click("main [aria-label='Ouvrir : Actualités']");
+    await until("Page Actualités", () => page("document.querySelector('main h1')?.innerText.match(/Actualités|Annonces/)"));
     const count = await until("liste", () => page("document.querySelectorAll('main ul li').length > 9 && document.querySelectorAll('main ul li').length"));
     await look("Actualités");
     facts.push(`Actualités : ${count} publications affichées`);

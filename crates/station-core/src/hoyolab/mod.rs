@@ -1,9 +1,10 @@
 //! Lecture du compte du joueur sur HoYoLAB : personnages, résultats de fin de
-//! jeu, énergie.
+//! jeu, énergie, succès et vœux.
 //!
 //! Ce sont les adresses qu'appelle la page « Chronique de combat » du site ;
 //! elles ne sont ni documentées ni garanties. Règles suivies ici :
-//! - lecture seule (que des demandes GET), jamais de pointage, de code ni de
+//! - lecture seule (que des demandes GET, sauf l'échange de jeton décrit dans
+//!   [`tools`]), jamais de pointage, de code ni de
 //!   changement de réglage du compte ;
 //! - peu de demandes, espacées, et arrêt immédiat au premier contrôle demandé
 //!   par HoYoLAB : c'est au joueur de le passer, sur le site ;
@@ -17,10 +18,12 @@
 mod client;
 pub mod secret;
 mod shape;
+pub mod tools;
 
 #[cfg(feature = "net")]
 pub use client::Client;
 pub use shape::shape;
+pub use tools::{collect_tools, Pass, Tool, ToolHarvest, WarpFive, WarpRead};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -31,7 +34,7 @@ use crate::screen::relic::solve_subs;
 use crate::screen::sheet::Shown;
 use crate::screen::{EndgameMode, EndgameResult, Stats};
 
-/// Session ouverte par le joueur sur la page de HoYoLAB. Seuls les trois
+/// Session ouverte par le joueur sur la page de HoYoLAB. Seuls les
 /// témoins utiles à la lecture sont gardés.
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Session {
@@ -39,6 +42,12 @@ pub struct Session {
     pub ltoken: String,
     #[serde(default)]
     pub ltmid: String,
+    /// Jetons des outils « succès » et « vœux », un par compte de jeu.
+    #[serde(default)]
+    pub tools: Vec<Tool>,
+    /// Gardé seulement si le joueur l'a demandé (voir [`tools`]).
+    #[serde(default)]
+    pub pass: Option<Pass>,
 }
 
 /// Jamais le contenu, même dans un message d'erreur.
@@ -61,10 +70,18 @@ impl Session {
                 _ => {}
             }
         }
-        // Rien qui puisse déborder de l'en-tête où ces valeurs seront placées.
-        let clean = |v: &str| v.bytes().all(|b| b.is_ascii_graphic() && b != b';' && b != b',');
-        let ok = !ltoken.is_empty() && ltuid.parse::<u64>().is_ok() && clean(&ltoken) && clean(&ltmid);
-        ok.then_some(Self { ltuid, ltoken, ltmid })
+        let ok = !ltoken.is_empty() && ltuid.parse::<u64>().is_ok() && tools::clean(&ltoken) && tools::clean(&ltmid);
+        ok.then_some(Self { ltuid, ltoken, ltmid, tools: Vec::new(), pass: None })
+    }
+
+    /// Vrai si c'est la même connexion, quels que soient les jetons des outils.
+    pub fn same(&self, other: &Self) -> bool {
+        self.ltuid == other.ltuid && self.ltoken == other.ltoken
+    }
+
+    /// Les succès et les vœux peuvent être relus sans se reconnecter.
+    pub fn opens_tools(&self, now: u64) -> bool {
+        self.pass.is_some() || self.tools.iter().any(|t| t.alive(now))
     }
 
     #[cfg(feature = "net")]

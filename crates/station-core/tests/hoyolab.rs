@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 use station_core::catalogue::Catalogue;
 use station_core::db::Db;
 use station_core::enka::{main_value, sub_value};
-use station_core::hoyolab::{self, open, Problem, Session};
+use station_core::gacha::{self, Pool, PoolStats, Pull};
+use station_core::hoyolab::{self, open, Pass, Problem, Session, Tool, WarpFive, WarpRead};
 use station_core::screen::EndgameMode;
 
 const UID: &str = "700000000";
@@ -233,4 +234,117 @@ fn comptes_et_energie() {
     assert_eq!((roles.len(), roles[0].uid.as_str(), roles[0].level), (1, UID, 70));
     let n = hoyolab::note(&json!({ "current_stamina": 100, "max_stamina": 300, "stamina_recover_time": 72000, "expeditions": [{ "remaining_time": 60 }] }), 1000);
     assert_eq!((n.energy, n.full_at, n.expeditions[0]), (100, 73_000, 1060));
+}
+
+#[test]
+fn jeton_des_outils() {
+    let cookies = [("ltuid_v2", "123"), ("ltoken_v2", "v2_a"), ("cookie_token_v2", "v2_b"), ("account_id_v2", "123"), ("account_mid_v2", "m")];
+    let pass = Pass::from_cookies(cookies.into_iter()).unwrap();
+    let mut s = Session::from_cookies(cookies.into_iter()).unwrap();
+    assert!(s.pass.is_none() && !s.opens_tools(0), "rien de plus n'est gardé sans accord");
+    assert!(!format!("{pass:?} {s:?}").contains("v2_"));
+    assert!(Pass::from_cookies([("cookie_token_v2", "a;b"), ("account_id_v2", "1")].into_iter()).is_none());
+
+    let given = ["e_lrsag=r; Path=/", "autre=x", "e_hkrpg_token=t1; Domain=.hoyolab.com; HttpOnly"];
+    let mut t = Tool::from_headers(UID, 1000, given.into_iter()).unwrap();
+    assert!(Tool::from_headers(UID, 1000, ["SERVERID=x"].into_iter()).is_none());
+    assert!(t.alive(1000 + 47 * 3600) && !t.alive(1000 + 49 * 3600));
+    t.absorb(1000 + 40 * 3600, ["e_hkrpg_token=t2"].into_iter());
+    assert!(t.alive(1000 + 49 * 3600));
+    assert!(!format!("{t:?}").contains("t2"));
+    s.tools.push(t);
+    assert!(s.opens_tools(1000 + 49 * 3600));
+    // Les sessions gardées par les versions d'avant s'ouvrent toujours.
+    let old: Session = serde_json::from_str(r#"{"ltuid":"123","ltoken":"v2_a"}"#).unwrap();
+    assert!(old.same(&s));
+}
+
+fn five(id: u64, item: u32, up: bool, count: u32) -> Value {
+    json!({ "id": id.to_string(), "uuid": "x", "item": { "item_id": item, "name": "x" }, "is_up": up, "gacha_count": count, "got_item": true })
+}
+
+#[test]
+fn succes_et_voeux() {
+    let cat = catalogue();
+    let mut asked = Vec::new();
+    let got = hoyolab::collect_tools(cat, |page, params| {
+        asked.push(page.to_string());
+        let get = |k: &str| params.iter().find(|p| p.0 == k).map(|p| p.1);
+        Ok(match (page, get("gacha_type"), get("max_id")) {
+            ("achievements", ..) => json!({ "achievement_list": [{ "id": 4010101, "finished": true }, { "id": "4010102", "finished": false }, { "id": 4010103, "finished": true }] }),
+            (_, Some("GachaType_AvatarUp"), None) => json!({ "version_id": 7, "has_more": true, "next_max_id": 30, "list": [
+                { "id": "0", "item": null, "gacha_count": 12, "got_item": false }, five(30, 1310, true, 70)] }),
+            (_, Some("GachaType_AvatarUp"), Some("30")) => json!({ "version_id": 7, "has_more": false, "next_max_id": 0, "list": [five(20, 1003, false, 80)] }),
+            _ => json!({ "version_id": 7, "has_more": false, "list": [] }),
+        })
+    });
+    assert_eq!(got.achievements.as_deref(), Some(&[4010101, 4010103][..]));
+    assert_eq!((got.warps.len(), asked.len()), (1, 8));
+    let w = &got.warps[0];
+    assert_eq!((w.pity, w.fives.iter().map(|f| (f.item, f.up, f.count)).collect::<Vec<_>>()), (12, vec![(1003, false, 80), (1310, true, 70)]));
+    assert!(got.problems.is_empty() && !got.refused());
+
+    let s = &gacha::with_hoyolab(Vec::new(), &got.warps)[0];
+    assert_eq!((s.total, s.pity5, s.guaranteed, s.four_stars_known), (162, 12, false, false));
+    assert_eq!((s.fifty_played, s.fifty_won, s.five_stars[1].was_guaranteed), (1, 0, true));
+
+    // Jeton refusé : tout s'arrête, rien n'est à moitié lu.
+    let got = hoyolab::collect_tools(cat, |_, _| Err(Problem::Expired));
+    assert!(got.refused() && got.achievements.is_none() && got.problems.len() == 1);
+
+    let mut db = Db::open_in_memory().unwrap();
+    let id = db.ensure_account(UID).unwrap().id;
+    db.set_achievements(&id, &[4010101, 4010199], true).unwrap();
+    assert_eq!(db.apply_hoyolab_achievements(&id, &[4010101, 4010103]).unwrap(), 1);
+    assert_eq!(db.apply_hoyolab_achievements(&id, &[4010101, 4010103]).unwrap(), 0);
+    assert_eq!(db.achievements(&id).unwrap().len(), 3, "rien n'est décoché");
+    db.apply_hoyolab_warps(&id, std::slice::from_ref(w)).unwrap();
+    db.apply_hoyolab_warps(&id, &[]).unwrap();
+    assert_eq!(db.hoyolab_warps(&id).unwrap(), std::slice::from_ref(w));
+}
+
+/// Sauts d'une bannière : 5★ demandés, puis `after` sauts à 3★.
+fn pulls(fives: &[(u32, u32)], after: u32) -> Vec<Pull> {
+    let kinds = fives.iter().flat_map(|&(item, n)| (1..=n).map(move |i| if i == n { (item, 5) } else { (20000, 3) }));
+    kinds
+        .chain((0..after).map(|_| (20000, 3)))
+        .enumerate()
+        .map(|(i, (item_id, rank))| Pull {
+            id: format!("{:010}", i + 1), gacha_type: 11, gacha_id: String::new(), item_id, name: String::new(),
+            item_type: String::new(), rank, time: format!("j{i}"),
+        })
+        .collect()
+}
+
+#[test]
+fn historique_et_hoyolab() {
+    let read = |fives: &[(u32, u32)], pity| {
+        let fives = fives.iter().map(|&(item, count)| WarpFive { item, name: String::new(), up: item != 1003, count }).collect();
+        [WarpRead { pool: Pool::Character, pity, fives }]
+    };
+    let file = |fives: &[(u32, u32)], after| gacha::stats(&pulls(fives, after), &Default::default());
+    let mix = |f: Vec<PoolStats>, r: &[WarpRead]| gacha::with_hoyolab(f, r).remove(0);
+    let items = |s: &PoolStats| s.five_stars.iter().map(|f| (f.item_id, f.pity)).collect::<Vec<_>>();
+
+    // HoYoLAB en avance d'un 5★ : ses compteurs, les dates du fichier.
+    let s = mix(file(&[(1005, 5), (1003, 10)], 3), &read(&[(1005, 60), (1003, 10), (1310, 40)], 2));
+    assert_eq!((items(&s), s.pity5, s.total), (vec![(1005, 60), (1003, 10), (1310, 40)], 2, 112));
+    assert_eq!(s.five_stars.iter().map(|f| f.time.as_str()).collect::<Vec<_>>(), ["j4", "j14", ""]);
+    assert!(s.five_stars[2].was_guaranteed && !s.four_stars_known);
+
+    // Même état : les 4★ du fichier restent justes.
+    let s = mix(file(&[(1005, 5)], 3), &read(&[(1005, 5)], 3));
+    assert!(s.four_stars_known && s.pity4 == 3);
+
+    // Fichier plus récent, d'un saut ou d'un 5★ : gardé tel quel.
+    for (f, r) in [(file(&[(1005, 5)], 9), read(&[(1005, 5)], 3)), (file(&[(1005, 5), (1310, 8)], 0), read(&[(1005, 5)], 7))] {
+        assert_eq!(gacha::with_hoyolab(f.clone(), &r), f);
+    }
+
+    // Aucun 5★ dans le fichier.
+    assert_eq!(items(&mix(file(&[], 30), &read(&[(1310, 31)], 0))), [(1310, 31)]);
+    assert_eq!(mix(file(&[], 30), &read(&[], 20)).pity5, 30);
+    // Un début que HoYoLAB n'a plus est gardé.
+    let s = mix(file(&[(1005, 5), (1003, 10)], 3), &read(&[(1003, 10)], 4));
+    assert_eq!((items(&s), s.pity5), (vec![(1005, 5), (1003, 10)], 4));
 }

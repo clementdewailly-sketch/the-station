@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Historique importé : compteurs, chance, 5★ obtenus et liste des sauts.
+  // Historique importé ou lu sur HoYoLAB : compteurs, chance, 5★ obtenus et liste des sauts.
   import type { Pool, PoolStats, Pull } from "../../lib/api";
   import { gameDate, gendered, int, poolNames } from "../../lib/format";
   import { fold, matches } from "../../lib/search";
@@ -63,7 +63,7 @@
         <div style="margin-top: var(--s2)"><Meter value={(s.pity5 / s.hard_pity) * 100} label="Pitié 5★" /></div>
       </div>
       <dl class="facts">
-        <div><dt>Pitié 4★</dt><dd class="num">{s.pity4} / 10</dd></div>
+        {#if s.four_stars_known}<div><dt>Pitié 4★</dt><dd class="num">{s.pity4} / 10</dd></div>{/if}
         <div><dt>5★ obtenus</dt><dd class="num">{s.five_stars.length}</dd></div>
         <div><dt>Moyenne par 5★</dt><dd class="num">{average(s.average_pity)}</dd></div>
         <div><dt><Term word="Chance" /></dt><dd class="num">{s.luck === null ? "–" : percent(s.luck)}</dd></div>
@@ -72,7 +72,7 @@
       {#if s.five_stars.length}
         <ul class="fives">
           {#each [...s.five_stars].reverse() as f, i (i)}
-            <li title={gameDate(f.time)}>
+            <li title={f.time ? gameDate(f.time) : undefined}>
               <GameImage path={itemInfo(f.item_id).icon} alt="" size={32} />
               <span class="five">
                 <span class="row"><span class="grow r5">{name(f)}</span>
@@ -89,8 +89,10 @@
 </section>
 <p class="small dim note">
   Pour chaque 5★, l'app compare l'objet obtenu à la vedette de sa bannière. Le jeu ne garde que quelques mois d'historique : les tout premiers chiffres peuvent donc être incomplets.
+  {#if stats.some((s) => !s.four_stars_known)}Les compteurs les plus récents viennent de HoYoLAB, qui ne donne ni les dates, ni les 3★ et 4★.{/if}
 </p>
 
+{#if pulls.length}
 <section class="panel stack">
   <div class="row">
     <h2 class="grow">Tous les sauts</h2>
@@ -122,6 +124,7 @@
     <button disabled={page >= pages - 1} onclick={() => page++}>Plus anciens<Icon name="right" size={16} /></button>
   </div>
 </section>
+{/if}
 
 <style>
   .facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s4); margin: 0; }

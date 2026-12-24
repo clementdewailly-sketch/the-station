@@ -122,8 +122,12 @@ pub fn call(
         "endgame_delete" => reply(lock(db)?.delete_endgame_run(&a.account()?, &a.get::<String>("id")?)?),
 
         "warps_get" => {
-            let pulls = lock(db)?.pulls(&a.account()?)?;
-            reply(json!({ "stats": gacha::stats(&pulls, &game.suivi.featured), "pulls": pulls }))
+            let (pulls, reads) = {
+                let (db, id) = (lock(db)?, a.account()?);
+                (db.pulls(&id)?, db.hoyolab_warps(&id)?)
+            };
+            let stats = gacha::with_hoyolab(gacha::stats(&pulls, &game.suivi.featured), &reads);
+            reply(json!({ "stats": stats, "pulls": pulls }))
         }
         // Bannières en cours et annoncées, à l'heure du serveur du compte.
         "warps_banners" => {
