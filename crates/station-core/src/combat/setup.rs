@@ -69,7 +69,11 @@ impl Build {
 
     /// Niveau d'une trace, estimé selon le niveau du personnage si inconnu.
     pub fn point_level(&self, id: u32, max: u32, needs: (u32, u32)) -> u32 {
+        let open = (needs.0 <= self.promotion && needs.1 <= self.level) as u32;
         match &self.traces {
+            // La lecture à l'écran ne donne que les compétences : les bonus de
+            // stats et les capacités sont supposés pris dès qu'ils sont ouverts.
+            Some(t) if max <= 1 && !t.is_empty() && !t.keys().any(|k| (101..300).contains(&(k % 1000))) => open,
             Some(t) => t
                 .get(&id)
                 .or_else(|| t.get(&(id % 10_000_000)))
@@ -77,7 +81,7 @@ impl Build {
                 .copied()
                 .unwrap_or((max > 1) as u32)
                 .min(max),
-            None if max <= 1 => (needs.0 <= self.promotion && needs.1 <= self.level) as u32,
+            None if max <= 1 => open,
             None => {
                 let cap = [1, 2, 3, 4, 6, 8, 10][self.promotion.min(6) as usize];
                 // Attaque normale plafonnée à 6 ; compétences supposées à 8 au niveau 80.

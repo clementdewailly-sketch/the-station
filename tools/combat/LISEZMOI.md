@@ -74,3 +74,10 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 - Un personnage dont toutes les équipes sont lentes a sans doute un kit incomplet. C'est ainsi qu'on a vu que Robin Estivaria ne lançait pas son ultime pendant la Liesse (`ultpaused`).
 - Les effets de mode ont aussi un script : `_CreateBattleEvent` dans `StageConfig`, puis `BattleEventData`, puis `Config/ConfigAbility/BattleEventAbility_2.json`. La Turbulence mémorielle (3030150) en vient : `quake n x fois` frappe au hasard sans appartenir à personne.
 - Relevé du 24 décembre 2026, Arbitrage : 18 équipes sur 22 à moins de 40 % d'écart. Restent trop lentes : Luciole sans soigneur, Himeko Nova avec Welt. Trop rapide : Aiôn ★ Aha avec Yao Guang.
+
+## Comparer à un vrai combat
+
+- Rejouer une équipe avec son vrai équipement : `BUILDS=equipe.json` (hors du dépôt : ce sont des données de joueur), `CHOIX=n` pour l'effet de mode choisi, `STATS=1` pour afficher les stats à comparer à la fiche en jeu, `TRACE=1` pour le déroulé (`P` : Panache, `E[…]` : énergies) avec le test `joute`.
+- Relever dans la vidéo, action par action : valeur d'action, énergies, Panache, puis les dégâts. Tant que l'ordre et les ressources diffèrent, les dégâts ne veulent rien dire.
+- Ce qu'une vidéo du 24 décembre 2026 a tranché : +1 Panache par personnage d'Allégresse au début du combat et après chaque Liesse ; aucun Panache pour un point de compétence dépensé ; comicompétences jouées dans l'ordre croissant de leur priorité ; le premier tir de la roulette du Crâne divin est sans risque ; `ahastart` se déclenche avant que le Panache de la Liesse soit compté.
+- Une conversion de stats (« gagne X % de son Allégresse ») lit la stat complète, conversions des autres comprises : `stat()` écarte seulement celle qui est déjà en cours de calcul.

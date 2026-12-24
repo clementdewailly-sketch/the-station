@@ -72,6 +72,32 @@ const INUTILES = new Set([
 /** À augmenter quand la forme du fichier change ; voir BOOK_FORMAT dans book.rs. */
 const FORMAT = 1;
 
+/**
+ * Écarts entre les scripts lus et le jeu filmé, corrigés un par un.
+ * Roulette du Crâne divin de l'indulgence, combat filmé le 24 décembre 2026 : le
+ * premier tir est annoncé « 1x DMG, 0% », le deuxième 2x, le troisième 4x. Le
+ * compteur de tirs part donc de -1, ce que les scripts ne disent pas.
+ * Le combat automatique du jeu abandonne au moindre risque qui tuerait un allié ;
+ * un joueur accepte un petit risque, compté ici jusqu'à 15 %.
+ */
+function corriger(sortie) {
+  const compteur = "#-2027692504", risque = "#-1054034435";
+  const visiter = (x, f) => {
+    if (x && typeof x === "object") {
+      f(x);
+      for (const y of Object.values(x)) visiter(y, f);
+    }
+  };
+  for (const n of ["Monster_W5_Gluttony_00_Skill06_Phase02", "Monster_W5_Gluttony_00_Skill07_Phase02"]) {
+    visiter(sortie.abilities[n], (x) => {
+      if (x.ModifierName === "MMonster_W5_Gluttony_00_Part2_Game" && x.DynamicValues) x.DynamicValues[compteur] = -1;
+    });
+  }
+  visiter(sortie.templates.BattleEvent_Monster_W5_Gluttony_00_Part2_Phase02, (x) => {
+    if (x.DynamicKey === risque && x.CompareType === "Greater") x.CompareValue = 0.15;
+  });
+}
+
 /** Empreinte d'un nom de variable, celle du jeu. */
 export function empreinteCle(s) {
   let a = 5381;
@@ -549,6 +575,7 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
       else sortie.events[e] ??= { ...x, ...(Object.keys(renomme).length ? { rename: renomme } : {}) };
     }
   }
+  corriger(sortie);
   // Alias que seul un autre ennemi définit (un boss et ses invocations se citent).
   const cites = { abilities: new Set(), modifiers: new Set(), alias: new Set(), templates: new Set() };
   citations(sortie, cites);

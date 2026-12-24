@@ -449,6 +449,7 @@ pub enum Event {
     PunchGain,
     BangerGain,
     EnergyGain,
+    AhaStart,
     AhaEnd,
     MemoGone,
     MemoCome,
@@ -465,7 +466,7 @@ pub enum Event {
 
 pub const N_EVENTS: usize = 36;
 
-const EVENTS: [(&str, Event); 35] = [
+const EVENTS: [(&str, Event); 36] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -492,6 +493,7 @@ const EVENTS: [(&str, Event); 35] = [
     ("punchgain", Event::PunchGain),
     ("bangergain", Event::BangerGain),
     ("energygain", Event::EnergyGain),
+    ("ahastart", Event::AhaStart),
     ("ahaend", Event::AhaEnd),
     ("memogone", Event::MemoGone),
     ("memocome", Event::MemoCome),

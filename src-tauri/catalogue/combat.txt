@@ -63,7 +63,7 @@ char 1502 { role support      # Yao Guang
 }
 
 char 1503 { role sustain      # Pearl
-  tech { banger self 20 dur 99; charge += 2; bonus = 1 }
+  tech { banger self 20 dur 99; charge += 2; bonus = 1; if tr(3) { ask0 = 1 } }
   var charge; var grant; var bonus
   use star if charge > 0 && path(carry, Elation)
   use wave if charge > 0
@@ -79,9 +79,10 @@ char 1503 { role sustain      # Pearl
     if npath(Elation) >= 4 { grant = 1; extra carry; banger carry $8 * bonus dur 1; punch $7 * bonus }
     else { adv carry npath(Elation) >= 3 ? $6 : npath(Elation) == 2 ? $5 : $4
       if e(2) { adv mates where path(u, Elation) && !same(u, carry) npath(Elation) >= 3 ? $6 : $5 } } }
-  var ask
-  on allycast if is(ult) && same(src, carry) && ask > 0 { ask = 0; energy self 90 raw }
-  on allyturnend if grant > 0 && same(src, carry) { grant = 0; punch -($03.7 * bonus * 0.8) }
+  var ask; var ask0
+  # Au début, le Canon est celui qui ouvre le combat : le premier équipier à lancer son ultime.
+  on allycast if is(ult) && !same(src, self) && path(src, Elation) && (ask0 > 0 && src.isdps || same(src, carry) && ask > 0) { if ask0 > 0 && src.isdps { ask0 = 0 } else { ask = 0 } energy self 90 raw }
+  on allyturnend if grant > 0 && same(src, carry) { grant = 0; punch -($03.7 * bonus * (has(self, faces) ? 1 - $29.3 : 1)) }
   els { buff allies mark id perle dur 3 }
   on allyattack if has(src, perle) && !same(src, self) {
     drop src perle
@@ -132,13 +133,14 @@ char 1505 { role dps          # Evanescia
 }
 
 char 1506 { role dps          # Silver Wolf Nv. 999
-  tech each { luck2 = 1; hit split $03.3 ela punch 99; sp $03.7 / 3; punch $03.6 / 3 }
+  tech each { hit split $03.3 ela punch 99; punch $03.6 }
   special
   cap $1
   over has(self, faces) ? $29.1 : $2
   ultif god == 0
   var god; var luck = 1; var gained
-  on punchgain { energy self n raw; gained += n }
+  # Eidolon 2 : le tour en plus vient dès que le compte y est, même hors de son tour.
+  on punchgain { energy self n raw; gained += n; if e(2) && god > 0 && gained >= 120 { gained -= 120; god += 1; extra self } }
   pass cr min(self.energy * $4, max(0, 1 - self.cr))
   pass cd max(0, self.energy - max(0, 1 - self.cr) / $4) * $6
   use play if god > 0
@@ -146,13 +148,13 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   use basic
   basic { hit one $1 atk; hit one $04.3 ela }
   skill { punch $2; hit foes $1 atk; hit foes $04.3 ela }
-  ult { energy self $04.1 raw; god = $04.5; gained = self.energy; adv self 1; if tr(3) { energy self 20 raw; gained += 20 } }
+  ult { god = $04.5; gained = self.energy; adv self 1; if tr(3) { energy self 20 raw; gained += 20 } }
   ab play basic 8 {
     if self.banger > 0 { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) ela } else { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) atk }
     luck2 = 1; repeat $5 { do box }
     if self.banger > 0 { hit split $4 ela t 10 } else { hit split $4 atk t 10 }
     god -= 1
-    if e(2) && gained >= 120 { gained -= 120; god += 1; extra self }
+    if e(2) && god > 0 && gained >= 120 { gained -= 120; god += 1; extra self }
     if god <= 0 { energy self -(self.energy * (e(1) ? 0.8 : 1)) raw }
   }
   var luck2
@@ -160,8 +162,8 @@ char 1506 { role dps          # Silver Wolf Nv. 999
       hit split $03.3 * luck2 * (1 + $03.5 / 3) ela as basic
       sp $03.7 * luck2 / 3; punch $03.6 * luck2 / 3 } }
   on spused if god > 0 && luck > 0.01 { luck2 = luck; luck = luck * $03.4; do box }
-  els { if god > 0 { hit rnd $21.1 ela x $21.2 punch taken * (e(4) ? 5 : 1); luck = 1 } else { energy self $1 raw; gained += $1 }
-    if tr(2) { energy self taken >= 40 ? 40 : taken >= 20 ? 20 : 0 raw } }
+  els { if god > 0 { hit rnd $21.1 ela x $21.2 punch taken * (e(4) ? 5 : 1); luck = 1 } else { energy self $1 raw }
+    if tr(2) { energy self taken >= 40 ? 40 : taken >= 20 ? 20 : 0 raw; gained += taken >= 40 ? 40 : taken >= 20 ? 20 : 0 } }
   t1 { pass elation self.spd >= 160 ? 0.5 + min(100, self.spd - 160) * 0.02 : 0 }
   pass cd $29.3 if has(self, faces)
   e1 { pass vuln 0.2 to foes if god > 0 }
@@ -732,7 +734,7 @@ char 1217 { role sustain      # Huohuo
 }
 
 char 1222 { role sustain      # Lingsha
-  tech { summon fuyuan; acts += $02.7; debuff foes vuln.brk $03.4 dur 2 id brume }
+  tech { summon fuyuan; acts += $04.7; debuff foes vuln.brk $03.4 dur 2 id brume }
   var acts max $04.5; var libre
   use skill if lowhp < 0.45 && spare >= 1
   use skill if spare >= 1 && acts <= 3
@@ -1575,7 +1577,7 @@ char 1414 { role sustain      # Dan Heng • Permansor Terrae
 # ============================================================ Version 4.8
 
 char 1514 { role dps          # Ellen
-  tech hit { croc = $3; do croque; energy self $4; hit foes 0.5 atk }
+  tech hit { croc = $07.2; do croque; energy self $07.3; hit foes $07.4 atk }
   var bite max 6; var croc; var trop; var avance; var gratuit; var pose; var plonge; var usees; var festin; var prochaine; var duo
   use plongee if bite >= 3
   use skill if sp >= 1
@@ -2365,7 +2367,7 @@ mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont p
 mode 3033051 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
 mode 3033052 { on start { buff fasttwo spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
 mode 3033056 { pass mult 0 - $1 to allies; pass dr $2 to allies }
-mode 3033060 { pass elation $1 to allies; on ahaend { punch $2 } }
+mode 3033060 { pass elation $1 to allies; on ahastart { punch $2 } }
 mode 3033066 { pass pen.skill+ult $1 to carry }
 mode 3033072 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
   on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
