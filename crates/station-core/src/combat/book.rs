@@ -255,6 +255,14 @@ pub enum Test {
     Bars { who: Aim, cmp: Cmp, value: Val },
     Hidden(Aim),
     Usable { skill: Sym, first: f64, every: f64 },
+    /// Pas réutilisée avant un certain temps sur l'ordre d'action.
+    Rested { skill: Sym, every: f64 },
+    /// En état d'agir.
+    Able(Aim),
+    /// Du même camp, sans être le lanceur.
+    Mate(Aim),
+    /// Nature du signal reçu.
+    Signal(i64),
     Unknown(Sym),
 }
 
@@ -286,6 +294,13 @@ pub enum Prop {
     Delay,
     Energy,
     MaxEnergy,
+    /// Jauge des personnages sans énergie, nulle pour les autres.
+    Gauge,
+    MaxGauge,
+    /// Part des PV qu'une attaque peut rendre.
+    Rally,
+    /// Taux critique imposé pour le coup en cours.
+    CritIs,
     Other(Sym),
 }
 
@@ -358,6 +373,8 @@ pub enum Op {
     ReadVar { from: Aim, key: i32, name: Option<Sym>, to: Aim, into: i32 },
     ReadWave(i32),
     ReadParam(i32),
+    /// Temps écoulé sur l'ordre d'action.
+    ReadClock(i32),
     ReadPhases { who: Aim, key: i32 },
     ReadId { who: Aim, key: i32 },
     ReadPlace { who: Aim, key: i32 },
@@ -444,6 +461,12 @@ pub enum Op {
     /// Robustesse retirée d'emblée, en part du maximum.
     CutStance { who: Aim, ratio: Val },
     RawDelay { who: Aim, by: Val },
+    /// Joue juste après une autre unité.
+    Follow { who: Aim, lead: Aim },
+    /// Ennemis tenus d'attaquer une cible désignée.
+    Command { by: Test, on: Test },
+    /// La robustesse ne baisse plus.
+    LockStance,
     Pick { skill: Sym, by: Selector },
     Use(Sym),
     UseSequence,
@@ -523,6 +546,8 @@ pub struct Reaction {
 pub struct Modifier {
     pub name: Sym,
     pub flags: Flags,
+    /// Affaiblissement qu'un soigneur peut retirer.
+    pub bad: bool,
     pub stacking: Stacking,
     pub max: Option<Val>,
     pub layers: Option<Val>,
@@ -538,6 +563,8 @@ pub struct Modifier {
     pub aura: Box<[AddMod]>,
     /// Réactions au changement d'une variable.
     pub watch: Box<[Watch]>,
+    /// Réactions au changement d'une propriété.
+    pub sense: Box<[(Prop, Watch)]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -609,6 +636,7 @@ moments! {
     ListenModifierAdd, ListenModifierRemove, ListenModifierOnStack, ListenHPChange, ListenInsertAbilityStart, ListenInsertAbilityFinish,
     ListenInsertActionStart, ListenInsertActionFinish, ListenBreak, ListenEndBreak, ListenUltraSkillPrepare, ListenBeforeAction, ListenAfterAction,
     ListenBpChange, ListenElationTimeStart, ListenElationTimeEnd, ListenShieldChange, ListenDepartedStart,
+    ListenGlobalActionDelayChanged, WaveMonster, Dispel, InsertActionFinish, BeforeBeingLoseHP,
 }
 
 // ---------------------------------------------------------------------------
@@ -845,7 +873,8 @@ impl Book {
         for (n, j) in &raw.modifiers {
             let s = b.sym(n);
             let base = b.sym(n.split('~').next().unwrap_or(n));
-            let m = b.modifier(base, j);
+            let mut m = b.modifier(base, j);
+            m.bad = b.book.titles.get(n).or_else(|| b.book.titles.get(n.split('~').next()?)).is_some_and(|t| t.1 == 1);
             b.book.modifiers.insert(s, Arc::new(m));
             parts.insert((2, s), b.take());
         }
@@ -1246,7 +1275,8 @@ impl Reader {
                 let l = &a["Targets"];
                 Aim::Minus(self.aim(&l[0]).into(), self.aim(&l[1]).into())
             }
-            "TargetFetchParamEntityList" => Aim::ParamList,
+            // Le modèle reçoit ses cibles comme un événement reçoit les siennes.
+            "TargetFetchParamEntityList" | "TargetFetchTemplateEntityList" => Aim::ParamList,
             "TargetFetchParamEntityByIndex" => Aim::ParamAt(a["Index"].as_u64().unwrap_or(0) as usize),
             "TargetFetchAbilityTarget" | "TargetFetchAbilityTargetLeader" | "TargetFetchProjectileHitEntity" => Aim::AbilityTarget,
             "TargetMapSkillTarget" | "TargetFetchAimAtTargetList" => Aim::SkillTargets,
@@ -1315,6 +1345,10 @@ impl Reader {
             "ActionDelay" => return Prop::Delay,
             "CurrentSP" => return Prop::Energy,
             "MaxSP" => return Prop::MaxEnergy,
+            "CurrentSpecialSP" => return Prop::Gauge,
+            "MaxSpecialSP" => return Prop::MaxGauge,
+            "RallyHP" => return Prop::Rally,
+            "FixedCriticalChance" => return Prop::CritIs,
             "AllDamageTypeTakenRatio" => Stat::Vuln,
             "AllDamageTypeAddedRatio" => Stat::Dmg,
             "AllDamageTypePenetrate" => Stat::Pen,
@@ -1336,6 +1370,7 @@ impl Reader {
             "BreakDamageAddedRatioBase" | "BreakDamageAddedRatio" => Stat::Be,
             "ElationDamageAddedRatioConvert" | "ElationDamageAddedRatioBase" | "ElationDamageAddedRatio" => Stat::Ela,
             "Level_FinalDamageAddedRatio" => Stat::Mult,
+            "StanceBreakAddedRatio" => Stat::Wbe,
             _ => {
                 let s = self.miss(&format!("propriété {s}"));
                 return Prop::Other(s);
@@ -1514,6 +1549,16 @@ impl Reader {
             }
             "ByCompareRedStanceCount" => Test::Bars { who: who(self), cmp, value: self.val(&a["CompareValue"]) },
             "ByIsTargetUnselectable" => Test::Hidden(who(self)),
+            "ByIsTargetAbleToAction" => Test::Able(who(self)),
+            "ByIsTeammate" => Test::Mate(who(self)),
+            "ByCompareModifierCustomEvent" => Test::Signal(a["EventType"]["Value"].as_i64().unwrap_or(0)),
+            "ByCompareSkillUsageLimit" => {
+                Test::Rested { skill: self.sym(&text("IDFromTriggerKey")), every: a["ActionDelay"].as_f64().unwrap_or(0.0) }
+            }
+            // Avancer l'action en cours ou la prochaine revient au même : la jauge est déjà remise à zéro.
+            "ByTurnOwnerActionPhaseEnd" => Test::Const(true),
+            // Tout coup reçu consomme une parade tant qu'il en reste.
+            "ByIsTriggeredBlockDamage" => Test::Const(true),
             // Toujours en combat ; pas d'autre invité ni de variante d'histoire.
             "ByInTurnBasedGameModeState" => Test::Const(true),
              "ByCheckCharacterFly" | "ByContainsParamFlag"
@@ -1648,6 +1693,7 @@ impl Reader {
                 match a["VariateType"].as_str().unwrap_or("") {
                     "CurWaveIndex" => Op::ReadWave(k),
                     "ParamValue" => Op::ReadParam(k),
+                    "ParamValue2" => Op::ReadClock(k),
                     "MaxMonsterPhase" => Op::ReadPhases { who: self.aim(&a["ReadTargetType"]), key: k },
                     "TargetCharacterID" => Op::ReadId { who: self.aim(&a["ReadTargetType"]), key: k },
                     _ => Op::Unknown(self.miss(t)),
@@ -1932,6 +1978,16 @@ impl Reader {
                 }
                 return;
             }
+            "ModifySpecialSP" => Op::Energy {
+                who: who(self),
+                value: self.val(if a["FixedAddValue"].is_null() { &a["AddValue"] } else { &a["FixedAddValue"] }),
+                share: false,
+                set: false,
+            },
+            "SetActionDelayNearTarget" => Op::Follow { who: who(self), lead: self.aim(&a["NearTargetType"]) },
+            "TeamAction" if a["Activated"] == false => return,
+            "TeamAction" => Op::Command { by: self.test(&a["ActorPredicate"]), on: self.test(&a["TargetPredicate"]) },
+            "LockStance" if a["StanceValueRatio"] == 0 => Op::LockStance,
             "ModifyTeamBoostPoint" => Op::Sp(self.val(&a["ModifyValue"])),
             "ModifyTeamBoostPointMax" => Op::SpMax(self.val(&a["ModifyValue"])),
             "ModifyPunchline" => Op::Punch(self.val(&a["Value"])),
@@ -1984,7 +2040,9 @@ impl Reader {
             | "PlayMonsterHPBarTween" | "ModifyCharacterOutlineTargetRender" | "WaitSkillPerformAbilityFinish"
             | "DestroyBattleCharacter" | "RetargetPerSequence" | "SetDynamicEntityParam" | "ModifyShieldMax"
             | "SetTriggeredFormationAssetAutoCenter" | "ClearEntityUniqueName" | "SetTeammateAttackFormation" | "ReinitProperty"
-            | "ModifierRefreshProperty" | "ShowBossHint" | "PlayAndWaitRogueSimpleTalk" => return,
+            | "ModifierRefreshProperty" | "ShowBossHint" | "SetMonsterNameBoardMaxBuffCount" | "ShowAttackTime"
+            // Noms masqués par la source : message à l'écran, capture d'image, points de Fiction pure.
+            | "ShowBattleSkillEnhanced" | "CLMMOEFOCNP" | "MJHAGGNNBIK" | "DCMCOOMJFNC" | "IHJOIKOLCBG" | "PlayAndWaitRogueSimpleTalk" => return,
             _ => Op::Unknown(self.miss(t)),
         };
         out.push(op);
@@ -2116,13 +2174,25 @@ impl Reader {
                 watch.push(w);
             }
         }
-        if !j["OnAbilityPropertyChange"].is_null() {
-            self.seen.known.1 += 1;
-            self.seen.known.0 += 1;
-            self.miss("réaction à une propriété");
+        let mut sense = Vec::new();
+        for w in list(&j["OnAbilityPropertyChange"]) {
+            let prop = self.prop(w["Property"].as_str().unwrap_or(""));
+            for r in list(&w["Ranges"]) {
+                let w = Watch {
+                    key: 0,
+                    unit: true,
+                    min: self.val(&r["Min"]),
+                    max: self.val(&r["Max"]),
+                    enter: self.block(&r["OnEnterRange"]),
+                    change: self.block(&r["OnChange"]),
+                    exit: self.block(&r["OnExitRange"]),
+                };
+                sense.push((prop, w));
+            }
         }
         Modifier {
             name,
+            bad: false,
             flags: self.flags(&j["BehaviorFlagList"]),
             stacking,
             max: self.opt(&j["MaxLayer"]),
@@ -2135,6 +2205,7 @@ impl Reader {
             on: on.into(),
             aura,
             watch: watch.into(),
+            sense: sense.into(),
         }
     }
 
@@ -2151,8 +2222,8 @@ impl Reader {
                 reach: match s.target.as_str() {
                     "AllEnemy" => SkillReach::Enemies,
                     "Caster" => SkillReach::Caster,
-                    "FriendSelect" => SkillReach::Friend,
-                    "AllTeamMember" => SkillReach::Friends,
+                    "FriendSelect" | "LightSelect" => SkillReach::Friend,
+                    "AllTeamMember" | "AllLightMember" => SkillReach::Friends,
                     _ => SkillReach::Enemy,
                 },
                 kind: self.sym(if s.kind.is_empty() { "Normal" } else { &s.kind }),
