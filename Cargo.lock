@@ -3758,14 +3758,14 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "station-capture"
-version = "0.5.7"
+version = "0.6.0"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "station-core"
-version = "0.5.7"
+version = "0.6.0"
 dependencies = [
  "js-sys",
  "md5",
@@ -3780,7 +3780,7 @@ dependencies = [
 
 [[package]]
 name = "station-ocr"
-version = "0.5.7"
+version = "0.6.0"
 dependencies = [
  "png",
  "rten",
@@ -3791,7 +3791,7 @@ dependencies = [
 
 [[package]]
 name = "station-web"
-version = "0.5.7"
+version = "0.6.0"
 dependencies = [
  "console_error_panic_hook",
  "serde",
@@ -4377,7 +4377,7 @@ dependencies = [
 
 [[package]]
 name = "the-station"
-version = "0.5.7"
+version = "0.6.0"
 dependencies = [
  "mimalloc",
  "png",

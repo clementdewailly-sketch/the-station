@@ -14,6 +14,16 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.6.0",
+    date: "24 décembre 2026",
+    notes: [
+      "Compte HoYoLAB (facultatif, app Windows) : connecte-toi toi-même sur la vraie page, depuis « Compte ». L'app lit tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, et ton énergie.",
+      "Cet accès n'est pas officiel : l'avertissement s'affiche avant la connexion. L'app ne voit pas ton mot de passe, et la connexion reste chiffrée sur ton PC.",
+      "Cette lecture n'a pas encore été essayée avec un vrai compte. Si quelque chose manque, « Copier le diagnostic » donne de quoi corriger, sans donnée personnelle.",
+      "Page iPhone : une image refusée un moment par sa source est redemandée.",
+    ],
+  },
+  {
     version: "0.5.7",
     date: "24 décembre 2026",
     notes: [
