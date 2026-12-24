@@ -550,24 +550,34 @@ char 1404 { role dps          # Mydei
 
 char 1410 { role dps          # Hysilens
   tech zone { dot foes h_vent $04.2 atk el Wind dur $04.5 chance 1; dot foes h_feu $04.2 atk el Fire dur $04.5 chance 1 }
-  var zone; var ticks; var kind; var busy
+  var zone; var kind; var busy
   use skill if spare >= 1
   use basic
   basic { hit one $1 atk }
   skill { debuff foes vuln $3 dur $4 id chant chance $2; hit foes $1 atk }
-  ult { zone = $2; ticks = $5; sp 1; hit foes $1 atk; if tr(2) { proc foes 1.5 } }
-  on start { if tr(1) { zone = $03.2; ticks = $03.5; sp 1 } }
-  on turn { zone -= 1; ticks = e(6) ? 12 : $03.5 }
+  ult { zone = $2; sp 1; hit foes $1 atk; if tr(2) { proc foes 1.5 } }
+  on start { if tr(1) { zone = $03.2; sp 1 } }
+  on turn { zone -= 1 }
   pass defdown $03.3, dmgdown $03.6 to foes if zone > 0
-  on allyattack {
-    kind = kind >= 3 ? 0 : kind + 1
-    if kind == 0 { dot blast h_vent $2 * (e(1) ? 2 : 1) atk el Wind dur $5 chance $1 }
-    else if kind == 1 { dot blast h_saigne $4 * (e(1) ? 2 : 1) atk el Physical dur $5 chance $1 }
-    else if kind == 2 { dot blast h_feu $2 * (e(1) ? 2 : 1) atk el Fire dur $5 chance $1 }
-    else { dot blast h_foudre $2 * (e(1) ? 2 : 1) atk el Thunder dur $5 chance $1 }
-    if zone > 0 && ticks > 0 { hit tgt $03.4 + (e(6) ? 0.2 : 0) atk as dot x min(ticks, max(1, tgt.ndot)); ticks -= tgt.ndot }
+  # Chaque ennemi touché reçoit un des quatre états, d'abord ceux qu'il n'a pas.
+  on touch {
+    if !has(tgt, h_vent) { kind = 0 } else if !has(tgt, h_saigne) { kind = 1 } else if !has(tgt, h_feu) { kind = 2 }
+    else if !has(tgt, h_foudre) { kind = 3 } else { kind = kind >= 3 ? 0 : kind + 1 }
+    if kind == 0 { dot tgt h_vent $2 * (e(1) ? 2 : 1) atk el Wind dur $5 chance $1 }
+    else if kind == 1 { dot tgt h_saigne $4 * (e(1) ? 2 : 1) atk el Physical dur $5 chance $1 }
+    else if kind == 2 { dot tgt h_feu $2 * (e(1) ? 2 : 1) atk el Fire dur $5 chance $1 }
+    else { dot tgt h_foudre $2 * (e(1) ? 2 : 1) atk el Thunder dur $5 chance $1 }
   }
-  on dottick if zone > 0 && ticks > 0 && busy == 0 { busy = 1; hit tgt $03.4 + (e(6) ? 0.2 : 0) atk as dot; ticks -= 1; busy = 0 }
+  # La zone compte les dégâts sur la durée reçus par chaque ennemi, huit au plus par attaque ou
+  # par début de tour, et en rend autant : pendant son tour aussitôt, après l'attaque sinon.
+  on foeturn { drop tgt h_compte }
+  on dottick if zone > 0 && busy == 0 && stk(tgt, h_compte) < (e(6) ? 12 : $03.5) {
+    debuff tgt mark id h_compte max 12 add 1
+    if n > 0 { busy = 1; dot tgt h_zone $03.4 + (e(6) ? 0.2 : 0) atk el Physical dur 1; proc tgt 1 id h_zone; drop tgt h_zone; busy = 0 } }
+  on allyattack if zone > 0 { busy = 1; rendus = 0; dot foes h_zone $03.4 + (e(6) ? 0.2 : 0) atk el Physical dur 1
+    repeat 12 { proc foes stk(u, h_compte) > rendus ? 1 : 0 id h_zone; rendus += 1 }
+    drop foes h_zone; drop foes h_compte; busy = 0 }
+  var rendus
   t3 { pass dmg max(0, min(0.9, floor((self.ehr - 0.6) / 0.1) * 0.15)) }
   e1 { pass mult.dot 0.16 to allies }
   e2 { pass dmg max(0, min(0.9, floor((self.ehr - 0.6) / 0.1) * 0.15)) to others if zone > 0 }

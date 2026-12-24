@@ -438,6 +438,8 @@ pub enum Event {
     AllyAttack,
     /// Un allié vient de poser une faiblesse sur un ennemi.
     Implant,
+    /// Une attaque touche un ennemi pour la première fois, avant ses dégâts.
+    Touch,
     /// Touché par un ennemi.
     Struck,
     AllyStruck,
@@ -469,7 +471,7 @@ pub enum Event {
     Shielded,
 }
 
-pub const N_EVENTS: usize = 37;
+pub const N_EVENTS: usize = 38;
 
 const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -487,6 +489,7 @@ const EVENTS: [(&str, Event); N_EVENTS] = [
     ("attack", Event::Attack),
     ("allyattack", Event::AllyAttack),
     ("implant", Event::Implant),
+    ("touch", Event::Touch),
     ("struck", Event::Struck),
     ("allystruck", Event::AllyStruck),
     ("break", Event::Break),

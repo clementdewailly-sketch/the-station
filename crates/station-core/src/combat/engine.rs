@@ -1704,6 +1704,9 @@ impl<'a> Sim<'a> {
                 let share = if *sel == Sel::Rnd { 1.0 / targets.n.max(1) as f64 } else { 1.0 };
                 for u in targets.iter() {
                     let k = self.eval(frac, &Ctx { u, ..c }) * share;
+                    if k <= 0.0 {
+                        continue;
+                    }
                     let dots = self.units[u].dots.clone();
                     for d in dots.iter().filter(|d| id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
@@ -2000,6 +2003,9 @@ impl<'a> Sim<'a> {
         let first = !std::mem::replace(&mut self.action.is_attack, true);
         if self.action.hit_mask & bit == 0 {
             self.action.hit_mask |= bit;
+            if !self.units[a].foe {
+                self.fire(Event::Touch, a, f, 1.0, 1.0, 1.0, 0);
+            }
             self.before_attack(a, f, first);
         }
     }
