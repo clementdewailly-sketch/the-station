@@ -118,7 +118,7 @@ pub struct Quick {
 }
 
 /// Travail long : hors du fil principal, avec les données du compte figées.
-async fn work<T: Send + 'static>(
+pub async fn work<T: Send + 'static>(
     state: &AppState,
     account_id: String,
     f: impl FnOnce(&Context, &[Build], i64, Vec<Vec<u32>>) -> Res<T> + Send + 'static,
@@ -146,7 +146,7 @@ async fn work<T: Send + 'static>(
         f(&ctx, &roster, off, played)
     })
     .await
-    .map_err(|e| UiError(format!("simulation interrompue ({e})")))?
+    .map_err(|e| UiError(format!("calcul interrompu ({e})")))?
 }
 
 fn node<'a>(ctx: &'a Context, mode: &str, node: usize, off: i64) -> Res<&'a Node> {

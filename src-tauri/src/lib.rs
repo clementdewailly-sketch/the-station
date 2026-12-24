@@ -3,6 +3,7 @@
 
 mod combat;
 mod images;
+mod relics;
 mod screen;
 
 use std::path::PathBuf;
@@ -683,6 +684,12 @@ pub fn run() {
             combat::combat_quick,
             combat::combat_analyse,
             combat::combat_assign,
+            relics::relics_report,
+            relics::relics_notes,
+            relics::relics_judge,
+            relics::relics_add,
+            relics::relics_forget,
+            relics::relics_wear,
             setting_get,
             setting_set,
             accounts_list,

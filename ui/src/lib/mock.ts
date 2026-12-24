@@ -191,6 +191,21 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       const later = now() - all.at;
       return { ...all.now, modes: all.now.modes.map((m: any) => ({ ...m, end: m.end && m.end + later })) };
     }
+    case "relics_report":
+    case "relics_judge": {
+      // Vrais résultats du cœur, enregistrés par le test « exemple_reliques ».
+      const all = (await import("./mock-relics.json")).default as any;
+      await new Promise((r) => setTimeout(r, 500));
+      if (cmd === "relics_judge") return all.judged;
+      if (characters.get(a.accountId)?.length) return all.overview;
+      return { relics: [], report: { characters: [], unknown: [], relics: [], places: [], crafts: [] } };
+    }
+    case "relics_notes": {
+      const o = (characters.get(a.accountId) ?? []).find((c) => c.character_id === a.characterId);
+      return (o?.relics ?? []).map((r, i) => [r.id, { id: a.characterId, note: 34 + i * 11, full: 34 + i * 11, main_ok: i !== 2, set_ok: i !== 3, chance: 1 }]);
+    }
+    case "relics_add":
+      return "added";
     case "combat_update":
       return { status: "up_to_date" };
     case "setting_get":

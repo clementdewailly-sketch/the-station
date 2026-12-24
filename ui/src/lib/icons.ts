@@ -59,6 +59,9 @@ import Ticket from "@lucide/svelte/icons/ticket";
 import TrainFront from "@lucide/svelte/icons/train-front";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
+import Gem from "@lucide/svelte/icons/gem";
+import ArrowRight from "@lucide/svelte/icons/arrow-right";
+import Recycle from "@lucide/svelte/icons/recycle";
 import Orbit from "@lucide/svelte/icons/orbit";
 
 export const icons = {
@@ -121,6 +124,9 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  relics: Gem,
+  to: ArrowRight,
+  recycle: Recycle,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

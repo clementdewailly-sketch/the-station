@@ -47,6 +47,8 @@ export interface RelicPiece {
   icon: string;
 }
 
+export interface AffixGroup { id: number; affixes: { property: string }[] }
+
 export interface Property {
   id: string;
   name: string;
@@ -90,8 +92,8 @@ export interface Pack {
   light_cones: LightCone[];
   relic_sets: RelicSet[];
   relics: RelicPiece[];
-  main_affixes: unknown[];
-  sub_affixes: unknown[];
+  main_affixes: AffixGroup[];
+  sub_affixes: AffixGroup[];
   properties: Property[];
   paths: PathInfo[];
   elements: Element[];
@@ -148,6 +150,8 @@ export interface KitPack {
   info: { format: number; lang: string; fingerprint: string; built_at: number; sources: string[] };
   characters: CharacterKits[];
   cone_effects: { id: number; name: string; desc: string }[];
+  /** Nom anglais des ensembles, pour qui joue en anglais. */
+  sets_en?: Record<string, string>;
 }
 
 export type Improvement = { effort: "materials" | "farm" | "cone"; points: number } & (

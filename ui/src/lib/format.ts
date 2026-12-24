@@ -171,6 +171,7 @@ export const glossary: Record<string, string> = {
   Garantie: "Ton prochain 5★ sur cette bannière sera l'objet mis en avant, car tu as perdu le dernier 50/50.",
   Jet: "Chaque amélioration d'une relique (+3, +6, +9, +12, +15) ajoute un jet à l'une des sous-stats.",
   "Jet utile": "Un jet tombé sur une sous-stat qui sert au personnage. Il compte entièrement pour une stat essentielle, en partie pour une stat secondaire.",
+  "Note de relique": "Sur 100, pour un personnage donné. 100 : aussi bonne que la meilleure relique sur cent, avec la bonne stat principale. Autour de 50, elle est déjà très correcte.",
   "4 pièces": "Quatre reliques du même ensemble (tête, mains, torse, pieds) pour activer ses deux effets.",
   "2 + 2 pièces": "Deux pièces d'un ensemble et deux d'un autre : on active seulement le premier effet de chacun.",
   Traces: "Les niveaux des compétences du personnage. The Station note le niveau de base, sans les bonus des eidolons.",
