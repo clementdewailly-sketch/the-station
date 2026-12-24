@@ -37,14 +37,14 @@ interface BlockInfo {
 
 export const blocks: Record<string, BlockInfo> = {
   characters: { title: "Mes personnages", icon: "characters", page: "roster", size: 2, component: CharactersBlock },
-  farm: { title: "À faire aujourd'hui", icon: "calendar", page: "farm", size: 2, component: FarmBlock },
   warps: { title: "Pitié", icon: "warps", page: "warps", size: 1, component: WarpsBlock },
   bosses: { title: "Boss du moment", icon: "boss", page: "simulation", size: 2, component: BossBlock },
   endgame: { title: "Derniers résultats", icon: "endgame", page: "endgame", size: 1, component: EndgameBlock },
-  modes: { title: "Univers parallèle et Guerres des monnaies", icon: "universe", page: "universe", size: 2, component: ModesBlock },
-  upgrades: { title: "À améliorer en premier", icon: "upgrade", page: "roster", size: 2, component: UpgradesBlock },
+  farm: { title: "À faire aujourd'hui", icon: "calendar", page: "farm", size: 2, component: FarmBlock },
   relics: { title: "Reliques", icon: "relics", page: "relics", size: 1, component: RelicsBlock },
+  upgrades: { title: "À améliorer en premier", icon: "upgrade", page: "roster", size: 2, component: UpgradesBlock },
   achievements: { title: "Succès", icon: "achievements", page: "achievements", size: 1, component: AchievementsBlock },
+  modes: { title: "Univers parallèle et Guerres des monnaies", icon: "universe", page: "universe", size: 2, component: ModesBlock },
 };
 
 /** Disposition enregistrée, complétée par les blocs apparus depuis. */
