@@ -1,6 +1,6 @@
 //! Équipes enregistrées : composées dans l'app et relevées dans le jeu.
 
-use station_core::db::{Db, Team};
+use station_core::db::{Db, Team, SCHEMA_VERSION};
 use station_core::provenance::{Source, Stamp};
 use station_core::screen::{Recorder, Target};
 
@@ -73,4 +73,24 @@ fn a_game_slot_follows_the_game_and_keeps_what_the_player_wrote() {
     rec.push_game_team(2, None, vec![]);
     assert!(rec.flush(&mut db, &target).unwrap());
     assert!(db.teams(&a).unwrap().is_empty());
+}
+
+/// Sauvegarde faite avec la 0.7.2, avant les équipes : elle se recharge sans perte.
+#[test]
+fn a_version_3_backup_is_restored() {
+    let dir = std::env::temp_dir().join(format!("station-v3-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let backup = dir.join("sauvegarde.sqlite");
+    std::fs::write(&backup, include_bytes!("donnees/joueur-v3.sqlite")).unwrap();
+    let mut db = Db::open(&dir.join("joueur.sqlite")).unwrap();
+    db.restore_from(&backup).unwrap();
+    assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+    let a = db.account_by_uid("700123456").unwrap().unwrap().id;
+    assert_eq!(db.characters(&a).unwrap()[0].level, 70);
+    assert_eq!(db.lineups(&a).unwrap()[0].characters, [1310, 1225, 1303, 1301]);
+    assert!(db.teams(&a).unwrap().is_empty());
+    db.save_team(&a, &team("Rupture", &[1310, 1225])).unwrap();
+    assert_eq!(db.teams(&a).unwrap().len(), 1);
+    drop(db);
+    std::fs::remove_dir_all(&dir).unwrap();
 }
