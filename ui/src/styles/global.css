@@ -298,3 +298,19 @@ tbody tr:hover { background: var(--fill); }
 ::view-transition-old(hero), ::view-transition-new(hero) { height: 100%; object-fit: cover; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* Téléphone (version web). La fenêtre du PC ne descend jamais à cette largeur. */
+@media (max-width: 700px) {
+  :root { --s4: calc(14px * var(--space)); --s5: calc(18px * var(--space)); --s6: calc(28px * var(--space)); }
+  h1 { font-size: 1.6rem; }
+  .big-num { font-size: 2.1rem; }
+  /* Sous 16 px, l'iPhone agrandit la page à chaque saisie. */
+  input, select, textarea { font-size: 16px; }
+  button, .btn { min-height: 2.6rem; }
+  button.icon-only, button.ghost.icon-only { width: 2.6rem; }
+  .search { max-width: none; flex-basis: 100%; }
+  /* Tableaux : une ligne par entrée, qui défile de côté. */
+  .scroll :is(th, td) { white-space: nowrap; }
+  ::-webkit-scrollbar { display: none; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+}

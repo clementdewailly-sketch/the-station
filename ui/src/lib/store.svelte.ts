@@ -2,7 +2,7 @@
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
-import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
+import { api, inTauri, inWeb, type Account, type AppInfo, type ScreenStatus } from "./api";
 import { route, routes, type Page } from "./routes";
 import { applyTheme, defaultTheme, sanitizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
 import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack } from "./types";
@@ -175,9 +175,13 @@ class AppState {
       return;
     }
     await this.show({ page, params, scroll: 0 }, () => (this.trail = [...this.trail.slice(-30), here]));
+    // Dans un navigateur, le bouton ou le geste « retour » doit suivre la même piste.
+    if (inWeb) history.pushState({ depth: this.trail.length }, "");
   }
 
-  async back() {
+  /** `followed` : le navigateur a déjà reculé, il ne reste qu'à changer de page. */
+  async back(followed = false) {
+    if (inWeb && !followed && this.trail.length && history.state?.depth) return history.back();
     const last = this.trail.at(-1);
     if (last) await this.show(last, () => (this.trail = this.trail.slice(0, -1)));
     else await this.go("home");
@@ -249,6 +253,7 @@ class AppState {
   }
 
   private async followScreen() {
+    if (inWeb) addEventListener("popstate", () => void this.back(true));
     if (inTauri) {
       const { listen } = await import("@tauri-apps/api/event");
       await listen<ScreenStatus>("screen", (e) => (this.screen = e.payload));

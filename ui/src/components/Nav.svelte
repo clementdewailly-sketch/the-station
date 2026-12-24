@@ -5,7 +5,9 @@
   import { pageTitle } from "../lib/format";
   import { menu, route, type Page, type Route } from "../lib/routes";
   import { glide } from "../lib/glide";
+  import { phone } from "../lib/screen.svelte";
   import Icon from "./Icon.svelte";
+  import PhoneNav from "./PhoneNav.svelte";
 
   const groups: Route["group"][] = ["account", "endgame", "collection", "system"];
   const current = $derived((route(app.page).parent ?? app.page) as Page);
@@ -14,9 +16,12 @@
   const iconsOnly = $derived(layout === "compact");
 </script>
 
+{#if phone.current}
+<PhoneNav pages={shown.flat()} {current} />
+{:else}
 <nav class={layout} aria-label="Navigation principale">
   <button class="brand" onclick={() => app.go("home")} aria-label="The Station, accueil">
-    <img src="/logo.svg" alt="" width="34" height="34" />
+    <img src="{import.meta.env.BASE_URL}logo.svg" alt="" width="34" height="34" />
     {#if !iconsOnly}<span>The Station</span>{/if}
   </button>
 
@@ -46,6 +51,7 @@
     </select>
   {/if}
 </nav>
+{/if}
 
 <style>
   nav { flex: none; display: flex; gap: var(--s4); }

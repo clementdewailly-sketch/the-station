@@ -347,6 +347,9 @@ export interface NodePlan {
   pick: number | null;
 }
 
+/** Version web (iPhone) : construite à part, par tools/web/construire.mjs. */
+export const inWeb = import.meta.env.MODE === "web";
+
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -358,6 +361,8 @@ async function getInvoke(): Promise<Invoke> {
   if (inTauri) {
     const core = await import("@tauri-apps/api/core");
     invokeImpl = core.invoke as Invoke;
+  } else if (import.meta.env.MODE === "web") {
+    invokeImpl = (await import("./web/core")).invoke;
   } else if (import.meta.env.DEV) {
     const mock = await import("./mock");
     invokeImpl = mock.invoke as Invoke;

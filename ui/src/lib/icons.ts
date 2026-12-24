@@ -62,6 +62,7 @@ import Move from "@lucide/svelte/icons/move";
 import Orbit from "@lucide/svelte/icons/orbit";
 import Share2 from "@lucide/svelte/icons/share-2";
 import Copy from "@lucide/svelte/icons/copy";
+import Ellipsis from "@lucide/svelte/icons/ellipsis";
 
 export const icons = {
   home: House,
@@ -125,6 +126,7 @@ export const icons = {
   orbit: Orbit,
   share: Share2,
   copy: Copy,
+  more: Ellipsis,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

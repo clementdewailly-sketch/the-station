@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { app } from "./lib/store.svelte";
-  import { api } from "./lib/api";
+  import { api, inWeb } from "./lib/api";
+  import { phone } from "./lib/screen.svelte";
   import { newSince, type Release } from "./lib/changelog";
   import { findCode } from "./lib/share/snapshot";
   import { checkApp, scheduleCatalogueChecks } from "./lib/updates";
@@ -33,13 +34,29 @@
     if (code) void app.go("shared", { code });
   }
 
+  /** Page web ouverte par un lien de partage. */
+  async function openLink(): Promise<boolean> {
+    const code = findCode(location.hash);
+    if (!code) return false;
+    history.replaceState(null, "", location.pathname);
+    await app.go("shared", { code });
+    return true;
+  }
+
   onMount(async () => {
     await app.init();
     if (!app.ready || !app.info) return;
+    const linked = inWeb && (await openLink());
+    if (inWeb) {
+      addEventListener("hashchange", () => void openLink());
+      void import("./lib/web/update").then((m) => m.keepUpToDate());
+    }
     // Après une mise à jour (ou à la première ouverture), on montre les nouveautés.
     const seen = await api.settingGet("seen_version");
     if (seen !== app.info.version) {
-      news = newSince(seen, app.info.version);
+      // Qui arrive par un lien de partage vient le lire, pas découvrir l'app.
+      // Page web : pas de nouveautés à la première visite, tout y est nouveau.
+      if (!linked && (seen || !inWeb)) news = newSince(seen, app.info.version);
       await api.settingSet("seen_version", app.info.version);
     }
     scheduleCatalogueChecks();
@@ -60,12 +77,12 @@
   </main>
 {:else if !app.ready}
   <main class="center" aria-busy="true">
-    <img src="/logo.svg" alt="" width="96" height="96" class="pulse" />
+    <img src="{import.meta.env.BASE_URL}logo.svg" alt="" width="96" height="96" class="pulse" />
     <p class="dim">Arrivée en gare…</p>
   </main>
 {:else}
   {@const Current = app.component}
-  <div class="layout" class:top={app.theme.nav === "top"}>
+  <div class="layout" class:phone={phone.current} class:top={app.theme.nav === "top"}>
     <Nav />
     <main class="content" bind:this={app.scroller}>
       <div class="vt-page">{#if Current}<Current />{/if}</div>
@@ -97,6 +114,8 @@
   .content > div { max-width: 1240px; margin: 0 auto; }
   :global([data-wide="true"]) .content > div { max-width: none; }
   @media (max-width: 1100px) { .content { padding-inline: var(--s5); } }
+  .layout.phone { flex-direction: column-reverse; height: 100dvh; }
+  .phone .content { padding: calc(var(--s4) + env(safe-area-inset-top)) var(--s4) var(--s5); scrollbar-gutter: auto; overscroll-behavior: contain; }
   .center { height: 100vh; display: grid; place-content: center; justify-items: center; gap: var(--s4); padding: var(--s5); }
   .pulse { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.5; transform: scale(0.96); } }

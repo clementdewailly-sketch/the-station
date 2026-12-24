@@ -519,6 +519,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "console_error_panic_hook"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a06aeb73f470f66dcdbf7223caeebb85984942f22f1adb2a088cf9668146bbbc"
+dependencies = [
+ "cfg-if",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3705,7 +3715,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
 dependencies = [
  "cc",
+ "js-sys",
  "rsqlite-vfs",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -3731,6 +3743,7 @@ dependencies = [
 name = "station-core"
 version = "0.3.2"
 dependencies = [
+ "js-sys",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3748,6 +3761,18 @@ dependencies = [
  "rten-tensor",
  "serde_json",
  "station-core",
+]
+
+[[package]]
+name = "station-web"
+version = "0.3.2"
+dependencies = [
+ "console_error_panic_hook",
+ "serde",
+ "serde_json",
+ "sqlite-wasm-rs",
+ "station-core",
+ "wasm-bindgen",
 ]
 
 [[package]]

@@ -155,4 +155,10 @@
   .ach.done .title { color: var(--text-dim); }
   .title { font-weight: 600; display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
   .check input { width: 1.3rem; height: 1.3rem; }
+  /* Téléphone : les séries défilent sur une ligne, au-dessus de la liste. */
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+    .series { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+    .serie { flex: 0 0 11.5rem; align-content: space-between; }
+  }
 </style>
