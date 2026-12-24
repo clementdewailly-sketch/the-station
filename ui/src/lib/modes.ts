@@ -477,7 +477,7 @@ export function weeksUntil(weeks: readonly Week[], now: number, offset: number):
 // ---------------------------------------------------------------------------
 
 /** Sans accents ni casse, pour chercher « ecole » et trouver « École ». */
-export const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’']/g, " ").toLowerCase();
+export const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’'\u00a0]/g, " ").toLowerCase();
 
 /** Tous les mots de la recherche sont présents, dans n'importe quel ordre. */
 export function matches(query: string, ...texts: (string | undefined)[]): boolean {

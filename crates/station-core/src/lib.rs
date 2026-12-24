@@ -11,6 +11,7 @@ pub mod error;
 pub mod gacha;
 pub mod kits;
 pub mod modes;
+pub mod relics;
 pub mod screen;
 pub mod sheets;
 

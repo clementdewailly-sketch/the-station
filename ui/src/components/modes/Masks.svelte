@@ -22,7 +22,7 @@
   {#if !masks.length}<Empty icon="search" title="Aucun masque" text="Change la recherche." />{/if}
   <section class="panel stack">
     <h2>Niveaux de protocole</h2>
-    <ol>{#each pack.protocols as p (p.level)}<li value={p.level}>{p.desc.replace(/^Protocole \d+ : /, "").replace(/^\p{L}/u, (c) => c.toUpperCase())}</li>{/each}</ol>
+    <ol>{#each pack.protocols as p (p.level)}<li value={p.level}>{p.desc.replace(/^Protocole \d+\s*:\s*/, "").replace(/^\p{L}/u, (c) => c.toUpperCase())}</li>{/each}</ol>
   </section>
 </div>
 

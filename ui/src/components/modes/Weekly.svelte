@@ -12,6 +12,7 @@
   import Icon from "../Icon.svelte";
   import Name from "./Name.svelte";
   import Tips from "./Tips.svelte";
+  import WeeklyCheck from "./WeeklyCheck.svelte";
 
   let characters = $state.raw<OwnedCharacter[]>([]);
   let now = $state(Date.now() / 1000);
@@ -31,8 +32,6 @@
   const pack = $derived(modes.pack!.universe);
   const weeks = $derived(weeksUntil(pack.weeks, now, offset()));
   const week = $derived(weeks.current);
-  const log = modes.logs.universe;
-  const doneId = $derived(week && log.of<{ week?: string }>("goal").find((e) => e.data.week === week.begin)?.id);
   /** Boss final : ses faiblesses décident de l'équipe. */
   const weak = $derived(week?.planes.at(-1)?.length === 1 ? week.planes.at(-1)![0].weak : []);
   const suited = $derived(
@@ -40,19 +39,11 @@
       .filter((o) => weak.includes(catalogue.characters.get(o.character_id)?.element ?? ""))
       .sort((a, b) => b.level - a.level || b.eidolon - a.eidolon || characterName(catalogue.characters.get(a.character_id)).localeCompare(characterName(catalogue.characters.get(b.character_id)), "fr")),
   );
-  let busy = false;
-  async function toggle() {
-    if (!week || busy) return;
-    busy = true;
-    if (doneId) await log.remove(doneId);
-    else await log.save("goal", { week: week.begin });
-    busy = false;
-  }
   function aim(w: Week) {
     modes.plan.targets = [...new Set([...modes.plan.targets, ...w.equations])];
     void app.go("universe", { tab: "planner" });
   }
-  const short = (name: string) => name.replace(/^Calcul cyclique : /, "");
+  const short = (name: string) => name.replace(/^Calcul cyclique\s*:\s*/, "");
   const day = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 </script>
 
@@ -76,7 +67,8 @@
       <div class="row">
         <div class="grow stack tight"><span class="caps">Défi de la semaine (Calcul cyclique)</span><h2>{short(week.name)}</h2><span class="small dim" lang="en">{week.en?.replace(/^Cyclical Extrapolation: /, "")}</span></div>
         <span class="row dim"><Icon name="time" size={16} />encore {left(nextWeek(now, offset()), now)}</span>
-        {#if app.account}<label class="done"><input type="checkbox" checked={!!doneId} onchange={toggle} /> Terminé</label>{/if}
+        <WeeklyCheck what="challenge" label="Défi terminé" />
+        <WeeklyCheck what="points" label="Points récupérés" title="Récompenses de points, à gagner dans l'Univers parallèle, l'Univers simulé ou les Guerres des monnaies" />
       </div>
       {@render planes(week)}
       {#if week.rules.length}<ul>{#each week.rules as r, i (i)}<li>{r}</li>{/each}</ul>{/if}
@@ -120,6 +112,5 @@
   .foe + .foe { border-top: 1px solid var(--edge); padding-top: var(--s2); }
   .weak { gap: var(--s1) var(--s3); }
   ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--s1); }
-  .done { font-weight: 600; cursor: pointer; }
   .past { margin: var(--s3) 0; }
 </style>

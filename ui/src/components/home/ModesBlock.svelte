@@ -19,7 +19,7 @@
   const now = Date.now() / 1000;
   const week = $derived(modes.pack && weeksUntil(modes.pack.universe.weeks, now, offset()).current);
   const boss = $derived(week?.planes.at(-1)?.length === 1 ? week.planes.at(-1)![0] : null);
-  const done = $derived(modes.logs.universe.of<{ week?: string }>("goal").some((e) => e.data.week && e.data.week === week?.begin));
+  const done = $derived(modes.logs.universe.of<{ weekly?: string; week?: string }>("goal").some((e) => e.data.weekly === "challenge" && e.data.week === week?.begin));
   const progress = (mode: "universe" | "currency") => {
     const all = modes.pack![mode].goals.flatMap((g) => g.goals.map((x) => x.id));
     const reached = new Set(modes.logs[mode].of<{ goal?: number }>("goal").map((e) => e.data.goal));

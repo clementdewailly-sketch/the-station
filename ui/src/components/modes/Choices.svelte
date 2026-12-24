@@ -38,7 +38,7 @@
 </script>
 
 <div class="stack all">
-  <Segmented label="Type de choix" bind:value={tab} options={tabs} />
+  <div class="row"><Segmented label="Type de choix" bind:value={tab} options={tabs} /></div>
   {#if tab !== "companions"}
     <div class="row">
       <SearchBox bind:value={search} label="Nom ou effet, en français ou en anglais" />

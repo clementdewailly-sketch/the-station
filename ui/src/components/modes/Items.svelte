@@ -50,7 +50,7 @@
           {#each list as i (i.id)}
             <article class="panel stack tight">
               <div class="row"><span class="grow"><Name name={i.name} en={i.en} /></span>{#if owned}{#if can(i)}<span class="tag ok">Fabricable</span>{:else}<span class="tag">Une pièce manque</span>{/if}{/if}</div>
-              <p class="small recipe">{#each i.parts! as p, n (n)}{#if n}<span class="dim"> + </span>{/if}<span class:have={(have[p] ?? 0) > (i.parts![0] === i.parts![1] ? n : 0)}>{modes.items.get(p)?.name}</span>{/each}</p>
+              <p class="small recipe">{#each i.parts! as p, n (n)}{#if n}<span class="dim">{" + "}</span>{/if}<span class:have={(have[p] ?? 0) > (i.parts![0] === i.parts![1] ? n : 0)}>{modes.items.get(p)?.name}</span>{/each}</p>
               <p class="small pre">{i.desc}</p>
               {#if users(i.id).length}<div class="users"><span class="small dim">Conseillé à</span>{#each users(i.id) as u (u.id)}<span title={unitName(u)}><UnitFace unit={u} size={28} cost={false} /></span>{/each}</div>{/if}
             </article>

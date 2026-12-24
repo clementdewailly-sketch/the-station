@@ -7,6 +7,7 @@
   import Empty from "../Empty.svelte";
   import Icon from "../Icon.svelte";
   import Meter from "../Meter.svelte";
+  import Name from "./Name.svelte";
   import SearchBox from "./SearchBox.svelte";
 
   let { mode }: { mode: ModeId } = $props();
@@ -45,7 +46,7 @@
         {@const list = group.goals.filter((g) => (!hideDone || !done.has(g.id)) && matches(search, g.text, g.en))}
         {#if list.length}
           <section class="panel stack">
-            <h3>{group.name}{#if group.en}<span class="small dim" lang="en"> {group.en}</span>{/if}</h3>
+            <Name name={group.name} en={group.en} />
             <ul>
               {#each list as g (g.id)}
                 <li>

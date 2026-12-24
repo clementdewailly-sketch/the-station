@@ -125,7 +125,7 @@ function dire(h, params = [], langue = FR) {
       if (typeof x === "string") return x;
       if (x === undefined) return tout;
       const n = nombre(pct ? x * 100 : x, forme === "f2" ? 2 : 1);
-      return (fr ? n : n.replace(",", ".")) + (pct ? (fr ? " %" : "%") : "");
+      return (fr ? n : n.replace(",", ".")) + (pct ? (fr ? "\u00a0%" : "%") : "");
     })
     .replace(/<[^>]+>/g, "")
     .replace(/\u0001([^\u0002]*)\u0002(?=\s*(?:[.,;)\n]|et |and |de \d|by \d|$))/g, "$1")
@@ -139,6 +139,9 @@ function dire(h, params = [], langue = FR) {
     .replace(/\\n/g, "\n")
     .replace(/[ \u00a0]{2,}/g, " ")
     .replace(/ +([.,])/g, "$1")
+    // Espaces insécables : un « % » ou un « : » ne passe pas seul à la ligne.
+    .replace(/ (?=[%:;!?»])/g, fr ? "\u00a0" : " ")
+    .replace(/« /g, "«\u00a0")
     .replace(/\b([Ll])[ea] (?=Amplification)/g, "$1'")
     .trim();
 }
@@ -257,7 +260,7 @@ function guerres() {
     const brut = FR[String(n.TraitRemark.Hash)] ?? "";
     const p = l[0].map((_, i) => {
       const pct = new RegExp(`#${i + 1}\\[\\w*\\]%`).test(brut);
-      return [...new Set(l.map((x) => nombre(pct ? x[i] * 100 : x[i], 1)))].join("/") + (pct ? " %" : "");
+      return [...new Set(l.map((x) => nombre(pct ? x[i] * 100 : x[i], 1)))].join("/") + (pct ? "\u00a0%" : "");
     });
     return dire(n.TraitRemark, p);
   };
@@ -293,7 +296,7 @@ function guerres() {
     const p = vals(e.ParamList?.length ? e.ParamList : e.EffectParamList);
     const stats = (e.GeneralPropertyList ?? []).map((x) => {
       const nom = dire(proprietes.get(x.PropertyType)?.PropertyName);
-      return nom && `${nom} +${v(x.Value) < 5 ? `${nombre(v(x.Value) * 100, 1)} %` : nombre(v(x.Value), 1)}`;
+      return nom && `${nom} +${v(x.Value) < 5 ? `${nombre(v(x.Value) * 100, 1)}\u00a0%` : nombre(v(x.Value), 1)}`;
     }).filter(Boolean);
     return {
       id,
