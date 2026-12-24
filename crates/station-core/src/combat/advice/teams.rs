@@ -1,8 +1,10 @@
 //! Répartition des équipes du compte entre les combats d'un mode.
 
+use serde::Deserialize;
+
 use super::*;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TeamResult {
     pub team: Vec<u32>,
     pub clear: f64,
@@ -10,11 +12,10 @@ pub struct TeamResult {
     /// Part des combats gagnés avec de vrais tirages, parmi les équipes les plus rapides.
     pub wins: Option<f64>,
     /// Ce qui classe les équipes : temps moyen, alourdi par les défaites.
-    #[serde(skip)]
     cost: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NodePlan {
     /// Meilleures équipes pour ce combat, sans tenir compte des autres combats.
     pub ranked: Vec<TeamResult>,
@@ -72,8 +73,10 @@ impl Context<'_> {
 
     /// Classe les équipes sur chaque combat d'une rotation, puis les répartit.
     /// `distinct` : nombre de combats, au début, qui se partagent les personnages.
-    pub fn assign(&self, nodes: &[Node], roster: &[Build], played: &[Vec<u32>], distinct: usize) -> Vec<NodePlan> {
-        let mut plans = self.rank(nodes, roster, &self.candidates(roster, played));
+    /// `ranked` : le classement de chaque combat, s'il a été fait à part.
+    pub fn assign(&self, nodes: &[Node], roster: &[Build], played: &[Vec<u32>], distinct: usize, ranked: Option<Vec<NodePlan>>) -> Vec<NodePlan> {
+        let ranked = ranked.filter(|r| r.len() == nodes.len());
+        let mut plans = ranked.unwrap_or_else(|| self.rank(nodes, roster, &self.candidates(roster, played)));
         settle(&mut plans, distinct);
         for p in &mut plans {
             let keep = p.pick.map_or(5, |i| (i + 1).max(5));

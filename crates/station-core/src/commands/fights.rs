@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use serde::Deserialize;
 
 use super::{invalid, lock, offset, reply, Args, Game};
-use crate::combat::advice::{stand_in, Context};
+use crate::combat::advice::{stand_in, Context, NodePlan, Share};
 use crate::combat::builds::owned;
 use crate::combat::lang::{self, Library};
 use crate::combat::live::live;
@@ -123,9 +123,19 @@ pub(super) fn call(
         // Simulation et analyse complète d'une équipe.
         "combat_analyse" => {
             let (mode, index, members): (String, usize, Vec<u32>) = (a.get("mode")?, a.get("index")?, a.get("members")?);
+            let shares: Vec<Share> = a.get::<Option<_>>("shares")?.unwrap_or_default();
             play(&|p| {
                 let team = p.team(&members)?;
-                reply(p.ctx.analyse(p.node(&mode, index)?, &team, p.roster).ok_or_else(not_covered)?)
+                reply(p.ctx.analyse(p.node(&mode, index)?, &team, p.roster, &shares).ok_or_else(not_covered)?)
+            })
+        }
+        // Une part de cette analyse, pour la partager entre plusieurs moteurs.
+        "combat_share" => {
+            let (mode, index, members): (String, usize, Vec<u32>) = (a.get("mode")?, a.get("index")?, a.get("members")?);
+            let (part, of): (usize, usize) = (a.get("part")?, a.get("of")?);
+            play(&|p| {
+                let team = p.team(&members)?;
+                reply(p.ctx.share(p.node(&mode, index)?, &team, p.roster, part, of).ok_or_else(not_covered)?)
             })
         }
         // Le combat rejoué des centaines de fois contre le vrai comportement des
@@ -139,10 +149,18 @@ pub(super) fn call(
         }
         // Meilleures équipes du compte pour chaque combat d'un mode.
         "combat_assign" => {
-            let mode: String = a.get("mode")?;
+            let (mode, ranked): (String, Option<Vec<NodePlan>>) = (a.get("mode")?, a.get("ranked")?);
             play(&|p| {
                 let r = p.rotation(&mode)?;
-                reply(p.ctx.assign(&r.nodes, &p.ready(), p.played, distinct(&mode, r.nodes.len())))
+                reply(p.ctx.assign(&r.nodes, &p.ready(), p.played, distinct(&mode, r.nodes.len()), ranked.clone()))
+            })
+        }
+        // Le classement pour un seul combat, à réunir dans « combat_assign ».
+        "combat_rank" => {
+            let (mode, index): (String, usize) = (a.get("mode")?, a.get("index")?);
+            play(&|p| {
+                let (node, ready) = (p.node(&mode, index)?, p.ready());
+                reply(p.ctx.rank(std::slice::from_ref(node), &ready, &p.ctx.candidates(&ready, p.played)))
             })
         }
         // Ce que chaque personnage à obtenir ferait gagner sur un mode.

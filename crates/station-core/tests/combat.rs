@@ -536,7 +536,7 @@ fn retrouve_les_erreurs() {
     for ids in [[1308, 1218, 1303, 1203], [1407, 1306, 1413, 1409]] {
         let (team, roster) = faulty(&f, &kits, ids);
         let t0 = std::time::Instant::now();
-        let rep = ctx.analyse(&r.nodes[0], &team, &roster).unwrap();
+        let rep = ctx.analyse(&r.nodes[0], &team, &roster, &[]).unwrap();
         println!("{} combats en {:?}", rep.tests, t0.elapsed());
         println!("{:.0} AV ({:.0}–{:.0}), but {}", rep.clear, rep.best, rep.worst, rep.goal);
         for a in &rep.advices {
@@ -584,11 +584,11 @@ fn exemple_interface() {
     let mut plans = serde_json::Map::new();
     for mode in ["moc", "pf", "as", "aa"] {
         let r = f.rot.current(mode, now, 3600).unwrap();
-        let p = ctx.assign(&r.nodes, &roster, &[], r.nodes.len().min(3));
+        let p = ctx.assign(&r.nodes, &roster, &[], r.nodes.len().min(3), None);
         plans.insert(mode.into(), serde_json::to_value(p).unwrap());
     }
     let node = &f.rot.current("moc", now, 3600).unwrap().nodes[0];
-    let report = ctx.analyse(node, &team, &roster).unwrap();
+    let report = ctx.analyse(node, &team, &roster, &[]).unwrap();
     let all = serde_json::json!({ "at": now, "now": v, "plans": plans, "report": report });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-combat.json");
     std::fs::write(path, serde_json::to_string(&all).unwrap()).unwrap();
@@ -623,7 +623,7 @@ fn repartition() {
     for mode in ["moc", "pf", "as", "aa"] {
         let Some(r) = f.rot.current(mode, now(), 3600) else { continue };
         let t0 = std::time::Instant::now();
-        let plans = ctx.assign(&r.nodes, &roster, &[], r.nodes.len().min(3));
+        let plans = ctx.assign(&r.nodes, &roster, &[], r.nodes.len().min(3), None);
         println!("{mode} : {} équipes, {:?}", ctx.candidates(&roster, &[]).len(), t0.elapsed());
         for (n, p) in r.nodes.iter().zip(&plans) {
             let t = p.pick.map(|i| &p.ranked[i]);
@@ -744,7 +744,7 @@ fn secours() {
         for r in &f.rot.rotations {
             for n in &r.nodes {
                 let t0 = std::time::Instant::now();
-                let rep = ctx.analyse(n, &team, &roster).unwrap();
+                let rep = ctx.analyse(n, &team, &roster, &[]).unwrap();
                 println!(
                     "\n{} {} : {:.0} % ({:.0} % des PV), {} combats en {:?}",
                     r.mode, n.name, rep.odds.wins * 100.0, rep.odds.done * 100.0, rep.tests, t0.elapsed()

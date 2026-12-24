@@ -185,7 +185,7 @@ fn comptes_rendus() {
         }
         now.push(format!("{node} combats {}/{} propres {} temps {:?} choix {:?} carry {}", l.wins, l.fights, l.clean, l.times.map(|t| t.map(num)), l.choice, l.carry));
         now.extend(film);
-        let mut r = serde_json::to_value(ctx.analyse(n, &builds, &builds).unwrap()).unwrap();
+        let mut r = serde_json::to_value(ctx.analyse(n, &builds, &builds, &[]).unwrap()).unwrap();
         tidy(&mut r);
         now.extend(r.as_object().unwrap().iter().map(|(k, v)| format!("{node} analyse {k} {v}")));
     }

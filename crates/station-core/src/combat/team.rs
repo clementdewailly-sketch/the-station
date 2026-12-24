@@ -50,7 +50,7 @@ impl Played {
 pub struct Bench<'a> {
     pub fight: &'a Fight,
     pub lib: &'a Library,
-    /// Nombre de combats joués jusqu'ici.
+    /// Nombre de combats comparés jusqu'ici.
     pub count: std::cell::Cell<u32>,
 }
 
@@ -66,10 +66,22 @@ impl<'a> Bench<'a> {
 
     /// Joue l'équipe d'une façon donnée, sur toutes les variantes.
     pub fn with(&self, team: &[Fighter], style: Style) -> Played {
+        self.finish(team, style, None)
+    }
+
+    /// Même chose ; `had` : les premières variantes, si elles sont déjà jouées.
+    fn finish(&self, team: &[Fighter], style: Style, had: Option<[Outcome; 2]>) -> Played {
         let mut outcome = None;
         let mut runs = Vec::with_capacity(VARIANTS.len());
+        let mut had = had.into_iter().flatten();
         for (foe_delay, foe_hp) in VARIANTS {
-            let o = self.one(team, Style { foe_delay, foe_hp, ..style });
+            let o = match had.next() {
+                Some(o) => {
+                    self.count.set(self.count.get() + 1);
+                    o
+                }
+                None => self.one(team, Style { foe_delay, foe_hp, ..style }),
+            };
             // Ramené aux PV normaux pour comparer des variantes entre elles.
             runs.push(o.clear_time / foe_hp);
             outcome.get_or_insert(o);
@@ -109,23 +121,31 @@ impl<'a> Bench<'a> {
         top
     }
 
-    /// Façons de jouer les plus rapides, de la meilleure à la moins bonne.
-    pub fn styles(&self, team: &[Fighter], keep: usize) -> Vec<Style> {
-        let mut all: Vec<(f64, Style)> = styles(team)
+    /// Façons de jouer les plus rapides, de la meilleure à la moins bonne, avec
+    /// leurs deux premières variantes.
+    fn fastest(&self, team: &[Fighter], keep: usize) -> Vec<(Style, [Outcome; 2])> {
+        let mut all: Vec<(f64, Style, [Outcome; 2])> = styles(team)
             .into_iter()
             .map(|s| {
-                let a = self.one(team, s).clear_time;
-                let b = self.one(team, Style { foe_delay: 1.0, ..s }).clear_time;
-                (a + b, s)
+                let o = [VARIANTS[0], VARIANTS[1]].map(|(foe_delay, foe_hp)| self.one(team, Style { foe_delay, foe_hp, ..s }));
+                (o[0].clear_time + o[1].clear_time, s, o)
             })
             .collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        all.into_iter().take(keep).map(|(_, s)| s).collect()
+        all.into_iter().take(keep).map(|(_, s, o)| (s, o)).collect()
     }
 
     /// Cherche la meilleure façon de jouer, puis fait la moyenne des variantes.
     pub fn play(&self, team: &[Fighter]) -> Option<Played> {
-        self.best(team, &self.styles(team, 3))
+        self.study(team).map(|(p, _)| p)
+    }
+
+    /// Même chose, avec les façons de jouer comparées, de la meilleure à la moins bonne.
+    pub fn study(&self, team: &[Fighter]) -> Option<(Played, Vec<Style>)> {
+        let found = self.fastest(team, 3);
+        let kept = found.iter().map(|f| f.0).collect();
+        let played = found.into_iter().map(|(s, had)| self.finish(team, s, Some(had)));
+        Some((played.min_by(|a, b| a.clear.total_cmp(&b.clear))?, kept))
     }
 
     /// Estimation rapide, pour trier un grand nombre d'équipes.

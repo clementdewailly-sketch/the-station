@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::book::Book;
 use super::lang::*;
@@ -302,7 +302,7 @@ pub struct Frame {
 }
 
 /// Un personnage tombé, et ce qui l'a achevé.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Fall {
     pub ally: usize,
     pub at: f64,
