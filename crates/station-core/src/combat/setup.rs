@@ -185,7 +185,10 @@ pub struct Fight {
 impl Fight {
     pub fn total_hp(&self) -> f64 {
         let counted = |w: &'_ Wave, f: &Foe| !w.horde || f.elite;
-        self.waves.iter().flat_map(|w| w.foes.iter().filter(move |f| counted(w, f))).map(|f| f.hp * f.phases.max(1) as f64).sum()
+        self.waves.iter().flat_map(|w| w.foes.iter().filter(move |f| counted(w, f))).map(|f| {
+            let beast = self.book.as_ref().and_then(|b| b.beasts.get(&f.id));
+            f.hp * (1..=f.phases.max(1)).map(|p| beast.map_or(1.0, |b| b.size(p)[0])).sum::<f64>()
+        }).sum()
     }
 }
 
@@ -387,7 +390,7 @@ impl Env<'_> {
                 punch: o(punch),
                 times: o(times),
             },
-            Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, debuff } => Stmt::Buff {
+            Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff } => Stmt::Buff {
                 sel: *sel,
                 filter: o(filter),
                 mods: self.mods(mods),
@@ -397,6 +400,7 @@ impl Env<'_> {
                 max: o(max),
                 add: o(add),
                 chance: o(chance),
+                own: *own,
                 debuff: *debuff,
             },
             Stmt::Dot { sel, id, element, mult, scale, dur, chance, max, add } => Stmt::Dot {

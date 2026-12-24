@@ -144,6 +144,8 @@ struct PRef {
     value: Expr,
     /// Dépend d'une autre stat : ignoré quand il sert lui-même à en calculer une.
     dynamic: bool,
+    /// Complète un taux critique en le lisant.
+    fills_cr: bool,
 }
 
 struct HRef {
@@ -167,6 +169,8 @@ struct Ctx {
     /// Calcul d'une stat servant à une autre.
     /// Calculs de stats emboîtés : une stat qui en lit une autre.
     depth: u8,
+    /// Taux critique sans les passifs qui le complètent.
+    bare: bool,
     /// Punchlines prises en compte par une compétence d'allégresse.
     punch: f64,
     /// Multiplicateur imposé par le tour d'Aha.
@@ -409,6 +413,16 @@ fn level_ratio(level: f64) -> f64 {
     (level / 80.0).powf(2.9)
 }
 
+fn reads(e: &Expr, what: Func) -> bool {
+    match e {
+        Expr::Call(f, ..) => *f == what,
+        Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => reads(a, what) || reads(b, what),
+        Expr::Not(a) => reads(a, what),
+        Expr::If(a, b, c) => reads(a, what) || reads(b, what) || reads(c, what),
+        _ => false,
+    }
+}
+
 fn is_dynamic(e: &Expr) -> bool {
     match e {
         Expr::Call(f, ..) => matches!(
@@ -420,6 +434,7 @@ fn is_dynamic(e: &Expr) -> bool {
                 | Func::Def
                 | Func::Spd
                 | Func::Cr
+                | Func::CrBare
                 | Func::Cd
                 | Func::Be
                 | Func::Ehr
@@ -774,6 +789,7 @@ impl<'a> Sim<'a> {
                         mask: m.mask,
                         value: m.value.clone(),
                         dynamic: is_dynamic(&m.value) || p.cond.as_ref().is_some_and(is_dynamic),
+                        fills_cr: m.stat == Stat::Cr && reads(&m.value, Func::Cr),
                     });
                 }
             }
@@ -795,6 +811,7 @@ impl<'a> Sim<'a> {
             nhit: 0.0,
             tags: 0,
             depth: 0,
+            bare: false,
             punch: 0.0,
             mult: 1.0,
         }
@@ -939,6 +956,7 @@ impl<'a> Sim<'a> {
             Func::Spd => self.speed_ctx(u, &nested),
             Func::BaseSpd => unit.st.base_spd,
             Func::Cr => self.stat(u, Stat::Cr, &nested),
+            Func::CrBare => self.stat(u, Stat::Cr, &Ctx { bare: true, ..nested }),
             Func::Cd => self.stat(u, Stat::Cd, &nested),
             Func::Be => self.stat(u, Stat::Be, &nested),
             Func::Ehr => self.stat(u, Stat::Ehr, &nested),
@@ -1014,6 +1032,9 @@ impl<'a> Sim<'a> {
             // Une conversion lit la stat complète, sauf ce qu'elle apporte elle-même.
             let id = ((s as u32) << 16) | (k as u32 + 1);
             let busy = self.busy.get();
+            if c.bare && p.fills_cr {
+                continue;
+            }
             if (c.depth > 0 && p.dynamic && (c.depth as usize > busy.len() || busy.contains(&id))) || !Self::matches(p.mask, c.tags) || !self.covers(p.sel, p.me, u, c) {
                 continue;
             }
@@ -1511,6 +1532,7 @@ impl<'a> Sim<'a> {
                 nhit,
                 tags,
                 depth: 0,
+                bare: false,
                 punch: 0.0,
                 mult: 1.0,
             };
@@ -1640,7 +1662,7 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, debuff } => {
+            Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff } => {
                 let mut c = *c;
                 if *debuff && (c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active) {
                     c.tgt = self.main_foe();
@@ -1666,7 +1688,7 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                     let vals: Vec<_> = mods.iter().map(|m| (m.stat, m.mask, self.eval(&m.value, &uc) * p)).collect();
-                    self.apply(u, *id, c.me, dur, *tick, add, max, *debuff, vals);
+                    self.apply(u, *id, c.me, dur, *tick, add, max, *own, *debuff, vals);
                     if *debuff {
                         self.action.debuffed = true;
                     }
@@ -2046,6 +2068,7 @@ impl<'a> Sim<'a> {
         tick: Tick,
         add: f64,
         max: f64,
+        own: bool,
         debuff: bool,
         mods: Vec<(Stat, Mask, f64)>,
     ) {
@@ -2056,7 +2079,7 @@ impl<'a> Sim<'a> {
         };
         let fresh = u == self.current && tick == Tick::Holder;
         let effects = &mut self.units[u].effects;
-        match effects.iter_mut().find(|e| e.id == id) {
+        match effects.iter_mut().find(|e| e.id == id && (!own || e.src == src)) {
             Some(e) => {
                 e.dur = if dur < 0 || e.dur < 0 { dur } else { dur.max(e.dur) };
                 e.stacks = (e.stacks + if max > 1.0 { add } else { 0.0 }).min(max);

@@ -725,6 +725,8 @@ pub struct Beast {
     /// Barres de robustesse.
     pub bars: u32,
     pub phases: u32,
+    /// PV et robustesse de chaque phase, en part de la première.
+    pub bulk: Vec<[f64; 2]>,
     pub resist: Vec<(Flags, f64)>,
     pub skills: Vec<Skill>,
     pub passives: Vec<Sym>,
@@ -748,6 +750,11 @@ pub struct Beast {
 }
 
 impl Beast {
+    /// PV et robustesse d'une phase, en part de la première.
+    pub fn size(&self, phase: u32) -> [f64; 2] {
+        self.bulk.get(phase.max(1) as usize - 1).copied().unwrap_or([1.0; 2])
+    }
+
     /// Part des règles de cet ennemi que le moteur sait jouer.
     pub fn fidelity(&self) -> f64 {
         if self.known.1 == 0 {
@@ -805,6 +812,8 @@ struct RawBeast {
     stances: u32,
     #[serde(default)]
     phases: u32,
+    #[serde(default)]
+    bulk: Vec<[f64; 2]>,
     #[serde(default)]
     resist: HashMap<String, f64>,
     #[serde(default)]
@@ -2267,6 +2276,7 @@ impl Reader {
             delay: r.delay,
             bars: r.stances.max(1),
             phases: r.phases.max(1),
+            bulk: r.bulk,
             resist: r.resist.iter().map(|(k, v)| (self.flag(k), *v)).collect(),
             skills,
             passives: r.passives.iter().map(|s| self.sym(s)).collect(),
