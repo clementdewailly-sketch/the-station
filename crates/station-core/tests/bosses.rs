@@ -133,7 +133,7 @@ fn show(b: &Bench, o: &Outcome) {
         // COUPS=1 : base, multiplicateur, bonus, critique, défense, résistance, fragilité, robustesse, divers.
         if var("COUPS", 0) == 1 {
             for h in &f.blows {
-                let p: Vec<_> = h.parts.iter().map(|p| format!("{p:.2}")).collect();
+                let p: Vec<_> = h.parts.iter().map(|p| format!("{p:.4}")).collect();
                 println!("      » {} sur {} {:.0} {} [{}]", name(f, h.from), name(f, h.to), h.dmg, h.scale, p.join(" "));
             }
         }
