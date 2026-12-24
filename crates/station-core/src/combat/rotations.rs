@@ -267,6 +267,13 @@ impl Rotations {
         Fight { waves, modes, limit: n.limit, first: n.first, renew: n.renew, minions, guest_atk: n.power, guest_spd: n.pace, book: self.book.clone() }
     }
 
+    /// PV d'un ennemi, toutes ses phases comprises.
+    pub fn life(&self, f: &FoeRow) -> f64 {
+        let beast = self.book.as_ref().and_then(|b| b.beasts.get(&f.0));
+        let phases = self.monsters.get(&f.0).map_or(1, |m| m.phases.max(1));
+        f.1 * (1..=phases).map(|p| beast.map_or(1.0, |b| b.size(p)[0])).sum::<f64>()
+    }
+
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {
         let m = &self.monsters[&f.0];
         let attacks: Arc<[Attack]> = m

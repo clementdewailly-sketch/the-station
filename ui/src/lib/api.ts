@@ -229,7 +229,10 @@ export interface Foe {
   icon: string;
   /** 0 : ordinaire, 1 : élite, 2 : boss. */
   rank: number;
+  /** PV de la première phase. */
   hp: number;
+  /** PV de toutes ses phases. */
+  life: number;
   phases: number;
   speed: number;
   /** 0 : barre spéciale, que la simulation ne sait pas vider. */

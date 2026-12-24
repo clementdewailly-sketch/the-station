@@ -89,6 +89,9 @@ fn crane_divin() {
         .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
         .collect();
     let fight = f.rot.fight(n, None, &f.lib);
+    // Mesuré en vidéo : la dernière forme a 2,35 fois les PV des deux premières.
+    let foe = n.waves[0].foes.iter().find(|x| x.0 == 503501202).unwrap();
+    assert!((fight.total_hp() / foe.1 - 4.35).abs() < 1e-6 && (f.rot.life(foe) / foe.1 - 4.35).abs() < 1e-6);
     let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
     let (mut played, mut called) = (0, 0);
     for seed in 1..=12 {

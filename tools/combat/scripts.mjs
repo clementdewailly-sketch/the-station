@@ -481,6 +481,12 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
     (m.SummonIDList ?? []).slice(0, 8).forEach((s, i) => (vars[`#${1509106745 + (i < 7 ? i + 1 : -8)}`] ??= s));
     for (const k of m.CustomValueTags ?? []) vars[`#${empreinteCle(k)}`] = 1;
 
+    // Une phase peut avoir plus de PV ou de robustesse que la première.
+    const part = (x) => (x?.IsDynamic ? vars[`#${x.PostfixExpr?.DynamicHashes?.[0]}`] || 1 : v(x ?? 1));
+    const ampleurs = [];
+    for (const p of conf.PhaseList ?? []) ampleurs[p.PhaseNum - 1] = [arrondi(part(p.PhaseMaxHPRatio)), arrondi(part(p.PhaseStanceRatio))];
+    const bulk = Array.from(ampleurs, (x) => x ?? [1, 1]);
+
     // Décisions : règles pesées, ou simple enchaînement.
     const ia = await fichier((m.OverrideAIPath || t.AIPath || "").replace(/^Config\//, "") || "x");
     const suite = (l) => (l ?? []).map((o) => noms[v(Object.values(o)[0])]).filter(Boolean);
@@ -558,6 +564,7 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
       delay: arrondi(v(t.InitialDelayRatio ?? 1)),
       ...(t.StanceCount > 1 ? { stances: t.StanceCount } : {}),
       phases: conf.MaxMonsterPhase ?? 1,
+      ...(bulk.some((x) => x[0] !== 1 || x[1] !== 1) ? { bulk } : {}),
       ...(m.DebuffResist?.length ? { resist: Object.fromEntries(m.DebuffResist.map((r) => [r.Key, v(r.Value)])) } : {}),
       skills: capas,
       passives,

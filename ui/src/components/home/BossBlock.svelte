@@ -15,7 +15,7 @@
   const list = $derived(
     (simulation.now?.modes ?? []).map((m) => ({
       m,
-      bosses: m.nodes.slice(0, 4).map((n) => ({ n, foe: n.waves.flat().reduce((a, b) => (b.hp * b.phases > a.hp * a.phases ? b : a)) })),
+      bosses: m.nodes.slice(0, 4).map((n) => ({ n, foe: n.waves.flat().reduce((a, b) => (b.life > a.life ? b : a)) })),
     })),
   );
 </script>
