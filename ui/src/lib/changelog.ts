@@ -14,6 +14,13 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.7.2",
+    date: "24 décembre 2026",
+    notes: [
+      "Sur PC, une sauvegarde peut enfin être rechargée : « Réglages », puis « Mes données ». L'app demande confirmation et garde une copie de tes données actuelles, au cas où.",
+    ],
+  },
+  {
     version: "0.7.1",
     date: "24 décembre 2026",
     notes: [
