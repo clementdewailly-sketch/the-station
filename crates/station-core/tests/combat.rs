@@ -71,6 +71,36 @@ fn cache_les_rotations_a_venir() {
     assert!(shown(begin + 60));
 }
 
+/// La roulette russe du Crâne divin compte cinq chambres et une balle : elle
+/// s'arrête au plus tard au cinquième tir.
+#[test]
+fn la_roulette_s_arrete() {
+    use station_core::combat::{builds, team};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
+    // Ce boss finira par quitter les combats publiés.
+    let Some(n) = node else { return };
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let team: Vec<_> = [1501, 1502, 1506, 1503]
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
+        .collect();
+    let fight = f.rot.fight(n, None, &f.lib);
+    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
+    let mut played = 0;
+    for seed in 1..=12 {
+        let o = Sim::new(&fight, &team, &f.lib.names, style, true).with_dice(seed).run();
+        for x in o.film.iter().filter(|x| x.label == "Roulette du destin") {
+            played += 1;
+            let shots = x.marks.iter().filter(|m| m.0 == "touche").count();
+            assert!(shots <= 5, "{shots} tirs");
+        }
+    }
+    assert!(played > 0);
+}
+
 /// Chaque valeur citée dans combat.txt (`$1`, `$04.2`…) existe bien dans les
 /// données : sinon elle vaudrait zéro sans prévenir.
 #[test]

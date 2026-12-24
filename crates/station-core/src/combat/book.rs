@@ -220,6 +220,8 @@ pub enum Test {
     HpRatio { who: Aim, cmp: Cmp, value: Val },
     Hp { who: Aim, cmp: Cmp, value: Val },
     Prop { who: Aim, prop: Prop, cmp: Cmp, value: Val },
+    /// Porte la valeur la plus haute (ou la plus basse) d'un groupe.
+    Extreme { who: Aim, among: Aim, prop: Prop, max: bool },
     Count { who: Aim, alive: bool, filter: Option<Box<Test>>, cmp: Cmp, value: Val },
     Valid(Aim),
     Team(Aim, bool),
@@ -1443,6 +1445,12 @@ impl Reader {
                 let p = text("Property");
                 Test::Prop { who: who(self), prop: self.prop(&p), cmp, value: self.val(&a["CompareValue"]) }
             }
+            "ByIsPropertyValueMinOrMax" => Test::Extreme {
+                who: who(self),
+                among: self.aim(&a["CompareTargetType"]),
+                prop: self.prop(&text("PropertyType")),
+                max: text("MinOrMax") == "Max",
+            },
             "ByCompareCharacterNumber" => Test::Count {
                 who: who(self),
                 alive: a["AliveOnly"] != false,
@@ -2033,6 +2041,8 @@ impl Reader {
             "SelectAISkillTarget" => Op::Pick { skill: self.sym(&text("SkillName")), by: self.selector(&a["Selector"]) },
             "UseSkill" => Op::Use(self.sym(&text("SkillName"))),
             "UseSequencedSkill" => Op::UseSequence,
+            // Le moteur lance lui-même l'attaque d'un intervenant dont la jauge est pleine.
+            "AutoUseUltraSkill" => return,
             // Sans effet sur l'issue du combat.
             "SkillExecutionStart" | "CharacterChangePhase" | "SetResilience" | "WaitFor" | "ToggleSkillPreShow" | "AbortModifierPhasePerform"
             | "SetStanceCount" | "ResetTeammateAttackPerform" | "StackAttackSign" | "OverrideMonsterRankScore" | "LockBattleOperation"

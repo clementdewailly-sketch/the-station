@@ -656,6 +656,16 @@ impl<'a> Sim<'a> {
                     return;
                 }
             }
+            // Une variable que personne n'a déclarée appartient à l'altération qui l'écrit :
+            // elle disparaît avec elle, et se lit chez elle depuis une compétence.
+            if c.uid != 0 && who == c.owner && read(&self.souls[who].vars, key).is_none() {
+                if let Some(m) = self.souls[who].marks.iter_mut().find(|m| m.uid == c.uid) {
+                    write(&mut m.vars, key, x);
+                    let def = m.def;
+                    self.watch(def, who, c.uid, key, false, 0.0, x);
+                    return;
+                }
+            }
         }
         let old = read(&self.souls[who].vars, key).unwrap_or(0.0);
         write(&mut self.souls[who].vars, key, x);
@@ -1200,6 +1210,19 @@ impl<'a> Sim<'a> {
             Test::Prop { who, prop, cmp, value } => {
                 let u = first(self, who);
                 u != NONE && cmp.test(self.prop(u, *prop), self.val(value, c))
+            }
+            Test::Extreme { who, among, prop, max } => {
+                let u = first(self, who);
+                if u == NONE {
+                    return false;
+                }
+                let mine = self.prop(u, *prop);
+                let g = self.aim(among, c);
+                let best = g.iter().all(|o| {
+                    let v = self.prop(o, *prop);
+                    !self.there(o) || if *max { v <= mine } else { v >= mine }
+                });
+                best
             }
             Test::Count { who, alive, filter, cmp, value } => {
                 let g = self.aim(who, c);
