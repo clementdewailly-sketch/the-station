@@ -2,7 +2,7 @@
 // et les réduit à ce qui change le combat (src-tauri/catalogue/comportements.json).
 //
 // Rien n'est écrit boss par boss : l'app possède un lecteur de ces scripts
-// (crates/station-core/src/combat/book.rs, foes.rs). Un nouveau boss arrive donc avec son
+// (crates/station-core/src/combat/book, combat/engine/foes). Un nouveau boss arrive donc avec son
 // comportement. Une règle que le lecteur ne connaît pas est gardée telle quelle,
 // pour que l'app puisse dire ce qu'elle ne reproduit pas.
 //
@@ -69,7 +69,7 @@ const INUTILES = new Set([
   "ScoreEvaluatorType", "DecisionName", "AttachPoint", "EffectPath", "TeamFormationOverride", "RefreshTeamLocation", "SkillPerformConfig",
 ]);
 
-/** À augmenter quand la forme du fichier change ; voir BOOK_FORMAT dans book.rs. */
+/** À augmenter quand la forme du fichier change ; voir BOOK_FORMAT dans combat/book. */
 const FORMAT = 1;
 
 /**

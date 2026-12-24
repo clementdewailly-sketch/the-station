@@ -1,0 +1,636 @@
+//! Moteur de combat au tour par tour, à l'échelle de la valeur d'action.
+//!
+//! Déterministe : les critiques, les cibles au hasard et les chances d'effet
+//! comptent pour leur moyenne. Une petite amélioration de build se voit donc
+//! telle qu'elle est, sans être noyée dans la chance.
+
+use std::sync::Arc;
+
+use serde::Serialize;
+
+use super::book::Book;
+use super::lang::*;
+use super::setup::{Attack, Fight, Fighter, Foe, Quirk, Shape, Style, Wave};
+
+mod actions;
+mod damage;
+mod defence;
+mod effects;
+mod flow;
+mod foes;
+mod start;
+mod stmts;
+mod turns;
+mod values;
+mod waves;
+use foes::{Den, Ev, Group, Soul, Tune};
+
+pub const NONE: usize = usize::MAX;
+/// Distance à parcourir pour jouer.
+const GAUGE: f64 = 10_000.0;
+/// Places pour les ennemis, invocations et pièces de boss comprises.
+pub const FIELD: usize = 12;
+/// Places pour les intervenants qui ne sont ni alliés ni ennemis.
+const GUESTS: usize = 6;
+/// Ennemis d'une vague présents en même temps au maximum.
+const FRONT: usize = 5;
+/// Dégâts de faille de base au niveau 80.
+const BREAK_BASE: f64 = 3767.5533;
+/// Dégâts d'allégresse de base au niveau 80.
+const ELATION_BASE: f64 = 7535.107;
+const MAX_DEPTH: u32 = 10;
+
+/// Stats hors combat d'une unité.
+#[derive(Debug, Clone)]
+pub struct Statics {
+    pub base_atk: f64,
+    pub base_hp: f64,
+    pub base_def: f64,
+    pub base_spd: f64,
+    pub add: [f64; N_STATS],
+    pub elem: [f64; 7],
+}
+
+impl Default for Statics {
+    fn default() -> Self {
+        Self { base_atk: 0.0, base_hp: 0.0, base_def: 0.0, base_spd: 0.0, add: [0.0; N_STATS], elem: [0.0; 7] }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Effect {
+    id: u16,
+    src: usize,
+    /// Tours restants ; négatif : permanent.
+    dur: i32,
+    tick: Tick,
+    stacks: f64,
+    debuff: bool,
+    /// Posé pendant le tour du porteur : ce tour ne compte pas.
+    fresh: bool,
+    mods: Vec<(Stat, Mask, f64)>,
+    /// Stats touchées, un bit chacune.
+    stats: u64,
+}
+
+#[derive(Debug, Clone)]
+struct Dot {
+    id: u16,
+    src: usize,
+    el: u8,
+    mult: f64,
+    scale: Scale,
+    dur: i32,
+    stacks: f64,
+}
+
+/// Unité en jeu : personnage, mémosprite, compte à rebours, Aha ou ennemi.
+#[derive(Debug, Clone)]
+struct Unit {
+    active: bool,
+    foe: bool,
+    timer: bool,
+    /// Personnage propriétaire (lui-même pour un personnage).
+    owner: usize,
+    /// Indice de l'entité dans le script : 0 pour le personnage.
+    entity: usize,
+    el: u8,
+    st: Statics,
+    rem: f64,
+    hp: f64,
+    shield: Vec<(u16, f64, i32)>,
+    energy: f64,
+    paused: bool,
+    effects: Vec<Effect>,
+    dots: Vec<Dot>,
+    bangers: Vec<(f64, i32)>,
+    // Ennemis.
+    level: f64,
+    weak: u8,
+    implants: Vec<(u8, i32)>,
+    res: [f64; 7],
+    tough: f64,
+    max_tough: f64,
+    broken: bool,
+    /// Barre de robustesse supplémentaire (Fugue) restante.
+    exo: f64,
+    phases: u32,
+    elite: bool,
+    boss: bool,
+    attacks: Arc<[Attack]>,
+    next_attack: usize,
+    foe_id: u32,
+    /// Boss dont le comportement propre est reproduit.
+    quirk: Quirk,
+    /// Étape suivante de son enchaînement.
+    step: u32,
+    /// Combustion secondaire (Sam) ou mode de sanction (Gardien) en cours.
+    lit: bool,
+    /// Énergie de fusion, taux de sanction ou Brasier obscur.
+    gauge: f64,
+    /// Actions restantes avant la fin de l'état.
+    left: u32,
+    /// Faiblesses protégées : la robustesse ne baisse pas.
+    guard: bool,
+    /// DGT subis augmentés jusqu'à la fin de la faille.
+    open: bool,
+}
+
+/// Un script actif, avec ses variables, porté par une unité.
+struct Inst {
+    unit: usize,
+    vars: Vec<f64>,
+    max: Vec<Option<Expr>>,
+}
+
+#[derive(Clone)]
+struct PRef {
+    inst: usize,
+    me: usize,
+    sel: Sel,
+    cond: Option<Expr>,
+    mask: Mask,
+    value: Expr,
+    /// Dépend d'une autre stat : ignoré quand il sert lui-même à en calculer une.
+    dynamic: bool,
+    /// Complète un taux critique en le lisant.
+    fills_cr: bool,
+}
+
+struct HRef {
+    inst: usize,
+    me: usize,
+    cond: Option<Expr>,
+    body: Block,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Ctx {
+    inst: usize,
+    me: usize,
+    src: usize,
+    tgt: usize,
+    u: usize,
+    n: f64,
+    w: f64,
+    nhit: f64,
+    tags: Mask,
+    /// Calcul d'une stat servant à une autre.
+    /// Calculs de stats emboîtés : une stat qui en lit une autre.
+    depth: u8,
+    /// Taux critique sans les passifs qui le complètent.
+    bare: bool,
+    /// Punchlines prises en compte par une compétence d'allégresse.
+    punch: f64,
+    /// Multiplicateur imposé par le tour d'Aha.
+    mult: f64,
+}
+
+/// Action en cours : robustesse encore à appliquer, ce qui a été touché.
+#[derive(Debug, Clone, Copy, Default)]
+struct Action {
+    single: f64,
+    aoe: f64,
+    spread: f64,
+    hit_mask: u32,
+    is_attack: bool,
+    debuffed: bool,
+}
+
+/// Compétence prête à l'emploi.
+#[derive(Clone)]
+pub struct Ready {
+    name: u16,
+    tags: Mask,
+    sp: Expr,
+    energy: Expr,
+    tough: [f64; 3],
+    body: Block,
+}
+
+pub(super) struct Plays {
+    abilities: Vec<Ready>,
+    uses: Vec<(u16, Option<Expr>)>,
+}
+
+/// Répartition des dégâts d'un allié.
+#[derive(Debug, Clone, Default)]
+pub struct Tally {
+    pub total: f64,
+    /// Attaque normale, compétence, ultime, suivi, continus, faille, additionnels, mémosprite, allégresse, brut.
+    pub by_kind: [f64; 10],
+    pub turns: u32,
+    pub ults: u32,
+    pub skills: u32,
+    pub basics: u32,
+    pub healing: f64,
+    pub shielding: f64,
+    pub taken: f64,
+    pub lowest_hp: f64,
+    /// Dégâts reçus au-delà des PV disponibles.
+    pub overkill: f64,
+    pub energy_wasted: f64,
+}
+
+/// Numéro d'une unité pour l'interface : -1 si personne.
+fn unit_or_none<S: serde::Serializer>(u: &usize, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_i64(if *u == NONE { -1 } else { *u as i64 })
+}
+
+/// Un coup porté pendant une action, pour revoir le combat.
+#[derive(Debug, Clone, Serialize)]
+pub struct Blow {
+    #[serde(serialize_with = "unit_or_none")]
+    pub from: usize,
+    #[serde(serialize_with = "unit_or_none")]
+    pub to: usize,
+    pub dmg: f64,
+    pub el: u8,
+    /// Critique ; `None` pour un dégât qui n'en fait jamais.
+    pub crit: Option<bool>,
+    pub scale: &'static str,
+    /// Facteurs du calcul, dans l'ordre : base, multiplicateur, bonus,
+    /// critique, défense, résistance, vulnérabilité, robustesse, autres.
+    pub parts: [f64; 9],
+}
+
+/// État d'une unité à un instant du combat.
+#[derive(Debug, Clone, Serialize)]
+pub struct Shot {
+    pub unit: usize,
+    #[serde(serialize_with = "unit_or_none")]
+    pub owner: usize,
+    pub foe: u32,
+    pub hp: f64,
+    pub max_hp: f64,
+    pub shield: f64,
+    pub energy: f64,
+    pub cap: f64,
+    pub tough: f64,
+    pub max_tough: f64,
+    pub broken: bool,
+    pub lit: bool,
+    pub gauge: f64,
+    pub guard: bool,
+    pub open: bool,
+    pub speed: f64,
+    /// Valeur d'action avant le prochain tour.
+    pub wait: f64,
+    pub paused: bool,
+    pub effects: Vec<(String, f64, i32, bool)>,
+    /// ATQ, taux critique, dégâts critiques, effet de rupture, allégresse.
+    pub stats: [f64; 5],
+}
+
+/// Une étape du combat : tour, action, changement de cycle ou de vague.
+#[derive(Debug, Clone, Serialize)]
+pub struct Frame {
+    pub at: f64,
+    pub kind: &'static str,
+    #[serde(serialize_with = "unit_or_none")]
+    pub who: usize,
+    pub label: String,
+    /// Numéro de l'attaque, pour un ennemi.
+    pub attack: usize,
+    pub blows: Vec<Blow>,
+    pub marks: Vec<(&'static str, usize, f64)>,
+    /// Points de compétence, et leur maximum.
+    pub sp: f64,
+    pub sp_max: f64,
+    pub punch: f64,
+    pub state: Vec<Shot>,
+}
+
+/// Un personnage tombé, et ce qui l'a achevé.
+#[derive(Debug, Clone)]
+pub struct Fall {
+    pub ally: usize,
+    pub at: f64,
+    /// Ennemi et nom de son attaque ; 0 pour un effet sur la durée ou un coût en PV.
+    pub by: u32,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Outcome {
+    pub falls: Vec<Fall>,
+    /// Déroulé complet, si demandé.
+    pub film: Vec<Frame>,
+    pub cleared: bool,
+    /// Valeur d'action utilisée.
+    pub time: f64,
+    /// Valeur d'action nécessaire pour tout vaincre (extrapolée si le temps manque).
+    pub clear_time: f64,
+    pub damage: f64,
+    /// Dégâts comptés seulement sur les PV réellement retirés.
+    pub useful: f64,
+    pub total_hp: f64,
+    pub allies: Vec<Tally>,
+    pub breaks: u32,
+    pub first_break: Option<f64>,
+    /// Part du temps où l'ennemi principal est en faille.
+    pub broken_share: f64,
+    pub sp_used: f64,
+    pub sp_wasted: f64,
+    /// Tours où il manquait un point de compétence.
+    pub sp_starved: u32,
+    pub wave_times: Vec<f64>,
+    pub kills: u32,
+    pub log: Vec<(f64, usize, String)>,
+    /// Ennuis rencontrés par le lecteur des scripts d'ennemis.
+    pub snags: Vec<String>,
+}
+
+pub struct Sim<'a> {
+    fight: &'a Fight,
+    names: &'a Names,
+    units: Vec<Unit>,
+    insts: Vec<Inst>,
+    passives: Vec<Vec<PRef>>,
+    /// Conversions de stats en cours de calcul, pour ne pas tourner en rond.
+    busy: std::cell::Cell<[u32; 3]>,
+    handlers: Vec<Vec<HRef>>,
+    plays: Vec<Arc<Plays>>,
+    ult_if: Vec<Option<Expr>>,
+    caps: Vec<(f64, f64, bool)>,
+    n_chars: usize,
+    foe0: usize,
+    aha: usize,
+    carry: usize,
+    sub: usize,
+    fighters: &'a [Fighter],
+    sp: f64,
+    sp_max: f64,
+    time: f64,
+    wave: usize,
+    queue: Vec<usize>,
+    wave_left: usize,
+    punch: f64,
+    extras: Vec<usize>,
+    current: usize,
+    action: Action,
+    depth: u32,
+    style: Style,
+    out: Outcome,
+    broken_time: f64,
+    trace: bool,
+    over: bool,
+    hp_scale: f64,
+    dealt: f64,
+    /// Un soigneur choisit son action : temps qui le sépare de son prochain tour.
+    foresee: Option<f64>,
+    /// Moments déjà écoutés par au moins une unité du combat.
+    ears: u128,
+    /// Vitesses relevées au dernier choix du prochain à jouer.
+    paces: Vec<f64>,
+    /// Listes de réactions déjà servies, pour ne pas en réserver à chaque événement.
+    heard: Vec<Vec<(i32, u32, &'a super::book::Block)>>,
+    /// Dégâts subis par chaque personnage depuis le début du combat.
+    toll: Vec<f64>,
+    /// Dégâts subis pendant le tour ennemi en cours, et le pire tour jusqu'ici.
+    burst: Vec<(f64, f64)>,
+    /// Ennemi qui attaque et capacité utilisée.
+    blame: Option<(usize, u32)>,
+    /// Tous les alliés sont tombés.
+    lost: bool,
+    /// Une technique est en cours : elle ne coûte pas de point de compétence.
+    gratis: bool,
+    slot: Slot,
+    /// Dernière compétence lancée par chaque personnage.
+    last_skill: Vec<Option<Ready>>,
+    /// Dégâts déjà infligés au début du dernier instant d'Aha.
+    aha_from: f64,
+    /// Tirages au sort ; 0 : tout compte pour sa moyenne.
+    dice: u64,
+    crits: Option<bool>,
+    parts: [f64; 9],
+    stack: Vec<usize>,
+    /// Dernière cible d'une rafale ennemie en cours.
+    last_aim: Option<usize>,
+    lap: Lap,
+    /// Part absorbée du coup en cours.
+    guard: f64,
+    /// Ennemis dans leur ordre de gauche à droite.
+    line: Vec<usize>,
+    /// Scripts des ennemis, s'ils sont connus.
+    den: Option<Den<'a>>,
+    souls: Vec<Soul<'a>>,
+}
+
+fn level_ratio(level: f64) -> f64 {
+    // Dégâts de faille selon le niveau, rapportés au niveau 80.
+    (level / 80.0).powf(2.9)
+}
+
+fn reads(e: &Expr, what: Func) -> bool {
+    match e {
+        Expr::Call(f, ..) => *f == what,
+        Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => reads(a, what) || reads(b, what),
+        Expr::Not(a) => reads(a, what),
+        Expr::If(a, b, c) => reads(a, what) || reads(b, what) || reads(c, what),
+        _ => false,
+    }
+}
+
+fn is_dynamic(e: &Expr) -> bool {
+    match e {
+        Expr::Call(f, ..) => matches!(
+            f,
+            Func::Atk
+                | Func::MaxHp
+                | Func::CurHp
+                | Func::Hpp
+                | Func::Def
+                | Func::Spd
+                | Func::Cr
+                | Func::CrBare
+                | Func::Cd
+                | Func::Be
+                | Func::Ehr
+                | Func::Ela
+                | Func::ElaBase
+                | Func::Ohb
+        ),
+        Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => is_dynamic(a) || is_dynamic(b),
+        Expr::Not(a) => is_dynamic(a),
+        Expr::If(a, b, c) => is_dynamic(a) || is_dynamic(b) || is_dynamic(c),
+        _ => false,
+    }
+}
+
+/// Unités désignées par une sélection : au plus 16.
+#[derive(Clone, Copy)]
+struct Set16 {
+    n: usize,
+    v: [usize; 16],
+}
+
+impl Set16 {
+    fn new() -> Self {
+        Self { n: 0, v: [NONE; 16] }
+    }
+    fn push(&mut self, u: usize) {
+        if self.n < 16 && u != NONE {
+            self.v[self.n] = u;
+            self.n += 1;
+        }
+    }
+    fn iter(&self) -> impl Iterator<Item = usize> + use<> {
+        let s = *self;
+        (0..s.n).map(move |i| s.v[i])
+    }
+}
+
+impl<'a> Sim<'a> {
+    pub fn new(fight: &'a Fight, fighters: &'a [Fighter], names: &'a Names, style: Style, trace: bool) -> Self {
+        let n_chars = fighters.len();
+        let mut s = Sim {
+            fight,
+            names,
+            units: Vec::new(),
+            insts: Vec::new(),
+            busy: std::cell::Cell::new([0; 3]),
+            passives: (0..N_STATS).map(|_| Vec::new()).collect(),
+            handlers: (0..N_EVENTS).map(|_| Vec::new()).collect(),
+            plays: Vec::new(),
+            ult_if: Vec::new(),
+            caps: Vec::new(),
+            n_chars,
+            foe0: 0,
+            aha: NONE,
+            carry: style.carry,
+            sub: NONE,
+            fighters,
+            sp: 3.0,
+            sp_max: 5.0,
+            time: 0.0,
+            wave: 0,
+            queue: Vec::new(),
+            wave_left: 0,
+            punch: 0.0,
+            extras: Vec::new(),
+            current: NONE,
+            action: Action::default(),
+            depth: 0,
+            style,
+            out: Outcome { allies: vec![Tally { lowest_hp: 1.0, ..Default::default() }; n_chars], ..Default::default() },
+            broken_time: 0.0,
+            trace,
+            over: false,
+            hp_scale: style.foe_hp,
+            foresee: None,
+            ears: 0,
+            paces: Vec::new(),
+            heard: Vec::new(),
+            toll: vec![0.0; fighters.len()],
+            burst: vec![(0.0, 0.0); fighters.len()],
+            blame: None,
+            lost: false,
+            gratis: false,
+            aha_from: 0.0,
+            dice: 0,
+            crits: None,
+            parts: [1.0; 9],
+            stack: Vec::new(),
+            last_aim: None,
+            lap: Lap { from: 0.0, counted: 0.0, len: fight.first, rate: 1.0 },
+            guard: 0.0,
+            line: Vec::new(),
+            den: fight.book.as_deref().map(|b: &Book| Den::new(b)),
+            souls: Vec::new(),
+            dealt: 0.0,
+            slot: Slot::default(),
+            last_skill: vec![None; n_chars],
+        };
+        s.sub = (0..n_chars)
+            .filter(|&i| i != s.carry && matches!(fighters[i].role, Role::Dps | Role::Sub))
+            .max_by_key(|&i| (fighters[i].role == Role::Dps) as u8)
+            .unwrap_or(s.carry);
+        s.populate();
+        s
+    }
+
+    /// Joue avec de vrais tirages : critiques, cibles et chances d'effet.
+    pub fn with_dice(mut self, seed: u64) -> Self {
+        self.dice = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        if let Some(d) = &mut self.den {
+            d.seed(self.dice);
+        }
+        self
+    }
+}
+
+/// Voie de l'Allégresse, dans l'ordre de [`PATHS`].
+pub const ELATION: u32 = 8;
+/// Aeon ★ Aha : mène l'instant d'Aha quand elle est dans l'équipe.
+pub const AHA: u32 = 1511;
+
+/// Cycle en cours. Le combat se compte en cycles : quand le jeu en rend un
+/// entier à une nouvelle vague, le temps compté n'avance pas comme le vrai.
+#[derive(Debug, Clone, Copy)]
+struct Lap {
+    from: f64,
+    /// Temps compté au début du cycle.
+    counted: f64,
+    len: f64,
+    /// Temps compté pour chaque point de valeur d'action.
+    rate: f64,
+}
+
+impl Lap {
+    fn counted(&self, time: f64) -> f64 {
+        self.counted + (time - self.from) * self.rate
+    }
+
+    /// Le même cycle repart de zéro, avec la durée du premier.
+    fn renewed(&self, time: f64, first: f64) -> Lap {
+        let whole = if self.counted > 0.0 { 100.0 } else { first };
+        Lap { from: time, counted: self.counted, len: first, rate: whole / first }
+    }
+}
+
+/// Dégâts du dernier instant de jeu, pour savoir de combien le combat est gagné.
+#[derive(Debug, Clone, Copy, Default)]
+struct Slot {
+    before: f64,
+    at: f64,
+    dealt: f64,
+    useful: f64,
+}
+
+impl Slot {
+    /// Un combat fini avec une grosse marge sur le dernier coup compte un peu
+    /// moins de temps : sans cela, un petit progrès ne se verrait qu'une fois
+    /// sur deux, quand il économise une action entière.
+    fn smooth(&self) -> f64 {
+        self.before + (self.at - self.before) * (self.useful / self.dealt.max(1.0))
+    }
+}
+
+fn saved_mask(a: &Action, k: usize) -> bool {
+    a.hit_mask & (1 << k) != 0
+}
+
+impl Ready {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(name: u16, tags: Mask, sp: Expr, energy: Expr, tough: [f64; 3], body: Block) -> Self {
+        Self { name, tags, sp, energy, tough, body }
+    }
+}
+
+/// Compétences d'une unité, prêtes pour le moteur.
+#[derive(Clone)]
+pub struct Prepared(Arc<Plays>);
+
+impl Prepared {
+    #[allow(private_interfaces)]
+    pub fn new(abilities: Vec<Ready>, uses: Vec<(u16, Option<Expr>)>) -> Self {
+        Self(Arc::new(Plays { abilities, uses }))
+    }
+}
+
+impl Fighter {
+    fn plays_of(&self, entity: usize) -> Arc<Plays> {
+        self.plays[entity].0.clone()
+    }
+}

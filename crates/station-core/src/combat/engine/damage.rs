@@ -1,0 +1,326 @@
+//! Dégâts, robustesse et faille.
+
+use super::*;
+
+impl<'a> Sim<'a> {
+    /// Multiplicateurs communs : défense, résistance, vulnérabilité, robustesse.
+    pub(super) fn common(&self, a: usize, f: usize, el: u8, c: &Ctx) -> f64 {
+        self.factors(a, f, el, c).iter().product()
+    }
+
+    pub(super) fn factors(&self, a: usize, f: usize, el: u8, c: &Ctx) -> [f64; 5] {
+        let foe = &self.units[f];
+        let ign = self.stat(a, Stat::DefIgn, c) + self.stat(f, Stat::DefDown, c);
+        let level = self.units[a].level;
+        let soul = &self.souls[f];
+        let def = (foe.level + 20.0) * (1.0 - ign + soul.stats[Stat::DefP as usize]).max(0.0);
+        let def = (level + 20.0) / (def + level + 20.0);
+        let res = foe.res[el as usize] + soul.res[el as usize] - self.stat(f, Stat::ResDown, c) - self.stat(a, Stat::Pen, c);
+        let res = 1.0 - res.clamp(-1.0, 0.9);
+        let own = match foe.quirk {
+            Quirk::Shell if foe.broken => 0.5,
+            _ if foe.open => 0.5,
+            _ => 0.0,
+        };
+        let vuln = 1.0 + (own + self.stat(f, Stat::Vuln, c)).clamp(-0.99, 3.5);
+        let shell = if foe.broken || foe.max_tough == 0.0 { 1.0 } else { 0.9 };
+        let mult = 1.0 + self.stat(a, Stat::Mult, c);
+        let truth = 1.0 + self.stat(a, Stat::True, c);
+        let armor = if foe.quirk == Quirk::Shell && !foe.broken { 0.4 } else { 1.0 };
+        [def, res, vuln, shell, mult * truth * armor * soul.taken * self.souls[a].dealt]
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn strike(&mut self, a: usize, f: usize, mult: f64, scale: Scale, el: u8, c: &Ctx, crit: Option<(f64, f64)>, punch: f64) {
+        if mult <= 0.0 || !self.units[f].active {
+            return;
+        }
+        let c = Ctx { tgt: f, u: a, src: a, tags: c.tags | tag::element(el), ..*c };
+        let hit = self.den.as_ref().map_or(0, |d| d.hit_of(c.tags, scale));
+        let tune = self.before_hit(a, f, el, hit);
+        self.crits = None;
+        self.parts = [1.0; 9];
+        self.parts[1] = mult;
+        let dmg = match scale {
+            Scale::True => mult,
+            Scale::Break | Scale::Super => {
+                let be = self.stat(a, Stat::Be, &c);
+                let base = BREAK_BASE * level_ratio(self.units[a].level);
+                self.parts[0] = base;
+                self.parts[2] = 1.0 + be;
+                mult * base * (1.0 + be) * (1.0 + self.stat(a, Stat::BrkDmg, &c)) * self.common(a, f, el, &c)
+            }
+            _ => {
+                let (cr, cd) =
+                    crit.unwrap_or_else(|| (self.stat(a, Stat::Cr, &c).clamp(0.0, 1.0), self.stat(a, Stat::Cd, &c)));
+                let cr = tune.crit.unwrap_or(cr);
+                let crit = if c.tags & tag::DOT != 0 {
+                    1.0
+                } else if self.dice != 0 {
+                    let hit = self.roll() < cr;
+                    self.crits = Some(hit);
+                    1.0 + if hit { cd } else { 0.0 }
+                } else {
+                    1.0 + cr * cd
+                };
+                self.parts[3] = crit;
+                let raw = if scale == Scale::Ela {
+                    if punch <= 0.0 {
+                        return;
+                    }
+                    let ela = 1.0 + self.elation(a, &c);
+                    let merry = 1.0 + self.stat(a, Stat::Merry, &c);
+                    self.parts[0] = ELATION_BASE * level_ratio(self.units[a].level);
+                    self.parts[2] = ela * merry * (1.0 + 5.0 * punch / (punch + 240.0));
+                    ELATION_BASE * level_ratio(self.units[a].level) * mult * ela * merry
+                        * (1.0 + 5.0 * punch / (punch + 240.0))
+                } else {
+                    let base = match scale {
+                        Scale::Atk | Scale::Hp | Scale::Def => self.total(a, scale, &c),
+                        _ => 1.0,
+                    };
+                    let dmg = 1.0 + self.stat(a, Stat::Dmg, &c) + self.units[a].st.elem[el as usize];
+                    self.parts[0] = base;
+                    self.parts[2] = dmg;
+                    base * mult * dmg
+                };
+                raw * crit * self.common(a, f, el, &c) * c.mult
+            }
+        };
+        let dmg = self.tuned(dmg, &tune, a, f, el, &c);
+        if self.trace {
+            if let Some(&i) = self.stack.last() {
+                let mut parts = self.parts;
+                if scale != Scale::True {
+                    parts[4..].copy_from_slice(&self.factors(a, f, el, &c));
+                    parts[8] *= c.mult;
+                }
+                let scale = match scale {
+                    Scale::Atk => "atk",
+                    Scale::Hp => "hp",
+                    Scale::Def => "def",
+                    Scale::Ela => "ela",
+                    Scale::Break => "break",
+                    Scale::Super => "super",
+                    Scale::True => "true",
+                    #[allow(unreachable_patterns)]
+                    _ => "",
+                };
+                self.out.film[i].blows.push(Blow { from: a, to: f, dmg, el, crit: self.crits, scale, parts });
+            }
+        }
+        self.wound(a, f, dmg, c.tags, scale);
+        self.after_hit(a, f, el, hit, dmg);
+    }
+
+    /// Applique ce que les états de l'ennemi changent au coup en cours.
+    pub(super) fn tuned(&self, dmg: f64, t: &Tune, a: usize, f: usize, el: u8, c: &Ctx) -> f64 {
+        if let Some(x) = t.fixed {
+            return x;
+        }
+        let mut dmg = dmg * t.scale;
+        let (v, d) = (t.add[Stat::Vuln as usize], t.add[Stat::Dmg as usize]);
+        if v != 0.0 {
+            let old = self.factors(a, f, el, c)[2];
+            dmg *= (old + v).max(0.01) / old;
+        }
+        if d != 0.0 {
+            let old = 1.0 + self.stat(a, Stat::Dmg, c) + self.units[a].st.elem[el as usize];
+            dmg *= (old + d).max(0.0) / old;
+        }
+        dmg
+    }
+
+    /// Retire les PV d'un ennemi et tient les comptes.
+    pub(super) fn hurt_foe(&mut self, f: usize, dmg: f64) -> bool {
+        if !(dmg.is_finite()) || dmg <= 0.0 {
+            return false;
+        }
+        self.out.damage += dmg;
+        let lost = self.drain_foe(f, dmg);
+        let now = self.lap.counted(self.time);
+        if now > self.slot.at {
+            self.slot = Slot { before: self.slot.at, at: now, dealt: 0.0, useful: 0.0 };
+        }
+        self.slot.dealt += dmg;
+        self.slot.useful += lost;
+        true
+    }
+
+    /// Dégâts infligés par un allié : retirés à l'ennemi et portés à son compte.
+    pub(super) fn wound(&mut self, a: usize, f: usize, dmg: f64, tags: Mask, scale: Scale) {
+        if let Some(d) = &mut self.den {
+            d.striker = (a, d.hit_of(tags, scale));
+        }
+        let hit = self.hurt_foe(f, dmg);
+        if let Some(d) = &mut self.den {
+            d.striker = (NONE, 0);
+        }
+        if !hit {
+            return;
+        }
+        let owner = self.units[a].owner;
+        if owner < self.n_chars {
+            let t = &mut self.out.allies[owner];
+            t.total += dmg;
+            let k = if scale == Scale::True {
+                9
+            } else if tags & (tag::BREAK | tag::SUPER) != 0 {
+                5
+            } else if tags & tag::DOT != 0 {
+                4
+            } else if tags & tag::ELA != 0 {
+                8
+            } else if tags & tag::ADD != 0 {
+                6
+            } else if tags & tag::FUA != 0 {
+                3
+            } else if tags & tag::MEMO != 0 {
+                7
+            } else if tags & tag::ULT != 0 {
+                2
+            } else if tags & tag::SKILL != 0 {
+                1
+            } else {
+                0
+            };
+            t.by_kind[k] += dmg;
+        }
+    }
+
+    /// Réduit la robustesse ; déclenche la faille ou la super faille.
+    pub(super) fn reduce(&mut self, a: usize, f: usize, raw: f64, el: u8, c: &Ctx) {
+        self.erode(a, f, raw, el, c, false);
+    }
+
+    pub(super) fn erode(&mut self, a: usize, f: usize, raw: f64, el: u8, c: &Ctx, fixed: bool) {
+        if raw <= 0.0 || self.units[f].max_tough <= 0.0 || !self.units[f].active || self.units[f].guard {
+            return;
+        }
+        if self.souls[f].guard & (1 << el) != 0 {
+            return;
+        }
+        let hc = Ctx { tgt: f, u: a, src: a, tags: c.tags | tag::element(el), ..*c };
+        let amount = if fixed { raw } else { raw * (1.0 + self.stat(a, Stat::Wbe, &hc)) };
+        let any = self.stat(a, Stat::NoWeak, &hc);
+        let factor = if self.is_weak(f, el) { 1.0 } else { any.min(1.0) };
+        if self.units[f].broken {
+            let sb = if fixed { 0.0 } else { self.stat(a, Stat::SBreak, &hc) };
+            if sb > 0.0 {
+                let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
+                self.strike(a, f, sb * amount / 30.0, Scale::Super, el, &sc, None, 0.0);
+            }
+            if self.units[f].exo > 0.0 && factor > 0.0 {
+                self.units[f].exo -= amount * factor;
+                if self.units[f].exo <= 0.0 {
+                    self.units[f].exo = 0.0;
+                    self.shatter(a, f, el, 1.0, true, c);
+                }
+            }
+        } else if factor > 0.0 {
+            if !fixed && self.stat(a, Stat::SbAny, &hc) > 0.0 {
+                let sb = self.stat(a, Stat::SBreak, &hc);
+                let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
+                self.strike(a, f, sb * amount * factor / 30.0, Scale::Super, el, &sc, None, 0.0);
+            }
+            self.units[f].tough -= amount * factor;
+            if self.units[f].tough <= 0.0 && !self.withstand(f, a) {
+                self.shatter(a, f, el, 1.0, true, c);
+            }
+        }
+    }
+
+    /// Faille : dégâts, retard et effet de l'élément.
+    pub(super) fn shatter(&mut self, a: usize, f: usize, el: u8, k: f64, real: bool, c: &Ctx) {
+        const RATIO: [f64; 7] = [2.0, 2.0, 1.0, 1.0, 1.5, 0.5, 0.5];
+        let size = 0.5 + self.units[f].max_tough / 120.0;
+        let bc = Ctx { tags: tag::BREAK, ..*c };
+        self.strike(a, f, k * RATIO[el as usize] * size, Scale::Break, el, &bc, None, 0.0);
+        if !real {
+            return;
+        }
+        let first = !self.units[f].broken;
+        self.units[f].broken = true;
+        self.units[f].tough = 0.0;
+        self.out.breaks += 1;
+        self.mark("faille", f, 0.0);
+        self.out.first_break.get_or_insert(self.time);
+        let be = self.stat(a, Stat::Be, &bc);
+        let boss = self.units[f].boss || self.units[f].elite;
+        let mut delay = 0.25;
+        let elite = if boss { 3.0 } else { 1.0 };
+        let mut dot = |id: &str, mult: f64, dur: i32| {
+            if let Some(id) = self.names.find(id) {
+                let u = &mut self.units[f];
+                u.dots.retain(|d| d.id != id);
+                u.dots.push(Dot { id, src: a, el, mult, scale: Scale::Break, dur, stacks: 1.0 });
+            }
+        };
+        match el {
+            0 => dot("faille_saignement", 2.0 * size, 2),
+            1 => dot("faille_brulure", 1.0, 2),
+            2 => dot("faille_gel", 1.0, 1),
+            3 => dot("faille_choc", 2.0, 2),
+            4 => dot("faille_erosion", elite, 2),
+            5 => {
+                dot("faille_enchevetrement", 0.6 * size * 3.0, 1);
+                delay += 0.2 * (1.0 + be);
+            }
+            _ => delay += 0.3 * (1.0 + be),
+        }
+        if self.units[f].quirk == Quirk::Shell {
+            delay += 0.75;
+            self.units[f].gauge = 0.0;
+            self.units[f].step = 1;
+        }
+        self.units[f].rem += delay * GAUGE;
+        if first {
+            let exo = self.stat(f, Stat::Exo, &self.ctx(0, f));
+            self.units[f].exo = exo * self.units[f].max_tough;
+        }
+        self.fire(Event::Break, a, f, 1.0, 1.0, 0.0, c.tags);
+        if first {
+            self.broke(f, a);
+        }
+        if self.units[f].quirk == Quirk::Sam && self.units[f].lit {
+            self.douse(f, a, el, c);
+        }
+    }
+
+    pub(super) fn tick_dot(&mut self, f: usize, d: &Dot, frac: f64) {
+        let c = Ctx { tags: tag::DOT, ..self.ctx(0, d.src) };
+        if d.scale == Scale::Break {
+            let c = Ctx { tags: tag::DOT | tag::BREAK, ..c };
+            self.strike(d.src, f, d.mult * d.stacks * frac, Scale::Break, d.el, &c, None, 0.0);
+        } else {
+            self.strike(d.src, f, d.mult * d.stacks * frac, d.scale, d.el, &c, None, 0.0);
+        }
+    }
+
+    /// Une attaque touche cet ennemi.
+    pub(super) fn engage(&mut self, a: usize, f: usize) {
+        let bit = 1 << (f - self.foe0);
+        let first = !std::mem::replace(&mut self.action.is_attack, true);
+        if self.action.hit_mask & bit == 0 {
+            self.action.hit_mask |= bit;
+            if !self.units[a].foe {
+                self.fire(Event::Touch, a, f, 1.0, 1.0, 1.0, 0);
+            }
+            self.before_attack(a, f, first);
+        }
+    }
+
+    /// Fin de la Combustion secondaire : points rendus, faille immédiate et
+    /// dégâts subis augmentés jusqu'à la fin de la faille.
+    pub(super) fn douse(&mut self, f: usize, a: usize, el: u8, c: &Ctx) {
+        self.units[f].lit = false;
+        self.units[f].gauge = 0.0;
+        self.units[f].step = 1;
+        self.units[f].open = true;
+        self.mark("eteint", f, 0.0);
+        self.change_sp(self.sp_max - self.sp, 0);
+        if !self.units[f].broken {
+            self.shatter(a, f, el, 1.0, true, c);
+        }
+    }
+}
