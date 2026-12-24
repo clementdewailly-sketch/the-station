@@ -156,14 +156,18 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   ult { god = $04.5; gained = self.energy; adv self 1; if tr(3) { energy self 20 raw; gained += 20 } }
   ab play basic 8 {
     # Cent rebonds dans le jeu : vingt suffisent pour répartir les dégâts entre les ennemis.
-    if self.banger > 0 { hit rnd $1 / 20 * (1 + min($7, floor(self.energy / $6)) * $8) ela x 20 t 0.5 } else { hit rnd $1 / 20 * (1 + min($7, floor(self.energy / $6)) * $8) atk x 20 t 0.5 }
+    combo = 1
+    if self.banger > 0 { hit rnd $1 / 20 ela x 20 t 0.5 } else { hit rnd $1 / 20 atk x 20 t 0.5 }
     luck2 = 1; repeat $5 { do box }
     if self.banger > 0 { hit split $4 ela t 10 } else { hit split $4 atk t 10 }
     god -= 1
     if e(2) && god > 0 && gained >= 120 { gained -= 120; god += 1; extra self }
     if god <= 0 { energy self -(self.energy * (e(1) ? 0.8 : 1)) raw }
   }
-  var luck2
+  # Pendant l'attaque renforcée, tout ce qu'elle inflige profite du Score : Butin, frappe finale et dégâts ajoutés par l'équipe.
+  var luck2; var combo
+  pass mult min($08.7, floor(self.energy / $08.6)) * $08.8 if combo > 0
+  on allyturnend if same(src, self) { combo = 0 }
   ab box { if self.banger > 0 {
       hit split $03.3 * luck2 * (1 + $03.5 / 3) ela as basic
       sp $03.7 * luck2 / 3; punch $03.6 * luck2 / 3 } }
@@ -174,7 +178,7 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   pass cd (has(self, faces2) ? $929.3 : $29.3) if has(self, faces)
   on bangergain if same(src, self) && has(self, faces) { energy self n * (has(self, faces2) ? $929.2 : $29.2) raw; gained += n * (has(self, faces2) ? $929.2 : $29.2) }
   e1 { pass vuln 0.2 to foes if god > 0 }
-  e6 { pass merry 0.5 if god > 0; pass resdown 0.2 to foes; on start { implant foes el Quantum dur 99 } on wave { implant foes el Imaginary dur 99 } }
+  e6 { pass merry 0.5 if combo > 0; pass resdown 0.2 to foes; on start { implant foes el Quantum dur 99 } on wave { implant foes el Imaginary dur 99 } }
 }
 
 char 1511 { role sub          # Aeon ★ Aha
