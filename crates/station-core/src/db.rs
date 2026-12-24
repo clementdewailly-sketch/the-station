@@ -483,6 +483,43 @@ impl Db {
         Ok(())
     }
 
+    /// Contenu complet de la base, au format d'un fichier SQLite.
+    pub fn to_bytes(&mut self) -> Result<Vec<u8>> {
+        Ok(self.conn.serialize("main")?.to_vec())
+    }
+
+    /// Ouvre en mémoire une base reçue en un bloc : celle d'une page web, ou la
+    /// sauvegarde d'un ordinateur. Elle est contrôlée, puis mise à niveau.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        let bad = || Error::Invalid("ce fichier n'est pas une sauvegarde de The Station".into());
+        if bytes.len() < 100 || !bytes.starts_with(b"SQLite format 3\0") {
+            return Err(bad());
+        }
+        // Octets 18 et 19 : une base en mémoire ne sait pas lire le mode « WAL »,
+        // inscrit dans les fichiers de l'app de bureau. Le contenu est le même.
+        let mut bytes = bytes.to_vec();
+        bytes[18] = 1;
+        bytes[19] = 1;
+        let mut conn = Connection::open_in_memory()?;
+        conn.deserialize_read_exact("main", &bytes[..], bytes.len(), false).map_err(|_| bad())?;
+        let sound: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0)).map_err(|_| bad())?;
+        let ours: u32 = conn
+            .query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('meta', 'accounts', 'journal')", [], |r| r.get(0))
+            .map_err(|_| bad())?;
+        if sound != "ok" || ours != 3 {
+            return Err(bad());
+        }
+        let mut db = Self { conn, path: None };
+        db.configure()?;
+        db.migrate()?;
+        Ok(db)
+    }
+
+    /// Nombre de lignes modifiées depuis l'ouverture : dit s'il y a quelque chose à enregistrer.
+    pub fn changes(&self) -> u64 {
+        self.conn.total_changes()
+    }
+
     // -- Réglages ------------------------------------------------------------
 
     pub fn setting(&self, key: &str) -> Result<Option<String>> {

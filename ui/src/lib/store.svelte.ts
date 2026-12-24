@@ -2,7 +2,7 @@
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
-import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
+import { api, inTauri, inWeb, type Account, type AppInfo, type ScreenStatus } from "./api";
 import { inEnglish } from "./names";
 import { route, routes, type Page } from "./routes";
 import { applyScale, type Scale } from "./scale";
@@ -93,6 +93,8 @@ class Catalogue {
   }
 
   /** Bannières, jades et titres anglais des succès : lus à la première page qui les demande. */
+  /** Version web : adresses des images absentes de la source habituelle. */
+  images = $state.raw(new Map<string, string>());
   suivi = $state.raw<SuiviPack | null>(null);
   private readingSuivi: Promise<void> | null = null;
 
@@ -146,6 +148,8 @@ class Catalogue {
   asset(path: string): string {
     if (!path || !this.pack) return "";
     if (inTauri) return convertFileSrc(path, "station");
+    const extra = this.images.get(path);
+    if (extra) return extra;
     const [, dir, file] = /^monster\/(icon|figure)\/(.+)$/.exec(path) ?? [];
     if (dir) return `https://raw.githubusercontent.com/umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput/monster${dir === "icon" ? "roundicon" : "figure"}/${file}`;
     return `https://raw.githubusercontent.com/${this.pack.info.source}/${this.pack.info.revision}/${path}`;
@@ -207,9 +211,13 @@ class AppState {
       return;
     }
     await this.show({ page, params, scroll: 0 }, () => (this.trail = [...this.trail.slice(-30), here]));
+    // Dans un navigateur, le bouton ou le geste « retour » doit suivre la même piste.
+    if (inWeb) history.pushState({ depth: this.trail.length }, "");
   }
 
-  async back() {
+  /** `followed` : le navigateur a déjà reculé, il ne reste qu'à changer de page. */
+  async back(followed = false) {
+    if (inWeb && !followed && this.trail.length && history.state?.depth) return history.back();
     const last = this.trail.at(-1);
     if (last) await this.show(last, () => (this.trail = this.trail.slice(0, -1)));
     else await this.go("home");
@@ -282,6 +290,7 @@ class AppState {
   }
 
   private async followScreen() {
+    if (inWeb) addEventListener("popstate", () => void this.back(true));
     if (inTauri) {
       const { listen } = await import("@tauri-apps/api/event");
       await listen<ScreenStatus>("screen", (e) => (this.screen = e.payload));

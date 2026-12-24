@@ -12,6 +12,13 @@ Projet de fan privé et non officiel, sans lien avec HoYoverse.
 
 Une fois les versions publiées (onglet **Releases**), l'app se met à jour toute seule.
 
+### Sur iPhone
+
+La version web s'ouvre dans Safari et s'installe avec « Sur l'écran d'accueil » : <https://clementdewailly-sketch.github.io/the-station/>.
+Même base et mêmes calculs que sur PC, y compris hors connexion. Les données restent dans le téléphone ; on y reprend celles du PC avec un fichier de sauvegarde. La vitrine et la lecture à l'écran n'existent que sur PC.
+
+La page est construite et mise en ligne par `.github/workflows/web.yml`, une fois GitHub Pages activé (Settings > Pages > Source > « GitHub Actions »).
+
 ## Ce que fait l'app
 
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
@@ -44,16 +51,18 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `crates/station-core` | Cœur en Rust : catalogue, base SQLite, vitrine Enka, vœux, calculs à venir. Testé seul (`cargo test -p station-core`). |
 | `crates/station-capture` | Copie de l'image de la fenêtre du jeu (Windows). |
 | `crates/station-ocr` | Lecture du texte (modèles PP-OCRv6 dans `modeles`) et suivi des écrans. `cargo run --release -p station-ocr --example suivre -- dossier/*.png` rejoue des captures. |
+| `crates/station-web` | Le même cœur en WebAssembly, pour la version web. Une commande ajoutée à `src-tauri` doit l'être ici aussi : son test dit laquelle manque. |
 | `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`) et les fiches détaillées (`catalogue/fiches.json`) ; garde les images du jeu sur l'ordinateur. |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
 | `tools/complement` | Construit `catalogue/complement.json` depuis TurnBasedGameData : les personnages, cônes, reliques et succès sortis que StarRailRes n'a pas encore. Fusionné au chargement, sans jamais remplacer StarRailRes. `--verifier 1512,1513` compare le script à des fiches connues. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/modes` | Relève la saison des Guerres des monnaies et de l'Univers parallèle (`catalogue/modes.json`), avec les essais des calculs. Entretien : son `LISEZMOI.md`. |
 | `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`) et traduit les règles de leurs ennemis (`catalogue/comportements.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
+| `tools/web` | Version web : `construire.mjs` la construit dans `dist-web`, `essai.mjs` la parcourt au format iPhone dans un vrai navigateur. |
 | `tools/suivi` | Construit `catalogue/suivi.json` : bannières et succès. Les dates, prises dans les annonces officielles, se tiennent à la main dans `calendrier.json` ; voir son `LISEZMOI.md`. |
 | `tools/farm` | Relève les noms des lieux où dépenser son énergie (`lieux.mjs`, à relancer quand le jeu ajoute un lieu) et contrôle le planning. |
 | `design` | Logo original (SVG). |
-| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits, des boss, des bannières et des succès. |
+| `.github/workflows` | Construction Windows et publication des versions ; version web ; mise à jour quotidienne des kits, des boss, des bannières et des succès. |
 
 Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les nouveautés puis les kits : `node tools/complement/construire.mjs`, `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`. Régénérer les bannières et les succès : `node tools/suivi/construire.mjs`. Régénérer les deux modes : `node tools/modes/construire.mjs`.
 

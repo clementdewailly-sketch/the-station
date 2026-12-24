@@ -1,7 +1,7 @@
 // Boîtes de dialogue système (confirmation, choix de fichier), avec repli
 // navigateur pour le développement.
 
-import { inTauri } from "./api";
+import { inTauri, inWeb } from "./api";
 
 export async function ask(message: string, title = "The Station"): Promise<boolean> {
   if (inTauri) {
@@ -12,6 +12,7 @@ export async function ask(message: string, title = "The Station"): Promise<boole
 }
 
 export async function openFile(title: string, extensions: string[], name: string): Promise<string | null> {
+  if (inWeb) return (await import("./web/files")).pickFile();
   if (!inTauri) return "(fichier de démonstration)";
   const d = await import("@tauri-apps/plugin-dialog");
   const r = await d.open({ title, multiple: false, directory: false, filters: [{ name, extensions }] });
@@ -19,6 +20,8 @@ export async function openFile(title: string, extensions: string[], name: string
 }
 
 export async function saveFile(title: string, defaultPath: string, extensions: string[], name: string): Promise<string | null> {
+  // Le navigateur choisit lui-même le dossier : le nom suffit.
+  if (inWeb) return defaultPath;
   if (!inTauri) return null;
   const d = await import("@tauri-apps/plugin-dialog");
   return d.save({ title, defaultPath, filters: [{ name, extensions }] });

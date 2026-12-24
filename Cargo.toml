@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/station-core", "crates/station-ocr", "crates/station-capture", "src-tauri"]
+members = ["crates/station-core", "crates/station-ocr", "crates/station-capture", "crates/station-web", "src-tauri"]
 
 [workspace.package]
 version = "0.4.0"

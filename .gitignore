@@ -6,3 +6,4 @@ src-tauri/gen/
 *.key
 .DS_Store
 !crates/station-core/tests/donnees/*.sqlite
+dist-web/

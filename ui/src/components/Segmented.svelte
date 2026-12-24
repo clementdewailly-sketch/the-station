@@ -54,6 +54,10 @@
     transition: transform var(--glide), width var(--glide);
   }
   .seg:global([data-empty])::before { display: none; }
+  @media (max-width: 700px) {
+    .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .seg button { flex: none; }
+  }
   button {
     position: relative;
     background: none;

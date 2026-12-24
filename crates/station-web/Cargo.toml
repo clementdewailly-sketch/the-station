@@ -1,0 +1,22 @@
+[package]
+name = "station-web"
+description = "Le cœur de The Station dans une page web (WebAssembly), pour iPhone."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Sans réseau : la page web apporte elle-même les données du jeu.
+station-core = { path = "../station-core", default-features = false, features = ["db"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+console_error_panic_hook = "0.1"
+wasm-bindgen = "0.2"
+# SQLite demande l'heure et le hasard au navigateur par ce biais.
+sqlite-wasm-rs = { version = "0.6", default-features = false, features = ["wasm-bindgen"] }

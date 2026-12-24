@@ -41,12 +41,12 @@
 {/if}
 
 <style>
-  ul { list-style: none; margin: 0 calc(var(--s2) * -1); padding: 0; display: grid; gap: var(--s2); }
+  ul { list-style: none; margin: 0 calc(var(--s2) * -1); padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   button { width: 100%; height: 100%; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; gap: 4px; padding: var(--s2); border-radius: var(--radius-s); font-weight: 400; }
   .row { gap: var(--s1); flex-wrap: nowrap; }
   .head { gap: var(--s2); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   strong { font-weight: 600; }
-  @media (max-width: 760px) { .wide { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .wide { grid-template-columns: minmax(0, 1fr); } }
 </style>

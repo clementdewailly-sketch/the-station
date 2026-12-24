@@ -228,4 +228,10 @@
     .layout { grid-template-columns: minmax(0, 1fr); }
     .series { position: static; max-height: 260px; }
   }
+  /* Téléphone : les séries défilent sur une ligne, au-dessus de la liste. */
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+    .series { max-height: none; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+    .serie { flex: 0 0 11.5rem; align-content: space-between; }
+  }
 </style>

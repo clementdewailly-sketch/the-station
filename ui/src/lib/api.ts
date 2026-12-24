@@ -452,6 +452,8 @@ export interface NodePlan {
   pick: number | null;
 }
 
+/** Version web (iPhone) : construite à part, par tools/web/construire.mjs. */
+export const inWeb = import.meta.env.MODE === "web";
 export interface Banner {
   id: number;
   kind: "character" | "light_cone";
@@ -500,6 +502,8 @@ async function getInvoke(): Promise<Invoke> {
   if (inTauri) {
     const core = await import("@tauri-apps/api/core");
     invokeImpl = core.invoke as Invoke;
+  } else if (import.meta.env.MODE === "web") {
+    invokeImpl = (await import("./web/core")).invoke;
   } else if (import.meta.env.DEV) {
     const mock = await import("./mock");
     invokeImpl = mock.invoke as Invoke;

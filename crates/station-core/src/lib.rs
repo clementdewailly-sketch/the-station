@@ -27,6 +27,9 @@ pub use error::{Error, Result};
 
 /// Heure actuelle en secondes depuis 1970 (UTC).
 pub fn now_secs() -> u64 {
+    #[cfg(target_family = "wasm")]
+    return (js_sys::Date::now() / 1000.0) as u64;
+    #[cfg(not(target_family = "wasm"))]
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())

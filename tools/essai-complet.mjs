@@ -3,10 +3,10 @@
 // message d'erreur, réglage sans effet). Appelé par essai-demarrage.mjs.
 
 /** Équipes connues, saisies à la main dans l'app : sans reliques, comme un ajout manuel. */
-const roster = [1308, 1208, 1106, 1218, 1303, 1005, 1307, 1217, 1309, 1220, 1304, 1112];
+export const roster = [1308, 1208, 1106, 1218, 1303, 1005, 1307, 1217, 1309, 1220, 1304, 1112];
 
 /** Exécuté dans la page : ce qui cloche sur l'écran affiché. */
-function inspect() {
+export function inspect() {
   const found = [];
   const main = document.querySelector("main");
   const name = (e) => (e.getAttribute("aria-label") || e.innerText || e.className || e.tagName).toString().trim().replace(/\s+/g, " ").slice(0, 40);

@@ -1232,6 +1232,10 @@ pub fn settle(plans: &mut [NodePlan], distinct: usize) {
 
 /// Applique une fonction à une liste sur tous les cœurs, en gardant l'ordre.
 pub fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    // Une page web n'a pas de fils d'exécution à partager.
+    if cfg!(target_family = "wasm") {
+        return items.iter().map(f).collect();
+    }
     let n = std::thread::available_parallelism().map_or(2, |n| n.get()).min(12);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut out: Vec<(usize, R)> = std::thread::scope(|s| {

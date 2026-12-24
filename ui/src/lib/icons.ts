@@ -78,6 +78,7 @@ import StepBack from "@lucide/svelte/icons/step-back";
 import StepForward from "@lucide/svelte/icons/step-forward";
 import SkipBack from "@lucide/svelte/icons/skip-back";
 import SkipForward from "@lucide/svelte/icons/skip-forward";
+import Ellipsis from "@lucide/svelte/icons/ellipsis";
 
 export const icons = {
   home: House,
@@ -156,6 +157,7 @@ export const icons = {
   after: StepForward,
   earlier: SkipBack,
   later: SkipForward,
+  more: Ellipsis,
   pin: Pin,
   aside: Archive,
   jade: Gem,
