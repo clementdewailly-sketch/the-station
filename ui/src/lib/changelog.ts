@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.2",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulation : Robin Estivaria lance son ultime pendant la Liesse. Ses équipes sont nettement plus rapides, et plus proches du jeu.",
+      "Simulation : la Turbulence de la Mémoire du chaos inflige ses dégâts au début de chaque cycle, et l'attaque conjointe de Saber et Gilgamesh compte les deux attaquants.",
+      "Simulation : Himeko Nova et les odes de Cyrène suivent les règles lues dans les données du jeu. Certaines équipes restent trop lentes, comme Luciole sans soigneur.",
+    ],
+  },
+  {
     version: "0.5.1",
     date: "24 décembre 2026",
     notes: [
