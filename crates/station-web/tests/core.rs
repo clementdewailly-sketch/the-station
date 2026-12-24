@@ -28,6 +28,7 @@ fn ask(c: &mut Core, command: &str, args: Value) -> Value {
 const ELSEWHERE: &[&str] = &[
     "kits_pack", "suivi_pack", "suivi_update", "modes_pack", "modes_update", "catalogue_update", "kits_update", "combat_update", "account_import_showcase",
     "screen_status", "screen_samples", "screen_tour_start", "screen_tour_stop", "screen_samples_dir", "screen_diagnostic",
+    "hoyolab_status", "hoyolab_note", "hoyolab_open", "hoyolab_read", "hoyolab_auto", "hoyolab_disconnect", "hoyolab_diagnostic",
     "restart_as_admin", "warps_import", "backup_save", "text_file_write", "text_file_read", "image_write",
 ];
 

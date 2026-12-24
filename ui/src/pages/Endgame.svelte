@@ -76,7 +76,7 @@
 </script>
 
 <PageHeader title={pageTitle("endgame")}>
-  Tes résultats, lus sur l'écran de fin de défi ou saisis à la main.
+  Tes résultats, lus sur HoYoLAB ou sur l'écran de fin de défi, ou saisis à la main.
   {#snippet actions()}{#if app.account}<button class="primary" onclick={() => (editing = blank())}><Icon name="plus" />Ajouter un résultat</button>{/if}{/snippet}
 </PageHeader>
 
@@ -108,7 +108,7 @@
     </div>
     {#if toCheck}<p class="notice small">{toCheck > 1 ? `${toCheck} résultats lus à l'écran sont à vérifier` : "Un résultat lu à l'écran est à vérifier"} : ouvre pour confirmer et noter les étoiles.</p>{/if}
     {#if shown.length === 0}
-      <Empty icon="endgame" title="Aucun résultat" text="Active la lecture à l'écran dans « {pageTitle('account')} », ou ajoute un résultat à la main." />
+      <Empty icon="endgame" title="Aucun résultat" text="Connecte HoYoLAB ou active la lecture à l'écran dans « {pageTitle('account')} », ou ajoute un résultat à la main." />
     {:else}
       <div class="scroll"><table>
         <thead><tr><th>Date</th><th>Mode</th><th>Étage</th><th>Résultat</th><th>Par nœud</th><th>Équipes</th><th>Étoiles</th><th></th></tr></thead>

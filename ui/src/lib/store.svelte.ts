@@ -2,7 +2,7 @@
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
-import { api, inTauri, inWeb, type Account, type AppInfo, type ScreenStatus } from "./api";
+import { api, inTauri, inWeb, type Account, type AppInfo, type HoyolabStatus, type ScreenStatus } from "./api";
 import { inEnglish } from "./names";
 import { route, routes, type Page } from "./routes";
 import { applyScale, type Scale } from "./scale";
@@ -188,6 +188,8 @@ class AppState {
   searching = $state(false);
   /** État de la lecture à l'écran, tenu à jour par le cœur. */
   screen = $state.raw<ScreenStatus | null>(null);
+  /** Connexion à HoYoLAB ; nul dans la page web. */
+  hoyolab = $state.raw<HoyolabStatus | null>(null);
   /** Incrémenté à chaque changement de données, pour recharger les pages. */
   revision = $state(0);
   /** Vérification des données du jeu (catalogue, fiches, kits) ; `checkedAt` en secondes. */
@@ -294,9 +296,13 @@ class AppState {
     if (inTauri) {
       const { listen } = await import("@tauri-apps/api/event");
       await listen<ScreenStatus>("screen", (e) => (this.screen = e.payload));
-      await listen("data-changed", () => this.revision++);
+      await listen<HoyolabStatus>("hoyolab", (e) => (this.hoyolab = e.payload));
+      await listen("data-changed", () => void this.refreshAccounts());
     }
     this.screen = await api.screenStatus();
+    if (inWeb) return;
+    this.hoyolab = await api.hoyolabStatus();
+    await api.hoyolabRead(true);
   }
 
   applyTheme() {

@@ -15,6 +15,7 @@
 
 #[cfg(feature = "net")]
 mod client;
+pub mod secret;
 mod shape;
 
 #[cfg(feature = "net")]

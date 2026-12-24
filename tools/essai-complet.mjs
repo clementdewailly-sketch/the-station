@@ -27,7 +27,7 @@ export function inspect() {
   return [...new Set(found)];
 }
 
-export async function tour({ page, send, wait, until }) {
+export async function tour({ page, send, wait, until, port }) {
   const facts = [];
   const defects = [];
   const js = JSON.stringify;
@@ -213,6 +213,37 @@ export async function tour({ page, send, wait, until }) {
       await wait(500);
     }
     facts.push(`Partage : liens relus, ${seen.join(", ")}`);
+  });
+
+  // --- Fenêtre HoYoLAB ------------------------------------------------------
+  // Sans se connecter : la vraie page s'ouvre, n'a aucun droit dans l'app, et
+  // se referme sans rien laisser.
+  await step("HoYoLAB", async () => {
+    await open("Compte et import");
+    await click(".hoyolab button", "Se connecter");
+    await until("avertissement", () => page("!!document.querySelector('dialog[open] input[type=checkbox]')"));
+    await look("HoYoLAB, avertissement");
+    if (!real) return click("dialog[open] button", "Annuler");
+    await page("document.querySelector('dialog[open] input[type=checkbox]').click()");
+    await wait(200);
+    await click("dialog[open] button", "Ouvrir HoYoLAB");
+    const target = await until("fenêtre HoYoLAB", async () =>
+      (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page" && new URL(t.url).hostname.endsWith("hoyolab.com")), 40);
+    await wait(4000);
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, ko) => ((ws.onopen = ok), (ws.onerror = () => ko(new Error("page HoYoLAB injoignable")))));
+    const answer = new Promise((ok) => (ws.onmessage = ({ data }) => ok(JSON.parse(data).result?.result?.value)));
+    ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { awaitPromise: true, returnByValue: true, expression:
+      "(async () => { const i = window.__TAURI_INTERNALS__; if (!i) return 'refusé'; return Promise.race([i.invoke('accounts_list').then(() => 'ouvert', () => 'refusé'), new Promise((r) => setTimeout(() => r('refusé'), 3000))]); })()" } }));
+    const access = await answer;
+    ws.close();
+    if (access !== "refusé") defects.push(`HoYoLAB : la page extérieure atteint les commandes de l'app (${access})`);
+    const during = await page("window.__TAURI_INTERNALS__.invoke('hoyolab_status')");
+    if (!during.waiting || during.connected) defects.push(`HoYoLAB : état inattendu, fenêtre ouverte (${js(during)})`);
+    await look("HoYoLAB, attente");
+    await page("window.__TAURI_INTERNALS__.invoke('hoyolab_disconnect')");
+    await until("fermeture", async () => { const s = await page("window.__TAURI_INTERNALS__.invoke('hoyolab_status')"); return !s.waiting && !s.connected && !s.problem; }, 10);
+    facts.push("HoYoLAB : vraie page ouverte, sans aucun droit dans l'app, puis refermée");
   });
 
   // --- Vœux et succès --------------------------------------------------------

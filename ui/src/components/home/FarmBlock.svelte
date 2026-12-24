@@ -4,6 +4,7 @@
   import { farm } from "../../lib/farm.svelte";
   import type { HomeData } from "../../lib/home";
   import Meter from "../Meter.svelte";
+  import LiveNote from "../LiveNote.svelte";
   import Today from "../farm/Today.svelte";
 
   let {}: { data: HomeData; size: number } = $props();
@@ -26,6 +27,7 @@
   </div>
 {:else}
   <div class="energy"><Meter value={farm.saved.energy ? (spent / farm.saved.energy) * 100 : 0} label="Énergie du jour dépensée" thin /><span class="small dim num">{spent} / {farm.saved.energy}</span></div>
+  <LiveNote />
   <Today compact />
 {/if}
 

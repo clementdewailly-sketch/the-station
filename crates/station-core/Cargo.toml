@@ -32,3 +32,7 @@ required-features = ["net"]
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 uuid = { version = "1", features = ["v7", "js"], optional = true }
 js-sys = "0.3"
+
+# Chiffrement de la session HoYoLAB par Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
