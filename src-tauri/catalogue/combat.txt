@@ -846,7 +846,9 @@ char 1321 { role support      # La Dahlia
     if e(4) { debuff foes vuln 0.12 dur 2 id dal4 } if e(6) { adv carry 0.2; adv self 0.2 } }
   pass sbreak.fua $04.3
   t1 { on healed if same(tgt, self) && !same(src, self) { buff mates be 0.24 * self.be + 0.5 dur 3 id bal } }
-  e1 { pass sbreak 0.4 to carry }
+  e1 { pass sbreak 0.4 to carry; pass sbreak 0.4
+    on allyattack if (same(src, carry) || same(src, self)) && !has(tgt, dale1) {
+      debuff tgt mark id dale1; tough tgt max(10, min(300, tgt.maxtough / 12)) fixed } }
   e2 { pass resdown 0.2 to foes }
   e6 { pass be 1.5 to carry; pass be 1.5 }
 }
@@ -909,7 +911,7 @@ char 1317 { role dps          # Rappa
   ab ningu basic 18 en 20 { repeat 2 { hit one $1 atk t 10 * (e(2) ? 1.5 : 1); hit adj $2 atk t 5 } hit foes $3 atk t 5
     hit foes $04.3 * (1 + $04.5 / 0.6 * charge) brk; tough foes $04.4 + $04.6 * charge; charge = e(6) ? 5 : 0
     ink -= 1; if ink <= 0 && e(1) { energy self 20 } }
-  on break { charge += 1; if tr(1) { charge += 1; energy self 10 }
+  on break { charge += 1; if tr(1) && tgt.rank >= 1 { charge += 1; energy self 10 }
     if tr(3) { debuff tgt vuln.brk 0.02 + max(0, min(0.08, floor((self.atk - 2400) / 100) * 0.01)) dur 2 id feuille } }
   e6 { on start { charge = 5 } }
 }
@@ -925,7 +927,7 @@ char 1315 { role dps          # Boothill
   ab crush basic 8 { if tgt.broken { shatter one ($04.3 * (pocket >= 3) + $04.2 * (pocket == 2) + $04.1 * (pocket == 1)) * (e(6) ? 1.4 : 1); if e(6) { shatter adj 0.7 * $04.3 } }
     hit one $1 atk t 20 * (1 + $04.4 * pocket) }
   on turn { duel -= 1 }
-  pass vuln $02.1 + (e(4) ? 0.12 : 0) to foes if duel > 0
+  pass vuln $02.1 + (e(4) ? 0.12 : 0) to foes if duel > 0 && same(src, self)
   # Son adversaire le frappe plus fort, les autres moins.
   pass dr ((nfoes - 1) * (tr(2) ? 0.3 : 0) - (e(4) ? 0.03 : 0.15)) / max(1, nfoes) if duel > 0
   on break if duel > 0 { pocket += 1; duel = 0; if tr(3) { energy self 10 } if e(2) { sp 1; buff self be 0.3 dur 2 id bo2 } }
