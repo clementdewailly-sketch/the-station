@@ -166,6 +166,8 @@ pub struct Fight {
     pub limit: f64,
     /// Durée du premier cycle ; les suivants durent 100.
     pub first: f64,
+    /// Une nouvelle vague rend un premier cycle entier.
+    pub renew: bool,
     /// Ennemis que ceux du combat peuvent invoquer.
     pub minions: Vec<Foe>,
     /// Multiplicateur d'ATQ de l'étage, pour ce qui frappe sans être un ennemi.

@@ -262,35 +262,40 @@ char 1308 { role dps          # Acheron
 }
 
 char 1407 { role dps          # Castorice
-  tech hit first { summon dragon; stay = 2; breath = 0; lose chars 0.4 * u.curhp; lose mem 17000; adv mem 1 }
+  tech hit first { summon dragon; stay = 3; breath = 0; fini = 0; lose chars 0.4 * u.curhp; lose mem 17000; adv mem 1 }
   special
   cap 34000
   over 0
-  var breath max 2; var stack max 6; var stay; var last
+  var breath max 2; var stack max 6; var stay; var fini; var trop; var exces max 2
   use joint if mem.active
   use skill if self.hpp > 0.25
   use basic
   basic { hit one $1 hp }
   skill { lose allies $1 * u.curhp; hit one $2 hp; hit adj $3 hp }
   ab joint skill 9 { lose allies $1 * (u.ismemo ? 0 : u.curhp); hit foes $2 hp; hit foes $3 hp by mem as memo }
-  ult { summon dragon; stay = 2; breath = 0; buff allies dmg $105.1 dur $105.2 id dragonb; adv mem 1 }
-  on hploss if src.isally { if !mem.active { energy self n raw } buff pair dmg $04.2 dur $04.4 id nectar max $04.3 }
-  t1 { on healed if tgt.isally && !mem.active { energy self min(n, 0.12 * 34000) raw } }
+  ult { summon dragon; stay = 3; breath = 0; fini = 0; trop = exces * (nfoes <= 2 ? 0.72 : 0.24); exces = 0; buff allies dmg $105.1 dur $105.2 id dragonb; adv mem 1 }
+  on hploss if src.isally { if !mem.active { energy self n raw } else if !same(src, mem) { heal mem n } buff pair dmg $04.2 dur $04.4 id nectar max $04.3 }
+  t1 { on healed if tgt.isally && !same(tgt, mem) { if mem.active { heal mem min(n, 0.12 * 34000) } else { energy self min(n, 0.12 * 34000) raw } } }
+  # Ode de Cyrène : les pousses en trop renforcent l'explosion finale.
+  on hploss if src.isally && !mem.active && has(self, odecas) && self.energy >= 34000 { exces += n / 34000 }
+  # Aile du néant sert de réserve : un allié ne tombe pas tant qu'elle est là.
+  on fatal if mem.active && src.isally && !same(src, mem) { heal src 1; lose mem 5 * n }
+  on memogone if fini == 0 { fini = 1; do final }
+  ab final { hit rnd ($112.1 + trop) hp x $112.2 + (e(6) ? 3 : 0) t 5; heal chars $112.3 * self.hp + $112.4; trop = 0 }
   t2 { pass spd% 0.4 if self.hpp >= 0.5 }
   pass resdown $03.4 to foes if mem.active
   memo dragon hp 34000 spd $03.1 {
-    ab breath1 memo 102 { if last > 0 { do wings } else { hit foes (breath >= 2 ? $4 : breath == 1 ? $3 : $2) * (e(1) ? 1.25 : 1) hp by owner; lose self $1 * self.hp; breath += 1; if tr(3) { stack += 1 } } }
-    ab wings memo 112 { hit rnd $1 hp by owner x $2 + (e(6) ? 3 : 0) t 5; heal chars $3 * owner.hp + $4; dismiss dragon }
+    ab breath1 memo 102 { hit foes (breath >= 2 ? $4 : breath == 1 ? $3 : $2) * (e(1) ? 1.25 : 1) hp by owner; lose self $1 * self.hp; breath += 1; if tr(3) { stack += 1 } }
+    # Trois tours : elle souffle tant qu'il lui reste des PV, puis explose.
     ab play memo { stay -= 1; stack = 0
-      repeat 3 { if mem.active && self.hpp > 0.3 && (stay <= 0 || self.hpp > 0.55) { do breath1 } }
-      if stay <= 0 && mem.active { do wings }
+      repeat 10 { if mem.active { if self.hpp > 0.255 { do breath1 } else if stay <= 0 { dismiss dragon } } }
+      if stay <= 0 && mem.active { dismiss dragon }
       stack = 0 }
     use play
     pass dmg 0.3 * stack to pair if stack > 0
   }
   e4 { pass inheal 0.2 to allies }
   e6 { pass pen.Quantum 0.2, noweak 1 to pair }
-  note "Drakéole reste deux tours puis explose ; un joueur peut choisir de la garder plus longtemps."
 }
 
 char 1408 { role dps          # Phainon
@@ -418,7 +423,7 @@ char 1415 { role support      # Cyrene
     if charid(carry, 1408) { energy carry $121.8 raw; buff carry cr $121.1, cd $121.7 id ode }
     else if charid(carry, 1402) { energy carry $114.1; buff carry dmg $114.2, defign $114.3 dur 3 id ode; buff memos dmg $114.2, defign $114.3 dur 3 id ode }
     else if charid(carry, 1404) { adv carry 1; buff carry cd $116.1 dur 1 id ode }
-    else if charid(carry, 1407) { energy carry 34000 * 0.24 raw }
+    else if charid(carry, 1407) { buff carry mark id odecas }
     else if charid(carry, 1413) { buff memos dmg $124.1 * 3 dur 3 id ode }
     else if charid(carry, 1410) { energy carry $122.4; buff carry dmg $122.1 id ode }
     else if charid(carry, 1405) { sp 1; adv carry 1; buff carry atk% $118.3, dmg.skill $118.2 + 0.6 dur 1 id ode }
