@@ -62,6 +62,14 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 
 Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi gagner plus souvent : chaque changement est rejoué avec les mêmes tirages que l'équipe actuelle, 16 combats pour trier puis 96 pour confirmer. Tout voir pour une équipe : `EQUIPES="1015,1306,1508,1217" cargo test --release -p station-core --test combat -- --ignored --nocapture secours`.
 
+## Combats témoins
+
+`crates/station-core/tests/temoins.rs` rejoue une équipe par personnage contre tous les combats d'une date figée (`tests/temoins/donnees`), plus trois comptes rendus complets, et compare aux résultats enregistrés. Il tourne à chaque contrôle.
+
+- Un rangement du code ne doit rien changer. Une règle corrigée change des lignes : les relire dans le diff, puis les enregistrer avec `ECRIRE=1 cargo test --release -p station-core --test temoins`.
+- `combat.txt` est toujours celui de l'app. Les autres données restent figées, sinon chaque mise à jour du jeu masquerait un vrai écart. Pour les renouveler : recopier les six fichiers de `src-tauri/catalogue`, puis `ECRIRE=1`, dans une demande de fusion à part.
+- Ces résultats disent ce que le simulateur donne, pas ce que le jeu donne. Les faits vus en vidéo sont vérifiés dans `tests/combat.rs` (Crâne divin, Ascension de l'Allégresse).
+
 ## Limites connues
 
 - Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.

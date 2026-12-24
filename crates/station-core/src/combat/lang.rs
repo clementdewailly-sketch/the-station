@@ -57,8 +57,9 @@ pub mod tag {
     pub const ELEMENT_NAMES: [&str; 7] =
         ["Physical", "Fire", "Ice", "Thunder", "Wind", "Quantum", "Imaginary"];
 
+    /// `ANY` (255), une faiblesse à tout élément, compte pour les sept.
     pub fn element(i: u8) -> Mask {
-        1 << (16 + i)
+        if i == u8::MAX { 0x7f << 16 } else { 1 << (16 + i) }
     }
 
     pub fn element_index(name: &str) -> Option<u8> {
