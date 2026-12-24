@@ -193,14 +193,19 @@ fn arret_au_premier_controle() {
         asked.push(page.to_string());
         match page {
             "note" => open(br#"{"retcode":10102,"message":"","data":null}"#),
+            "index" => Ok(json!({ "stats": { "achievement_num": 812 } })),
             "avatar/info" => Ok(avatars(head(), 10)),
             _ => open(br#"{"retcode":1034,"message":"","data":null}"#),
         }
     });
     // Énergie masquée : on continue. Captcha : plus aucune demande.
-    assert_eq!(asked, ["note", "avatar/info", "challenge"]);
+    assert_eq!(asked, ["note", "index", "avatar/info", "challenge"]);
     assert_eq!(out.problems, [("note".into(), Problem::Hidden), ("challenge".into(), Problem::Check)]);
-    assert_eq!(out.characters.list.len(), 1);
+    assert_eq!((out.characters.list.len(), out.achievements), (1, Some(812)));
+    let mut db = Db::open_in_memory().unwrap();
+    let id = db.ensure_account(UID).unwrap().id;
+    db.set_achievement_count(&id, 812).unwrap();
+    assert_eq!(db.accounts().unwrap()[0].achievement_count, 812);
 }
 
 #[test]

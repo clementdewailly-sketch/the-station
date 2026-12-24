@@ -380,6 +380,9 @@ fn read(app: &AppHandle) -> Res<Option<&'static str>> {
         if let Some(n) = &got.note {
             db.set_setting(&note_key(&account.id), &serde_json::to_string(n)?)?;
         }
+        if let Some(n) = got.achievements {
+            db.set_achievement_count(&account.id, n)?;
+        }
         let kept = db.apply_hoyolab(&account.id, &got.characters)?;
         report.added += kept.added;
         report.updated += kept.updated;
