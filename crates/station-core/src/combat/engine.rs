@@ -3050,6 +3050,20 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Ce qui reste d'une perte de PV une fois passés les blocages et les boucliers.
+    pub(super) fn parry(&mut self, u: usize, n: f64) -> f64 {
+        let saved = std::mem::replace(&mut self.guard, 0.0);
+        self.fire(Event::Hurting, u, NONE, n, 1.0, 0.0, 0);
+        let n = (n - self.guard).max(0.0);
+        self.guard = saved;
+        let best = self.units[u].shield.iter().map(|s| s.1).fold(0.0, f64::max);
+        for s in &mut self.units[u].shield {
+            s.1 -= n;
+        }
+        self.units[u].shield.retain(|s| s.1 > 0.0);
+        (n - best).max(0.0)
+    }
+
     /// Un coup fatal : un allié soigné à temps ne tombe pas.
     fn rescued(&mut self, u: usize, w: f64) -> bool {
         self.units[u].hp = 0.0;

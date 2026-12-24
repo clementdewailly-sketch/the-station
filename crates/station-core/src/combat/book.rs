@@ -325,6 +325,8 @@ pub struct Hit {
     pub energy: Val,
     pub kind: Sym,
     pub stance: Val,
+    /// Dégâts de base livrés tels quels : ni défense, ni résistance, ni bonus.
+    pub bare: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -404,7 +406,7 @@ pub enum Op {
     Aha(Val),
     AbortInsert { who: Aim, ability: Sym },
     Damage { who: Aim, hit: Box<Hit> },
-    LoseHp { who: Aim, ratio: Val, floor: Option<Val> },
+    LoseHp { who: Aim, ratio: Val, floor: Option<Val>, blocked: bool },
     Heal { who: Aim, ratio: Val, flat: Val, by_healer: bool },
     SetHp { who: Aim, ratio: Option<Val>, value: Option<Val> },
     LockHp { floor: Val },
@@ -1904,10 +1906,11 @@ impl Reader {
                         energy: one(self, "SPHitRatio", if h["HitSplitRatio"].is_null() { 1.0 } else { 0.0 }),
                         kind: self.sym(&kind),
                         stance: one(self, "StanceValue", 0.0),
+                        bare: h["FinalFormulaType"] == "ByBaseDamage",
                     }),
                 }
             }
-            "LoseHPByRatio" => Op::LoseHp { who: who(self), ratio: self.val(&a["Ratio"]), floor: self.opt(&a["Floor"]) },
+            "LoseHPByRatio" => Op::LoseHp { who: who(self), ratio: self.val(&a["Ratio"]), floor: self.opt(&a["Floor"]), blocked: a["ConsumeShield"] == true },
             "HealHP" => Op::Heal {
                 who: who(self),
                 ratio: self.val(&a["HealPercentage"]),
