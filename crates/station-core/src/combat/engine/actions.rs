@@ -123,6 +123,10 @@ impl<'a> Sim<'a> {
         if debuffed {
             self.fire(Event::Debuffed, u, tgt, 1.0, 1.0, nhit, a.tags);
         }
+        // Relu à la fin : une réaction à l'attaque a pu poser le sien.
+        if self.action.debuffed && a.tags & tag::TAGS != 0 {
+            self.fire(Event::Tainted, u, tgt, 1.0, 1.0, nhit, a.tags);
+        }
         self.action = saved;
         self.depth -= 1;
         self.cut();

@@ -373,13 +373,19 @@ impl<'a> Sim<'a> {
 
     /// Cible principale de `by` : l'ennemi le plus solide, au centre en cas d'égalité.
     pub(super) fn main_foe(&self, by: usize) -> usize {
+        self.main_foe_for(by, 0)
+    }
+
+    /// La même, pour une capacité donnée : certaines brisent sans la bonne faiblesse.
+    pub(super) fn main_foe_for(&self, by: usize, tags: Mask) -> usize {
         let mid = (self.foes().count() as f64 - 1.0) / 2.0;
         // Boss à la robustesse verrouillée : un joueur brise d'abord ceux qui l'entament en tombant.
         let el = self.units[by].el;
+        let any = tags != 0 && self.stat(by, Stat::NoWeak, &Ctx { tags, ..self.ctx(self.first_inst(by), by) }) > 0.0;
         let shut = |f: usize| self.souls[f].guard == 0x7f;
         let lever = |f: usize| {
             let u = &self.units[f];
-            let hit = !shut(f) && u.max_tough > 0.0 && !u.broken && el < 7 && self.is_weak(f, el);
+            let hit = !shut(f) && u.max_tough > 0.0 && !u.broken && (any || el < 7 && self.is_weak(f, el));
             hit && self.souls[f].beast.is_some_and(|b| b.lever)
         };
         let detour = self.foes().any(shut) && self.foes().any(lever);

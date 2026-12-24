@@ -349,6 +349,9 @@ pub enum Event {
     SpGain,
     /// Un allié vient d'infliger un affaiblissement (une fois par action).
     Debuffed,
+    /// Une action, même ennemie, se termine et un ennemi a reçu un affaiblissement,
+    /// y compris par un effet déclenché après l'attaque.
+    Tainted,
     PunchGain,
     BangerGain,
     EnergyGain,
@@ -367,7 +370,7 @@ pub enum Event {
     Shielded,
 }
 
-pub const N_EVENTS: usize = 38;
+pub const N_EVENTS: usize = 39;
 
 pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -395,6 +398,7 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("spused", Event::SpUsed),
     ("spgain", Event::SpGain),
     ("debuffed", Event::Debuffed),
+    ("tainted", Event::Tainted),
     ("punchgain", Event::PunchGain),
     ("bangergain", Event::BangerGain),
     ("energygain", Event::EnergyGain),

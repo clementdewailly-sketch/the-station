@@ -1,57 +1,12 @@
 //! Simulation de combat : lecture des kits, formules et cohérence d'ensemble.
 
-use station_core::catalogue::Catalogue;
+mod commun;
+
+use commun::*;
 use station_core::combat::engine::Sim;
-use station_core::combat::lang::{parse, Kind, Library};
+use station_core::combat::lang::{parse, Kind};
 use station_core::combat::rotations::Rotations;
-use station_core::complement::Complement;
-use station_core::combat::setup::{fighter, Build, Data};
-use station_core::sheets::Sheets;
-
-struct Fixtures {
-    cat: Catalogue,
-    sheets: Sheets,
-    lib: Library,
-    rot: Rotations,
-}
-
-/// Les mêmes données, figées avec les combats témoins : un boss vérifié en vidéo
-/// y reste, même quand le jeu l'a remplacé.
-fn frozen() -> Fixtures {
-    let read = |f: &str| std::fs::read(format!("{}/tests/temoins/donnees/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    Fixtures { rot: Rotations::with_scripts(&read("rotations.json"), &read("comportements.json")).unwrap(), ..fixtures() }
-}
-
-fn fixtures() -> Fixtures {
-    // Avec les nouveautés que la source habituelle n'a pas encore, comme l'app.
-    let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
-    let mut pack = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
-    news.fill_pack(&mut pack);
-    let mut sheets = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
-    news.fill_sheets(&mut sheets);
-    Fixtures {
-        cat: Catalogue::new(pack),
-        sheets: Sheets::new(sheets),
-        lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
-        rot: Rotations::with_scripts(
-            include_bytes!("../../../src-tauri/catalogue/rotations.json"),
-            include_bytes!("../../../src-tauri/catalogue/comportements.json"),
-        )
-        .unwrap(),
-    }
-}
-
-impl Fixtures {
-    fn data(&self) -> Data<'_> {
-        Data {
-            catalogue: &self.cat,
-            sheets: &self.sheets,
-            library: &self.lib,
-            skills: &self.rot.skills,
-            elation: &self.rot.elation,
-        }
-    }
-}
+use station_core::combat::setup::{fighter, Build};
 
 /// Heure du test : les données publiées contiennent toujours la rotation en cours.
 fn now() -> i64 {
@@ -81,96 +36,14 @@ fn cache_les_rotations_a_venir() {
 /// Le Guide de la putréfaction garde sa robustesse tant que ses bras tiennent :
 /// ses scripts disent qu'un bras brisé l'entame. On vise donc les bras d'abord ;
 /// les statues du Chevalier d'argent n'ont pas cet effet et restent ignorées.
-#[test]
-fn bras_avant_le_boss() {
-    use station_core::combat::builds;
-    use station_core::kits::{Kits, Tier};
-    let f = frozen();
-    let book = f.rot.book.as_ref().unwrap();
-    let lever = |id: u32| book.beasts[&id].lever;
-    assert!(lever(401207604) && lever(401207704), "bras du Guide");
-    assert!(!lever(3021022), "statue de l'Honneur");
-    let d = f.data();
-    let n = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 401403604))).unwrap();
-    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
-    let archer = fighter(&d, &builds::model(&d, kits.character(1015).unwrap(), Tier::Expert, None, 5.0).unwrap()).unwrap();
-    let fight = f.rot.fight(n, None, &f.lib);
-    let o = Sim::new(&fight, &[archer], &f.lib.names, station_core::combat::setup::Style::default(), true).run();
-    let shot = o.film.iter().find(|x| x.label == "fleche").unwrap();
-    let foe = |u: usize| shot.state.iter().find(|s| s.unit == u).unwrap().foe;
-    let target = shot.blows.iter().find(|h| h.from == 0).unwrap().to;
-    assert!([401207604, 401207704].contains(&foe(target)), "première flèche sur {}", foe(target));
-}
-
+/// « Rêve flétri » d'Achéron compte tout affaiblissement posé pendant une action,
+/// même par la réaction d'un allié à l'attaque : Blade Mortenax pose le sien
+/// après les attaques de l'équipe. Son propre ultime ne la recharge pas.
 /// La roulette russe du Crâne divin compte cinq chambres et une balle : elle
 /// s'arrête au plus tard au cinquième tir. En deuxième phase, vidé une première
 /// fois, il refait le plein : seul l'Engouffrement permet ensuite d'en finir.
-#[test]
-fn crane_divin() {
-    use station_core::combat::{builds, team};
-    use station_core::kits::{Kits, Tier};
-    let f = frozen();
-    let d = f.data();
-    let n = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202))).unwrap();
-    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
-    let team: Vec<_> = [1501, 1502, 1506, 1503]
-        .iter()
-        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
-        .collect();
-    let fight = f.rot.fight(n, None, &f.lib);
-    // Mesuré en vidéo : la dernière forme a 2,35 fois les PV des deux premières.
-    let foe = n.waves[0].foes.iter().find(|x| x.0 == 503501202).unwrap();
-    assert!((fight.total_hp() / foe.1 - 4.35).abs() < 1e-6 && (f.rot.life(foe) / foe.1 - 4.35).abs() < 1e-6);
-    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
-    let (mut played, mut called) = (0, 0);
-    for seed in 1..=12 {
-        let o = Sim::new(&fight, &team, &f.lib.names, style, true).with_dice(seed).run();
-        // Vu en vidéo : le combat s'ouvre avec un point de Panache par personnage d'Allégresse.
-        assert!(o.film[0].punch >= 4.0, "{} de Panache", o.film[0].punch);
-        // Vu en vidéo : « Restes corrompus » retire la moitié des PV à l'entrée, et rien ne les rend.
-        let open = o.film.iter().find(|x| x.at > 0.0).unwrap();
-        assert!(open.state.iter().filter(|s| s.foe == 0 && s.max_hp > 0.0).all(|s| s.hp < 0.6 * s.max_hp), "équipe entière au départ");
-        // Vu en vidéo : une barre de PV vidée ramène aussitôt « Instant d'indulgence ».
-        let full = o.film.iter().filter(|x| x.marks.iter().any(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0));
-        for x in full {
-            called += o.film.iter().any(|y| y.label == "Instant d'indulgence" && y.at == x.at) as usize;
-        }
-        for x in o.film.iter().filter(|x| x.label == "Roulette du destin") {
-            played += 1;
-            let shots = x.marks.iter().filter(|m| m.0 == "touche").count();
-            assert!(shots <= 5, "{shots} tirs");
-        }
-        let steps = || o.film.iter().flat_map(|x| &x.marks);
-        let refills = steps().filter(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0).count();
-        assert!(!o.cleared || refills >= 1, "PV jamais refaits");
-    }
-    assert!(played > 0 && called > 0, "{played} roulettes, {called} rappels");
-}
-
 /// Ascension de l'Allégresse : l'ultime du Pionnier lance sa comicompétence, puis
 /// celle d'Aha. La Dette d'Allégresse retire un dixième des PV à chaque nouvelle phase.
-#[test]
-fn ascension_de_l_allegresse() {
-    use station_core::combat::{builds, team};
-    use station_core::kits::{Kits, Tier};
-    let f = frozen();
-    let d = f.data();
-    let n = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202))).unwrap();
-    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
-    let team: Vec<_> = [8009, 1505, 1503, 1511]
-        .iter()
-        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
-        .collect();
-    let fight = f.rot.fight(n, None, &f.lib);
-    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
-    let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
-    let film: Vec<_> = o.film.iter().filter(|x| x.who < 4).collect();
-    let ascended = film.windows(3).any(|w| {
-        (w[0].kind, w[0].who, w[1].kind, w[1].who, w[2].kind, w[2].who) == ("ult", 0, "ela", 0, "ela", 3)
-    });
-    assert!(ascended, "l'ultime du Pionnier ne suit pas l'Ascension");
-}
-
 /// Chaque valeur citée dans combat.txt (`$1`, `$04.2`…) existe bien dans les
 /// données : sinon elle vaudrait zéro sans prévenir.
 #[test]
