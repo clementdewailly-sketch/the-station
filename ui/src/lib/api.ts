@@ -101,6 +101,47 @@ export interface EndgameRun {
   stars: number | null;
   /** Équipes jouées, dans l'ordre des nœuds. */
   teams: number[][];
+  /** De quoi rejouer le défi dans le simulateur ; seulement par HoYoLAB. */
+  detail?: RunDetail;
+}
+
+export interface RunDetail {
+  /** Rotation et étage, avec les numéros du jeu (ceux de rotations.json). */
+  season: number;
+  maze: number;
+  nodes: { at: number | null; team: { id: number; level: number; eidolon: number }[]; score?: number; buff?: number; defeated?: boolean }[];
+}
+
+/** Connexion au compte HoYoLAB (app Windows). Heures en secondes. */
+export interface HoyolabStatus {
+  supported: boolean;
+  connected: boolean;
+  /** Fenêtre de HoYoLAB ouverte. */
+  waiting: boolean;
+  reading: boolean;
+  auto: boolean;
+  read_at: number;
+  next_at: number;
+  problem: string | null;
+  /** `missing` : pages refusées et raison. */
+  report: { added: number; updated: number; runs: number; skipped: number; missing: [string, string][] } | null;
+}
+
+/** Énergie et activités au moment `at`. */
+export interface LiveNote {
+  at: number;
+  energy: number;
+  energy_max: number;
+  full_at: number;
+  reserve: number;
+  daily: number;
+  daily_max: number;
+  echoes: number;
+  echoes_max: number;
+  universe: number;
+  universe_max: number;
+  expeditions: number[];
+  expeditions_max: number;
 }
 
 /** Équipe vue en jeu. */
@@ -661,6 +702,13 @@ export const api = {
   screenTourStop: () => call<void>("screen_tour_stop"),
   screenSamplesDir: () => call<string>("screen_samples_dir"),
   screenDiagnostic: () => call<string>("screen_diagnostic"),
+  hoyolabStatus: () => call<HoyolabStatus>("hoyolab_status"),
+  hoyolabNote: (accountId: string) => call<LiveNote | null>("hoyolab_note", { accountId }),
+  hoyolabOpen: (check: boolean) => call<void>("hoyolab_open", { check }),
+  hoyolabRead: (auto: boolean) => call<void>("hoyolab_read", { auto }),
+  hoyolabAuto: (on: boolean) => call<void>("hoyolab_auto", { on }),
+  hoyolabDisconnect: () => call<void>("hoyolab_disconnect"),
+  hoyolabDiagnostic: () => call<string>("hoyolab_diagnostic"),
   restartAsAdmin: () => call<void>("restart_as_admin"),
   builds: (accountId: string, characterId: number) => call<BuildEntry[]>("builds_list", { accountId, characterId }),
   buildDelete: (accountId: string, id: string) => call<void>("build_delete", { accountId, id }),

@@ -2,3 +2,6 @@
 crates/station-ocr/modeles/* -text
 *.onnx binary
 *.sqlite binary
+# Résultats et données des combats témoins : repliés dans les demandes de fusion.
+crates/station-core/tests/temoins/** linguist-generated
+crates/station-core/tests/temoins/donnees/* -diff
