@@ -87,6 +87,9 @@ pub struct Beast {
     pub gaps: Vec<String>,
     /// Instructions comprises et total, pour mesurer la fidélité.
     pub known: (u32, u32),
+    /// Ses scripts entament la robustesse d'un autre ennemi (bras, serviteurs) :
+    /// le briser ouvre la garde du boss.
+    pub lever: bool,
     rename: HashMap<Sym, Sym>,
     /// Intervenant : ATQ, VIT et jauge d'énergie, puis son camp.
     pub base: [f64; 3],
@@ -284,6 +287,7 @@ impl Book {
             let mut done: BTreeSet<(u8, Sym)> = BTreeSet::new();
             let mut gaps: BTreeSet<Sym> = own.gaps;
             let mut known = own.known;
+            let mut lever = own.lever;
             while let Some((k, s)) = todo.pop() {
                 let s = beast.rename.get(&s).copied().unwrap_or(s);
                 if !done.insert((k, s)) {
@@ -292,12 +296,14 @@ impl Book {
                 if let Some(p) = parts.get(&(k, s)) {
                     gaps.extend(&p.gaps);
                     known = (known.0 + p.known.0, known.1 + p.known.1);
+                    lever |= p.lever;
                     todo.extend(p.cites.iter().copied());
                 }
             }
             beast.gaps = gaps.into_iter().map(|s| b.book.name(s).to_string()).collect();
             beast.gaps.sort();
             beast.known = known;
+            beast.lever = lever;
             b.book.beasts.insert(id, Arc::new(beast));
         }
         Ok(b.book)
