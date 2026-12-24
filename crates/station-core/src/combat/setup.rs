@@ -212,6 +212,7 @@ impl Default for Style {
 // Combattant
 // ---------------------------------------------------------------------------
 
+#[derive(Clone)]
 pub struct Fighter {
     pub id: u32,
     pub role: Role,

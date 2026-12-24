@@ -60,6 +60,8 @@ struct Effect {
     /// Posé pendant le tour du porteur : ce tour ne compte pas.
     fresh: bool,
     mods: Vec<(Stat, Mask, f64)>,
+    /// Stats touchées, un bit chacune.
+    stats: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -361,6 +363,12 @@ pub struct Sim<'a> {
     dealt: f64,
     /// Un soigneur choisit son action : temps qui le sépare de son prochain tour.
     foresee: Option<f64>,
+    /// Moments déjà écoutés par au moins une unité du combat.
+    ears: u128,
+    /// Vitesses relevées au dernier choix du prochain à jouer.
+    paces: Vec<f64>,
+    /// Listes de réactions déjà servies, pour ne pas en réserver à chaque événement.
+    heard: Vec<Vec<(i32, u32, &'a super::book::Block)>>,
     /// Dégâts subis par chaque personnage depuis le début du combat.
     toll: Vec<f64>,
     /// Dégâts subis pendant le tour ennemi en cours, et le pire tour jusqu'ici.
@@ -482,6 +490,9 @@ impl<'a> Sim<'a> {
             over: false,
             hp_scale: style.foe_hp,
             foresee: None,
+            ears: 0,
+            paces: Vec::new(),
+            heard: Vec::new(),
             toll: vec![0.0; fighters.len()],
             burst: vec![(0.0, 0.0); fighters.len()],
             blame: None,
@@ -984,7 +995,7 @@ impl<'a> Sim<'a> {
     fn stat(&self, u: usize, s: Stat, c: &Ctx) -> f64 {
         let unit = &self.units[u];
         let mut v = unit.st.add[s as usize] + self.souls[u].stats[s as usize];
-        for e in &unit.effects {
+        for e in unit.effects.iter().filter(|e| e.stats & 1 << s as u32 != 0) {
             for m in &e.mods {
                 if m.0 == s && Self::matches(m.1, c.tags) {
                     v += m.2 * e.stacks;
@@ -1963,10 +1974,14 @@ impl<'a> Sim<'a> {
                 e.src = src;
                 // Un effet refait garde la valeur la plus forte.
                 if mods.iter().map(|m| m.2.abs()).sum::<f64>() >= e.mods.iter().map(|m| m.2.abs()).sum::<f64>() * 0.999 || max <= 1.0 {
+                    e.stats = mods.iter().fold(0, |a, m| a | 1 << m.0 as u32);
                     e.mods = mods;
                 }
             }
-            None => effects.push(Effect { id, src, dur, tick, stacks: add.min(max), debuff, fresh, mods }),
+            None => {
+                let stats = mods.iter().fold(0, |a, m| a | 1 << m.0 as u32);
+                effects.push(Effect { id, src, dur, tick, stacks: add.min(max), debuff, fresh, mods, stats })
+            }
         }
         if let Some(before) = hp_before {
             // L'augmentation des PV max augmente d'autant les PV actuels.
@@ -3060,17 +3075,26 @@ impl<'a> Sim<'a> {
             self.seal();
             let mut next = NONE;
             let mut dt = f64::MAX;
+            let mut paces = std::mem::take(&mut self.paces);
+            paces.clear();
             for u in 0..self.units.len() {
                 let unit = &self.units[u];
-                if !unit.active || unit.paused || (self.souls[u].leader != NONE && unit.foe) {
+                if !unit.active || unit.paused {
+                    paces.push(0.0);
                     continue;
                 }
-                let t = unit.rem / self.speed(u);
+                let pace = self.speed(u);
+                paces.push(pace);
+                if self.souls[u].leader != NONE && unit.foe {
+                    continue;
+                }
+                let t = unit.rem / pace;
                 if t < dt - 1e-9 {
                     dt = t;
                     next = u;
                 }
             }
+            self.paces = paces;
             if next == NONE {
                 self.out.snags.push("plus personne ne joue".into());
                 break;
@@ -3119,14 +3143,15 @@ impl<'a> Sim<'a> {
         o
     }
 
+    /// Fait passer `dt` pour tout le monde, aux vitesses de `paces` : rien ne
+    /// bouge entre le choix du prochain à jouer et cet instant.
     fn advance(&mut self, dt: f64) {
         if self.foes().any(|f| self.units[f].broken && (self.units[f].boss || self.units[f].elite)) {
             self.broken_time += dt;
         }
         for u in 0..self.units.len() {
             if self.units[u].active && !self.units[u].paused {
-                let s = self.speed(u);
-                self.units[u].rem = (self.units[u].rem - s * dt).max(0.0);
+                self.units[u].rem = (self.units[u].rem - self.paces[u] * dt).max(0.0);
             }
         }
     }
@@ -3191,6 +3216,7 @@ impl Ready {
 }
 
 /// Compétences d'une unité, prêtes pour le moteur.
+#[derive(Clone)]
 pub struct Prepared(Arc<Plays>);
 
 impl Prepared {

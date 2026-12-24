@@ -7,7 +7,7 @@ use station_core::combat::advice::{stand_in, ChoiceReport, Context, NodePlan, Re
 use station_core::combat::builds::owned;
 use station_core::combat::lang::{self, Library};
 use station_core::combat::live::{live, Live};
-use station_core::combat::recruit::{Gain, Recruit};
+use station_core::combat::recruit::{Found, Recruit};
 use station_core::combat::rotations::{server_offset, Node, Rotations, RotationsInfo};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view, CombatView};
@@ -257,15 +257,16 @@ pub struct Candidate {
     cone: Option<u32>,
 }
 
-/// Ce que chaque personnage à obtenir ferait gagner sur un mode. Ceux que la
-/// simulation ne sait pas jouer sont absents de la réponse.
+/// Ce que chaque personnage à obtenir ferait gagner sur un mode. Les résultats
+/// partent un par un, dès qu'ils sont prêts.
 #[tauri::command]
 pub async fn combat_gains(
     state: State<'_, AppState>,
     account_id: String,
     mode: String,
     candidates: Vec<Candidate>,
-) -> Res<Vec<Gain>> {
+    found: tauri::ipc::Channel<Found>,
+) -> Res<()> {
     work(&state, account_id, move |ctx, roster, off, played| {
         let r = ctx
             .rotations
@@ -277,10 +278,13 @@ pub async fn combat_gains(
         let plain = Rotations { book: None, ..ctx.rotations.clone() };
         let ctx = &Context { data: ctx.data, kits: ctx.kits, rotations: &plain };
         let base = ctx.baseline(&r.nodes, &ready, &played, distinct(&mode, r.nodes.len()));
-        Ok(candidates
-            .iter()
-            .filter_map(|c| ctx.gain(&base, &r.nodes, &ready, &played, Recruit { character: c.character, cone: c.cone }))
-            .collect())
+        let list: Vec<Recruit> =
+            candidates.iter().map(|c| Recruit { character: c.character, cone: c.cone }).collect();
+        ctx.gains(&base, &ready, &played, &list, |f| {
+            // La fenêtre a pu être fermée entre-temps : rien à signaler.
+            let _ = found.send(f.clone());
+        });
+        Ok(())
     })
     .await
 }

@@ -307,8 +307,9 @@ impl Core {
                     let plain = Rotations { book: None, ..ctx.rotations.clone() };
                     let ctx = &Context { data: ctx.data, kits: ctx.kits, rotations: &plain };
                     let base = ctx.baseline(&r.nodes, &ready, played, distinct(&mode, r.nodes.len()));
-                    let one = |c: &Candidate| ctx.gain(&base, &r.nodes, &ready, played, Recruit { character: c.character, cone: c.cone });
-                    reply(candidates.iter().filter_map(one).collect::<Vec<_>>())
+                    let list: Vec<Recruit> =
+                        candidates.iter().map(|c| Recruit { character: c.character, cone: c.cone }).collect();
+                    reply(ctx.gains(&base, &ready, played, &list, |_| {}))
                 })
             }
             _ => Err("Cette fonction n'est disponible que dans l'app pour Windows.".into()),

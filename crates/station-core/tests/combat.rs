@@ -584,6 +584,9 @@ fn secours() {
                 for a in &rep.odds.rescues {
                     println!("   {:3.0} % {} {:?}", a.wins * 100.0, a.character, a.change);
                 }
+                for a in &rep.advices {
+                    println!("   -{:.1} % {} {:?}", a.gain * 100.0, a.character, a.change);
+                }
             }
         }
     }

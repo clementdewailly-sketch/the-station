@@ -13,31 +13,47 @@ export type Gains = Partial<Record<Mode, Gain | null>>;
 class GainStore {
   all = $state.raw<Record<string, Gains>>({});
   error = $state("");
+  /** Part du calcul en cours déjà faite, de 0 à 1. */
+  progress = $state(0);
   private stamp = "";
   private turn = 0;
+  private queue = Promise.resolve();
 
-  /** Calcule ce qui manque, un mode à la fois pour afficher au fur et à mesure. */
-  async need(candidates: Candidate[]) {
+  /** Calcule ce qui manque, un mode à la fois ; chaque résultat s'affiche dès qu'il est prêt. */
+  need(candidates: Candidate[]): Promise<void> {
     const acc = app.account?.id;
-    if (!acc || !candidates.length) return;
+    if (!acc || !candidates.length) return Promise.resolve();
     const stamp = `${acc}/${app.revision}`;
     if (stamp !== this.stamp) {
       this.stamp = stamp;
       this.all = {};
       this.turn++;
     }
+    // Une demande à la fois : chacune occupe déjà tous les cœurs.
     const turn = this.turn;
+    return (this.queue = this.queue.then(() => this.work(acc, turn, candidates)));
+  }
+
+  private async work(acc: string, turn: number, candidates: Candidate[]) {
+    if (turn !== this.turn) return;
     this.error = "";
     try {
       if (!simulation.now) await simulation.load();
-      for (const mode of (simulation.now?.modes ?? []).map((m) => m.mode)) {
-        const list = candidates.filter((c) => this.all[keyOf(c)]?.[mode] === undefined);
+      const modes = (simulation.now?.modes ?? []).map((m) => m.mode);
+      const lacks = (c: Candidate, mode: Mode) => this.all[keyOf(c)]?.[mode] === undefined;
+      const total = modes.reduce((n, m) => n + candidates.filter((c) => lacks(c, m)).length, 0);
+      let done = 0;
+      this.progress = 0;
+      for (const mode of modes) {
+        const list = candidates.filter((c) => lacks(c, mode));
         if (!list.length) continue;
-        const found = new Map((await api.combatGains(acc, mode, list)).map((g) => [keyOf(g), g]));
+        await api.combatGains(acc, mode, list, (g) => {
+          if (turn !== this.turn) return;
+          const k = keyOf(g);
+          this.all = { ...this.all, [k]: { ...this.all[k], [mode]: g.gain } };
+          this.progress = ++done / total;
+        });
         if (turn !== this.turn) return;
-        const next = { ...this.all };
-        for (const c of list) next[keyOf(c)] = { ...next[keyOf(c)], [mode]: found.get(keyOf(c)) ?? null };
-        this.all = next;
       }
     } catch (e) {
       if (turn === this.turn) this.error = e instanceof Error ? e.message : String(e);

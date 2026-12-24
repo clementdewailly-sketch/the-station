@@ -611,6 +611,7 @@ macro_rules! moments {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum On { $($variant),* }
         impl On {
+            #[inline]
             pub fn bit(self) -> u128 {
                 1 << self as u32
             }

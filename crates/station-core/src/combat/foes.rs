@@ -1366,23 +1366,24 @@ impl<'a> Sim<'a> {
         if self.den.is_none() || u == NONE || self.souls[u].hears & on.bit() == 0 {
             return;
         }
-        let mut l: Vec<(i32, u32, &'a Block)> = Vec::new();
+        let mut l = self.heard.pop().unwrap_or_default();
         for m in &self.souls[u].marks {
             if m.def.hears & on.bit() != 0 && !m.dying {
                 l.extend(m.def.on.iter().filter(|r| r.on == on).map(|r| (r.priority, m.uid, &r.body)));
             }
         }
         l.sort_by_key(|x| std::cmp::Reverse(x.0));
-        for (_, uid, b) in l {
+        for (_, uid, b) in l.drain(..) {
             if let Some(c) = self.cx_of(u, uid, ev) {
                 self.go(b, &c);
             }
         }
+        self.heard.push(l);
     }
 
     /// Fait réagir tout ce qui écoute ce moment, où que ce soit.
     pub(super) fn tell(&mut self, on: On, ev: Ev) {
-        if self.den.is_none() {
+        if self.den.is_none() || self.ears & on.bit() == 0 {
             return;
         }
         for u in 0..self.units.len() {
@@ -1465,6 +1466,7 @@ impl<'a> Sim<'a> {
         for m in s.marks.iter().filter(|m| !m.dying) {
             s.flags |= m.def.flags;
             s.hears |= m.def.hears;
+            self.ears |= m.def.hears;
         }
         s.stats = [0.0; N_STATS];
         s.res = [0.0; 7];

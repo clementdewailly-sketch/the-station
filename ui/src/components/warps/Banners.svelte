@@ -150,9 +150,9 @@
     <section class="panel stack">
       <div class="row">
         <div class="grow"><h2>Et si un ancien revenait ?</h2><p class="dim small">Tous les personnages limités que tu n'as pas, classés selon ce qu'ils changeraient pour toi.</p></div>
-        {#if ranking !== "done"}<button disabled={ranking === "busy"} onclick={rank}><Icon name="play" size={16} />{ranking === "busy" ? "Calcul en cours…" : "Lancer le classement"}</button>{/if}
+        {#if ranking !== "done"}<button disabled={ranking === "busy"} onclick={rank}><Icon name="play" size={16} />{ranking === "busy" ? `Calcul en cours, ${percent(gains.progress)}` : "Lancer le classement"}</button>{/if}
       </div>
-      {#if ranking === "done"}
+      {#if ranking === "done" || (ranking === "busy" && ranked.length)}
         <div class="scroll">
           <table>
             <thead><tr><th>Personnage</th><th>Intérêt</th>{#each modes as m (m)}<th>{modeName(m)}</th>{/each}<th><span class="sr-only">Plan</span></th></tr></thead>
@@ -163,7 +163,7 @@
                 <tr>
                   <td><button class="ghost who" onclick={() => app.go("character", { id: String(x.c) })}><span class="num dim">{i + 1}</span><GameImage path={it.icon} alt="" size={34} round />{it.name}</button></td>
                   <td class="interest"><Meter value={(score(x.g) / top) * 100} label="Intérêt de {it.name}" /></td>
-                  {#each modes as m (m)}{@const y = x.g[m]}<td class="small" class:dim={!y || (!y.opened && y.gain < 0.02)}>{y ? gainText(y, true) : "–"}</td>{/each}
+                  {#each modes as m (m)}{@const y = x.g[m]}<td class="small" class:dim={!y || (!y.opened && y.gain < 0.02)}>{y ? gainText(y, true) : y === undefined ? "…" : "–"}</td>{/each}
                   <td><button class="ghost icon-only" aria-pressed={warps.has(x.c)} aria-label={warps.has(x.c) ? `Retirer ${it.name} du plan` : `Viser ${it.name}`} title={warps.has(x.c) ? "Retirer du plan" : "Viser"} onclick={() => (warps.has(x.c) ? warps.remove(String(x.c)) : warps.add(x.c))}><Icon name={warps.has(x.c) ? "check" : "plus"} size={16} /></button></td>
                 </tr>
               {/each}
