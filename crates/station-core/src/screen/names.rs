@@ -20,6 +20,8 @@ pub struct ExtraNames {
     relic_sets: HashMap<String, String>,
     #[serde(default)]
     paths: HashMap<String, String>,
+    #[serde(default)]
+    achievements: HashMap<String, String>,
 }
 
 impl ExtraNames {
@@ -31,6 +33,7 @@ impl ExtraNames {
             (&mut self.relics, &other.relics),
             (&mut self.relic_sets, &other.relic_sets),
             (&mut self.paths, &other.paths),
+            (&mut self.achievements, &other.achievements),
         ];
         for (mine, theirs) in pairs {
             for (id, name) in theirs {
@@ -57,6 +60,8 @@ pub struct Names {
     relics: Vec<(String, (u32, Slot))>,
     relic_sets: Vec<(String, u32)>,
     paths: Vec<(String, String)>,
+    /// Titres des succès, sans ceux que plusieurs succès partagent.
+    achievements: HashMap<String, u32>,
     /// Identifiants du Pionnier : (identifiant, voie).
     trailblazers: Vec<(u32, String)>,
     /// Pseudos connus du joueur, normalisés.
@@ -78,6 +83,7 @@ impl Names {
             relics: Vec::new(),
             relic_sets: Vec::new(),
             paths: Vec::new(),
+            achievements: HashMap::new(),
             trailblazers: Vec::new(),
             nicknames: Vec::new(),
         };
@@ -120,7 +126,39 @@ impl Names {
                 push(&mut n.paths, name, p.id.clone());
             }
         }
+        // Un titre porté par deux succès ne dit pas lequel est accompli.
+        let mut shared = std::collections::HashSet::new();
+        for a in &cat.pack.achievements {
+            for name in [a.title.clone(), of(&extra.achievements, a.id)] {
+                let key = normalize(&name);
+                if key.is_empty() || shared.contains(&key) {
+                    continue;
+                }
+                if n.achievements.insert(key.clone(), a.id).is_some_and(|other| other != a.id) {
+                    n.achievements.remove(&key);
+                    shared.insert(key);
+                }
+            }
+        }
         n
+    }
+
+    /// Succès de ce titre. Il y en a deux mille, dont beaucoup se ressemblent :
+    /// une seule faute de lecture est admise, dans un titre assez long.
+    pub fn achievement(&self, title: &str) -> Option<u32> {
+        let text = normalize(title);
+        if let Some(id) = self.achievements.get(&text) {
+            return Some(*id);
+        }
+        let len = text.chars().count();
+        if len < 10 {
+            return None;
+        }
+        let min = 1.0 - 1.01 / len as f32;
+        let near = self.achievements.iter().filter(|(t, _)| t.len().abs_diff(text.len()) <= 2);
+        let mut close = near.filter(|(t, _)| similarity(t, &text) >= min).map(|(_, id)| *id);
+        let id = close.next()?;
+        close.all(|other| other == id).then_some(id)
     }
 
     pub fn path(&self, text: &str) -> Option<&str> {
