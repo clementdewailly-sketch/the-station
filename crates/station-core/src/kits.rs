@@ -217,6 +217,25 @@ pub struct KitPack {
     pub info: KitsInfo,
     pub characters: Vec<CharacterKits>,
     pub cone_effects: Vec<ConeEffect>,
+    /// Lieux où s'obtiennent les reliques (absents des anciens paquets).
+    #[serde(default)]
+    pub farms: Vec<Farm>,
+    /// Noms anglais des ensembles, pour les joueurs dont le jeu est en anglais.
+    #[serde(default)]
+    pub sets_en: BTreeMap<u32, String>,
+}
+
+/// Caverne de corrosion ou extraction d'ornements : donne deux ensembles.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Farm {
+    pub id: u32,
+    pub planar: bool,
+    pub sets: [u32; 2],
+    /// Vide pour les extractions d'ornements, sans nom propre dans la source.
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub name_en: String,
 }
 
 pub struct Kits {

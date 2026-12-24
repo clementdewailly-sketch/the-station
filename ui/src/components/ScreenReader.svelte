@@ -16,23 +16,38 @@
     { part: "traces", label: "Traces" },
     { part: "eidolon", label: "Eidolons" },
   ];
+  const partName = (part: string) => (part === "relics" ? "Reliques" : (steps.find((st) => st.part === part)?.label ?? part));
+  const nameOf = (id: number) => characterName(catalogue.characters.get(id));
+  const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+  /** « Kafka (Traces, Corde) » ; six reliques manquantes se disent « Reliques ». */
+  function missing(m: { character_id: number; parts: string[] }) {
+    const relics = m.parts.filter((p) => p.startsWith("relic:"));
+    const names = relics.length === 6 ? [...m.parts.filter((p) => !relics.includes(p)), "relics"] : m.parts;
+    return `${nameOf(m.character_id)} (${names.map(partName).join(", ").toLowerCase()})`;
+  }
 
   const next = $derived(s?.character_id && s.character_id === s.last_character ? steps.find((st) => !parts.has(st.part)) : undefined);
   const tour = $derived(s?.tour ?? null);
   let asking = $state(false);
   let accepted = $state(false);
   let minLevel = $state(60);
+  let resume = $state(true);
 
-  const ends: Record<string, string> = {
-    finished: "Import terminé.",
-    no_sheet: "Import annulé : aucune fiche de personnage n'a été ouverte dans le jeu.",
-    no_response: "Import arrêté : le jeu ne réagit pas aux clics.",
-    denied: "Import arrêté : Windows bloque les clics de The Station.",
-    lost: "Import arrêté : l'écran du jeu n'est pas celui attendu.",
-    user: "Import arrêté : tu as repris la main.",
-    not_in_front: "Import arrêté : le jeu n'est plus au premier plan.",
-    failed: "Import arrêté : Windows a refusé un clic.",
+  /** Ce qui s'est passé, puis quoi faire. */
+  const ends: Record<string, [string, string?]> = {
+    finished: ["Import terminé."],
+    no_sheet: ["Import annulé : aucune fiche de personnage n'a été ouverte dans le jeu.", "Relance l'import, puis ouvre la fiche d'un personnage dans les deux minutes."],
+    no_response: ["Import arrêté : le jeu ne réagit pas aux clics."],
+    denied: ["Import arrêté : Windows bloque les clics de The Station."],
+    lost: ["Import arrêté : l'écran du jeu n'est plus celui attendu.", "Ferme ce qui recouvre la fiche (message, menu), rouvre la fiche d'un personnage, puis reprends."],
+    user: ["Import arrêté : tu as repris la main."],
+    not_in_front: ["Import arrêté : le jeu n'est plus au premier plan.", "Une autre fenêtre est passée devant. Reviens dans le jeu, puis reprends."],
+    failed: ["Import arrêté : Windows a refusé un clic."],
   };
+
+  /** Seul le 16:9 a été contrôlé sur de vraies captures. */
+  const unusual = $derived(!!s?.image && Math.abs(s.image[0] / s.image[1] - 16 / 9) > 0.03);
 
   /** Import bloqué, très probablement parce que le jeu a plus de droits que l'app. */
   const blocked = $derived(!!tour?.end && ["denied", "failed", "no_response"].includes(tour.end));
@@ -50,9 +65,12 @@
     asking = false;
     await app.run(async () => {
       await api.settingSet("screen.tour_accepted", "1");
-      await api.screenTourStart(minLevel);
+      await api.screenTourStart(minLevel, resume);
     });
   }
+
+  /** Reprise sans repasser par l'avertissement, déjà accepté au premier lancement. */
+  const resumeTour = () => app.run(() => api.screenTourStart(minLevel, true));
 
   const phase = $derived.by(() => {
     switch (s?.phase) {
@@ -60,6 +78,7 @@
       case "no_game": return "En attente de Star Rail : lance le jeu.";
       case "hidden": return "Star Rail est réduit ou recouvert : reviens dans le jeu pour reprendre.";
       case "black": return "L'image du jeu est noire. Dans les réglages graphiques du jeu, choisis un mode fenêtré.";
+      case "too_small": return `La fenêtre du jeu est trop petite pour être lue${s.image ? ` (${s.image[0]} × ${s.image[1]})` : ""}. Choisis au moins 1280 × 720 dans les réglages graphiques du jeu.`;
       case "watching": return s.character_id ? `Lecture de la fiche de ${characterName(catalogue.characters.get(s.character_id))}…` : "Prêt : ouvre la fiche d'un personnage dans le jeu.";
       case "error": return `Lecture arrêtée : ${s.message ?? "erreur inconnue"}. Nouvel essai automatique.`;
       default: return "";
@@ -112,6 +131,11 @@
       </p>
     {:else}
       <p role="status"><strong>{phase}</strong></p>
+      {#if unusual && s.image}
+        <p class="notice">
+          Ton jeu s'affiche en {s.image[0]} × {s.image[1]}. La lecture n'a été contrôlée qu'en 16:9 (1920 × 1080, 2560 × 1440, 3840 × 2160). Si une fiche n'est pas reconnue, choisis l'un de ces formats dans le jeu.
+        </p>
+      {/if}
 
       {#if s.unknown_uid}
         <div class="row notice">
@@ -145,7 +169,7 @@
         {#if tour?.running}
           <div class="row notice" role="status">
             <span class="grow">
-              {#if tour.started}Import automatique en cours : {tour.characters} personnage(s) parcouru(s). Bouge la souris pour l'arrêter.
+              {#if tour.started}Import automatique en cours : {count(tour.characters, "personnage parcouru", "personnages parcourus")}{tour.skipped ? `, dont ${tour.skipped} déjà à jour` : ""}{tour.at ? `. En ce moment : ${nameOf(tour.at[0])}, ${partName(tour.at[1]).toLowerCase()}` : ""}. Bouge la souris pour l'arrêter.
               {:else}Import prêt : passe dans le jeu et ouvre la fiche d'un personnage, puis lâche la souris.{/if}
             </span>
             <button class="danger" onclick={() => app.run(() => api.screenTourStop())}>Arrêter l'import</button>
@@ -155,7 +179,27 @@
             <button onclick={openTour}>Importer mes personnages…</button>
             <span class="small dim grow">L'app ouvre elle-même chaque fiche, ou tu navigues à ton rythme.</span>
           </div>
-          {#if tour?.end}<p class="notice" role="status">{ends[tour.end]} {tour.characters} personnage(s) parcouru(s).</p>{/if}
+          {#if tour?.end}
+            <div class="notice stack" role="status" style="gap: var(--s2)">
+              <p>
+                <strong>{ends[tour.end][0]}</strong>
+                {#if tour.end !== "finished" && tour.at}C'était sur {nameOf(tour.at[0])}, partie « {partName(tour.at[1])} ».{/if}
+                {ends[tour.end][1] ?? ""}
+              </p>
+              {#if tour.characters}
+                <p>
+                  {count(tour.characters, "personnage parcouru", "personnages parcourus")} : {count(tour.complete, "lu", "lus")} sans rien manquer{tour.skipped ? `, ${tour.skipped} déjà à jour` : ""}{tour.missed.length ? `, ${count(tour.missed.length, "incomplet", "incomplets")}` : ""}.
+                </p>
+              {/if}
+              {#if tour.missed.length}<p>Pas pu être lu : {tour.missed.map(missing).join(" ; ")}. Ce qui était déjà dans l'app n'a pas changé.</p>{/if}
+              {#if tour.characters && (tour.end !== "finished" || tour.missed.length)}
+                <div class="row">
+                  <button class="primary" onclick={resumeTour}>{tour.end === "finished" ? "Relire ce qui manque" : "Reprendre l'import"}</button>
+                  <span class="small dim grow">Les personnages déjà lus en entier depuis moins de 24 heures sont passés.</span>
+                </div>
+              {/if}
+            </div>
+          {/if}
           {#if blocked && !s.elevated}
             <div class="notice stack" style="gap: var(--s2)">
               <p>
@@ -219,6 +263,7 @@
         {#each [1, 40, 60, 70, 80] as n}<option value={n}>{n === 1 ? "Tous les niveaux" : `Niveau ${n}`}</option>{/each}
       </select>
     </label>
+    <label><input type="checkbox" bind:checked={resume} /> Passer les personnages déjà lus en entier depuis moins de 24 heures</label>
     <p class="small dim">Compte environ 20 à 30 secondes par personnage. Pour arrêter à tout moment, bouge la souris ou quitte le jeu avec Alt+Tab.</p>
     <label><input type="checkbox" bind:checked={accepted} /> J'ai compris le risque et je veux que l'app clique à ma place</label>
     <div class="row">

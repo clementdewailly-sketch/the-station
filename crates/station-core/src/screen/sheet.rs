@@ -30,12 +30,16 @@ const TAB_WORDS: &[(&str, Tab)] = &[
     ("eidolons", Tab::Eidolons),
     ("informations", Tab::Info),
     ("information", Tab::Info),
+    ("infospersonnage", Tab::Info),
+    ("characterinfo", Tab::Info),
 ];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Header {
     pub who: Who,
     pub tab: Option<Tab>,
+    /// Hauteur de la ligne « Voie / Nom ».
+    pub y: f32,
 }
 
 /// Lit « Voie / Nom » et le titre de l'onglet, en haut à gauche.
@@ -47,7 +51,7 @@ pub fn parse_header(names: &Names, lines: &[Line]) -> Option<Header> {
         .enumerate()
         .filter(|(i, _)| *i != at)
         .find_map(|(_, l)| TAB_WORDS.iter().find(|(w, _)| contains(&l.text, w)).map(|(_, t)| *t));
-    Some(Header { who, tab })
+    Some(Header { who, tab, y: lines[at].y })
 }
 
 fn breadcrumb(names: &Names, text: &str) -> Option<Who> {
@@ -65,15 +69,20 @@ fn breadcrumb(names: &Names, text: &str) -> Option<Who> {
 /// Vrai si les onglets de la fiche sont visibles : on est sur la page du
 /// personnage et non dans une liste de cônes ou de reliques à choisir.
 pub fn is_character_page(sidebar: &[Line]) -> bool {
-    let mut seen: Vec<Tab> = Vec::new();
+    sidebar_tabs(sidebar).len() >= 3
+}
+
+/// Onglets lus à gauche de la fiche, avec leur hauteur.
+pub fn sidebar_tabs(sidebar: &[Line]) -> Vec<(Tab, f32)> {
+    let mut seen: Vec<(Tab, f32)> = Vec::new();
     for l in sidebar.iter().filter(|l| l.confidence >= MIN_CONFIDENCE) {
         if let Some(t) = best(&l.text, TAB_WORDS.iter().copied(), 0.75) {
-            if !seen.contains(&t) {
-                seen.push(t);
+            if seen.iter().all(|(s, _)| *s != t) {
+                seen.push((t, l.y));
             }
         }
     }
-    seen.len() >= 3
+    seen
 }
 
 /// Vrai si le bouton d'action propose de retirer l'objet affiché : c'est donc
@@ -189,6 +198,7 @@ const TOTAL_LABELS: &[(&str, &str)] = &[
     ("atk", "Attack"),
     ("def", "Defence"),
     ("vit", "Speed"),
+    ("vitesse", "Speed"),
     ("spd", "Speed"),
     ("chancesdecoupcritique", "CriticalChance"),
     ("chancesdecritique", "CriticalChance"),
@@ -199,6 +209,8 @@ const TOTAL_LABELS: &[(&str, &str)] = &[
     ("effetderupture", "BreakDamageAddedRatio"),
     ("breakeffect", "BreakDamageAddedRatio"),
     ("augmdessoinsprodigues", "HealRatio"),
+    ("augmentationdessoinsprodigues", "HealRatio"),
+    ("soinsprodigues", "HealRatio"),
     ("outgoinghealingboost", "HealRatio"),
     ("tauxderegenerationdenergie", "SPRatio"),
     ("energyregenerationrate", "SPRatio"),
@@ -210,6 +222,7 @@ const TOTAL_LABELS: &[(&str, &str)] = &[
     ("energiemax", "MaxSP"),
     ("maxenergy", "MaxSP"),
     ("allegresse", "ElationDamageAddedRatio"),
+    ("lallegresse", "ElationDamageAddedRatio"),
     ("elation", "ElationDamageAddedRatio"),
     ("dgtphysiques", "PhysicalAddedRatio"),
     ("physicaldmgboost", "PhysicalAddedRatio"),

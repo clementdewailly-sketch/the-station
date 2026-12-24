@@ -11,6 +11,7 @@
 //   synergies, eidolons conseillés et équipes ;
 // - fiches de Fribbels hsr-optimizer (licence MIT) → poids des sous-stats, équipes,
 //   et kit « expert » des personnages qui n'ont pas encore de guide relevé ;
+// - tables du jeu → lieux où s'obtient chaque ensemble de reliques ;
 // - StarRailRes → liste des personnages sortis, effets des cônes.
 // Un personnage absent de StarRailRes et du complément (tools/complement) n'est pas
 // encore sorti : il est ignoré.
@@ -42,6 +43,15 @@ async function json(url) {
   }
 }
 const duJeu = (f) => json(`${RAW}/${JEU}/main/ExcelOutput/${f}.json`);
+/** Même chose en gardant les empreintes de texte, trop longues pour un nombre. */
+async function duJeuTexte(chemin) {
+  for (let essai = 1; ; essai++) {
+    const r = await fetch(`${RAW}/${JEU}/main/${chemin}.json`);
+    if (r.ok) return JSON.parse((await r.text()).replace(/"Hash":\s*(\d+)/g, '"Hash":"$1"'));
+    if (essai === 4 || r.status === 404) throw new Error(`${chemin} : code ${r.status}`);
+    await new Promise((f) => setTimeout(f, essai * 1500));
+  }
+}
 const res = (f) => json(`${RAW}/${RES}/master/index_new/fr/${f}.json`);
 
 // ---------------------------------------------------------------------------
@@ -232,6 +242,33 @@ function texte(desc, params) {
   }).replace(/<\/?[^>]+>/g, "").replace(/\\n/g, " ");
 }
 
+/**
+ * Où s'obtiennent les reliques : cavernes de corrosion (deux ensembles chacune)
+ * et extractions d'ornements. Les défis d'événement et les ensembles que le
+ * catalogue ne connaît pas encore sont laissés de côté.
+ */
+async function lieux(setsRes) {
+  const [ensembles, entrees, extractions, fr, en] = await Promise.all([
+    duJeuTexte("ExcelOutput/RelicSetConfig"), duJeuTexte("ExcelOutput/MappingInfo"),
+    duJeuTexte("ExcelOutput/RogueTournCocoonConfig"), duJeuTexte("TextMap/TextMapFR"), duJeuTexte("TextMap/TextMapEN"),
+  ]);
+  const parObjet = new Map(ensembles.flatMap((s) => [[s.DisplayItemID, s.SetID], [s.DisplayItemIDRarity4, s.SetID]]));
+  parObjet.delete(undefined);
+  const donnes = (x) => unique((x.DisplayItemList ?? []).map((i) => parObjet.get(i.ItemID)).filter(Boolean)).sort((a, b) => a - b);
+  const dit = (langue, h) => String(langue[h?.Hash] ?? "").replace(/<[^>]+>/g, "").replace(/\{[^}]*\}/g, "").trim();
+  const farms = new Map();
+  const ajouter = (id, planar, x, name, name_en) => {
+    const sets = donnes(x);
+    if (sets.length === 2 && sets.every((s) => setsRes[s])) farms.set(id, { id, planar, sets, name, name_en });
+  };
+  for (const x of entrees) {
+    if (x.Type === "FARM_ENTRANCE" && x.FarmType === "RELIC" && x.ID < 1900) ajouter(x.ID, false, x, dit(fr, x.Name), dit(en, x.Name));
+  }
+  for (const x of extractions) ajouter(x.ID + 10000, true, x, "", "");
+  const sets_en = Object.fromEntries(ensembles.filter((s) => setsRes[s.SetID]).map((s) => [s.SetID, dit(en, s.SetName)]).filter(([, n]) => n));
+  return { farms: [...farms.values()].sort((a, b) => a.id - b.id), sets_en };
+}
+
 async function main() {
   const [reliques, reliquesLD, cones, conesLD, persosRes, conesRes, rangs, setsRes] = await Promise.all([
     duJeu("AvatarRelicRecommend"), duJeu("AvatarRelicRecommendLD"),
@@ -370,8 +407,12 @@ async function main() {
   const cone_effects = Object.keys(rangs).sort((a, b) => a - b)
     .map((id) => ({ id: Number(id), name: rangs[id].skill ?? "", desc: texte(rangs[id].desc ?? "", rangs[id].params) }));
 
+  const { farms, sets_en } = await lieux(setsRes);
+
   // Contrôles : tout identifiant cité doit exister dans le catalogue.
   const erreurs = [];
+  if (farms.filter((f) => !f.planar).length < 15 || farms.filter((f) => f.planar).length < 14) erreurs.push(`seulement ${farms.length} lieux de farm`);
+  for (const f of farms) if (!f.planar && !f.name) erreurs.push(`lieu ${f.id} sans nom`);
   for (const [id, a] of Object.entries(ANALYSES)) {
     if (!persosRes[id]) erreurs.push(`analyse ${id} : personnage inconnu`);
     if (!ROLES.includes(a.role)) erreurs.push(`analyse ${id} : rôle inconnu (${a.role})`);
@@ -403,7 +444,7 @@ async function main() {
   if (complets < characters.length * 0.9) erreurs.push(`seulement ${complets} fiches complètes sur ${characters.length}`);
   if (erreurs.length) throw new Error(`paquet refusé :\n- ${erreurs.join("\n- ")}`);
 
-  const contenu = { characters, cone_effects };
+  const contenu = { characters, cone_effects, farms, sets_en };
   const fingerprint = createHash("sha256").update(JSON.stringify(contenu)).digest("hex").slice(0, 16);
   if (existsSync(sortie)) {
     try {
