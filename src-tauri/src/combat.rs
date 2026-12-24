@@ -257,15 +257,24 @@ pub struct Candidate {
     cone: Option<u32>,
 }
 
-/// Ce que chaque personnage à obtenir ferait gagner sur un mode. Ceux que la
-/// simulation ne sait pas jouer sont absents de la réponse.
+/// Résultat d'un candidat ; sans gain : la simulation ne sait pas le jouer.
+#[derive(Clone, Serialize)]
+pub struct CandidateGain {
+    character: u32,
+    cone: Option<u32>,
+    gain: Option<Gain>,
+}
+
+/// Ce que chaque personnage à obtenir ferait gagner sur un mode. Les résultats
+/// partent un par un, dès qu'ils sont prêts.
 #[tauri::command]
 pub async fn combat_gains(
     state: State<'_, AppState>,
     account_id: String,
     mode: String,
     candidates: Vec<Candidate>,
-) -> Res<Vec<Gain>> {
+    found: tauri::ipc::Channel<CandidateGain>,
+) -> Res<()> {
     work(&state, account_id, move |ctx, roster, off, played| {
         let r = ctx
             .rotations
@@ -277,10 +286,13 @@ pub async fn combat_gains(
         let plain = Rotations { book: None, ..ctx.rotations.clone() };
         let ctx = &Context { data: ctx.data, kits: ctx.kits, rotations: &plain };
         let base = ctx.baseline(&r.nodes, &ready, &played, distinct(&mode, r.nodes.len()));
-        Ok(candidates
-            .iter()
-            .filter_map(|c| ctx.gain(&base, &r.nodes, &ready, &played, Recruit { character: c.character, cone: c.cone }))
-            .collect())
+        let list: Vec<Recruit> =
+            candidates.iter().map(|c| Recruit { character: c.character, cone: c.cone }).collect();
+        ctx.gains(&base, &ready, &played, &list, |r, g| {
+            // La fenêtre a pu être fermée entre-temps : rien à signaler.
+            let _ = found.send(CandidateGain { character: r.character, cone: r.cone, gain: g.cloned() });
+        });
+        Ok(())
     })
     .await
 }

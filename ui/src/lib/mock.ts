@@ -352,11 +352,12 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     }
     case "combat_gains":
       // Gains fictifs, comme ci-dessus.
-      await new Promise((r) => setTimeout(r, 500));
-      return a.candidates.filter((c: any) => c.character < 1514).map((c: any) => {
+      for (const c of a.candidates) {
+        await new Promise((r) => setTimeout(r, 15));
         const x = ((c.character * 37 + a.mode.charCodeAt(0) * 11) % 40) / 100;
-        return { ...c, gain: x + (c.cone ? 0.06 : 0), opened: c.character % 9 === 0 ? 1 : 0, used: x > 0, nodes: [{ before: 900, after: 900 * (1 - x), team: [c.character, 1303, 1217, 1208] }] };
-      });
+        a.found.onmessage({ ...c, gain: c.character >= 1514 ? null : { ...c, gain: x + (c.cone ? 0.06 : 0), opened: c.character % 9 === 0 ? 1 : 0, used: x > 0, nodes: [{ before: 900, after: 900 * (1 - x), team: [c.character, 1303, 1217, 1208] }] } });
+      }
+      return null;
     case "achievements_get":
       return [...(achievements.get(a.accountId) ?? new Map()).entries()];
     case "achievements_set": {

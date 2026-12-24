@@ -14,8 +14,8 @@ use super::builds::{main_choices, main_value, model, roll, spread, SLOTS};
 use super::lang::Role;
 use super::live::{Bout, Duel};
 use super::rotations::{Node, Rotations};
-use super::setup::{fighter, Build, ConeRef, Data, Fighter, RelicRef, Style};
-use super::team::{holds, Bench, Played};
+use super::setup::{fighter, Build, ConeRef, Data, Fight, Fighter, RelicRef, Style};
+use super::team::{holds, styles, Bench, Played};
 use crate::catalogue::Slot;
 use crate::kits::{Kits, Tier};
 
@@ -23,6 +23,14 @@ use crate::kits::{Kits, Tier};
 const MIN_GAIN: f64 = 0.015;
 /// Équipes départagées par de vrais tirages, pour chaque combat.
 const FINALISTS: usize = 12;
+
+/// Équipes essayées à fond sur chaque combat, pour un personnage à obtenir.
+const SCOUTED: usize = 10;
+
+/// Au-delà de tant de fois le temps à battre, une équipe est écartée au premier tri.
+const HOPELESS: f64 = 1.6;
+/// De même après avoir cherché sa façon de jouer.
+const CLOSE: f64 = 1.15;
 /// Chances de victoire au-delà desquelles il n'y a plus rien à sauver.
 const SAFE: f64 = 0.95;
 /// Combats joués pour dégrossir, puis pour mesurer une chance de victoire.
@@ -1154,42 +1162,16 @@ impl Context<'_> {
         // Premier tri rapide de toutes les équipes, réparti sur les cœurs.
         // Les attaques simplifiées des ennemis suffisent à ce stade.
         let plain = Rotations { book: None, ..self.rotations.clone() };
+        let fights: Vec<Fight> =
+            nodes.iter().map(|n| plain.fight(n, n.choices.first().copied(), self.data.library)).collect();
         let quick: Vec<Vec<f64>> = parallel(teams, |t| {
             let f = build(t).and_then(|b| self.team(&b));
-            nodes
+            fights
                 .iter()
-                .map(|n| {
-                    let Some(f) = &f else { return f64::MAX };
-                    let fight = plain.fight(n, n.choices.first().copied(), self.data.library);
-                    Bench::new(&fight, self.data.library).quick(f)
-                })
+                .map(|x| f.as_ref().map_or(f64::MAX, |f| Bench::new(x, self.data.library).quick(f)))
                 .collect()
         });
-        // Puis un vrai essai des meilleures, en gardant des équipes variées :
-        // trois au plus autour du même attaquant.
-        let role = |id: &u32| {
-            self.data.library.scripts.get(&(super::lang::Kind::Character, *id)).map(|s| s.role).unwrap_or_default()
-        };
-        let mut jobs: Vec<(usize, usize)> = Vec::new();
-        for n in 0..nodes.len() {
-            let mut q: Vec<usize> = (0..teams.len()).filter(|&t| quick[t][n] < f64::MAX).collect();
-            q.sort_by(|a, b| quick[*a][n].total_cmp(&quick[*b][n]));
-            let mut seen: HashMap<Vec<u32>, u32> = HashMap::new();
-            let mut kept = 0;
-            for t in q {
-                let mut core: Vec<u32> = teams[t].iter().filter(|i| role(i) == Role::Dps).copied().collect();
-                core.sort_unstable();
-                let k = seen.entry(core).or_insert(0);
-                *k += 1;
-                if *k <= 3 {
-                    jobs.push((n, t));
-                    kept += 1;
-                }
-                if kept >= 30 {
-                    break;
-                }
-            }
-        }
+        let jobs = self.shortlist(teams, &quick, nodes.len(), 30);
         let done = parallel(&jobs, |&(n, t)| {
             let (p, choice, _) = self.play(&nodes[n], &build(&teams[t])?)?;
             Some((TeamResult { team: teams[t].clone(), clear: p.clear, choice, wins: None, cost: p.clear }, p.style))
@@ -1232,6 +1214,87 @@ impl Context<'_> {
     }
 }
 
+impl Context<'_> {
+    /// Équipes à essayer vraiment sur chaque combat, d'après le tri rapide. Elles
+    /// restent variées : trois au plus autour du même attaquant.
+    fn shortlist(&self, teams: &[Vec<u32>], quick: &[Vec<f64>], nodes: usize, keep: usize) -> Vec<(usize, usize)> {
+        let role = |id: &u32| {
+            self.data.library.scripts.get(&(super::lang::Kind::Character, *id)).map(|s| s.role).unwrap_or_default()
+        };
+        let mut jobs = Vec::new();
+        for n in 0..nodes {
+            let mut q: Vec<usize> = (0..teams.len()).filter(|&t| quick[t][n] < f64::MAX).collect();
+            q.sort_by(|a, b| quick[*a][n].total_cmp(&quick[*b][n]));
+            let mut seen: HashMap<Vec<u32>, u32> = HashMap::new();
+            let mut kept = 0;
+            for t in q {
+                let mut core: Vec<u32> = teams[t].iter().filter(|i| role(i) == Role::Dps).copied().collect();
+                core.sort_unstable();
+                let k = seen.entry(core).or_insert(0);
+                *k += 1;
+                if *k <= 3 {
+                    jobs.push((n, t));
+                    kept += 1;
+                }
+                if kept >= keep {
+                    break;
+                }
+            }
+        }
+        jobs
+    }
+
+    /// Comme `rank`, pour comparer des dizaines de personnages : moins d'équipes
+    /// essayées à fond, sur le seul effet au choix qui leur va le mieux. `fights` :
+    /// chaque combat, avec chacun de ses effets ; `bar` : le temps à battre.
+    pub fn scout(&self, fights: &[Vec<(Option<u32>, Fight)>], bar: &[f64], roster: &[Build], teams: &[Vec<u32>]) -> Vec<NodePlan> {
+        let by_id: HashMap<u32, Option<Fighter>> =
+            roster.iter().map(|b| (b.character, fighter(self.data, b))).collect();
+        let build = |t: &[u32]| -> Option<Vec<Fighter>> { t.iter().map(|i| by_id.get(i).cloned().flatten()).collect() };
+        let built: Vec<Option<Vec<Fighter>>> = teams.iter().map(|t| build(t)).collect();
+        let seen: Vec<Vec<Option<(f64, Style)>>> = parallel(&built, |f| {
+            fights
+                .iter()
+                .map(|x| f.as_ref().and_then(|f| Bench::new(&x[0].1, self.data.library).glance(f)))
+                .collect()
+        });
+        // Bien plus lente que ce que le joueur a déjà : inutile d'aller plus loin.
+        let quick: Vec<Vec<f64>> = seen
+            .iter()
+            .map(|t| t.iter().zip(bar).map(|(x, b)| x.map_or(f64::MAX, |(q, _)| if q > b * HOPELESS { f64::MAX } else { q })).collect())
+            .collect();
+        let jobs = self.shortlist(teams, &quick, fights.len(), SCOUTED);
+        let done = parallel(&jobs, |&(n, t)| {
+            let (team, (_, style)) = (built[t].as_ref()?, seen[t][n]?);
+            let (choice, fight) = match fights[n].as_slice() {
+                [one] => one,
+                many => many
+                    .iter()
+                    .map(|x| (Bench::new(&x.1, self.data.library).once(team, style), x))
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, x)| x)?,
+            };
+            let (choice, bench) = (*choice, Bench::new(fight, self.data.library));
+            let mut ways: Vec<(f64, Style)> =
+                styles(team).into_iter().map(|s| (bench.once(team, s), s)).collect();
+            ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+            ways.truncate(2);
+            // La moyenne des variantes ne sert qu'aux équipes qui peuvent compter.
+            let clear = if ways[0].0 > bar[n] * CLOSE {
+                ways[0].0
+            } else {
+                bench.best(team, &[ways[0].1, ways[ways.len() - 1].1])?.clear
+            };
+            Some(TeamResult { team: teams[t].clone(), clear, choice, wins: None, cost: clear })
+        });
+        let mut plans: Vec<NodePlan> = fights.iter().map(|_| NodePlan { ranked: Vec::new(), pick: None }).collect();
+        for ((n, _), r) in jobs.iter().zip(done) {
+            plans[*n].ranked.extend(r);
+        }
+        plans
+    }
+}
+
 /// Retient une équipe par combat ; les `distinct` premiers se partagent les personnages.
 pub fn settle(plans: &mut [NodePlan], distinct: usize) {
     pick(&mut plans[..distinct]);
@@ -1240,10 +1303,16 @@ pub fn settle(plans: &mut [NodePlan], distinct: usize) {
     }
 }
 
+thread_local! {
+    /// Vrai dans un fil déjà lancé par `parallel`.
+    static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Applique une fonction à une liste sur tous les cœurs, en gardant l'ordre.
+/// Un appel imbriqué reste sur son cœur : les autres sont déjà pris.
 pub fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     // Une page web n'a pas de fils d'exécution à partager.
-    if cfg!(target_family = "wasm") {
+    if cfg!(target_family = "wasm") || BUSY.get() {
         return items.iter().map(f).collect();
     }
     let n = std::thread::available_parallelism().map_or(2, |n| n.get()).min(12);
@@ -1252,6 +1321,7 @@ pub fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Ve
         let work: Vec<_> = (0..n)
             .map(|_| {
                 s.spawn(|| {
+                    BUSY.set(true);
                     let mut mine = Vec::new();
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

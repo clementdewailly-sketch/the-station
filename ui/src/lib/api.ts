@@ -480,6 +480,8 @@ export interface GoalOdds {
 export interface PlanOdds { goals: GoalOdds[]; all: number; left: number }
 
 /** Ce qu'un personnage à obtenir ferait gagner sur un mode. */
+export interface CandidateGain { character: number; cone: number | null; gain: Gain | null }
+
 export interface Gain {
   character: number;
   cone: number | null;
@@ -671,8 +673,13 @@ export const api = {
   warpsBanners: (accountId: string | null) => call<Banner[]>("warps_banners", { accountId }),
   warpsPlan: (start: Counters, goals: { pool: Pool; copies: number; budget: number }[]) => call<PlanOdds>("warps_plan", { start, goals }),
   warpsExport: (accountId: string, path: string) => call<number>("warps_export", { accountId, path }),
-  combatGains: (accountId: string, mode: string, candidates: { character: number; cone: number | null }[]) =>
-    call<Gain[]>("combat_gains", { accountId, mode, candidates }),
+  /** `found` reçoit chaque résultat dès qu'il est prêt ; sans gain, le personnage n'est pas simulé. */
+  combatGains: async (accountId: string, mode: string, candidates: { character: number; cone: number | null }[], found: (g: CandidateGain) => void) => {
+    const { Channel } = await import("@tauri-apps/api/core");
+    // Hors de l'app, le faux cœur appelle directement la fonction.
+    const channel = "__TAURI_INTERNALS__" in window ? new Channel<CandidateGain>(found) : { onmessage: found };
+    return call<void>("combat_gains", { accountId, mode, candidates, found: channel });
+  },
   suiviPack: () => callPack<SuiviPack>("suivi_pack"),
   suiviUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("suivi_update", { force }),
 

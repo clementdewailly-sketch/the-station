@@ -130,13 +130,21 @@ impl<'a> Bench<'a> {
 
     /// Estimation rapide, pour trier un grand nombre d'équipes.
     pub fn quick(&self, team: &[Fighter]) -> f64 {
+        self.glance(team).map_or(f64::MAX, |(t, _)| t)
+    }
+
+    /// Même estimation, avec la façon de jouer qui l'a donnée.
+    pub fn glance(&self, team: &[Fighter]) -> Option<(f64, Style)> {
         carries(team)
             .into_iter()
-            .map(|carry| {
-                let s = |reserve| Style { carry, reserve, hold: false, foe_delay: 0.8, foe_hp: 1.0, finish: false };
-                self.one(team, s(1.0)).clear_time.min(self.one(team, s(0.0)).clear_time)
-            })
-            .fold(f64::MAX, f64::min)
+            .flat_map(|carry| [1.0, 0.0].map(|reserve| Style { carry, reserve, hold: false, foe_delay: 0.8, foe_hp: 1.0, finish: false }))
+            .map(|s| (self.one(team, s).clear_time, s))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// Temps d'une seule partie.
+    pub fn once(&self, team: &[Fighter], style: Style) -> f64 {
+        self.one(team, style).clear_time
     }
 }
 
@@ -152,7 +160,7 @@ pub fn carries(team: &[Fighter]) -> Vec<usize> {
 }
 
 /// Façons de jouer à essayer pour une équipe.
-fn styles(team: &[Fighter]) -> Vec<Style> {
+pub fn styles(team: &[Fighter]) -> Vec<Style> {
     let mut out = Vec::new();
     for carry in carries(team) {
         for reserve in [0.0, 1.0, 2.0] {
