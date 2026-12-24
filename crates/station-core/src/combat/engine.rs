@@ -1314,7 +1314,14 @@ impl<'a> Sim<'a> {
 
     /// Dégâts infligés par un allié : retirés à l'ennemi et portés à son compte.
     fn wound(&mut self, a: usize, f: usize, dmg: f64, tags: Mask, scale: Scale) {
-        if !self.hurt_foe(f, dmg) {
+        if let Some(d) = &mut self.den {
+            d.striker = (a, d.hit_of(tags, scale));
+        }
+        let hit = self.hurt_foe(f, dmg);
+        if let Some(d) = &mut self.den {
+            d.striker = (NONE, 0);
+        }
+        if !hit {
             return;
         }
         let owner = self.units[a].owner;
