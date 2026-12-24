@@ -13,6 +13,7 @@ use station_core::combat::rotations::Rotations;
 use station_core::combat::setup::{fighter, Data, Fighter};
 use station_core::combat::{builds, team};
 use station_core::kits::{Kits, Tier};
+use station_core::complement::Complement;
 use station_core::sheets::Sheets;
 
 struct Bench {
@@ -28,8 +29,12 @@ fn var<T: std::str::FromStr>(k: &str, d: T) -> T {
 
 fn bench(ids: &str) -> Bench {
     let dir = var("DONNEES", concat!(env!("CARGO_MANIFEST_DIR"), "/../../src-tauri/catalogue").to_string());
-    let cat = Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
-    let sheets = Sheets::from_json(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+    let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
+    let mut pack = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
+    news.fill_pack(&mut pack);
+    let mut sheets = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+    news.fill_sheets(&mut sheets);
+    let (cat, sheets) = (Catalogue::new(pack), Sheets::new(sheets));
     let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
     let lib = parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}"));
     let mut rot = Rotations::from_json(&std::fs::read(format!("{dir}/rotations.json")).unwrap()).unwrap();

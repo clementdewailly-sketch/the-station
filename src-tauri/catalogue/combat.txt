@@ -1531,6 +1531,79 @@ char 1414 { role sustain      # Dan Heng • Permansor Terrae
   e6 { pass vuln 0.2 to foes; pass defign 0.12 to carry }
 }
 
+# ============================================================ Version 4.8
+
+char 1514 { role dps          # Ellen
+  tech hit { croc = $3; do croque; energy self $4; hit foes 0.5 atk }
+  var bite max 6; var croc; var trop; var avance; var gratuit; var pose; var plonge; var usees; var festin; var prochaine; var duo
+  use plongee if bite >= 3
+  use skill if sp >= 1
+  use basic
+  # Au maximum, chaque Morsure en trop avance son action.
+  ab croque { trop = max(0, bite + croc - 6); bite += croc
+    if tr(2) && trop > 0 { trop = min(trop, 2 - avance); avance += trop; if trop > 0 { adv self 0.1 * trop } } }
+  ab marque { drop foes mors; pose = 1; debuff one vuln.basic $02.5 id mors }
+  basic { hit one $1 atk }
+  skill { do marque; croc = $3; do croque; hit one $1 atk; hit adj $2 atk }
+  ab plongee basic 8 {
+    plonge = 1
+    if gratuit == 0 { usees = bite; bite = 0 }
+    do marque; hit one $1 atk; hit adj $2 atk
+    if gratuit > 0 { hit rnd $05.1 atk x $05.2 }
+    else { hit rnd $3 atk x max(0, usees - 3); if e(1) && usees >= 6 { adv self 0.25 } }
+    plonge = 0; prochaine = 0; gratuit = 0
+    if e(2) { do requin }
+  }
+  ult { hit foes $1 atk; hit one $2 atk; if e(6) { festin = min(2, festin + 1) } }
+  timer requinbou spd $04.1 { on turn { do requin } }
+  ab requin fua 4 { hit one $2 atk
+    if tr(3) { croc = 1; do croque } if e(2) { croc = 1; do croque; prochaine = 1 } }
+  on start { summon requinbou; if tr(2) { croc = 3; do croque } }
+  on allyturn { if pose == 0 { do marque } if charid(src, 1515) { duo = 1 } }
+  on allycast if pose == 0 { do marque }
+  on kill if has(tgt, mors) { pose = 0 }
+  on wave { pose = 0 }
+  # Une attaque alliée rend une Morsure, sauf la Plongée elle-même.
+  on allyattack if !same(src, self) && (is(basic) || is(skill) || is(ult)) { croc = $04.3; do croque }
+  on cast if is(skill) || is(ult) { croc = $04.3; do croque }
+  on turn { if e(1) { croc = 4; do croque } }
+  on turnend { avance = 0; if festin > 0 { festin -= 1; croc = 6; do croque; extra self } }
+  # Connexion n° 0, avec Astra Yao.
+  on cast if is(ult) && duo > 0 { gratuit = 1; do plongee }
+  on allycast if is(ult) && charid(src, 1515) { do basic; croc = 1; do croque; gratuit = 1; do plongee }
+  pass pen (e(1) ? 0.2 : 0) + (e(6) ? 0.2 : 0), defign e(4) ? 0.24 : 0, cd prochaine > 0 ? 0.4 : 0 if plonge > 0
+  t1 { pass cd 0.64 * 2, dmg 0.48 }
+  note "On compte deux coéquipiers qui lui accordent un bonus, le maximum utile."
+}
+
+char 1515 { role support      # Astra Yao
+  tech { do skill }
+  var enh; var zone; var sync max $04.3; var pleins; var duo
+  use cadence if enh > 0
+  use skill if sp >= 1
+  use basic
+  basic { hit one $1 atk }
+  skill { enh = $2 }
+  ab cadence basic 8 { hit foes $1 * (e(4) ? 1.6 : 1) atk; if tr(2) { energy self e(1) ? 20 : 10 } }
+  ab menuet basic 12 { hit one $1 atk; hit adj $2 atk }
+  ult { zone = $2; hit foes $1 * (e(4) ? 2 : 1) atk
+    if duo > 0 { do cadence } else { energy self $05.1 }
+    if e(6) { if pleins <= 0 { pleins = 4; energy self 240 raw } pleins -= 1 } }
+  on turn { enh -= 1; zone -= 1 }
+  on allyturn if charid(src, 1514) { duo = 1 }
+  pass atk ($02.1 + (e(2) ? 0.12 : 0)) * self.atk + $02.3 to allies if enh > 0
+  pass vuln $03.3 to foes if zone > 0
+  on allyattack { sync += 1; if zone > 0 && is(basic) { hit tgt $03.4 atk as add } }
+  pass dmg.basic $04.1 * sync to allies if sync > 0
+  # Connexion n° 0, avec Ellen.
+  on allycast if is(ult) && charid(src, 1514) { do menuet; extra self }
+  t1 { pass cr 0.5, cd min(2, floor(max(0, self.atk - 2000) / 200) * 0.2) }
+  t3 { on allycast if is(basic) { sync += 1 } pass dmg 0.4 to allies if sync > 0 }
+  e1 { pass true 0.24 to allies if zone > 0 && is(basic) }
+  e2 { pass cd min(0.4, 0.04 * sync) to allies }
+  e6 { on start { sync += 10 } pass pen 0.2 to allies if zone > 0 }
+}
+
 # ============================================================ Collaborations et nouveautés
 
 char 1504 { role dps          # Ashveil
@@ -2094,6 +2167,13 @@ cone 22008 { on cast if is(fua) { buff self cd $2 dur $3 id c22008 max $4 } }
 cone 22009 { pass cd $1 * npath(Elation) }
 
 # ============================================================ Reliques : cavernes
+
+# 4.8
+cone 23066 { pass cd $1, err $5; on start { buff self defign.basic+ult $3 dur 3 id boisson }
+  on cast if is(basic) { buff self atk% $2 dur 2 id encas }
+  on cast if is(ult) { buff self defign.basic+ult $3 dur 3 id boisson }
+  pass defign.basic+ult $4 if has(self, encas) && has(self, boisson) }
+cone 23067 { pass atk% $1; on cast if is(ult) { adv allies $2; buff allies cd $3 dur $4 id melodie } }
 
 set 101 { 2 { pass ohb 0.1 } 4 { on start { sp 1 } } }
 set 102 { 2 { pass atk% 0.12 } 4 { pass spd% 0.06, dmg.basic 0.1 } }

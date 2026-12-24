@@ -338,7 +338,9 @@ mode("as", T.ScheduleDataChallengeBoss, T.ChallengeBossGroupConfig, T.ChallengeB
 // Compétences des personnages sortis
 // ---------------------------------------------------------------------------
 
-const sortis = new Set(Object.keys(persos).map(Number));
+const complement = new URL("../../src-tauri/catalogue/complement.json", import.meta.url);
+const nouveaux = existsSync(complement) ? JSON.parse(readFileSync(complement, "utf8")).catalogue.characters.map((c) => c.id) : [];
+const sortis = new Set([...Object.keys(persos).map(Number), ...nouveaux]);
 const skills = {};
 for (const s of [...T.AvatarSkillConfig, ...T.AvatarSkillConfigLD, ...T.AvatarServantSkillConfig]) {
   if (s.Level !== 1) continue;

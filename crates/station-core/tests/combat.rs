@@ -4,6 +4,7 @@ use station_core::catalogue::Catalogue;
 use station_core::combat::engine::Sim;
 use station_core::combat::lang::{parse, Kind, Library};
 use station_core::combat::rotations::Rotations;
+use station_core::complement::Complement;
 use station_core::combat::setup::{fighter, Build, Data};
 use station_core::sheets::Sheets;
 
@@ -15,9 +16,15 @@ struct Fixtures {
 }
 
 fn fixtures() -> Fixtures {
+    // Avec les nouveautés que la source habituelle n'a pas encore, comme l'app.
+    let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
+    let mut pack = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
+    news.fill_pack(&mut pack);
+    let mut sheets = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+    news.fill_sheets(&mut sheets);
     Fixtures {
-        cat: Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap(),
-        sheets: Sheets::from_json(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap(),
+        cat: Catalogue::new(pack),
+        sheets: Sheets::new(sheets),
         lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
         rot: Rotations::with_scripts(
             include_bytes!("../../../src-tauri/catalogue/rotations.json"),
@@ -70,7 +77,7 @@ fn cache_les_rotations_a_venir() {
 #[cfg(debug_assertions)]
 fn les_valeurs_citees_existent() {
     use station_core::combat::builds;
-    use station_core::combat::setup::{mode_script, ConeRef, MISSING};
+use station_core::combat::setup::{mode_script, ConeRef, MISSING};
     use station_core::kits::{Kits, Tier};
     let f = fixtures();
     let d = f.data();
@@ -153,7 +160,7 @@ fn chacun_peut_jouer_seul() {
 /// Repères chiffrés vérifiables à la main : dégâts d'une attaque isolée.
 #[test]
 fn formule_des_degats() {
-    use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
+use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
     let f = fixtures();
     let d = f.data();
     // Seele niveau 80, sans équipement ni trace : compétence de niveau 1.
@@ -464,7 +471,7 @@ fn repartition() {
 #[test]
 #[ignore]
 fn film() {
-    use station_core::combat::setup::Quirk;
+use station_core::combat::setup::Quirk;
     use station_core::combat::{builds, team};
     use station_core::kits::{Kits, Tier};
     let f = fixtures();

@@ -871,10 +871,9 @@ fn twin(ids: &HashSet<u32>, id: u32) -> bool {
     let person = |i: u32| match i {
         8001..=8099 => 8000,
         1001 | 1224 => 1001,
-        1002 | 1213 | 1414 => 1002,
         i => i,
     };
-    id >= 8000 && ids.iter().any(|i| person(*i) == person(id))
+    ids.iter().any(|i| person(*i) == person(id))
 }
 
 // ---------------------------------------------------------------------------
