@@ -96,6 +96,8 @@ stats! {
     Vuln "vuln", DefDown "defdown", ResDown "resdown", DmgDown "dmgdown",
     Be "be", Wbe "wbe", BrkDmg "brkdmg", SBreak "sbreak", NoWeak "noweak",
     Err "err", Ehr "ehr", Eres "eres", Ohb "ohb", InHeal "inheal", ShieldB "shieldb",
+    // Chances de résister à un effet de contrôle.
+    Steady "steady",
     True "true", Ela "elation", Merry "merry", Mult "mult",
     Dr "dr", Aggro "aggro", AhaSpd "ahaspd", Exo "exo", Debt "debt",
     // La robustesse retirée compte aussi en super faille avant la rupture.
@@ -355,7 +357,17 @@ pub enum Stmt {
     Sp(Expr),
     SpMax(Expr),
     Heal { sel: Sel, n: Expr },
-    Shield { sel: Sel, n: Expr, dur: Expr, id: u16 },
+    /// `cap` : les boucliers reçus de la même source s'ajoutent jusqu'à ce total.
+    Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr> },
+    /// Retire une part des dégâts en train d'être subis (pendant « hurting »).
+    Absorb(Expr),
+    /// Dégâts reportés sur une autre unité : ni réduits, ni reportés à nouveau.
+    Suffer { sel: Sel, n: Expr },
+    /// Retire des affaiblissements posés par l'ennemi, les plus récents d'abord.
+    Cleanse { sel: Sel, n: Expr },
+    /// Effets de contrôle que l'unité ignorera ; `team` : dépensé par toute
+    /// l'équipe à la fin de l'action qui en a posé un.
+    Ward { sel: Sel, n: Expr, team: bool },
     Lose { sel: Sel, n: Expr },
     Punch(Expr),
     Banger { sel: Sel, n: Expr, dur: Expr },
@@ -430,11 +442,15 @@ pub enum Event {
     FoeAttack,
     Cycle,
     DotTick,
+    /// Un allié va subir des dégâts, avant ses boucliers.
+    Hurting,
+    /// Un allié subit un coup fatal : le soigner ici le sauve.
+    Fatal,
 }
 
-pub const N_EVENTS: usize = 32;
+pub const N_EVENTS: usize = 34;
 
-const EVENTS: [(&str, Event); 31] = [
+const EVENTS: [(&str, Event); 33] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -466,6 +482,8 @@ const EVENTS: [(&str, Event); 31] = [
     ("foeattack", Event::FoeAttack),
     ("cycle", Event::Cycle),
     ("dottick", Event::DotTick),
+    ("hurting", Event::Hurting),
+    ("fatal", Event::Fatal),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -1252,8 +1270,13 @@ impl Parser {
                 let sel = self.sel()?;
                 let n = self.expr()?;
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
-                Stmt::Shield { sel, n, dur, id: self.names.id(&format!("bouclier{}", self.err_id)) }
+                let cap = if self.word("cap") { Some(self.expr()?) } else { None };
+                Stmt::Shield { sel, n, dur, cap, id: self.names.id(&format!("bouclier{}", self.err_id)) }
             }
+            "absorb" => Stmt::Absorb(self.expr()?),
+            "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },
+            "cleanse" => Stmt::Cleanse { sel: self.sel()?, n: self.expr()? },
+            "ward" => Stmt::Ward { sel: self.sel()?, n: self.expr()?, team: self.word("team") },
             "lose" => Stmt::Lose { sel: self.sel()?, n: self.expr()? },
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {

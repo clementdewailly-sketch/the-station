@@ -93,6 +93,8 @@ pub(super) struct Ev {
     md_uid: u32,
     md_on: usize,
     pub value: f64,
+    /// Nature du signal envoyé par un script.
+    signal: i64,
     pub text: Sym,
     pub el: u8,
     pub kind: Sym,
@@ -111,6 +113,7 @@ impl Ev {
         md_uid: 0,
         md_on: NONE,
         value: 0.0,
+        signal: 0,
         text: 0,
         el: 0,
         kind: 0,
@@ -161,6 +164,8 @@ struct Mark<'a> {
     fresh: bool,
     shield: f64,
     dying: bool,
+    /// Dernières valeurs des propriétés surveillées.
+    sensed: Vec<f64>,
 }
 
 /// Ce qu'un état maintient tant qu'il est là.
@@ -176,6 +181,8 @@ enum Hold<'a> {
     BelowZero,
     /// Ultime, compétence, attaque normale interdits.
     No([bool; 3]),
+    Command(&'a Test, &'a Test, Cx<'a>),
+    LockStance,
 }
 
 #[derive(Clone)]
@@ -196,6 +203,9 @@ pub(super) struct Soul<'a> {
     /// Dégâts infligés restants.
     pub dealt: f64,
     pub weak: u8,
+    rally: f64,
+    /// Dernier usage de chaque compétence, en temps écoulé.
+    dates: Vec<(Sym, f64)>,
     pub guard: u8,
     pub hidden: bool,
     /// Tient debout avec des PV négatifs.
@@ -204,6 +214,9 @@ pub(super) struct Soul<'a> {
     pub speed_is: Option<f64>,
     /// Part des PV max impossible à soigner.
     pub dirty: f64,
+    /// Effets de contrôle encore ignorés, pour soi ou au nom de l'équipe.
+    pub ward: f64,
+    pub shared_ward: f64,
     lock: Option<f64>,
     pub no: [bool; 3],
     /// Compétence imposée quand elle a la main (0 : à elle de choisir).
@@ -247,12 +260,16 @@ impl Soul<'_> {
             taken: 1.0,
             dealt: 1.0,
             weak: 0,
+            rally: 0.0,
+            dates: Vec::new(),
             guard: 0,
             hidden: false,
             below: false,
             base_speed: None,
             speed_is: None,
             dirty: 0.0,
+            ward: 0.0,
+            shared_ward: 0.0,
             lock: None,
             no: [false; 3],
             next: 0,
@@ -303,11 +320,12 @@ pub(super) struct Tune {
     pub add: [f64; N_STATS],
     pub scale: f64,
     pub fixed: Option<f64>,
+    pub crit: Option<f64>,
     heal: f64,
 }
 
 impl Tune {
-    pub(super) const NONE: Tune = Tune { add: [0.0; N_STATS], scale: 1.0, fixed: None, heal: 0.0 };
+    pub(super) const NONE: Tune = Tune { add: [0.0; N_STATS], scale: 1.0, fixed: None, crit: None, heal: 0.0 };
 }
 
 /// Noms que le moteur reconnaît.
@@ -364,6 +382,10 @@ pub(super) struct Den<'a> {
     /// Ce que le lecteur a dû abandonner en route : vide si tout s'est bien passé.
     pub snags: Vec<String>,
     who_broke: usize,
+    /// Au moins un état surveille une propriété.
+    senses: bool,
+    /// Un effet de contrôle vient d'être ignoré au nom de l'équipe.
+    warded: bool,
 }
 
 const FUEL: u32 = 60_000;
@@ -416,6 +438,8 @@ impl<'a> Den<'a> {
             change: 0.0,
             snags: Vec::new(),
             who_broke: NONE,
+            senses: false,
+            warded: false,
         }
     }
 
@@ -645,17 +669,51 @@ impl<'a> Sim<'a> {
     fn watch(&mut self, def: &'a Modifier, u: usize, uid: u32, key: i32, unit: bool, old: f64, new: f64) {
         for w in def.watch.iter().filter(|w| w.key == key && (w.unit || !unit || w.unit == unit)) {
             let Some(c) = self.cx_of(u, uid, Ev::of(u)) else { return };
-            let (lo, hi) = (self.val(&w.min, &c), self.val(&w.max, &c));
-            let within = |x: f64| x >= lo - 1e-6 && x <= hi + 1e-6;
-            match (within(old), within(new)) {
-                (false, true) => {
-                    self.go(&w.enter, &c);
-                    self.go(&w.change, &c);
+            self.range(w, old, new, &c);
+        }
+    }
+
+    /// Réactions au changement d'une propriété, relevées entre deux actions.
+    pub(super) fn sense(&mut self) {
+        if self.den.is_none() || !self.den().senses {
+            return;
+        }
+        for u in 0..self.units.len() {
+            let l: Vec<_> = self.souls[u].marks.iter().filter(|m| !m.def.sense.is_empty()).map(|m| (m.def, m.uid)).collect();
+            for (def, uid) in l {
+                let now: Vec<f64> = def.sense.iter().map(|(p, _)| self.prop(u, *p)).collect();
+                let Some(m) = self.souls[u].marks.iter_mut().find(|m| m.uid == uid) else { continue };
+                let old = std::mem::replace(&mut m.sensed, now.clone());
+                for (i, (_, w)) in def.sense.iter().enumerate() {
+                    let Some(&was) = old.get(i) else { break };
+                    if (was - now[i]).abs() < 1e-9 {
+                        continue;
+                    }
+                    let Some(c) = self.cx_of(u, uid, Ev::of(u)) else { break };
+                    self.range(w, was, now[i], &c);
                 }
-                (true, true) => self.go(&w.change, &c),
-                (true, false) => self.go(&w.exit, &c),
-                _ => {}
             }
+        }
+    }
+
+    fn range(&mut self, w: &'a super::super::book::Watch, old: f64, new: f64, c: &Cx<'a>) {
+        let (lo, hi) = (self.val(&w.min, c), self.val(&w.max, c));
+        let within = |x: f64| x >= lo - 1e-6 && x <= hi + 1e-6;
+        match (within(old), within(new)) {
+            (false, true) => {
+                self.go(&w.enter, c);
+                self.go(&w.change, c);
+            }
+            (true, true) => self.go(&w.change, c),
+            (true, false) => self.go(&w.exit, c),
+            _ => {}
+        }
+    }
+
+    /// L'ordre d'action vient d'avancer.
+    pub(super) fn clock(&mut self) {
+        if self.den.is_some() {
+            self.tell(On::ListenGlobalActionDelayChanged, Ev::NOTHING);
         }
     }
 
@@ -938,15 +996,30 @@ impl<'a> Sim<'a> {
         l.into_iter().collect()
     }
 
-    /// Cible au hasard, selon l'attention qu'attire chacun ; une provocation l'emporte.
+    /// Cible au hasard, selon l'attention qu'attire chacun ; une provocation l'emporte, puis un ordre d'attaque.
     fn lure(&mut self, g: Group, by: usize) -> usize {
         if g.len() == 0 {
             return NONE;
         }
+        let mut g = g;
         if by != NONE {
             let t = self.souls[by].marks.iter().find(|m| m.def.flags & flag::TAUNT != 0).map(|m| m.caster);
             if let Some(t) = t.filter(|&t| g.has(t)) {
                 return t;
+            }
+            let orders: Vec<_> = self
+                .souls
+                .iter()
+                .flat_map(|s| s.holds.iter())
+                .filter_map(|h| if let Hold::Command(a, t, c) = &h.2 { Some((*a, *t, *c)) } else { None })
+                .collect();
+            for (who, on, c) in orders {
+                if self.test(who, &with(&c, by)) {
+                    let marked: Group = g.iter().filter(|&u| self.test(on, &with(&c, u))).collect();
+                    if marked.len() > 0 {
+                        g = marked;
+                    }
+                }
             }
         }
         let w: Vec<f64> = g
@@ -1001,7 +1074,12 @@ impl<'a> Sim<'a> {
             Prop::Fatigue => 1.0 - self.souls[u].dealt,
             Prop::Debt => (-self.units[u].hp).max(0.0),
             Prop::Res(e) => x.res[e as usize] + self.souls[u].res[e as usize],
-            Prop::Other(_) => 0.0,
+            Prop::Gauge | Prop::MaxGauge => match self.caps.get(u) {
+                Some((cap, _, true)) => if p == Prop::Gauge { x.energy } else { *cap },
+                _ => 0.0,
+            },
+            Prop::Rally => self.souls[u].rally,
+            Prop::CritIs | Prop::Other(_) => 0.0,
         }
     }
 
@@ -1248,6 +1326,19 @@ impl<'a> Sim<'a> {
                 let u = first(self, who);
                 u != NONE && self.souls[u].hidden
             }
+            Test::Rested { skill, every } => {
+                let s = &self.souls[c.caster];
+                s.dates.iter().find(|x| x.0 == *skill).is_none_or(|x| self.time - x.1 >= *every - 1e-6)
+            }
+            Test::Able(who) => {
+                let u = first(self, who);
+                u != NONE && self.there(u) && !self.souls[u].limbo && !self.units[u].broken && !self.dazed(u)
+            }
+            Test::Mate(who) => {
+                let u = first(self, who);
+                u != NONE && u != c.caster && self.is_dark(u) == self.is_dark(c.caster)
+            }
+            Test::Signal(k) => c.ev.signal == *k,
             Test::Usable { skill, first, every } => {
                 let s = &self.souls[c.caster];
                 match s.used.iter().find(|x| x.0 == *skill) {
@@ -1298,6 +1389,54 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// L'unité ignore-t-elle cet effet de contrôle ?
+    fn shrugs(&mut self, u: usize, name: Sym, c: &Cx<'a>) -> bool {
+        if u >= self.foe0 || !self.is_dark(c.caster) {
+            return false;
+        }
+        if self.book().modifier(c.beast, name).is_none_or(|m| m.flags & flag::CTRL == 0) {
+            return false;
+        }
+        let steady = self.stat(u, Stat::Steady, &self.ctx(0, u));
+        if steady > 0.0 && self.fate() < steady {
+            return true;
+        }
+        let s = &mut self.souls[u];
+        if s.ward > 0.0 {
+            s.ward -= 1.0;
+            return true;
+        }
+        if s.shared_ward > 0.0 {
+            self.den().warded = true;
+            return true;
+        }
+        false
+    }
+
+    /// Un soigneur retire des affaiblissements, les plus récents d'abord.
+    pub(super) fn cleanse(&mut self, u: usize, n: usize) {
+        if self.den.is_none() || u >= self.foe0 {
+            return;
+        }
+        for _ in 0..n {
+            let last = self.souls[u].marks.iter().filter(|m| m.def.bad && !m.dying && self.is_dark(m.caster)).map(|m| m.uid).max();
+            let Some(uid) = last else { return };
+            self.fire_mark(u, uid, On::Dispel, Ev::of(u));
+            self.detach(u, uid);
+        }
+    }
+
+    /// Des états vont être dissipés.
+    fn dispelled(&mut self, u: usize, flags: Flags) {
+        if self.souls[u].hears & On::Dispel.bit() == 0 {
+            return;
+        }
+        let l: Vec<u32> = self.souls[u].marks.iter().filter(|m| m.def.flags & flags != 0).map(|m| m.uid).collect();
+        for uid in l {
+            self.fire_mark(u, uid, On::Dispel, Ev::of(u));
+        }
+    }
+
     fn fire_mark(&mut self, u: usize, uid: u32, on: On, ev: Ev) {
         let Some(m) = self.mark_at(u, uid) else { return };
         let def = m.def;
@@ -1328,6 +1467,7 @@ impl<'a> Sim<'a> {
         s.res = [0.0; 7];
         (s.taken, s.dealt, s.weak, s.guard, s.hidden, s.dirty) = (1.0, 1.0, 0, 0, false, 0.0);
         (s.base_speed, s.speed_is, s.lock, s.no, s.below) = (None, None, None, [false; 3], false);
+        s.rally = 0.0;
         let mut from = false;
         for (_, _, h) in &s.holds {
             match h {
@@ -1335,10 +1475,12 @@ impl<'a> Sim<'a> {
                 Hold::Prop(Prop::Reduce, x) => s.taken *= (1.0 - x).max(0.0),
                 Hold::Prop(Prop::Fatigue, x) => s.dealt *= (1.0 - x).max(0.0),
                 Hold::Prop(Prop::Dirty, x) => s.dirty += x,
+                Hold::Prop(Prop::Rally, x) => s.rally += x,
                 Hold::Prop(Prop::BaseSpeed, x) => s.base_speed = Some(*x),
                 Hold::Prop(Prop::SpeedIs, x) => s.speed_is = Some(*x),
                 Hold::Prop(Prop::Res(e), x) => s.res[*e as usize] += x,
-                Hold::Prop(..) | Hold::Resist(..) => {}
+                Hold::Prop(..) | Hold::Resist(..) | Hold::Command(..) => {}
+                Hold::LockStance => s.guard |= 0x7f,
                 Hold::Weak(w) => s.weak |= w,
                 Hold::Guard(w) => s.guard |= w,
                 Hold::Hide => s.hidden = true,
@@ -1523,7 +1665,11 @@ impl<'a> Sim<'a> {
             fresh,
             shield: 0.0,
             dying: false,
+            sensed: Vec::new(),
         });
+        if !def.sense.is_empty() {
+            self.den().senses = true;
+        }
         self.refresh(u);
         self.fire_mark(u, uid, On::Create, ev(uid));
         self.fire_mark(u, uid, On::Stack, ev(uid));
@@ -1784,6 +1930,9 @@ impl<'a> Sim<'a> {
                             continue;
                         }
                     }
+                    if self.shrugs(u, a.name, c) {
+                        continue;
+                    }
                     hit = true;
                     self.attach(u, a.name, Some(a), 0, c);
                 }
@@ -1818,6 +1967,7 @@ impl<'a> Sim<'a> {
                 let g = self.aim(who, c);
                 for u in g.iter() {
                     if *flags != 0 {
+                        self.dispelled(u, *flags);
                         self.drop_marks(u, |m| m.def.flags & flags != 0);
                     } else {
                         // Changement de phase : les effets des alliés s'en vont.
@@ -1882,6 +2032,7 @@ impl<'a> Sim<'a> {
                 }
             }
             Op::ReadWave(k) => self.store(*k, Scope::Auto, self.wave as f64 + 1.0, c),
+            Op::ReadClock(k) => self.store(*k, Scope::Auto, self.time, c),
             Op::ReadParam(k) => self.store(*k, Scope::Auto, c.ev.value, c),
             Op::ReadPhases { who, key } => {
                 let u = self.aim(who, c).get(0);
@@ -2109,6 +2260,7 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                     let n = r * self.top(u);
+                    self.emit(On::BeforeBeingLoseHP, u, Ev::of(c.caster));
                     if self.units[u].foe {
                         let low = floor.map_or(0.0, |f| if f < 1.0 { f * self.top(u) } else { f });
                         let n = n.min(self.units[u].hp - low).max(0.0);
@@ -2222,6 +2374,19 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
+            Op::Follow { who, lead } => {
+                let m = self.aim(lead, c).get(0);
+                if m != NONE && self.there(m) {
+                    let t = self.units[m].rem / self.speed(m);
+                    for u in self.aim(who, c).iter() {
+                        if u != m && self.there(u) && !self.is_abstract(u) {
+                            self.units[u].rem = t * self.speed(u);
+                        }
+                    }
+                }
+            }
+            Op::Command { by, on } => self.hold(c.owner, c.uid, key, Hold::Command(by, on, *c)),
+            Op::LockStance => self.hold(c.owner, c.uid, key, Hold::LockStance),
             Op::TurnCost(v) => {
                 let x = self.val(v, c);
                 if self.current != NONE {
@@ -2440,6 +2605,7 @@ impl<'a> Sim<'a> {
                     match p {
                         Prop::Stat(s) => t.add[*s as usize] += x,
                         Prop::Fatigue | Prop::Reduce => t.scale *= (1.0 - x).max(0.0),
+                        Prop::CritIs => t.crit = Some(x),
                         _ => {}
                     }
                 }
@@ -2452,14 +2618,24 @@ impl<'a> Sim<'a> {
                 let x = self.val(v, c);
                 self.den().tune.heal += x;
             }
-            Op::Custom { who, key, value, .. } => {
+            Op::Custom { who, kind, key, value } => {
                 let x = match (value, key) {
                     (Some(v), _) => self.val(v, c),
                     (None, Some(k)) => self.var(*k, c),
                     _ => 0.0,
                 };
                 for u in self.aim(who, c).iter() {
-                    self.emit(On::CustomEvent, u, Ev { value: x, ..Ev::of(u) });
+                    let ev = Ev { value: x, signal: *kind, ..Ev::of(u) };
+                    // Le signal 1 fait agir les effets sur la durée ; les autres annoncent un changement de phase.
+                    let l: Vec<u32> = self.souls[u]
+                        .marks
+                        .iter()
+                        .filter(|m| !m.dying && m.def.hears & On::CustomEvent.bit() != 0 && (m.def.flags & flag::DOT != 0) == (*kind == 1))
+                        .map(|m| m.uid)
+                        .collect();
+                    for uid in l {
+                        self.fire_mark(u, uid, On::CustomEvent, ev);
+                    }
                 }
             }
             Op::Pick { skill, by } => {
@@ -3132,6 +3308,9 @@ impl<'a> Sim<'a> {
         if self.den.is_none() {
             return;
         }
+        if std::mem::take(&mut self.den().warded) {
+            self.souls.iter_mut().for_each(|s| s.shared_ward = 0.0);
+        }
         self.age(u, false);
         self.tell(On::ListenTurnEnd, Ev::of(u));
         self.den().actor = NONE;
@@ -3183,6 +3362,7 @@ impl<'a> Sim<'a> {
         if self.den.is_none() {
             return;
         }
+        self.emit(On::InsertActionFinish, u, Ev::of(u));
         self.tell(On::ListenInsertActionFinish, Ev::of(u));
         let d = self.den();
         (d.inserted, d.actor) = saved;
@@ -3322,6 +3502,9 @@ impl<'a> Sim<'a> {
         let used = &mut self.souls[f].used;
         used.retain(|x| x.0 != name);
         used.push((name, acts));
+        let now = self.time;
+        self.souls[f].dates.retain(|x| x.0 != name);
+        self.souls[f].dates.push((name, now));
         let pool = match s.reach {
             SkillReach::Enemy | SkillReach::Enemies => self.members(!self.is_dark(f)),
             SkillReach::Friend | SkillReach::Friends => self.members(self.is_dark(f)),
