@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type EndgameMode, type EndgameRun, type SeenLineup } from "../lib/api";
+  import { api, type EndgameMode, type EndgameRun } from "../lib/api";
   import { app } from "../lib/store.svelte";
   import { ago, dateTime, endgameNames, int, pageTitle, runOutcome, sourceName } from "../lib/format";
   import { summary } from "../lib/endgame";
@@ -10,19 +10,18 @@
   import Modal from "../components/Modal.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import ShareButton from "../components/share/ShareButton.svelte";
-  import { fromRun, fromTeam } from "../lib/share/make";
+  import { fromRun } from "../lib/share/make";
   import Segmented from "../components/Segmented.svelte";
   import Team from "../components/Team.svelte";
   import Term from "../components/Term.svelte";
 
   let runs = $state<EndgameRun[]>([]);
-  let lineups = $state<SeenLineup[]>([]);
   let mode = $state<EndgameMode | "">("");
   let editing = $state<EndgameRun | null>(null);
 
   async function load() {
     const acc = app.account;
-    [runs, lineups] = acc ? await Promise.all([api.endgame(acc.id), api.lineups(acc.id)]) : [[], []];
+    runs = acc ? await api.endgame(acc.id) : [];
   }
   $effect(() => {
     void app.revision;
@@ -65,19 +64,11 @@
     await app.run(() => api.endgameDelete(acc.id, r.id));
     await load();
   }
-
-  async function removeLineup(l: SeenLineup) {
-    const acc = app.account;
-    if (!acc || !(await ask("Oublier cette équipe ? Elle reviendra si tu la rejoues."))) return;
-    await app.run(() => api.lineupDelete(acc.id, l.id));
-    await load();
-  }
-
 </script>
 
 <PageHeader title={pageTitle("endgame")}>
   Tes résultats, lus sur HoYoLAB ou sur l'écran de fin de défi, ou saisis à la main.
-  {#snippet actions()}{#if app.account}<button class="primary" onclick={() => (editing = blank())}><Icon name="plus" />Ajouter un résultat</button>{/if}{/snippet}
+  {#snippet actions()}{#if app.account}<button onclick={() => app.go("teams")}><Icon name="teams" size={16} />Mes équipes</button><button class="primary" onclick={() => (editing = blank())}><Icon name="plus" />Ajouter un résultat</button>{/if}{/snippet}
 </PageHeader>
 
 {#if !app.account}
@@ -136,24 +127,6 @@
       </table></div>
     {/if}
   </section>
-  <section class="panel stack" style="margin-top: var(--s4)">
-    <h2>Mes équipes vues en jeu</h2>
-    {#if lineups.length === 0}
-      <p class="dim">Aucune équipe pour l'instant. Avec la lecture à l'écran, l'app lit les quatre noms affichés à droite pendant que tu explores.</p>
-    {:else}
-      <ul class="lineups">
-        {#each lineups as l (l.id)}
-          <li class="row">
-            <Team ids={l.characters} size={44} names />
-            <span class="grow"></span>
-            <span class="small dim">vue {ago(l.last_at)}</span>
-            <ShareButton iconOnly ghost label="Partager cette équipe" make={() => fromTeam(l.characters)} />
-            <button class="ghost icon-only" title="Oublier" aria-label="Oublier cette équipe" onclick={() => removeLineup(l)}><Icon name="delete" size={16} /></button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
 {/if}
 
 {#if editing}
@@ -199,7 +172,6 @@
   .better { color: var(--ok); }
   .scroll { overflow-x: auto; }
   .check { color: var(--accent); }
-  .lineups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
   .actions { text-align: right; white-space: nowrap; }
   .actions button { vertical-align: middle; }
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Choix d'une équipe de quatre personnages, par leur nom ou parmi celles vues en jeu.
-  import { api, type SeenLineup } from "../../lib/api";
+  // Choix d'une équipe de quatre personnages, par leur nom ou parmi celles du joueur.
+  import { allTeams, myTeams } from "../../lib/my-teams";
   import { matches } from "../../lib/modes";
   import { modes } from "../../lib/modes.svelte";
   import { app, catalogue } from "../../lib/store.svelte";
@@ -11,12 +11,12 @@
 
   let { ids = $bindable() }: { ids: number[] } = $props();
   let search = $state("");
-  let lineups = $state.raw<SeenLineup[]>([]);
+  let lineups = $state.raw<ReturnType<typeof allTeams>>([]);
   $effect(() => {
     void app.revision;
     const acc = app.account;
     let stale = false;
-    if (acc) void app.run(() => api.lineups(acc.id)).then((r) => !stale && r && (lineups = r.slice(0, 4)));
+    if (acc) void app.run(() => myTeams(acc.id)).then((r) => !stale && r && (lineups = allTeams(r).slice(0, 4)));
     return () => (stale = true);
   });
   const found = $derived(
@@ -51,7 +51,7 @@
   {#if found.length}
     <div class="row found">{#each found as c (c.id)}<button type="button" onclick={() => add(c.id)}><GameImage path={c.icon} alt="" size={26} round bare />{characterName(c)}</button>{/each}</div>
   {:else if !ids.length && lineups.length}
-    <div class="row"><span class="small dim">Vues en jeu :</span>{#each lineups as l (l.id)}<button type="button" class="ghost" onclick={() => (ids = l.characters.slice(0, 4))}><Team ids={l.characters} size={28} /></button>{/each}</div>
+    <div class="row"><span class="small dim">Tes équipes :</span>{#each lineups as l (l.key)}<button type="button" class="ghost" title={l.name || undefined} onclick={() => (ids = l.characters.slice(0, 4))}><Team ids={l.characters} size={28} /></button>{/each}</div>
   {/if}
 </div>
 

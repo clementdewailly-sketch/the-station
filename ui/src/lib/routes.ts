@@ -24,6 +24,7 @@ export const routes = define({
   news: { plain: "Actualités", station: "Annonces en gare", icon: "news", parent: "home", load: () => import("../pages/News.svelte") },
   roster: { plain: "Personnages", station: "Quai des voyageurs", icon: "characters", group: "account", load: () => import("../pages/Roster.svelte") },
   character: { plain: "Personnage", station: "Personnage", icon: "characters", parent: "roster", load: () => import("../pages/Character.svelte") },
+  teams: { plain: "Équipes", station: "Compartiments", icon: "teams", group: "account", load: () => import("../pages/Teams.svelte") },
   relics: { plain: "Reliques", station: "Atelier des reliques", icon: "relics", group: "account", load: () => import("../pages/Relics.svelte") },
   farm: { plain: "Planning de farm", station: "Horaires", icon: "calendar", group: "account", load: () => import("../pages/Farm.svelte") },
   account: { plain: "Compte et import", station: "Guichet", icon: "account", group: "account", load: () => import("../pages/Account.svelte") },

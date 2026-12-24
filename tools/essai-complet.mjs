@@ -75,6 +75,19 @@ export async function tour({ page, send, wait, until, port }) {
   const pages = await page("[...document.querySelectorAll('nav .stop')].map((b) => b.getAttribute('aria-label'))");
   for (const p of pages) await step(p, async () => { await open(p); await look(p); });
 
+  await step("Équipe enregistrée", async () => {
+    const field = (selector, value) => page(`(() => { const i = document.querySelector(${js(selector)}); i.value = ${js(value)}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await open("Équipes");
+    await click("button", "Nouvelle équipe");
+    await until("Fenêtre de composition", () => page("!!document.querySelector('dialog .grid .one')"));
+    await field("dialog .field input", "Équipe d'essai");
+    for (let i = 0; i < 4; i++) await click("dialog .grid .one[aria-pressed=false]");
+    await look("Nouvelle équipe");
+    await click("dialog button", "Enregistrer");
+    await until("Équipe dans la page", () => page(`[...document.querySelectorAll("main .card h2")].some((h) => h.innerText === "Équipe d'essai")`));
+    await look("Équipes, avec une équipe");
+  });
+
   await step("Bulles d'aide", async () => {
     await open("Vœux");
     const out = await page(`(async () => {
