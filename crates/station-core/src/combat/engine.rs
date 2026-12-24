@@ -383,6 +383,7 @@ pub struct Sim<'a> {
     stack: Vec<usize>,
     /// Dernière cible d'une rafale ennemie en cours.
     last_aim: Option<usize>,
+    lap: Lap,
     /// Part absorbée du coup en cours.
     guard: f64,
     /// Ennemis dans leur ordre de gauche à droite.
@@ -492,6 +493,7 @@ impl<'a> Sim<'a> {
             parts: [1.0; 9],
             stack: Vec::new(),
             last_aim: None,
+            lap: Lap { from: 0.0, counted: 0.0, len: fight.first, rate: 1.0 },
             guard: 0.0,
             line: Vec::new(),
             den: fight.book.as_deref().map(|b: &Book| Den::new(b)),
@@ -876,6 +878,9 @@ impl<'a> Sim<'a> {
 
     fn call(&self, f: Func, w: Who, arg: u32, c: &Ctx) -> f64 {
         match f {
+            Func::NReady => {
+                return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
+            }
             Func::NFoes => return self.foes().count() as f64,
             Func::Is => return (c.tags & arg != 0) as u8 as f64,
             Func::Punch => return self.punch,
@@ -884,7 +889,7 @@ impl<'a> Sim<'a> {
             Func::AhaDmg => return self.out.damage - self.aha_from,
             Func::LowHp => {
                 return (0..self.n_chars)
-                    .filter(|&i| self.units[i].active || self.units[i].paused)
+                    .filter(|&i| (self.units[i].active || self.units[i].paused) && !self.souls[i].away)
                     .map(|i| self.units[i].hp / self.max_hp(i).max(1.0) - self.foresee.map_or(0.0, |h| self.menace(i, h)))
                     .fold(1.0, f64::min)
             }
@@ -1280,8 +1285,9 @@ impl<'a> Sim<'a> {
         }
         self.out.damage += dmg;
         let lost = self.drain_foe(f, dmg);
-        if self.time > self.slot.at {
-            self.slot = Slot { before: self.slot.at, at: self.time, dealt: 0.0, useful: 0.0 };
+        let now = self.lap.counted(self.time);
+        if now > self.slot.at {
+            self.slot = Slot { before: self.slot.at, at: now, dealt: 0.0, useful: 0.0 };
         }
         self.slot.dealt += dmg;
         self.slot.useful += lost;
@@ -1820,6 +1826,12 @@ impl<'a> Sim<'a> {
                         let o = self.units[u].owner;
                         self.fire(Event::MemoGone, o, NONE, 1.0, 1.0, 0.0, 0);
                     }
+                }
+            }
+            Stmt::Away { sel, on } => {
+                for u in self.select(*sel, c).iter() {
+                    self.units[u].paused = *on;
+                    self.souls[u].away = *on;
                 }
             }
             Stmt::Pause { sel, on } => {
@@ -2367,6 +2379,9 @@ impl<'a> Sim<'a> {
             self.wave += 1;
             self.film("wave", NONE, String::new(), self.wave);
             self.cut();
+            if self.fight.renew {
+                self.lap = self.lap.renewed(self.time, self.fight.first);
+            }
             self.load_wave();
             self.tell(super::book::On::WaveMonster, Ev::NOTHING);
             self.fire(Event::Wave, NONE, NONE, self.wave as f64, 1.0, 0.0, 0);
@@ -2729,6 +2744,7 @@ impl<'a> Sim<'a> {
             i.1 -= 1;
             i.1 > 0
         });
+        self.fire(Event::FoeTurnEnd, f, f, 1.0, 1.0, 0.0, 0);
         self.turn_ends(f);
         self.current = NONE;
         self.cut();
@@ -3026,10 +3042,9 @@ impl<'a> Sim<'a> {
         self.techniques(false);
         self.ults();
         self.stack.clear();
-        let mut cycle_at = self.fight.first;
         let limit = self.fight.limit;
         let mut guard = 0u32;
-        while !self.over && !self.lost && self.time < limit {
+        while !self.over && !self.lost && self.lap.counted(self.time) < limit {
             guard += 1;
             if guard > 20_000 {
                 self.out.snags.push("combat sans fin".into());
@@ -3060,11 +3075,12 @@ impl<'a> Sim<'a> {
                 self.out.snags.push("plus personne ne joue".into());
                 break;
             }
-            if self.time + dt >= cycle_at && cycle_at < limit {
+            let cycle_at = self.lap.from + self.lap.len;
+            if self.time + dt >= cycle_at && self.lap.counted(cycle_at) < limit {
                 let step = cycle_at - self.time;
                 self.advance(step);
                 self.time = cycle_at;
-                cycle_at += 100.0;
+                self.lap = Lap { from: cycle_at, counted: self.lap.counted(cycle_at), len: 100.0, rate: 1.0 };
                 self.film("cycle", NONE, String::new(), 0);
                 self.fire(Event::Cycle, NONE, NONE, 1.0, 1.0, 0.0, 0);
                 self.cut();
@@ -3074,8 +3090,7 @@ impl<'a> Sim<'a> {
             self.advance(dt);
             self.time += dt;
             self.clock();
-            if self.time >= limit {
-                self.time = limit;
+            if self.lap.counted(self.time) >= limit {
                 break;
             }
             if self.units[next].foe {
@@ -3097,7 +3112,7 @@ impl<'a> Sim<'a> {
         let mut o = self.out;
         o.snags.extend(self.den.take().into_iter().flat_map(|d| d.snags));
         o.cleared = self.over;
-        o.time = self.time;
+        o.time = self.lap.counted(self.time).min(limit);
         o.broken_share = if self.time > 0.0 { self.broken_time / self.time } else { 0.0 };
         let done = (o.useful / total.max(1.0)).min(1.0);
         o.clear_time = if o.cleared { self.slot.smooth() } else { (if self.lost { limit } else { o.time }) / done.max(1e-4) };
@@ -3121,6 +3136,30 @@ impl<'a> Sim<'a> {
 pub const ELATION: u32 = 8;
 /// Aeon ★ Aha : mène l'instant d'Aha quand elle est dans l'équipe.
 pub const AHA: u32 = 1511;
+
+/// Cycle en cours. Le combat se compte en cycles : quand le jeu en rend un
+/// entier à une nouvelle vague, le temps compté n'avance pas comme le vrai.
+#[derive(Debug, Clone, Copy)]
+struct Lap {
+    from: f64,
+    /// Temps compté au début du cycle.
+    counted: f64,
+    len: f64,
+    /// Temps compté pour chaque point de valeur d'action.
+    rate: f64,
+}
+
+impl Lap {
+    fn counted(&self, time: f64) -> f64 {
+        self.counted + (time - self.from) * self.rate
+    }
+
+    /// Le même cycle repart de zéro, avec la durée du premier.
+    fn renewed(&self, time: f64, first: f64) -> Lap {
+        let whole = if self.counted > 0.0 { 100.0 } else { first };
+        Lap { from: time, counted: self.counted, len: first, rate: whole / first }
+    }
+}
 
 /// Dégâts du dernier instant de jeu, pour savoir de combien le combat est gagné.
 #[derive(Debug, Clone, Copy, Default)]

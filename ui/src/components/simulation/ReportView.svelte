@@ -1,6 +1,6 @@
 <script lang="ts">
   // Résultat d'une simulation : verdict, dégâts de chacun, constats et conseils.
-  import type { Advice, CombatNode, ModeView, Report } from "../../lib/api";
+  import type { Advice, CombatNode, ModeView, Report, Rescue } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
   import { gendered, statName } from "../../lib/format";
   import { adviceText, cyclesFor, duration, effortNames, findingText, inCycles, mainKinds, percent, verdict, who } from "../../lib/simulation.svelte";
@@ -41,14 +41,18 @@
   const first = 5;
 </script>
 
-{#snippet row(a: Advice, rank: number | null)}
+{#snippet row(a: Advice | Rescue, rank: number | null)}
   {@const t = adviceText(a)}
   <li>
     <button class="ghost advice" onclick={() => (a.kind === "swap" ? onswap(a.out, a.in) : app.go("character", { id: String(a.character), tab: "moi" }))}>
       {#if rank !== null}<span class="rank num">{rank}</span>{/if}
       <GameImage path={icon(a.kind === "swap" ? a.in : a.character)} alt={who(a.character)} size={44} round />
       <span class="grow what"><strong>{t.title}</strong><span class="small dim">{a.kind === "swap" ? t.detail : `${who(a.character)}. ${t.detail}`}</span></span>
-      <span class="gain"><b class="num">−{percent(a.gain)}</b><span class="small dim num">{time(a.clear)}</span></span>
+      {#if "wins" in a}
+        <span class="gain"><b class="num">{percent(a.wins)}</b><span class="small dim">de victoires</span></span>
+      {:else}
+        <span class="gain"><b class="num">−{percent(a.gain)}</b><span class="small dim num">{time(a.clear)}</span></span>
+      {/if}
       <span class="tag effort">{effortNames[a.effort]}</span>
     </button>
   </li>
@@ -81,9 +85,25 @@
   {/if}
 </section>
 
+{#if report.odds.wins < 0.95}
+  <section class="panel stack">
+    <header>
+      <h2>Pour gagner plus souvent</h2>
+      <p class="small dim">Chaque changement a été rejoué avec les mêmes tirages que l'équipe actuelle, qui gagne {percent(report.odds.wins)} du temps.</p>
+    </header>
+    {#if report.odds.rescues.length}
+      <ol class="stagger">{#each report.odds.rescues as a, i (i)}{@render row(a, i + 1)}{/each}</ol>
+    {:else}
+      <p>{report.odds.wins < 0.05
+        ? `Aucun changement seul ne suffit ici : l'équipe retire en moyenne ${percent(report.odds.done)} des PV adverses. Il faut cumuler plusieurs améliorations, ou essayer une autre équipe.`
+        : "Aucun changement seul ne fait nettement monter les chances de victoire. Les conseils de vitesse ci-dessous restent valables."}</p>
+    {/if}
+  </section>
+{/if}
+
 <section class="panel stack">
   <header>
-    <h2>À améliorer pour ce combat</h2>
+    <h2>{report.odds.wins < 0.95 ? "Pour aller plus vite" : "À améliorer pour ce combat"}</h2>
     <p class="small dim">Chaque conseil a été essayé en simulation. Le gain est la baisse mesurée de la durée du combat, et le classement tient compte de l'effort demandé.</p>
   </header>
   {#if builds.length}

@@ -1,0 +1,91 @@
+# Construit la version web de The Station (iPhone) et la met en ligne sur
+# GitHub Pages : https://clementdewailly-sketch.github.io/the-station/
+#
+# - Pull request : construction et essai dans un navigateur, sans mise en ligne.
+# - main, et chaque matin (les données du jeu mises à jour par les autres
+#   workflows n'en déclenchent pas de nouveau) : la même chose, puis mise en ligne.
+#
+# La mise en ligne demande un réglage, une seule fois : Settings > Pages >
+# Source > « GitHub Actions ». Tant qu'il n'est pas fait, rien n'est publié et le
+# workflow le dit sans échouer.
+
+name: Web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "40 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+    outputs:
+      ouvert: ${{ steps.pages.outputs.ouvert }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web
+
+      - name: Le cœur répond comme celui du PC
+        run: cargo test -p station-web
+
+      - name: Outil wasm-bindgen, à la version de Cargo.lock
+        run: |
+          v=$(cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')
+          f="wasm-bindgen-$v-x86_64-unknown-linux-musl"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$v/$f.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/$f/wasm-bindgen" >> "$GITHUB_ENV"
+
+      - name: Construire la page
+        run: node tools/web/construire.mjs
+
+      - name: Essai dans un navigateur, au format iPhone
+        run: node tools/web/essai.mjs
+
+      - name: Mise en ligne activée ?
+        id: pages
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null | grep -qx workflow; then
+            echo "ouvert=oui" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Page construite mais pas mise en ligne : choisir « GitHub Actions » dans Settings > Pages > Source."
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.ouvert == 'oui'
+        with:
+          path: dist-web
+
+  mettre-en-ligne:
+    needs: construire
+    if: needs.construire.outputs.ouvert == 'oui'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

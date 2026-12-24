@@ -37,6 +37,9 @@ char 1015 { role dps
 - `$1` : paramètre de la compétence en cours, au bon niveau. `$04.2` : 2e paramètre de la compétence dont l'identifiant finit par 04. Pour un cône ou un mode : paramètres de l'effet.
 - Cibles : `one`, `adj`, `foes`, `rest`, `rnd`, `self`, `allies`, `chars`, `mates`, `memos`, `pair`, `low`, `fast`, `slow`, `carry` (l'attaquant mis en avant), `src`, `tgt`.
 - Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `summon`, `dismiss`, `do`, `if … else …`.
+- Survie : `absorb X` (protège X PV du coup en cours), `suffer sel X` (une autre cible subit X à la place), `cleanse sel n` (retire n malus), `ward sel n` (bloque les n prochains contrôles), `shield … dur d cap X` (boucliers qui s'additionnent jusqu'à X), stat `steady` (chances de résister à un contrôle).
+- Retrait : `retire sel` met des alliés hors du terrain (ni actions ni coups reçus), `rejoin sel` les fait revenir ; `pause` et `resume` arrêtent seulement leurs tours. `foeturnend` suit le tour d'un ennemi, `nready` compte ceux qui vont agir aussitôt.
+- Événements de survie : `hurting` juste avant un coup (`n` = dégâts, `src` = la cible) et `fatal` quand une unité va tomber : la soigner la sauve.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang.rs`.
 
 ## Le comportement des ennemis
@@ -53,6 +56,8 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 ## Comment les conseils sont trouvés
 
 `advice.rs` change une seule chose à la fois dans l'équipe, rejoue le combat avec les trois meilleures façons de jouer et neuf variantes (arrivée des ennemis, PV à plus ou moins 10 %), et mesure le temps gagné. Un conseil est gardé si le gain atteint 1,5 % et se retrouve dans au moins trois variantes sur quatre. Le classement divise le gain par l'effort : ce que le joueur possède déjà passe avant les matériaux, puis les reliques, puis les cônes à obtenir.
+
+Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi gagner plus souvent : chaque changement est rejoué avec les mêmes tirages que l'équipe actuelle, 16 combats pour trier puis 96 pour confirmer. Tout voir pour une équipe : `EQUIPES="1015,1306,1508,1217" cargo test --release -p station-core --test combat -- --ignored --nocapture secours`.
 
 ## Limites connues
 

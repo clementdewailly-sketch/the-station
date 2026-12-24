@@ -2,7 +2,7 @@
   // Accueil modulable : les blocs se déplacent, s'élargissent et se masquent.
   import { flip } from "svelte/animate";
   import { cubicOut } from "svelte/easing";
-  import { api } from "../lib/api";
+  import { api, inWeb } from "../lib/api";
   import { app, catalogue, type HomeBlock } from "../lib/store.svelte";
   import { date } from "../lib/format";
   import { blocks, layoutOf, type HomeData } from "../lib/home";
@@ -50,10 +50,11 @@
 
 {#if !app.account}
   <PageHeader title="Bienvenue à bord">
-    Ajoute ton compte avec son <Term word="UID" /> : The Station lit ta <Term word="Vitrine" /> publique, sans mot de passe ni connexion au jeu.
+    {#if inWeb}Reprends les données de ton PC en choisissant ta sauvegarde, ou ajoute ton compte et remplis-le à la main.{:else}
+    Ajoute ton compte avec son <Term word="UID" /> : The Station lit ta <Term word="Vitrine" /> publique, sans mot de passe ni connexion au jeu.{/if}
   </PageHeader>
   <div class="row start">
-    <button class="primary" onclick={() => app.go("account")}>Ajouter mon compte</button>
+    <button class="primary" onclick={() => app.go("account")}>{inWeb ? "Reprendre mes données" : "Ajouter mon compte"}</button>
     <button onclick={() => app.go("warps")}>Importer mes vœux</button>
   </div>
   <h2 class="discover">Ou découvre les kits conseillés</h2>
@@ -127,5 +128,9 @@
   @media (max-width: 1080px) {
     .blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .size3 { grid-column: span 2; }
+  }
+  @media (max-width: 700px) {
+    .blocks { grid-template-columns: minmax(0, 1fr); }
+    .size2, .size3 { grid-column: auto; }
   }
 </style>

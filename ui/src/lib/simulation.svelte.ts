@@ -1,6 +1,6 @@
 // Boss du moment, équipes simulées et textes de l'analyse.
 
-import { api, type Advice, type CombatView, type Finding, type Live, type ModeView, type NodePlan, type Report } from "./api";
+import { api, type Advice, type CombatView, type Finding, type Live, type ModeView, type NodePlan, type Report, type Rescue } from "./api";
 import { app, catalogue } from "./store.svelte";
 import { characterName, endgameNames, gendered, slotNames, statName, statValue } from "./format";
 import { setName } from "./kits";
@@ -158,7 +158,7 @@ function majorName(character: number, point: number): string {
 }
 
 /** Quoi faire, et pourquoi si ce n'est pas évident. */
-export function adviceText(a: Advice): { title: string; detail: string } {
+export function adviceText(a: Advice | Rescue): { title: string; detail: string } {
   switch (a.kind) {
     case "level":
       return { title: `Monter au niveau ${a.to}`, detail: `Actuellement niveau ${a.from}` };
@@ -206,10 +206,8 @@ export function findingText(f: Finding): FindingText {
       return { icon: "gauge", tone: "accent", title: "Points de compétence trop justes", text: `${who(f.character)} doit se contenter d'une attaque normale ${f.turns} fois sur ${f.of} tours. Laisse les autres utiliser leur attaque normale, ou prends un équipier qui rend des points.` };
     case "wasted":
       return { icon: "gauge", tone: "accent", title: "Des points de compétence perdus", text: `Environ ${nf0.format(f.points)} points sont gagnés alors que la jauge est pleine : les soutiens peuvent utiliser leur compétence plus souvent.` };
-    case "fragile":
-      return f.sustain
-        ? { icon: "shield", tone: "danger", title: "Survie à surveiller", text: `${f.characters.map(who).join(", ")} ${f.characters.length > 1 ? "encaissent" : "encaisse"} par moments plus que ses PV. Garde un soin ou un bouclier avant les grosses attaques.`.replace("que ses", f.characters.length > 1 ? "que leurs" : "que ses") }
-        : { icon: "shield", tone: "danger", title: "Aucun soin ni bouclier", text: "Personne ne protège l'équipe. La simulation continue même si un personnage tombe : en jeu, ce serait très risqué." };
+    case "unprotected":
+      return { icon: "shield", tone: "danger", title: "Aucun soin ni bouclier", text: "Personne ne protège l'équipe. Regarde les chances de victoire avant de te fier au temps moyen, qui suppose que personne ne tombe." };
     case "broken":
       return { icon: "boss", tone: f.share >= 0.25 ? "ok" : "accent", title: `${f.breaks} Rupture${f.breaks > 1 ? "s" : ""} de faiblesse`, text: `Les grands ennemis passent ${percent(f.share)} du combat à terre, où ils subissent plus de dégâts.` };
     case "hold_ultimates":

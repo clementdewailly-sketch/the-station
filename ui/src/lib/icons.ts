@@ -66,6 +66,11 @@ import Gem from "@lucide/svelte/icons/gem";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import Recycle from "@lucide/svelte/icons/recycle";
 import Orbit from "@lucide/svelte/icons/orbit";
+import Sigma from "@lucide/svelte/icons/sigma";
+import Coins from "@lucide/svelte/icons/coins";
+import Dices from "@lucide/svelte/icons/dices";
+import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
+import WandSparkles from "@lucide/svelte/icons/wand-sparkles";
 import Share2 from "@lucide/svelte/icons/share-2";
 import Copy from "@lucide/svelte/icons/copy";
 import Pause from "@lucide/svelte/icons/pause";
@@ -73,6 +78,7 @@ import StepBack from "@lucide/svelte/icons/step-back";
 import StepForward from "@lucide/svelte/icons/step-forward";
 import SkipBack from "@lucide/svelte/icons/skip-back";
 import SkipForward from "@lucide/svelte/icons/skip-forward";
+import Ellipsis from "@lucide/svelte/icons/ellipsis";
 
 export const icons = {
   home: House,
@@ -135,6 +141,12 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  universe: Dices,
+  currency: Coins,
+  equation: Sigma,
+  swap: ArrowUpDown,
+  suggest: WandSparkles,
+  curio: Gem,
   relics: Gem,
   to: ArrowRight,
   recycle: Recycle,
@@ -145,6 +157,7 @@ export const icons = {
   after: StepForward,
   earlier: SkipBack,
   later: SkipForward,
+  more: Ellipsis,
   pin: Pin,
   aside: Archive,
   jade: Gem,

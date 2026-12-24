@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api } from "../lib/api";
+  import { api, inWeb } from "../lib/api";
+  import { phone } from "../lib/screen.svelte";
   import { app, catalogue } from "../lib/store.svelte";
   import { ago, characterName, date, pageTitle } from "../lib/format";
   import { defaultTheme, elementColors, fonts, palettes, sanitizeTheme, type BaseTheme, type Font, type ThemeSettings } from "../lib/theme";
@@ -221,7 +222,7 @@
     <section class="panel stack">
       <h2>Menu</h2>
       {#snippet nav()}<Segmented label="Position du menu" value={t.nav} options={[{ id: "full", label: "À gauche" }, { id: "compact", label: "Icônes" }, { id: "top", label: "En haut" }]} onchange={(v) => set("nav", v)} />{/snippet}
-      {@render option("Position", "", nav)}
+      {#if !phone.current}{@render option("Position", "", nav)}{/if}
       <Switch label="Noms de gare" hint="« Registre des vœux » au lieu de « Vœux »" checked={!app.prefs.plainNames} onchange={(v) => app.savePrefs({ plainNames: !v })} />
       <label class="option"><span>Page au démarrage</span>
         <select value={app.prefs.startPage} onchange={(e) => app.savePrefs({ startPage: e.currentTarget.value as Page })}>
@@ -258,6 +259,7 @@
 {:else if tab === "updates"}
   <section class="panel stack">
     <h2>Mises à jour</h2>
+    {#if inWeb}<p>L'app et les données du jeu se mettent à jour ensemble, à l'ouverture, dès que tu as une connexion.</p>{:else}
     <label class="field">
       <span>Nouvelles versions de l'app</span>
       <select value={app.prefs.appUpdates} onchange={(e) => app.savePrefs({ appUpdates: e.currentTarget.value as "auto" | "ask" | "off" })}>
@@ -267,20 +269,21 @@
       </select>
     </label>
     <div class="row"><button onclick={() => checkApp(true)}>Vérifier l'app maintenant</button></div>
+    {/if}
     <p class="small dim">
       Catalogue du jeu : données du {info ? date(info.catalogue.built_at) : "?"}
       (révision <span class="num">{info?.catalogue.revision.slice(0, 7)}</span>{info?.catalogue_from_disk ? ", téléchargée" : ", intégrée à l'app"}).
       Kits recommandés : version du {catalogue.kitPack ? date(catalogue.kitPack.info.built_at) : "?"}.
-      Vérifié à chaque lancement, puis toutes les 3 h{app.data.checkedAt ? ` (dernière fois ${ago(app.data.checkedAt)})` : ""}. Ton compte n'est jamais modifié par ces mises à jour.
+      {#if !inWeb}Vérifié à chaque lancement, puis toutes les 3 h{app.data.checkedAt ? ` (dernière fois ${ago(app.data.checkedAt)})` : ""}.{/if} Ton compte n'est jamais modifié par ces mises à jour.
     </p>
     {#if app.data.error}<p class="notice small" role="status">{app.data.error}. Les données déjà présentes restent utilisables.</p>{/if}
-    <div class="row"><button disabled={app.data.checking} onclick={() => checkData(true)}><Icon name="refresh" size={16} />{app.data.checking ? "Vérification…" : "Vérifier les données maintenant"}</button></div>
+    {#if !inWeb}<div class="row"><button disabled={app.data.checking} onclick={() => checkData(true)}><Icon name="refresh" size={16} />{app.data.checking ? "Vérification…" : "Vérifier les données maintenant"}</button></div>{/if}
   </section>
 {:else}
   <div class="stack side">
     <section class="panel stack">
       <h2>Mes données</h2>
-      <p class="small dim">Tout est stocké sur cet ordinateur, dans : <span class="path">{info?.data_dir}</span></p>
+      <p class="small dim">{#if inWeb}Tout est stocké dans ce navigateur, sur cet appareil. Garde une sauvegarde de temps en temps.{:else}Tout est stocké sur cet ordinateur, dans : <span class="path">{info?.data_dir}</span>{/if}</p>
       <div class="row"><button onclick={backup}>Sauvegarder mes données…</button></div>
     </section>
     <section class="panel stack">

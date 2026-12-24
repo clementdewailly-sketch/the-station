@@ -99,6 +99,9 @@ pub struct Node {
     /// Durée du premier cycle.
     #[serde(default = "first_cycle")]
     pub first: f64,
+    /// Mémoire du chaos : une nouvelle vague rend un premier cycle entier.
+    #[serde(skip)]
+    pub renew: bool,
     /// Effets toujours actifs, puis effets au choix.
     pub effects: Vec<u32>,
     pub choices: Vec<u32>,
@@ -186,7 +189,10 @@ pub fn server_time(s: &str, offset: i64) -> Option<i64> {
 
 impl Rotations {
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        let r: Self = serde_json::from_slice(bytes)?;
+        let mut r: Self = serde_json::from_slice(bytes)?;
+        for rot in r.rotations.iter_mut().filter(|r| r.mode == "moc") {
+            rot.nodes.iter_mut().for_each(|n| n.renew = true);
+        }
         if r.info.format != ROTATIONS_FORMAT {
             return Err(Error::Catalogue(format!("format de rotations {} non pris en charge", r.info.format)));
         }
@@ -255,7 +261,7 @@ impl Rotations {
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
         let minions = n.minions.iter().map(|f| self.foe(f, n.level)).collect();
-        Fight { waves, modes, limit: n.limit, first: n.first, minions, guest_atk: n.power, book: self.book.clone() }
+        Fight { waves, modes, limit: n.limit, first: n.first, renew: n.renew, minions, guest_atk: n.power, book: self.book.clone() }
     }
 
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {

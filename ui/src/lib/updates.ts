@@ -1,6 +1,7 @@
 // Mises à jour automatiques : catalogue du jeu (paquets de données) et app.
 
 import { api, inTauri } from "./api";
+import { modes } from "./modes.svelte";
 import { simulation } from "./simulation.svelte";
 import { app, catalogue } from "./store.svelte";
 
@@ -18,6 +19,7 @@ export async function checkData(force = false) {
   await checkCatalogue(force);
   await checkKits(force);
   await checkCombat(force);
+  await checkModes(force);
   await checkSuivi(force);
   app.data.checking = false;
   if (!app.data.error) app.data.checkedAt = Math.floor(Date.now() / 1000);
@@ -71,6 +73,20 @@ export async function checkCombat(force = false) {
     }
   } catch (e) {
     failed("Mise à jour des boss impossible", e, force);
+  }
+}
+
+/** Vérifie la saison des Guerres des monnaies et de l'Univers parallèle. */
+export async function checkModes(force = false) {
+  try {
+    const r = await api.modesUpdate(force);
+    if (r.status === "updated") {
+      await modes.refresh();
+      app.revision++;
+      app.toast("ok", "Guerres des monnaies et Univers parallèle mis à jour.");
+    }
+  } catch (e) {
+    failed("Mise à jour des Guerres des monnaies et de l'Univers parallèle impossible", e, force);
   }
 }
 

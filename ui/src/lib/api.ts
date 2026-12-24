@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
 export interface Account {
@@ -308,11 +309,14 @@ export type Advice = Change & {
   agree: number;
 };
 
+/** Conseil pour gagner plus souvent, mesuré avec de vrais tirages. */
+export type Rescue = Change & { character: number; effort: Advice["effort"]; /** Part de victoires après le changement. */ wins: number };
+
 export type Finding =
   | { kind: "element"; character: number; resisted: number }
   | { kind: "starved"; character: number; turns: number; of: number }
   | { kind: "wasted"; points: number }
-  | { kind: "fragile"; characters: number[]; sustain: boolean }
+  | { kind: "unprotected" }
   | { kind: "broken"; share: number; breaks: number }
   | { kind: "hold_ultimates"; character: number; gain: number }
   | { kind: "save_points"; character: number; points: number; gain: number };
@@ -348,6 +352,8 @@ export interface Report {
   allies: AllyReport[];
   findings: Finding[];
   advices: Advice[];
+  /** Chances de victoire, part moyenne des PV ennemis retirés, et ce qui fait gagner plus souvent. */
+  odds: { wins: number; done: number; rescues: Rescue[] };
   /** Résultat en suivant plusieurs conseils à la fois. */
   plan: { steps: number[]; clear: number } | null;
   /** Combats joués pour cette analyse. */
@@ -446,6 +452,8 @@ export interface NodePlan {
   pick: number | null;
 }
 
+/** Version web (iPhone) : construite à part, par tools/web/construire.mjs. */
+export const inWeb = import.meta.env.MODE === "web";
 export interface Banner {
   id: number;
   kind: "character" | "light_cone";
@@ -494,6 +502,8 @@ async function getInvoke(): Promise<Invoke> {
   if (inTauri) {
     const core = await import("@tauri-apps/api/core");
     invokeImpl = core.invoke as Invoke;
+  } else if (import.meta.env.MODE === "web") {
+    invokeImpl = (await import("./web/core")).invoke;
   } else if (import.meta.env.DEV) {
     const mock = await import("./mock");
     invokeImpl = mock.invoke as Invoke;
@@ -569,7 +579,7 @@ export interface FarmPlace {
   id: number;
   planar: boolean;
   sets: [number, number];
-  /** Vide pour les ornements, extraits dans l'Univers divergent. */
+  /** Vide pour les ornements, extraits dans l'Univers parallèle. */
   name: string;
   name_en: string;
   worth: number;
@@ -588,6 +598,12 @@ export interface RelicOverview {
 export interface RelicInput { set_id: number; slot: SlotId; rarity: number; level: number; main: string; subs: [string, number][] }
 
 export const api = {
+  modesPack: () => callPack<ModesPack>("modes_pack"),
+  modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
+  /** Parties, compositions et objectifs notés pour un mode. */
+  modeEntries: <T>(accountId: string, mode: ModeId) => call<ModeEntry<T>[]>("mode_entries", { accountId, mode }),
+  modeEntrySave: (accountId: string, entry: ModeEntry<object>) => call<string>("mode_entry_save", { accountId, entry }),
+  modeEntryDelete: (accountId: string, id: string) => call<void>("mode_entry_delete", { accountId, id }),
   relicsReport: (accountId: string) => call<RelicOverview>("relics_report", { accountId }),
   relicNotes: (accountId: string, characterId: number) => call<[string, RelicFit][]>("relics_notes", { accountId, characterId }),
   relicJudge: (accountId: string, input: RelicInput) => call<JudgedRelic>("relics_judge", { accountId, input }),

@@ -237,6 +237,8 @@ pub(super) struct Soul<'a> {
     pub leader: usize,
     /// Hors de la formation : ni cible, ni compté.
     pub out: bool,
+    /// Allié en retrait : il n'agit pas et ne peut pas être visé.
+    pub away: bool,
     pub limbo: bool,
     pub bars: u32,
     /// Ses PV comptent dans le total du combat.
@@ -286,6 +288,7 @@ impl Soul<'_> {
             leader: NONE,
             out: false,
             limbo: false,
+            away: false,
             bars: 1,
             counted: true,
             held: false,
@@ -560,12 +563,12 @@ impl<'a> Sim<'a> {
         } else {
             let mut g = Group::EMPTY;
             for i in 0..self.n_chars {
-                if self.units[i].active && !self.souls[i].hidden && !self.souls[i].out {
+                if self.units[i].active && !self.souls[i].hidden && !self.souls[i].out && !self.souls[i].away {
                     g.push(i);
                 }
                 for m in self.n_chars..self.foe0 {
                     let u = &self.units[m];
-                    if u.active && !u.timer && u.owner == i && u.entity > 0 && !self.souls[m].hidden {
+                    if u.active && !u.timer && u.owner == i && u.entity > 0 && !self.souls[m].hidden && !self.souls[m].away {
                         g.push(m);
                     }
                 }
@@ -821,7 +824,7 @@ impl<'a> Sim<'a> {
             }
             Aim::LastSummons => self.den().last_summons,
             Aim::Unselectable => (0..self.foe0 + FIELD)
-                .filter(|&u| self.units[u].active && !self.units[u].timer && (self.souls[u].out || self.souls[u].hidden))
+                .filter(|&u| self.units[u].active && !self.units[u].timer && (self.souls[u].out || self.souls[u].hidden || self.souls[u].away))
                 .collect(),
             Aim::Events => self.guests().filter(|&u| self.units[u].active).collect(),
             Aim::Taunt => {
@@ -927,7 +930,7 @@ impl<'a> Sim<'a> {
                 out
             }
             Step::NoServant => g.keep(|u| self.units[u].foe || self.units[u].entity == 0),
-            Step::NoUnselectable => g.keep(|u| !self.souls[u].hidden && !self.souls[u].out),
+            Step::NoUnselectable => g.keep(|u| !self.souls[u].hidden && !self.souls[u].out && !self.souls[u].away),
             Step::WithUnselectable => g,
             Step::AliveOrLimbo => g.keep(|u| self.there(u)),
             Step::AliveOnly => g.keep(|u| self.there(u) && !self.souls[u].limbo),

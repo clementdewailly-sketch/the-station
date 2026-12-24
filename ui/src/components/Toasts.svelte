@@ -40,4 +40,5 @@
   .ok .mark { color: var(--ok); }
   .error .mark { color: var(--danger); }
   .info .mark { color: var(--accent); }
+  @media (max-width: 700px) { .toasts { left: var(--s3); right: var(--s3); bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; } }
 </style>

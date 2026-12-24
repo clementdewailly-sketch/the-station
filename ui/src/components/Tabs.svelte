@@ -11,6 +11,14 @@
     onchange?: (v: T) => void;
   } = $props();
 
+  let row: HTMLElement;
+  // Écran étroit : l'onglet ouvert reste visible, sans faire bouger la page.
+  $effect(() => {
+    void value;
+    const on = row.querySelector<HTMLElement>("[data-active=true]");
+    if (on && row.scrollWidth > row.clientWidth) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  });
+
   function pick(id: T) {
     value = id;
     onchange?.(id);
@@ -26,7 +34,7 @@
   }
 </script>
 
-<div class="tabs" role="tablist" tabindex="-1" aria-label={label} onkeydown={arrows} {@attach glide([value, tabs.length])}>
+<div bind:this={row} class="tabs" role="tablist" tabindex="-1" aria-label={label} onkeydown={arrows} {@attach glide([value, tabs.length])}>
   {#each tabs as t (t.id)}
     <button type="button" role="tab" data-active={value === t.id} aria-selected={value === t.id} tabindex={value === t.id ? 0 : -1} onclick={() => pick(t.id)}>
       {#if t.icon}<Icon name={t.icon} size={17} />{/if}{t.label}

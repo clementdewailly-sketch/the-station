@@ -25,7 +25,7 @@
           <span class="big-num rank" class:first={i === 0}>{i + 1}</span>
           <div class="grow">
             <h3>{title(p)}</h3>
-            <p class="small dim">{p.name_en || "Planar Ornament Extraction, dans l'Univers divergent"}</p>
+            <p class="small dim">{p.name_en || "Planar Ornament Extraction, dans l'Univers parallèle"}</p>
           </div>
         </header>
         <Meter value={p.worth} label="Intérêt comparé au meilleur lieu" />

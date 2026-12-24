@@ -3,10 +3,10 @@
 // message d'erreur, réglage sans effet). Appelé par essai-demarrage.mjs.
 
 /** Équipes connues, saisies à la main dans l'app : sans reliques, comme un ajout manuel. */
-const roster = [1308, 1208, 1106, 1218, 1303, 1005, 1307, 1217, 1309, 1220, 1304, 1112];
+export const roster = [1308, 1208, 1106, 1218, 1303, 1005, 1307, 1217, 1309, 1220, 1304, 1112];
 
 /** Exécuté dans la page : ce qui cloche sur l'écran affiché. */
-function inspect() {
+export function inspect() {
   const found = [];
   const main = document.querySelector("main");
   const name = (e) => (e.getAttribute("aria-label") || e.innerText || e.className || e.tagName).toString().trim().replace(/\s+/g, " ").slice(0, 40);
@@ -120,6 +120,34 @@ export async function tour({ page, send, wait, until }) {
     facts.push(`Fiche : ${tabs} onglets ouverts`);
   });
 
+  // --- Univers parallèle et Guerres des monnaies -----------------------------
+  for (const mode of ["Univers parallèle", "Guerres des monnaies"]) {
+    await step(mode, async () => {
+      await open(mode);
+      const tabs = await until("Onglets", () => page("document.querySelectorAll('main [role=tab]').length"));
+      for (let i = 0; i < tabs; i++) {
+        const name = await page(`(() => { const t = document.querySelectorAll('main [role=tab]')[${i}]; t.click(); return t.innerText.trim(); })()`);
+        await look(`${mode}, ${name}`);
+      }
+      facts.push(`${mode} : ${tabs} onglets ouverts`);
+    });
+  }
+  await step("Composer une équipe", async () => {
+    await open("Guerres des monnaies");
+    await page("document.querySelectorAll('main [role=tab]')[0].click()");
+    await wait(300);
+    const start = Date.now();
+    await click("main button.primary", "Chercher");
+    await until("équipes proposées", () => page("document.querySelectorAll('main article').length"), 20);
+    const time = Date.now() - start;
+    await click("main article button", "Utiliser");
+    await until("équipe placée", () => page("document.querySelectorAll('main .slot').length > 1"), 5);
+    await click("main form button", "Garder");
+    await until("composition gardée", () => page("document.querySelectorAll('main .plan').length === 1"), 5);
+    await look("Équipe composée");
+    facts.push(`Guerres des monnaies : équipe proposée en ${time} ms, placée et gardée`);
+  });
+
   // --- Simulation ------------------------------------------------------------
   await step("Simulation", async () => {
     await open("Boss et simulation");
@@ -211,6 +239,31 @@ export async function tour({ page, send, wait, until }) {
     facts.push(`Plan de vœux : ${odds}`);
     await click("main [role=tab]", "Historique");
     await look("Vœux, historique");
+  });
+
+  await step("Planning de farm", async () => {
+    await open("Planning de farm");
+    await until("calcul", () => page("!!document.querySelector('main .panel h2, main .panel h3')"));
+    if (await page("[...document.querySelectorAll('main button')].some((b) => b.innerText.includes('Partir de cette proposition'))")) await click("main button", "Partir de cette proposition");
+    else {
+      await click("main button", "Choisir un personnage");
+      await until("choix", () => page("document.querySelectorAll('dialog .item').length"));
+      await look("Planning, choix");
+      for (let i = 0; i < 2; i++) await page(`document.querySelectorAll('dialog .item')[${i}].click()`);
+      await click("dialog button", "Terminé");
+    }
+    const goals = await until("objectifs", () => page("document.querySelectorAll('main .goal').length"));
+    await look("Planning");
+    await page("document.querySelector('main [aria-label^=\"Fait :\"]').click()");
+    await until("journée cochée", () => page("!!document.querySelector('main [aria-label^=\"Annuler :\"]')"));
+    await page("document.querySelector('main [aria-label^=\"Annuler :\"]').click()");
+    await page("document.querySelector('main [aria-label^=\"Régler\"]').click()");
+    await wait(300);
+    await look("Planning, objectif");
+    await click("dialog button", "Terminé");
+    await click("main [role=tab]", "Matériaux");
+    await look("Planning, matériaux");
+    facts.push(`Planning de farm : ${goals} personnages planifiés`);
   });
 
   await step("Succès", async () => {

@@ -13,6 +13,7 @@ use station_core::combat::rotations::Rotations;
 use station_core::combat::setup::{fighter, Data, Fighter};
 use station_core::combat::{builds, team};
 use station_core::kits::{Kits, Tier};
+use station_core::complement::Complement;
 use station_core::sheets::Sheets;
 
 struct Bench {
@@ -28,8 +29,12 @@ fn var<T: std::str::FromStr>(k: &str, d: T) -> T {
 
 fn bench(ids: &str) -> Bench {
     let dir = var("DONNEES", concat!(env!("CARGO_MANIFEST_DIR"), "/../../src-tauri/catalogue").to_string());
-    let cat = Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
-    let sheets = Sheets::from_json(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+    let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
+    let mut pack = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
+    news.fill_pack(&mut pack);
+    let mut sheets = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+    news.fill_sheets(&mut sheets);
+    let (cat, sheets) = (Catalogue::new(pack), Sheets::new(sheets));
     let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
     let lib = parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}"));
     let mut rot = Rotations::from_json(&std::fs::read(format!("{dir}/rotations.json")).unwrap()).unwrap();
@@ -71,6 +76,13 @@ fn show(b: &Bench, o: &Outcome) {
         let marks: Vec<_> = f.marks.iter().map(|(k, u, v)| format!("{k} {} {v:.0}", name(f, *u))).collect();
         let life: Vec<_> = f.state.iter().filter(|s| s.foe == 0).map(|s| format!("{:.0}", 100.0 * s.hp / s.max_hp)).collect();
         println!("{:6.1} {:<6} {} « {} » SP{:.1} [{}] {} | {}", f.at, f.kind, name(f, f.who), f.label, f.sp, life.join(" "), hits.join(", "), marks.join(", "));
+        // COUPS=1 : base, multiplicateur, bonus, critique, défense, résistance, fragilité, robustesse, divers.
+        if var("COUPS", 0) == 1 {
+            for h in &f.blows {
+                let p: Vec<_> = h.parts.iter().map(|p| format!("{p:.2}")).collect();
+                println!("      » {} sur {} {:.0} {} [{}]", name(f, h.from), name(f, h.to), h.dmg, h.scale, p.join(" "));
+            }
+        }
         for s in &f.state {
             let fx: std::collections::BTreeSet<String> = s.effects.iter().map(|e| format!("{}:{}", e.0, e.1)).collect();
             let line = format!(

@@ -8,7 +8,7 @@
   const team = $derived(ids.map((id) => ({ id, c: catalogue.characters.get(id) })));
 </script>
 
-<span class="team">
+<span class="team" class:names>
   {#each team as { id, c } (id)}
     <span class="member" title={characterName(c)}>
       <GameImage path={c?.icon ?? ""} alt={characterName(c)} {size} />
@@ -20,4 +20,5 @@
 <style>
   .team { display: inline-flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
   .member { display: inline-flex; align-items: center; gap: var(--s2); }
+  @media (max-width: 700px) { .team:not(.names) { flex-wrap: nowrap; gap: var(--s1); } }
 </style>

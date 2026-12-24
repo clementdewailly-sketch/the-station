@@ -1,11 +1,13 @@
 <script lang="ts">
   // Tout ce qu'il faut réunir pour monter le personnage au maximum.
   import type { OwnedCharacter } from "../../lib/api";
-  import { catalogue } from "../../lib/store.svelte";
+  import { app, catalogue } from "../../lib/store.svelte";
   import { int } from "../../lib/format";
   import { itemGroup, itemGroups, materials, promotionFor } from "../../lib/sheets";
   import type { Sheet, Variant } from "../../lib/types";
+    import { farm } from "../../lib/farm.svelte";
   import GameImage from "../GameImage.svelte";
+  import Icon from "../Icon.svelte";
   import Segmented from "../Segmented.svelte";
 
   let { sheet, variant, owned }: { sheet: Sheet; variant: Variant; owned?: OwnedCharacter } = $props();
@@ -18,6 +20,11 @@
   );
   // Une vitrine donne aussi les bonus débloqués ; une lecture à l'écran, seulement les niveaux.
   const bonusKnown = $derived(!!owned?.traces.some(([id]) => id % 1000 > 100 && id % 1000 < 300));
+  $effect(() => {
+    void app.revision;
+    void app.account;
+    void farm.load();
+  });
   let scope = $state<"left" | "all" | null>(null);
   const shown = $derived(scope ?? (progress ? "left" : "all"));
   const need = $derived(materials(sheet, variant, shown === "left" ? progress : undefined));
@@ -33,9 +40,14 @@
   const places = (from: string[] = []) => from.filter((f) => !/échange|synth|récompense|omni/i.test(f)).slice(0, 2);
 </script>
 
-{#if progress}
+{#if progress || farm.ready}
   <div class="row tools">
-    <Segmented label="Quantités" value={shown} options={[{ id: "left", label: "Ce qu'il me reste" }, { id: "all", label: "Tout, depuis le niveau 1" }]} onchange={(v) => (scope = v as "left" | "all")} />
+    {#if progress}<Segmented label="Quantités" value={shown} options={[{ id: "left", label: "Ce qu'il me reste" }, { id: "all", label: "Tout, depuis le niveau 1" }]} onchange={(v) => (scope = v as "left" | "all")} />{/if}
+    <span class="grow"></span>
+    {#if farm.ready}
+      {#if farm.has(sheet.id)}<button onclick={() => app.go("farm")}><Icon name="calendar" size={16} />Voir dans le planning</button>
+      {:else}<button onclick={() => { farm.add(sheet.id); app.toast("ok", "Ajouté au planning de farm.", { label: "Voir", run: () => app.go("farm") }); }}><Icon name="plus" size={16} />Ajouter au planning</button>{/if}
+    {/if}
   </div>
 {/if}
 
