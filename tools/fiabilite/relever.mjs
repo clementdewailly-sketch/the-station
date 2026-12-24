@@ -132,6 +132,42 @@ const quantiles = (l, p) => {
 };
 const rond = (x, n = 3) => Number(x.toFixed(n));
 const moyenne = (l) => l.reduce((s, x) => s + x, 0) / l.length;
+const moyenneOu = (l) => (l.length ? moyenne(l) : NaN);
+
+/** Régression linéaire de z sur x ; les erreurs types comptent un joueur, pas ses combats. */
+function moindresCarres(l) {
+  const n = l[0].x.length;
+  const a = Array.from({ length: n }, (_, i) => Array.from({ length: 2 * n }, (_, j) => (j === n + i ? 1 : 0)));
+  const y = new Array(n).fill(0);
+  for (const e of l) for (let i = 0; i < n; i++) {
+    y[i] += e.x[i] * e.z;
+    for (let j = 0; j < n; j++) a[i][j] += e.x[i] * e.x[j];
+  }
+  // Une sous-stat absente chez tous ne doit pas bloquer l'inversion.
+  for (let i = 0; i < n; i++) a[i][i] += 1e-6 * l.length;
+  for (let i = 0; i < n; i++) {
+    const p = a.findIndex((r, k) => k >= i && Math.abs(r[i]) === Math.max(...a.slice(i).map((q) => Math.abs(q[i]))));
+    [a[i], a[p]] = [a[p], a[i]];
+    const d = a[i][i];
+    for (let j = 0; j < 2 * n; j++) a[i][j] /= d;
+    for (let k = 0; k < n; k++) if (k !== i && a[k][i]) {
+      const f = a[k][i];
+      for (let j = 0; j < 2 * n; j++) a[k][j] -= f * a[i][j];
+    }
+  }
+  const inv = a.map((r) => r.slice(n));
+  const b = inv.map((r) => r.reduce((s, v, j) => s + v * y[j], 0));
+  const joueurs = new Map();
+  for (const e of l) {
+    const r = e.z - b.reduce((s, c, i) => s + c * e.x[i], 0);
+    const g = joueurs.get(e.uid) ?? new Array(n).fill(0);
+    for (let i = 0; i < n; i++) g[i] += r * e.x[i];
+    joueurs.set(e.uid, g);
+  }
+  const g = [...joueurs.values()];
+  const se = inv.map((r) => Math.sqrt(g.reduce((s, u) => s + r.reduce((t, v, j) => t + v * u[j], 0) ** 2, 0)));
+  return { b, se };
+}
 const mediane = (l) => l.sort((a, b) => a - b)[l.length >> 1];
 
 class Compte {
@@ -219,26 +255,33 @@ async function main() {
     const m = moyenne(l.map((x) => x.s));
     const sd = Math.sqrt(moyenne(l.map((x) => (x.s - m) ** 2)));
     if (!sd) continue;
-    for (const x of l) for (const id of x.ids) {
-      const b = equipement.get(`${x.uid}/${id}`);
-      if (!b) continue;
+    for (const id of l[0].ids) {
+      const portes = l.map((x) => ({ x, b: equipement.get(`${x.uid}/${id}`) })).filter((y) => y.b);
+      if (portes.length < 8) continue;
+      // Soin mis dans le reste de l'équipe : un joueur appliqué l'est partout.
+      const reste = portes.map(({ x }) => moyenneOu(x.ids.filter((i) => i !== id).flatMap((i) => equipement.get(`${x.uid}/${i}`)?.jets ?? [])));
+      const vus = reste.filter(Number.isFinite);
+      const mr = vus.length ? moyenne(vus) : 0;
+      const ms = portes[0].b.subs.map((_, i) => moyenne(portes.map((y) => y.b.subs[i])));
       if (!essais.has(id)) essais.set(id, []);
-      essais.get(id).push({ z: (x.s - m) / sd, b, uid: x.uid });
+      portes.forEach(({ x, b }, i) => essais.get(id).push({
+        z: (x.s - m) / sd, b, uid: x.uid,
+        // Écarts à la moyenne du groupe : jets par sous-stat, puis reste de l'équipe.
+        x: [...b.subs.map((v, k) => v - ms[k]), Number.isFinite(reste[i]) ? reste[i] - mr : 0],
+      }));
     }
   }
+  const modeles = new Map([...essais].filter(([, l]) => l.length >= 200).map(([id, l]) => [id, moindresCarres(l)]));
   const ecarts = (id, lire) => {
-    const l = essais.get(id) ?? [];
-    if (l.length < 60) return new Map();
-    const mj = moyenne(l.map((x) => x.b.jets));
-    const vj = moyenne(l.map((x) => (x.b.jets - mj) ** 2)) || 1;
-    const pente = moyenne(l.map((x) => x.z * (x.b.jets - mj))) / vj;
+    const mod = modeles.get(id);
+    if (!mod) return new Map();
     const par = new Map();
-    for (const x of l) {
-      const k = lire(x.b);
+    for (const e of essais.get(id)) {
+      const k = lire(e.b);
       if (!par.has(k)) par.set(k, new Map());
       // Un joueur ne compte qu'une fois par choix : ses combats se ressemblent.
       const u = par.get(k);
-      u.set(x.uid, [...(u.get(x.uid) ?? []), x.z - pente * (x.b.jets - mj)]);
+      u.set(e.uid, [...(u.get(e.uid) ?? []), e.z - mod.b.reduce((s, c, i) => s + c * e.x[i], 0)]);
     }
     return new Map([...par].filter(([, u]) => u.size >= 20).map(([k, u]) => {
       const v = [...u.values()].map(moyenne);
@@ -264,6 +307,8 @@ async function main() {
       mains: Object.fromEntries(["body", "feet", "sphere", "rope"].map((k) => [k, choix((b) => b[k])])),
       // Jets moyens par sous-stat, tous emplacements réunis.
       subs: Object.fromEntries(Object.keys(JET).map((k, i) => [STAT[k.replace(" sub", "")], rond(moyenne(l.map((b) => b.subs[i])), 1)])),
+      // Ce que rapporte un jet de plus, à équipe égale : [effet, erreur type], en millièmes d'écart type.
+      ...(modeles.has(id) && { effects: Object.fromEntries(Object.keys(JET).map((k, i) => [STAT[k.replace(" sub", "")], [modeles.get(id).b[i], modeles.get(id).se[i]].map((x) => Math.round(x * 1000))])) }),
       stats: { spd: q((b) => b.spd), cr: q((b) => b.cr), cd: q((b) => b.cd), be: q((b) => b.be), ehr: q((b) => b.ehr), hp: q((b) => b.hp), atk: q((b) => b.atk), def: q((b) => b.def), err: q((b) => b.err) },
     };
   }
