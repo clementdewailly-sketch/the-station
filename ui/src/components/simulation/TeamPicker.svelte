@@ -21,7 +21,7 @@
 
   const levels = $derived(new Map(owned.map((o) => [o.character_id, o.level])));
   // Les Pionniers et Mars doubles ne vont pas dans la même équipe.
-  const person = (id: number) => (id >= 8000 ? 8000 : id === 1224 ? 1001 : id === 1414 || id === 1213 ? 1213 : id);
+  const person = (id: number) => (id >= 8000 ? 8000 : id === 1224 ? 1001 : id);
   const flat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
   const list = $derived(

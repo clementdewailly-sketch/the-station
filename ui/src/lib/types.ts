@@ -121,7 +121,7 @@ export interface Kit {
   targets?: Target[];
   /** De la plus à la moins prioritaire ; à égalité dans un groupe. */
   traces?: TraceName[][];
-  guide?: { url: string; checked: string };
+  guide?: { url: string; checked: string; also?: { name: string; url: string }[] };
   goals: { level: number; cone_level: number; relic_level: number; relic_rarity: number; basic: number; skills: number; rolls: number };
 }
 
@@ -142,6 +142,14 @@ export interface Review {
   cons: string[];
   play: string[];
   team: string;
+  /** Rotation conseillée, dans l'ordre des tours. */
+  rotation?: string[];
+  tips?: string[];
+  synergies?: { ids: number[]; why: string }[];
+  /** Eidolons qui changent vraiment quelque chose, du plus au moins intéressant. */
+  eidolons?: { rank: number; why: string }[];
+  /** Équipes proposées par l'app ; « accessible » : aucun autre 5★ limité. */
+  teams?: { kind: "accessible" | "proposed"; ids: number[] }[];
 }
 
 export interface KitPack {
@@ -227,6 +235,8 @@ export interface Sheet {
   base: Variant;
   /** Version renforcée, pour les personnages remis à niveau par le jeu. */
   enhanced?: Variant;
+  /** Source, quand la fiche précède la source habituelle. */
+  source?: string;
 }
 
 export interface ConeSheet {

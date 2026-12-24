@@ -2,11 +2,14 @@
 
 use std::collections::BTreeMap;
 
+use station_core::complement::Complement;
 use station_core::catalogue::{Catalogue, Slot};
 use station_core::kits::{compare, useful_rolls, Build, BuildRelic, Effort, Improvement, Kit, Kits, Step, Tier};
 
 fn catalogue() -> Catalogue {
-    Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap()
+    let mut pack = Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap().pack;
+    Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap().fill_pack(&mut pack);
+    Catalogue::new(pack)
 }
 
 fn kits() -> Kits {
@@ -59,6 +62,14 @@ fn every_character_has_a_review() {
         let Some(r) = &c.review else { continue }; // sortie récente : analyse pas encore écrite
         assert!(!r.role.is_empty() && !r.summary.is_empty() && !r.team.is_empty(), "{}", c.id);
         assert!(!r.pros.is_empty() && !r.cons.is_empty() && !r.play.is_empty(), "{}", c.id);
+        assert!(r.rotation.len() >= 2 && r.synergies.len() >= 2 && !r.eidolons.is_empty(), "{} : guide incomplet", c.id);
+        assert!(r.eidolons.iter().all(|e| (1..=6).contains(&e.rank)), "{}", c.id);
+        for s in &r.synergies {
+            assert!(!s.why.is_empty() && !s.ids.is_empty() && !s.ids.contains(&c.id), "{}", c.id);
+        }
+        for t in &r.teams {
+            assert!(t.ids.len() == 4 && matches!(t.kind.as_str(), "accessible" | "proposed"), "{}", c.id);
+        }
     }
     assert!(kits.pack.characters.iter().filter(|c| c.review.is_some()).count() >= 99);
 }

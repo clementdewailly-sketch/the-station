@@ -3,10 +3,15 @@
 
 import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
 import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
+import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
 import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool } from "./api";
 import type { Comparison, KitPack, Pack } from "./types";
 
 const pack: Pack = JSON.parse(packRaw);
+// Comme dans l'app : le complément n'ajoute que ce qui manque.
+const complement = JSON.parse(complementRaw);
+const addMissing = (list: { id: number }[], extra: { id: number }[]) => list.push(...extra.filter((x) => !list.some((y) => y.id === x.id)));
+for (const k of ["characters", "light_cones", "relic_sets", "relics", "achievements"] as const) addMissing(pack[k], complement.catalogue[k]);
 const kits: KitPack = JSON.parse(kitsRaw);
 const now = () => Math.floor(Date.now() / 1000);
 const settings = new Map<string, string>();
@@ -177,8 +182,11 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return pack;
     case "catalogue_update":
       return { status: "up_to_date", info: pack.info };
-    case "sheets_pack":
-      return JSON.parse((await import("../../../src-tauri/catalogue/fiches.json?raw")).default);
+    case "sheets_pack": {
+      const sheets = JSON.parse((await import("../../../src-tauri/catalogue/fiches.json?raw")).default);
+      for (const k of ["characters", "cones", "items"]) addMissing(sheets[k], complement.sheets[k]);
+      return sheets;
+    }
     case "kits_pack":
       return kits;
     case "kits_update":

@@ -6,6 +6,7 @@
 
 pub mod catalogue;
 pub mod combat;
+pub mod complement;
 pub mod enka;
 pub mod error;
 pub mod gacha;
