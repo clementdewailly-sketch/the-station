@@ -1773,6 +1773,7 @@ impl<'a> Sim<'a> {
                         }
                         None => sh.push((*id, n, dur + fresh)),
                     }
+                    self.fire(Event::Shielded, c.me, u, n, 1.0, 0.0, 0);
                 }
             }
             Stmt::Absorb(n) => self.guard += self.eval(n, c).max(0.0),
@@ -2475,7 +2476,10 @@ impl<'a> Sim<'a> {
                 if self.souls[i].no[0] || self.dazed(i) {
                     continue;
                 }
-                if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap || self.units[i].paused {
+                if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap {
+                    continue;
+                }
+                if self.units[i].paused && !self.fighters[i].kit.ult_paused {
                     continue;
                 }
                 if let Some(e) = &self.ult_if[i] {

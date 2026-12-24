@@ -493,6 +493,7 @@ impl Env<'_> {
             cap: self.opt(&s.cap),
             overflow: self.opt(&s.overflow),
             ult_if: self.opt(&s.ult_if),
+            ult_paused: s.ult_paused,
             techs: s.techs.iter().map(|t| Tech { body: self.block(&t.body), ..t.clone() }).collect(),
             notes: s.notes.clone(),
         })

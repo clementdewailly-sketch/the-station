@@ -128,12 +128,15 @@ pub fn model(d: &Data, kits: &CharacterKits, tier: Tier, cone: Option<u32>, qual
             _ => st.add[i],
         })
     };
-    for t in expert.targets.iter().filter(|t| !t.combat) {
+    // Un seuil de vitesse à atteindre en combat se prépare hors combat, à peu de chose près.
+    let speed = |t: &&crate::kits::Target| t.property == "SpeedDelta";
+    for t in expert.targets.iter().filter(|t| !t.combat || speed(t)) {
         let (Some(min), true) = (t.min, SUBS.contains(&t.property.as_str())) else { continue };
         if matches!(t.property.as_str(), "HPDelta" | "AttackDelta" | "DefenceDelta") {
             continue;
         }
         let min = if t.property == "CriticalDamageBase" { continue } else { min };
+        let min = if t.combat { min * 0.96 } else { min };
         let Some(have) = value(&b, &t.property) else { continue };
         let need = ((min - have) / roll(d.catalogue, &t.property)).clamp(0.0, left.min(12.0));
         spread(d.catalogue, &mut b.relics, &t.property, need);

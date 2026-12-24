@@ -451,11 +451,13 @@ pub enum Event {
     Hurting,
     /// Un allié subit un coup fatal : le soigner ici le sauve.
     Fatal,
+    /// Un allié reçoit un bouclier.
+    Shielded,
 }
 
-pub const N_EVENTS: usize = 35;
+pub const N_EVENTS: usize = 36;
 
-const EVENTS: [(&str, Event); 34] = [
+const EVENTS: [(&str, Event); 35] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -490,6 +492,7 @@ const EVENTS: [(&str, Event); 34] = [
     ("dottick", Event::DotTick),
     ("hurting", Event::Hurting),
     ("fatal", Event::Fatal),
+    ("shielded", Event::Shielded),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -595,6 +598,8 @@ pub struct Script {
     pub cap: Option<Expr>,
     pub overflow: Option<Expr>,
     pub ult_if: Option<Expr>,
+    /// L'ultime reste utilisable pendant un état qui suspend ses tours.
+    pub ult_paused: bool,
     pub techs: Vec<Tech>,
     /// Ce que le script ne reproduit pas : montré dans l'app.
     pub notes: Vec<String>,
@@ -980,6 +985,7 @@ impl Parser {
                         "special" => s.special = true,
                         "cap" => s.cap = Some(self.expr()?),
                         "over" => s.overflow = Some(self.expr()?),
+                        "ultpaused" => s.ult_paused = true,
                         "ultif" => s.ult_if = Some(self.expr()?),
                         "tech" => {
                             let kind = if self.word("zone") {
