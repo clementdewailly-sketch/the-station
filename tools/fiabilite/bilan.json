@@ -13,8 +13,8 @@
   "expert.mains": 0.923,
   "expert.targets": 0.926,
   "expert.weights": 1,
-  "teams.proposed": 0.411,
-  "teams.top": 0.6
+  "teams.proposed": 0.576,
+  "teams.top": 1
  },
  "open": [
   {
@@ -1747,11 +1747,6 @@
   {
    "field": "teams",
    "kind": "jamais-jouee",
-   "choice": "1101,1209,1309,1414"
-  },
-  {
-   "field": "teams",
-   "kind": "jamais-jouee",
    "choice": "1102,1412,1414,1512"
   },
   {
@@ -1877,6 +1872,11 @@
   {
    "field": "teams",
    "kind": "jamais-jouee",
+   "choice": "1101,1209,1309,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
    "choice": "1005,1210,1217,1307"
   },
   {
@@ -1903,11 +1903,6 @@
    "field": "teams",
    "kind": "jamais-jouee",
    "choice": "1015,1215,1306,1414"
-  },
-  {
-   "field": "teams",
-   "kind": "jamais-jouee",
-   "choice": "1217,1512,1514,1515"
   },
   {
    "field": "teams",
@@ -1977,12 +1972,12 @@
   {
    "field": "teams",
    "kind": "jamais-jouee",
-   "choice": "1304,1305,1309,1406"
+   "choice": "1305,1306,1409,1507"
   },
   {
    "field": "teams",
    "kind": "jamais-jouee",
-   "choice": "1305,1306,1409,1507"
+   "choice": "1304,1305,1309,1406"
   },
   {
    "field": "teams",
@@ -2017,11 +2012,6 @@
   {
    "field": "teams",
    "kind": "jamais-jouee",
-   "choice": "1217,1309,1313,1402"
-  },
-  {
-   "field": "teams",
-   "kind": "jamais-jouee",
    "choice": "1220,1406,1414,1504"
   },
   {
@@ -2037,85 +2027,17 @@
   {
    "field": "teams",
    "kind": "jamais-jouee",
-   "choice": "1313,1403,1414,1504"
-  },
-  {
-   "field": "teams",
-   "kind": "jamais-jouee",
-   "choice": "1403,1414,1504,8007"
-  },
-  {
-   "field": "teams",
-   "kind": "jamais-jouee",
    "choice": "1306,1412,1414,1508"
   },
   {
    "field": "teams",
    "kind": "jamais-jouee",
+   "choice": "1217,1512,1514,1515"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
    "choice": "1217,1507,1512,8001"
-  },
-  {
-   "id": 1006,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1006,1308,1409,1507",
-   "share": 0.206
-  },
-  {
-   "id": 1006,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1006,1015,1306,1414",
-   "share": 0.193
-  },
-  {
-   "id": 1006,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1006,1015,1306,1508",
-   "share": 0.183
-  },
-  {
-   "id": 1101,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1101,1313,1408,1414",
-   "share": 0.471
-  },
-  {
-   "id": 1101,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1101,1313,1408,1412",
-   "share": 0.431
-  },
-  {
-   "id": 1203,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1203,1504,1507,1513",
-   "share": 0.492
-  },
-  {
-   "id": 1203,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1015,1203,1306,1508",
-   "share": 0.215
-  },
-  {
-   "id": 1204,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1204,1313,1414,1512",
-   "share": 0.35
-  },
-  {
-   "id": 1204,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1204,1309,1313,1414",
-   "share": 0.197
   },
   {
    "id": 1204,
@@ -2125,249 +2047,11 @@
    "share": 0.192
   },
   {
-   "id": 1208,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1015,1208,1306,1508",
-   "share": 0.769
-  },
-  {
-   "id": 1213,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1213,1306,1313,1414",
-   "share": 0.249
-  },
-  {
-   "id": 1213,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1213,1217,1306,1512",
-   "share": 0.22
-  },
-  {
-   "id": 1218,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1218,1308,1409,1507",
-   "share": 0.421
-  },
-  {
-   "id": 1218,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1217,1218,1308,1507",
-   "share": 0.311
-  },
-  {
-   "id": 1225,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1225,1303,1310,1321",
-   "share": 0.239
-  },
-  {
-   "id": 1225,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1225,1310,1321,8005",
-   "share": 0.155
-  },
-  {
-   "id": 1301,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1301,1308,1403,1507",
-   "share": 0.163
-  },
-  {
-   "id": 1303,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1225,1303,1310,1321",
-   "share": 0.628
-  },
-  {
-   "id": 1304,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1005,1304,1307,1410",
-   "share": 0.313
-  },
-  {
-   "id": 1304,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1015,1304,1306,1508",
-   "share": 0.207
-  },
-  {
-   "id": 1306,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1306,1313,1414,1510",
-   "share": 0.214
-  },
-  {
-   "id": 1308,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1308,1403,1409,1507",
-   "share": 0.206
-  },
-  {
-   "id": 1309,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1015,1306,1309,1508",
-   "share": 0.321
-  },
-  {
-   "id": 1309,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1014,1217,1309,1509",
-   "share": 0.152
-  },
-  {
-   "id": 1310,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1225,1303,1310,1321",
-   "share": 0.22
-  },
-  {
-   "id": 1313,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1306,1313,1414,1510",
-   "share": 0.37
-  },
-  {
    "id": 1314,
    "field": "teams",
    "kind": "absente",
    "choice": "1314,1401,1403,1409",
    "share": 0.165
-  },
-  {
-   "id": 1321,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1225,1303,1310,1321",
-   "share": 0.217
-  },
-  {
-   "id": 1406,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1217,1308,1406,1507",
-   "share": 0.385
-  },
-  {
-   "id": 1408,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1313,1408,1412,1414",
-   "share": 0.177
-  },
-  {
-   "id": 1414,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1015,1306,1414,1508",
-   "share": 0.16
-  },
-  {
-   "id": 1501,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1501,1502,1503,1506",
-   "share": 0.621
-  },
-  {
-   "id": 1501,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1501,1503,1506,1511",
-   "share": 0.179
-  },
-  {
-   "id": 1502,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1501,1502,1503,1506",
-   "share": 0.303
-  },
-  {
-   "id": 1503,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1501,1502,1503,1506",
-   "share": 0.305
-  },
-  {
-   "id": 1504,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1217,1504,1507,1513",
-   "share": 0.155
-  },
-  {
-   "id": 1505,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1502,1503,1505,8009",
-   "share": 0.319
-  },
-  {
-   "id": 1506,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1501,1502,1503,1506",
-   "share": 0.361
-  },
-  {
-   "id": 1511,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1501,1503,1506,1511",
-   "share": 0.162
-  },
-  {
-   "id": 1513,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1217,1504,1507,1513",
-   "share": 0.249
-  },
-  {
-   "id": 8005,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1225,1310,1321,8005",
-   "share": 0.624
-  },
-  {
-   "id": 8005,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1303,1310,1321,8005",
-   "share": 0.2
-  },
-  {
-   "id": 8009,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1502,1503,1505,8009",
-   "share": 0.318
-  },
-  {
-   "id": 8009,
-   "field": "teams",
-   "kind": "absente",
-   "choice": "1502,1503,1506,8009",
-   "share": 0.309
   }
  ]
 }

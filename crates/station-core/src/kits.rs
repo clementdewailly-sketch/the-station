@@ -91,6 +91,10 @@ pub struct Target {
     pub also: Vec<f64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub combat: bool,
+    /// Un choix parmi deux : sinon, rester à la vitesse de base et mettre des pieds
+    /// d'une autre stat. Ne pas l'atteindre n'est donc pas un manque.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub either: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
 }

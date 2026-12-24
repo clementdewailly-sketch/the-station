@@ -264,3 +264,40 @@ fn classement() {
         }
     }
 }
+
+/// Les équipes proposées pour chaque personnage sont-elles meilleures qu'avant ?
+/// AVANT : l'ancien kits.json. Compare la meilleure équipe des deux listes, combat par combat.
+#[test]
+#[ignore]
+fn equipes() {
+    let w = World::load();
+    let before = Kits::from_json(&std::fs::read(std::env::var("AVANT").expect("AVANT=kits.json")).unwrap()).unwrap();
+    let nodes: Vec<&Node> = w.rot.rotations.iter().filter(|r| r.mode == "moc" || r.id == 3022).flat_map(|r| &r.nodes).collect();
+    let list = |k: &Kits, id: u32| -> Vec<Vec<u32>> {
+        let teams = k.character(id).map_or(&[][..], |c| &c.teams);
+        teams.iter().map(|t| t.iter().map(|m| m.id).collect::<Vec<_>>()).map(|mut t| { t.sort_unstable(); t }).collect()
+    };
+    let ids: Vec<u32> = w.kits.pack.characters.iter().map(|c| c.id).filter(|id| list(&before, *id) != list(&w.kits, *id)).collect();
+    let mut all: Vec<Vec<u32>> = ids.iter().flat_map(|id| [list(&before, *id), list(&w.kits, *id)].concat()).collect();
+    all.sort();
+    all.dedup();
+    let pairs: Vec<(&Vec<u32>, &Node)> = all.iter().flat_map(|t| nodes.iter().map(move |n| (t, *n))).collect();
+    let times = parallel(&pairs, |(t, n)| t.iter().map(|i| w.fighter(*i)).collect::<Option<Vec<_>>>().map_or(f64::INFINITY, |f| w.time(n, &f)));
+    let of: HashMap<&Vec<u32>, &[f64]> = all.iter().zip(times.chunks(nodes.len())).collect();
+    let mut gains = Vec::new();
+    for id in ids {
+        // Seules comptent les équipes que le simulateur sait jouer.
+        let best = |k: &Kits| (0..nodes.len()).map(|n| list(k, id).iter().map(|t| of[t][n]).fold(f64::INFINITY, f64::min)).collect::<Vec<_>>();
+        let (a, b) = (best(&before), best(&w.kits));
+        if a.iter().chain(&b).any(|x| x.is_infinite()) {
+            println!("{:<28} non comparable", w.name(id));
+            continue;
+        }
+        let g = a.iter().zip(&b).map(|(a, b)| (a / b).ln()).sum::<f64>() / a.len() as f64;
+        println!("{:<28} {:+5.1} %", w.name(id), 100.0 * g);
+        gains.push(g);
+    }
+    let up = gains.iter().filter(|g| **g > 0.01).count();
+    let down = gains.iter().filter(|g| **g < -0.01).count();
+    println!("{up} mieux, {down} moins bien sur {}, moyenne {:+.1} %", gains.len(), 100.0 * gains.iter().sum::<f64>() / gains.len() as f64);
+}

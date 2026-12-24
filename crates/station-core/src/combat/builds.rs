@@ -135,6 +135,10 @@ pub fn model(d: &Data, kits: &CharacterKits, tier: Tier, cone: Option<u32>, qual
         if matches!(t.property.as_str(), "HPDelta" | "AttackDelta" | "DefenceDelta") {
             continue;
         }
+        // Vitesse au choix : on ne la vise que si le kit met la vitesse aux pieds.
+        if t.either && kit.mains.feet.first().is_none_or(|m| m != "SpeedDelta") {
+            continue;
+        }
         let min = if t.property == "CriticalDamageBase" { continue } else { min };
         let min = if t.combat { min * 0.96 } else { min };
         let Some(have) = value(&b, &t.property) else { continue };
@@ -146,13 +150,16 @@ pub fn model(d: &Data, kits: &CharacterKits, tier: Tier, cone: Option<u32>, qual
     let w = |p: &str| expert.weights.get(p).copied().unwrap_or(0.0);
     let base = ["AttackAddedRatio", "HPAddedRatio", "DefenceAddedRatio"];
     let main = base.iter().max_by(|a, b| w(a).total_cmp(&w(b))).copied().unwrap_or(base[0]);
+    // Au-delà, le taux critique déborderait une fois les effets de combat comptés.
+    let crit = expert.targets.iter().find(|t| t.property == "CriticalChanceBase" && !t.combat).and_then(|t| t.max);
+    let full = crit.unwrap_or(0.8).min(0.8);
     for _ in 0..200 {
         if left < 0.25 {
             break;
         }
         let step = left.min(0.5);
         let (cr, cd) = (value(&b, "CriticalChanceBase")?, value(&b, "CriticalDamageBase")?);
-        let p = if w("CriticalChanceBase") >= 0.75 && cr < 0.8 && cr * 2.0 <= cd {
+        let p = if w("CriticalChanceBase") >= 0.75 && cr < full && cr * 2.0 <= cd {
             "CriticalChanceBase"
         } else if w("CriticalDamageBase") >= 0.75 {
             "CriticalDamageBase"
