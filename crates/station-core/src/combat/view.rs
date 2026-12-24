@@ -11,6 +11,7 @@ const MODES: [&str; 4] = ["moc", "pf", "as", "aa"];
 pub struct FoeView {
     pub id: u32,
     pub name: String,
+    pub icon: String,
     pub rank: u8,
     pub hp: f64,
     pub phases: u32,
@@ -20,6 +21,9 @@ pub struct FoeView {
     pub weak: Vec<u8>,
     pub res: [f64; 7],
     pub abilities: Vec<Text>,
+    /// Règles de l'ennemi que la simulation ne reproduit pas encore ; absent si
+    /// elle ne connaît pas du tout son comportement.
+    pub gaps: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -102,6 +106,7 @@ pub fn view(rotations: &Rotations, library: &Library, now: i64, offset: i64) -> 
                         Some(FoeView {
                             id: f.0,
                             name: m.name.clone(),
+                            icon: m.icon.clone(),
                             rank: m.rank,
                             hp: f.1,
                             phases: m.phases.max(1),
@@ -110,6 +115,7 @@ pub fn view(rotations: &Rotations, library: &Library, now: i64, offset: i64) -> 
                             weak: m.weak.clone(),
                             res: m.res,
                             abilities: m.abilities.clone(),
+                            gaps: rotations.book.as_ref().and_then(|b| b.beasts.get(&f.0)).map(|b| b.gaps.len()),
                         })
                     })
                     .collect()

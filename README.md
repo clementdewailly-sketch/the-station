@@ -21,7 +21,7 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
 - **Univers parallèle** : le défi de la semaine et ses boss, les équations à viser avec les bénédictions à réunir, toutes les bénédictions, bizarreries et masques, les objectifs et le journal des parties.
 - **Guerres des monnaies** : un composeur d'équipe avec les synergies en direct, une recherche d'équipes pour une synergie visée, l'équipement et ses recettes, les stratégies, les chances de la boutique, les objectifs et le journal des parties.
-- **Boss et simulation** : les ennemis en cours dans les quatre modes de fin de jeu (faiblesses, PV, effets du moment), tes meilleures équipes contre eux, et une analyse qui rejoue le combat des milliers de fois en changeant un réglage à la fois (traces, cône, statistiques, reliques, équipiers) pour classer ce qui fait vraiment gagner du temps. Tout est calculé sur l'ordinateur, sans service payant.
+- **Boss et simulation** : les ennemis en cours dans les quatre modes de fin de jeu (faiblesses, PV, effets du moment), tes meilleures équipes contre eux, et les chances de victoire sur 400 combats joués contre le vrai comportement des ennemis, un combat à regarder action par action, et une analyse qui rejoue le combat des milliers de fois en changeant un réglage à la fois (traces, cône, statistiques, reliques, équipiers) pour classer ce qui fait vraiment gagner du temps. Tout est calculé sur l'ordinateur, sans service payant.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Apparence** : 6 styles tout prêts, 9 ambiances, accent libre, polices, coins, surfaces, position du menu, fond, animations ; accueil en blocs à déplacer ; thèmes à enregistrer, exporter et importer ; contraste lisible garanti (WCAG AA).
 - **Partage** : une image à poster ou un lien pour un build, une équipe, un résultat, une simulation ou la liste des personnages. Le lien contient tout, sans serveur ni UID (`ui/src/lib/share`).
@@ -46,7 +46,7 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/modes` | Relève la saison des Guerres des monnaies et de l'Univers parallèle (`catalogue/modes.json`), avec les essais des calculs. Entretien : son `LISEZMOI.md`. |
-| `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
+| `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`) et traduit les règles de leurs ennemis (`catalogue/comportements.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
 | `design` | Logo original (SVG). |
 | `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits et des boss. |
 
@@ -58,6 +58,7 @@ Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les
 - Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
 - Poids des sous-stats, équipes et formules de dégâts (relues puis réécrites) : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
 - Boss, effets et conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
+- Images des ennemis : [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures). © HoYoverse.
 - Vitrine des joueurs : [Enka.Network](https://enka.network).
 - Reconnaissance de texte : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (modèles PP-OCRv6, Apache 2.0), exécutés par [rten](https://github.com/robertknight/rten).
 - Polices : Barlow et Barlow Condensed (SIL Open Font License).

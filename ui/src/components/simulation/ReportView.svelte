@@ -2,7 +2,7 @@
   // Résultat d'une simulation : verdict, dégâts de chacun, constats et conseils.
   import type { Advice, CombatNode, ModeView, Report } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
-  import { statName } from "../../lib/format";
+  import { gendered, statName } from "../../lib/format";
   import { adviceText, cyclesFor, duration, effortNames, findingText, inCycles, mainKinds, percent, verdict, who } from "../../lib/simulation.svelte";
   import GameImage from "../GameImage.svelte";
   import Icon from "../Icon.svelte";
@@ -29,6 +29,7 @@
   const assumed = $derived(report.allies.filter((a) => a.assumed));
   const approximations = $derived([
     ...report.allies.flatMap((a) => a.gaps.map((g) => `${who(a.id)} : ${g}`)),
+    ...node.waves.flat().filter((f) => f.gaps !== 0).map((f) => (f.gaps === null ? `Le comportement de ${gendered(f.name)} est inconnu.` : `${gendered(f.name)} : ${f.gaps} ${f.gaps > 1 ? "détails de son comportement ne sont" : "détail de son comportement n'est"} pas encore ${f.gaps > 1 ? "reproduits" : "reproduit"}.`)),
     ...(special ? ["Un ennemi a une barre de robustesse spéciale, que la simulation ne sait pas vider : les équipes de Rupture valent mieux que ce résultat."] : []),
     ...[...node.effects, ...node.choices.filter((c) => c.id === report.choice)].flatMap((e) => (!e.simulated ? [`${e.name} n'est pas compté.`] : e.note ? [e.note] : [])),
   ]);
@@ -58,6 +59,7 @@
     <div class="grow stack" style="gap: var(--s1)">
       <span class="tag {v.tone}">{v.title}</span>
       <p class="big-num">{time(report.clear)}</p>
+      <p class="small dim">Rythme moyen, si personne ne tombe</p>
       <p>{v.text}</p>
       <p class="small dim">Repère : {time(report.goal)}{inCycles(mode) ? " pour ce combat" : ", notre estimation d'un très bon rythme (VA : valeur d'action, le temps du combat)"}. {spread}</p>
     </div>
@@ -129,8 +131,8 @@
 <details class="panel limits">
   <summary>Comment lire ce résultat</summary>
   <div class="stack small dim">
-    <p>{report.tests.toLocaleString("fr-FR")} combats joués pour cette analyse, sur ton ordinateur. Les coups critiques comptent pour leur moyenne et l'équipe joue sans erreur : en jeu, prévois un peu plus de temps. Les écarts entre deux réglages d'une même équipe sont plus fiables que le temps exact, ou que la comparaison de deux équipes très différentes.</p>
-    <p>La survie est estimée, pas garantie. Seuls les gains retrouvés dans au moins trois variantes du combat sur quatre sont montrés.</p>
+    <p>{report.tests.toLocaleString("fr-FR")} combats joués pour cette analyse, sur ton ordinateur. Les chances de victoire viennent de combats joués avec de vrais tirages : critiques, cibles des ennemis et effets au hasard. Pour comparer deux réglages, l'analyse prend au contraire des coups moyens, afin que la chance ne fausse pas l'écart. Les écarts entre deux réglages d'une même équipe sont plus fiables que le temps exact, ou que la comparaison de deux équipes très différentes.</p>
+    <p>Les ennemis suivent les règles écrites dans les données du jeu : ordre de leurs attaques, cibles, phases et invocations. L'équipe est jouée par l'app, qui ne se trompe pas mais n'a pas tes idées : un bon joueur peut faire mieux. Seuls les gains retrouvés dans au moins trois variantes du combat sur quatre sont montrés.</p>
     {#if approximations.length}<ul>{#each [...new Set(approximations)] as g}<li>{g}</li>{/each}</ul>{/if}
   </div>
 </details>

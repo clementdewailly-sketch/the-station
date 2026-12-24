@@ -1,11 +1,12 @@
 # Boss et simulation
 
-Deux fichiers nourrissent la simulation, tous deux dans `src-tauri/catalogue/` :
+Trois fichiers nourrissent la simulation, tous dans `src-tauri/catalogue/` :
 
 - `rotations.json` : les combats en cours, relevés par `node tools/combat/construire.mjs`. Chaque jour, le workflow « Boss de fin de jeu » le refait et le publie. Les rotations à venir y sont (au plus 14 jours avant), mais le cœur ne les montre qu'à leur date.
+- `comportements.json` : les règles de chaque ennemi en place, traduites des scripts du jeu par le même programme (`scripts.mjs`). Il porte la même empreinte que `rotations.json` : le cœur refuse deux fichiers qui ne vont pas ensemble.
 - `combat.txt` : ce que fait en combat chaque personnage, cône, ensemble de reliques et effet de mode. Écrit à la main, à compléter à chaque nouveauté.
 
-L'app télécharge les deux ensemble. Un fichier qu'elle ne sait pas lire est refusé : elle garde alors le sien.
+L'app télécharge les trois ensemble. Un fichier qu'elle ne sait pas lire est refusé : elle garde alors le sien.
 
 ## À chaque nouvelle version du jeu
 
@@ -38,13 +39,24 @@ char 1015 { role dps
 - Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `summon`, `dismiss`, `do`, `if … else …`.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang.rs`.
 
+## Le comportement des ennemis
+
+Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les attaques et les effets (`Config/ConfigAbility`) de chaque ennemi en place, et de ceux qu'il peut invoquer, puis `foes.rs` les exécute. Un nouvel ennemi marche donc sans travail, tant qu'il n'emploie que des instructions connues.
+
+- Une instruction inconnue est notée dans `gaps` : l'app affiche, ennemi par ennemi, combien de détails manquent. `cargo test --release -p station-core --test combat -- --ignored --nocapture gaps` donne le détail.
+- Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
+- Dans un effet, une variable sans cible appartient au porteur de l'effet, puis à celui qui l'a posé.
+- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique.
+
+`live.rs` joue 400 combats avec de vrais tirages, choisit la façon de jouer qui gagne le plus, puis rend une victoire typique (ou une défaite typique) image par image pour l'écran « Regarder le combat ».
+
 ## Comment les conseils sont trouvés
 
 `advice.rs` change une seule chose à la fois dans l'équipe, rejoue le combat avec les trois meilleures façons de jouer et neuf variantes (arrivée des ennemis, PV à plus ou moins 10 %), et mesure le temps gagné. Un conseil est gardé si le gain atteint 1,5 % et se retrouve dans au moins trois variantes sur quatre. Le classement divise le gain par l'effort : ce que le joueur possède déjà passe avant les matériaux, puis les reliques, puis les cônes à obtenir.
 
 ## Limites connues
 
-- Les critiques et les effets au hasard comptent pour leur moyenne ; l'équipe joue sans erreur.
-- La survie est estimée : un personnage à terre continue de jouer, et l'app prévient.
+- Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.
+- L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
 - Les barres de robustesse spéciales (certains boss) ne se vident pas.
 - Le temps exact est indicatif. Les écarts entre deux réglages d'une même équipe sont nettement plus sûrs.

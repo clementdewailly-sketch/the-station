@@ -96,6 +96,8 @@ stats! {
     Vuln "vuln", DefDown "defdown", ResDown "resdown", DmgDown "dmgdown",
     Be "be", Wbe "wbe", BrkDmg "brkdmg", SBreak "sbreak", NoWeak "noweak",
     Err "err", Ehr "ehr", Eres "eres", Ohb "ohb", InHeal "inheal", ShieldB "shieldb",
+    // Chances de résister à un effet de contrôle.
+    Steady "steady",
     True "true", Ela "elation", Merry "merry", Mult "mult",
     Dr "dr", Aggro "aggro", AhaSpd "ahaspd", Exo "exo", Debt "debt",
     // La robustesse retirée compte aussi en super faille avant la rupture.
@@ -355,7 +357,17 @@ pub enum Stmt {
     Sp(Expr),
     SpMax(Expr),
     Heal { sel: Sel, n: Expr },
-    Shield { sel: Sel, n: Expr, dur: Expr, id: u16 },
+    /// `cap` : les boucliers reçus de la même source s'ajoutent jusqu'à ce total.
+    Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr> },
+    /// Retire une part des dégâts en train d'être subis (pendant « hurting »).
+    Absorb(Expr),
+    /// Dégâts reportés sur une autre unité : ni réduits, ni reportés à nouveau.
+    Suffer { sel: Sel, n: Expr },
+    /// Retire des affaiblissements posés par l'ennemi, les plus récents d'abord.
+    Cleanse { sel: Sel, n: Expr },
+    /// Effets de contrôle que l'unité ignorera ; `team` : dépensé par toute
+    /// l'équipe à la fin de l'action qui en a posé un.
+    Ward { sel: Sel, n: Expr, team: bool },
     Lose { sel: Sel, n: Expr },
     Punch(Expr),
     Banger { sel: Sel, n: Expr, dur: Expr },
@@ -430,11 +442,15 @@ pub enum Event {
     FoeAttack,
     Cycle,
     DotTick,
+    /// Un allié va subir des dégâts, avant ses boucliers.
+    Hurting,
+    /// Un allié subit un coup fatal : le soigner ici le sauve.
+    Fatal,
 }
 
-pub const N_EVENTS: usize = 32;
+pub const N_EVENTS: usize = 34;
 
-const EVENTS: [(&str, Event); 31] = [
+const EVENTS: [(&str, Event); 33] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -466,6 +482,8 @@ const EVENTS: [(&str, Event); 31] = [
     ("foeattack", Event::FoeAttack),
     ("cycle", Event::Cycle),
     ("dottick", Event::DotTick),
+    ("hurting", Event::Hurting),
+    ("fatal", Event::Fatal),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -493,6 +511,27 @@ pub struct Handler {
     pub event: Event,
     pub cond: Option<Expr>,
     pub body: Block,
+}
+
+/// Technique utilisée juste avant le combat.
+#[derive(Debug, Clone)]
+pub struct Tech {
+    pub kind: TechKind,
+    /// Départage deux techniques qui s'excluent : la plus haute l'emporte.
+    pub rank: u8,
+    /// Se répète au début de chaque vague.
+    pub each: bool,
+    pub body: Block,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TechKind {
+    /// S'ajoute à toutes les autres.
+    Free,
+    /// Crée une dimension : une seule à la fois.
+    Zone,
+    /// Attaque l'ennemi pour lancer le combat : une seule aussi.
+    Hit,
 }
 
 #[derive(Debug, Clone)]
@@ -550,6 +589,7 @@ pub struct Script {
     pub cap: Option<Expr>,
     pub overflow: Option<Expr>,
     pub ult_if: Option<Expr>,
+    pub techs: Vec<Tech>,
     /// Ce que le script ne reproduit pas : montré dans l'app.
     pub notes: Vec<String>,
 }
@@ -935,6 +975,18 @@ impl Parser {
                         "cap" => s.cap = Some(self.expr()?),
                         "over" => s.overflow = Some(self.expr()?),
                         "ultif" => s.ult_if = Some(self.expr()?),
+                        "tech" => {
+                            let kind = if self.word("zone") {
+                                TechKind::Zone
+                            } else if self.word("hit") {
+                                TechKind::Hit
+                            } else {
+                                TechKind::Free
+                            };
+                            let rank = if self.word("first") { 1 } else { 0 };
+                            let each = self.word("each");
+                            s.techs.push(Tech { kind, rank, each, body: self.block()? });
+                        }
                         "note" => match self.peek() {
                             Some(Tok::Str(t)) => {
                                 s.notes.push(t.clone());
@@ -1218,8 +1270,13 @@ impl Parser {
                 let sel = self.sel()?;
                 let n = self.expr()?;
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
-                Stmt::Shield { sel, n, dur, id: self.names.id(&format!("bouclier{}", self.err_id)) }
+                let cap = if self.word("cap") { Some(self.expr()?) } else { None };
+                Stmt::Shield { sel, n, dur, cap, id: self.names.id(&format!("bouclier{}", self.err_id)) }
             }
+            "absorb" => Stmt::Absorb(self.expr()?),
+            "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },
+            "cleanse" => Stmt::Cleanse { sel: self.sel()?, n: self.expr()? },
+            "ward" => Stmt::Ward { sel: self.sel()?, n: self.expr()?, team: self.word("team") },
             "lose" => Stmt::Lose { sel: self.sel()?, n: self.expr()? },
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {

@@ -66,6 +66,11 @@ import Dices from "@lucide/svelte/icons/dices";
 import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
 import WandSparkles from "@lucide/svelte/icons/wand-sparkles";
 import Gem from "@lucide/svelte/icons/gem";
+import Pause from "@lucide/svelte/icons/pause";
+import StepBack from "@lucide/svelte/icons/step-back";
+import StepForward from "@lucide/svelte/icons/step-forward";
+import SkipBack from "@lucide/svelte/icons/skip-back";
+import SkipForward from "@lucide/svelte/icons/skip-forward";
 import Share2 from "@lucide/svelte/icons/share-2";
 import Copy from "@lucide/svelte/icons/copy";
 
@@ -135,6 +140,11 @@ export const icons = {
   swap: ArrowUpDown,
   suggest: WandSparkles,
   curio: Gem,
+  pause: Pause,
+  before: StepBack,
+  after: StepForward,
+  earlier: SkipBack,
+  later: SkipForward,
   share: Share2,
   copy: Copy,
 } satisfies Record<string, Component<any>>;

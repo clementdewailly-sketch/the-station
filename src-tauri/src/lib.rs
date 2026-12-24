@@ -700,6 +700,7 @@ pub fn run() {
             combat::combat_now,
             combat::combat_quick,
             combat::combat_analyse,
+            combat::combat_live,
             combat::combat_assign,
             modes::modes_pack,
             modes::modes_update,
