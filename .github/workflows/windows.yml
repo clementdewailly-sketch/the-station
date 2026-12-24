@@ -103,11 +103,19 @@ jobs:
           node tools/combat/construire.mjs src-tauri/catalogue/rotations.json \
             || echo "::warning::Boss non rafraîchis, paquet du dépôt conservé"
 
+      - name: Univers parallèle et Guerres des monnaies les plus récents
+        shell: bash
+        run: |
+          node tools/modes/construire.mjs src-tauri/catalogue/modes.json \
+            || echo "::warning::Modes non rafraîchis, paquet du dépôt conservé"
+
       - name: Tests du cœur
         run: cargo test --release -p station-core -p station-ocr
 
       - name: Vérification de l'interface
-        run: npm run check
+        run: |
+          npm run check
+          node --test tools/modes/essai.mjs
 
       - name: Liens de partage
         run: node tools/partage/liens.test.mjs
