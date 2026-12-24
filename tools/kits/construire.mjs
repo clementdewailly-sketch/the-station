@@ -7,7 +7,8 @@
 // - tools/kits/expert.json : repères des guides d'experts, relevés à la main sur
 //   Prydwen (reliques, stats visées, priorités), avec le lien de chaque guide → « expert » ;
 // - tools/kits/analyses.json : présentation de chaque personnage, écrite pour l'app
-//   à partir des textes du jeu (ne jamais y recopier le texte d'un guide) ;
+//   à partir des textes du jeu (ne jamais y recopier le texte d'un guide) : résumé, rotation,
+//   synergies, eidolons conseillés et équipes ;
 // - fiches de Fribbels hsr-optimizer (licence MIT) → poids des sous-stats, équipes,
 //   et kit « expert » des personnages qui n'ont pas encore de guide relevé ;
 // - StarRailRes → liste des personnages sortis, effets des cônes.
@@ -81,9 +82,15 @@ const unique = (l) => [...new Set(l)];
 const GUIDES = JSON.parse(readFileSync(new URL("./expert.json", import.meta.url), "utf8"));
 
 const ANALYSES = JSON.parse(readFileSync(new URL("./analyses.json", import.meta.url), "utf8"));
+/** 5★ de la bannière permanente. */
+const PERMANENTS = new Set([1003, 1004, 1101, 1104, 1107, 1209, 1211]);
 const ROLES = ["DPS principal", "DPS secondaire", "Amplificateur", "Affaiblisseur", "Survie"];
 /** Le Pionnier a deux identifiants par voie (8001 et 8002…) pour une seule analyse. */
-const analyse = (id) => ANALYSES[id] ?? (id > 8000 && id % 2 === 0 ? ANALYSES[id - 1] : undefined);
+const analyse = (id) => {
+  if (id < 8000 || id % 2) return ANALYSES[id];
+  const a = ANALYSES[id - 1];
+  return a && { ...a, teams: a.teams?.map((t) => ({ ...t, ids: t.ids.map((x) => (x === id - 1 ? id : x)) })) };
+};
 
 /**
  * Poids des sous-stats : ceux de Fribbels, ajustés pour respecter l'ordre du guide.
@@ -369,6 +376,13 @@ async function main() {
     if (!persosRes[id]) erreurs.push(`analyse ${id} : personnage inconnu`);
     if (!ROLES.includes(a.role)) erreurs.push(`analyse ${id} : rôle inconnu (${a.role})`);
     for (const k of ["tags", "summary", "pros", "cons", "play", "team"]) if (!a[k]?.length) erreurs.push(`analyse ${id} : ${k} manquant`);
+    for (const k of ["rotation", "synergies", "eidolons", "teams"]) if (!a[k]?.length) erreurs.push(`analyse ${id} : ${k} manquant`);
+    for (const x of [...a.synergies.flatMap((s) => s.ids), ...a.teams.flatMap((t) => t.ids)]) if (!persosRes[x]) erreurs.push(`analyse ${id} : personnage ${x} inconnu`);
+    for (const t of a.teams) {
+      if (new Set(t.ids).size !== 4) erreurs.push(`analyse ${id} : équipe incomplète`);
+      const limites = t.ids.filter((x) => x !== Number(id) && persosRes[x].rarity === 5 && x < 8000 && !PERMANENTS.has(x));
+      if (t.kind === "accessible" && limites.length) erreurs.push(`analyse ${id} : ${limites.join(", ")} n'est pas accessible`);
+    }
   }
   for (const p of characters) for (const k of p.kits) {
     const ou = `${p.id}/${k.tier}`;

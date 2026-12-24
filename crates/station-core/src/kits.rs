@@ -159,6 +159,40 @@ pub struct Review {
     pub play: Vec<String>,
     /// Avec qui le jouer.
     pub team: String,
+    /// Rotation conseillée, dans l'ordre des tours.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rotation: Vec<String>,
+    /// Repères qui ne dépendent pas de l'ordre des tours.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tips: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub synergies: Vec<Synergy>,
+    /// Eidolons qui changent vraiment quelque chose, du plus au moins intéressant.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub eidolons: Vec<EidolonAdvice>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub teams: Vec<ReviewTeam>,
+}
+
+/// Partenaires recommandés, et la raison mécanique.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Synergy {
+    pub ids: Vec<u32>,
+    pub why: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EidolonAdvice {
+    pub rank: u8,
+    pub why: String,
+}
+
+/// Équipe proposée par l'app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewTeam {
+    /// « accessible » (aucun 5★ limité en dehors du personnage) ou « proposed ».
+    pub kind: String,
+    pub ids: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -97,7 +97,7 @@
       {/if}
 
       {#if tab === "build"}
-        <Overview {id} {comparisons} {open} />
+        <Overview {id} {comparisons} {characters} {open} />
       {:else if tab === "kits"}
         <KitPanel characterId={id} {comparisons} {owned} />
       {:else if tab === "equipes"}
@@ -108,7 +108,7 @@
       {:else if sheet && variant}
         {#key original}
           {#if tab === "competences"}<Skills {variant} {owned} />
-          {:else if tab === "eidolons"}<Eidolons {variant} {owned} />
+          {:else if tab === "eidolons"}<Eidolons {variant} {owned} advice={!original || !sheet.enhanced ? catalogue.kits.get(id)?.review?.eidolons : undefined} />
           {:else if tab === "traces"}<Traces {sheet} {variant} {owned} />
           {:else}<Materials {sheet} {variant} {owned} />{/if}
         {/key}
