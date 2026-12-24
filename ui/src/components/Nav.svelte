@@ -5,7 +5,9 @@
   import { pageTitle } from "../lib/format";
   import { menu, route, type Page, type Route } from "../lib/routes";
   import { glide } from "../lib/glide";
+  import { phone } from "../lib/screen.svelte";
   import Icon from "./Icon.svelte";
+  import PhoneNav from "./PhoneNav.svelte";
 
   const groups: Route["group"][] = ["account", "endgame", "collection", "system"];
   const current = $derived((route(app.page).parent ?? app.page) as Page);
@@ -14,9 +16,12 @@
   const iconsOnly = $derived(layout === "compact");
 </script>
 
+{#if phone.current}
+<PhoneNav pages={shown.flat()} {current} />
+{:else}
 <nav class={layout} aria-label="Navigation principale">
   <button class="brand" onclick={() => app.go("home")} aria-label="The Station, accueil">
-    <img src="/logo.svg" alt="" width="34" height="34" />
+    <img src="{import.meta.env.BASE_URL}logo.svg" alt="" width="34" height="34" />
     {#if !iconsOnly}<span>The Station</span>{/if}
   </button>
 
@@ -50,10 +55,11 @@
     </select>
   {/if}
 </nav>
+{/if}
 
 <style>
   nav { flex: none; display: flex; gap: var(--s4); }
-  .full { width: max(232px, 14.5rem); flex-direction: column; padding: var(--s4) var(--s3); overflow-y: auto; }
+  .full { width: max-content; min-width: max(232px, 14.5rem); flex-direction: column; padding: var(--s4) var(--s3); overflow-y: auto; }
   .compact { width: 76px; flex-direction: column; align-items: center; padding: var(--s4) 0; overflow-y: auto; }
   .top { align-items: center; padding: var(--s3) var(--s5); border-bottom: 1px solid var(--edge); overflow-x: auto; }
 
@@ -89,5 +95,11 @@
   .top .last { margin-left: auto; }
   .compact .stop { width: 46px; justify-content: center; padding: 0; }
   .top .account { max-width: 180px; }
+  /* Fenêtre basse : tout le menu tient sans défiler. */
+  @media (max-height: 760px) {
+    .full, .compact { gap: var(--s2); padding-block: var(--s2); }
+    .full .stop, .compact .stop { min-height: 2.2rem; padding-block: 0; }
+    .full .gap, .compact .gap { margin-top: var(--s2); }
+  }
   @media (max-width: 1340px) { .top .stop:not([data-active="true"]) span, .top .brand span { display: none; } }
 </style>

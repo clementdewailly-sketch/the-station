@@ -1301,7 +1301,8 @@ thread_local! {
 /// Applique une fonction à une liste sur tous les cœurs, en gardant l'ordre.
 /// Un appel imbriqué reste sur son cœur : les autres sont déjà pris.
 pub fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    if BUSY.get() {
+    // Une page web n'a pas de fils d'exécution à partager.
+    if cfg!(target_family = "wasm") || BUSY.get() {
         return items.iter().map(f).collect();
     }
     let n = std::thread::available_parallelism().map_or(2, |n| n.get()).min(12);

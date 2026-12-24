@@ -14,6 +14,20 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.0",
+    date: "24 décembre 2026",
+    notes: [
+      "Nouvelle page « Planning de farm » : choisis les personnages à monter, l'app dit chaque jour où dépenser ton énergie et quand ils seront prêts. Les calices pourpres et les boss de la semaine sont des moyennes : la date peut bouger de quelques jours.",
+      "« À faire aujourd'hui » sur l'accueil, à cocher au fur et à mesure.",
+      "Univers parallèle : le défi de la semaine et ses boss, les équations à viser, les bénédictions, les objectifs et le journal de tes parties. Le défi est déduit du calendrier, à confirmer en jeu.",
+      "Guerres des monnaies : un composeur d'équipe avec les synergies en direct, l'équipement, les stratégies et les chances de la boutique. Ces deux modes ne sont pas simulés.",
+      "Simulation : « Pour gagner plus souvent » essaie des changements quand ton équipe perd, et montre les chances de victoire obtenues avec chacun.",
+      "Ellen, Astra Yao et leurs cônes peuvent être simulés.",
+      "Phaénon, Castorice, Nocterna et Luciole se comportent davantage comme en jeu, et les soins et protections d'une vingtaine de personnages sont mieux comptés. Ces résultats restent à confirmer avec de vrais combats.",
+      "Le menu tient en entier dans une petite fenêtre.",
+    ],
+  },
+  {
     version: "0.4.0",
     date: "24 décembre 2026",
     notes: [

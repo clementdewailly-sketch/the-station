@@ -135,4 +135,5 @@
   .fan { display: inline-flex; align-items: center; gap: 4px; }
   .forget { align-self: flex-start; min-height: 0; padding: var(--s1) var(--s2); margin-left: calc(var(--s2) * -1); font-size: 0.85rem; color: var(--text-dim); }
   .more { text-align: center; margin-top: var(--s4); }
+  @media (max-width: 700px) { .forget { min-height: 2.2rem; } }
 </style>

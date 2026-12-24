@@ -105,4 +105,5 @@
   .note { font-family: var(--font-figures); font-size: 1.45rem; font-weight: 600; }
   .link { min-height: 0; padding: 0 var(--s1); font-size: inherit; color: var(--accent); }
   .rolls { width: 3.2em; text-align: right; letter-spacing: -1px; color: var(--accent); }
+  @media (max-width: 700px) { .link { min-height: 2.2rem; } }
 </style>

@@ -77,7 +77,7 @@
     <button disabled={!link} onclick={() => app.run(() => navigator.clipboard.writeText(link), "Lien copié.")}><Icon name="copy" size={17} />Copier le lien</button>
   </div>
   <p class="small dim">
-    Le lien contient tout le détail, sans passer par un serveur, et sans ton UID. Pour l'ouvrir dans The Station : page « Compte et import », ou Ctrl + V n'importe où dans l'app.
+    Le lien contient tout le détail, sans passer par un serveur, et sans ton UID. Pour l'ouvrir dans The Station : page « Compte et import »{phone ? "." : ", ou Ctrl + V n'importe où dans l'app."}
   </p>
 </Modal>
 

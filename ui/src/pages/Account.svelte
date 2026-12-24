@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api } from "../lib/api";
+  import { api, inWeb } from "../lib/api";
   import { app } from "../lib/store.svelte";
   import { ago, pageTitle } from "../lib/format";
   import { ask } from "../lib/dialogs";
@@ -27,7 +27,7 @@
       await app.savePrefs({ activeAccount: acc.id });
       await app.refreshAccounts();
       uid = "";
-      await importShowcase();
+      if (!inWeb) await importShowcase();
     }
     busy = false;
   }
@@ -79,7 +79,7 @@
   const wait = $derived(app.account?.showcase_next_at ? Math.max(0, app.account.showcase_next_at - now) : 0);
 </script>
 
-<PageHeader title={pageTitle("account")}>Ton compte, et les deux façons d'y ajouter tes personnages : ta <Term word="Vitrine" /> ou la lecture à l'écran.</PageHeader>
+<PageHeader title={pageTitle("account")}>{#if inWeb}Ton compte, et de quoi y mettre les données de ton PC.{:else}Ton compte, et les deux façons d'y ajouter tes personnages : ta <Term word="Vitrine" /> ou la lecture à l'écran.{/if}</PageHeader>
 
 <section class="panel stack accounts">
   {#if app.account}
@@ -103,28 +103,28 @@
         {#if acc.signature}<p class="small dim">« {acc.signature} »</p>{/if}
       </div>
       <div class="row">
-        <button class="primary" disabled={busy || wait > 0} onclick={importShowcase}>
+        {#if !inWeb}<button class="primary" disabled={busy || wait > 0} onclick={importShowcase}>
           {wait > 0 ? `Relire dans ${wait} s` : acc.showcase_at ? "Relire ma vitrine" : "Lire ma vitrine"}
-        </button>
+        </button>{/if}
         <button class="icon-only" title="Renommer" aria-label="Renommer le compte" onclick={startRename}><Icon name="edit" size={16} /></button>
         <button class="danger icon-only" title="Supprimer le compte" aria-label="Supprimer le compte" onclick={remove}><Icon name="delete" size={16} /></button>
       </div>
     </div>
-    <p class="small dim">
+    {#if !inWeb}<p class="small dim">
       {#if acc.showcase_at}Vitrine lue {ago(acc.showcase_at)}.{:else}Vitrine jamais lue.{/if}
       Seuls les personnages affichés dans ton profil en jeu sont lisibles ; pour les autres, active la lecture à l'écran ou ajoute-les à la main.
-    </p>
+    </p>{/if}
   {/if}
   <form class="row" onsubmit={addAccount}>
     <label class="field grow" style="max-width: 360px">
       <span>{app.accounts.length ? "Ajouter un autre compte" : "Ajoute ton compte"} : <Term word="UID" /> (9 ou 10 chiffres)</span>
       <input inputmode="numeric" pattern="[0-9]{'{'}9,10{'}'}" maxlength="10" placeholder="ex. 700123456" bind:value={uid} required />
     </label>
-    <button type="submit" class={app.account ? "" : "primary"} style="align-self: end" disabled={busy || !/^\d{9,10}$/.test(uid.trim())}>Ajouter et lire la vitrine</button>
+    <button type="submit" class={app.account ? "" : "primary"} style="align-self: end" disabled={busy || !/^\d{9,10}$/.test(uid.trim())}>{inWeb ? "Ajouter" : "Ajouter et lire la vitrine"}</button>
   </form>
 </section>
 
-<ScreenReader />
+{#if inWeb}{#await import("../components/WebAccount.svelte") then { default: WebAccount }}<WebAccount />{/await}{:else}<ScreenReader />{/if}
 
 <AccountOverview />
 <div class="received"><ReceivedLinks /></div>

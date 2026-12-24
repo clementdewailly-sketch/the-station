@@ -8,6 +8,7 @@ static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 mod combat;
 mod images;
+mod modes;
 mod relics;
 mod screen;
 mod suivi;
@@ -88,6 +89,7 @@ struct AppState {
     catalogue_checked: CheckedOnce,
     kits_checked: CheckedOnce,
     combat: combat::Combat,
+    modes: modes::Modes,
     suivi: suivi::Store,
     data_dir: PathBuf,
 }
@@ -747,6 +749,7 @@ pub fn run() {
                 catalogue_checked: CheckedOnce::default(),
                 kits_checked: CheckedOnce::default(),
                 combat: combat::Combat::new(&data_dir),
+                modes: modes::Modes::new(&data_dir),
                 suivi: suivi::Store::new(&data_dir),
                 data_dir,
             });
@@ -769,6 +772,11 @@ pub fn run() {
             combat::combat_analyse,
             combat::combat_live,
             combat::combat_assign,
+            modes::modes_pack,
+            modes::modes_update,
+            modes::mode_entries,
+            modes::mode_entry_save,
+            modes::mode_entry_delete,
             combat::combat_gains,
             suivi::suivi_pack,
             suivi::suivi_update,

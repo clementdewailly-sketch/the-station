@@ -148,6 +148,18 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (account_id, members)
     ) WITHOUT ROWID;
     "#,
+    // v3 : Univers parallèle et Guerres des monnaies (parties, compositions, objectifs).
+    r#"
+    CREATE TABLE mode_entries (
+        id         TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        mode       TEXT NOT NULL,
+        kind       TEXT NOT NULL,
+        at         INTEGER NOT NULL,
+        data       TEXT NOT NULL
+    );
+    CREATE INDEX mode_entries_by_date ON mode_entries (account_id, mode, at);
+    "#,
 ];
 
 pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;
@@ -160,6 +172,20 @@ pub struct Db {
 // ---------------------------------------------------------------------------
 // Types échangés avec l'interface
 // ---------------------------------------------------------------------------
+
+/// Partie jouée (« run »), composition gardée (« plan ») ou objectif atteint
+/// (« goal ») d'un mode à construction de partie. Le détail appartient à l'interface.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModeEntry {
+    #[serde(default)]
+    pub id: String,
+    /// « universe » ou « currency ».
+    pub mode: String,
+    pub kind: String,
+    #[serde(default)]
+    pub at: u64,
+    pub data: serde_json::Value,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Account {
@@ -455,6 +481,43 @@ impl Db {
         let dest = dest.to_string_lossy().to_string();
         self.conn.execute("VACUUM INTO ?1", params![dest])?;
         Ok(())
+    }
+
+    /// Contenu complet de la base, au format d'un fichier SQLite.
+    pub fn to_bytes(&mut self) -> Result<Vec<u8>> {
+        Ok(self.conn.serialize("main")?.to_vec())
+    }
+
+    /// Ouvre en mémoire une base reçue en un bloc : celle d'une page web, ou la
+    /// sauvegarde d'un ordinateur. Elle est contrôlée, puis mise à niveau.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        let bad = || Error::Invalid("ce fichier n'est pas une sauvegarde de The Station".into());
+        if bytes.len() < 100 || !bytes.starts_with(b"SQLite format 3\0") {
+            return Err(bad());
+        }
+        // Octets 18 et 19 : une base en mémoire ne sait pas lire le mode « WAL »,
+        // inscrit dans les fichiers de l'app de bureau. Le contenu est le même.
+        let mut bytes = bytes.to_vec();
+        bytes[18] = 1;
+        bytes[19] = 1;
+        let mut conn = Connection::open_in_memory()?;
+        conn.deserialize_read_exact("main", &bytes[..], bytes.len(), false).map_err(|_| bad())?;
+        let sound: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0)).map_err(|_| bad())?;
+        let ours: u32 = conn
+            .query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('meta', 'accounts', 'journal')", [], |r| r.get(0))
+            .map_err(|_| bad())?;
+        if sound != "ok" || ours != 3 {
+            return Err(bad());
+        }
+        let mut db = Self { conn, path: None };
+        db.configure()?;
+        db.migrate()?;
+        Ok(db)
+    }
+
+    /// Nombre de lignes modifiées depuis l'ouverture : dit s'il y a quelque chose à enregistrer.
+    pub fn changes(&self) -> u64 {
+        self.conn.total_changes()
     }
 
     // -- Réglages ------------------------------------------------------------
@@ -1138,6 +1201,55 @@ impl Db {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM endgame_runs WHERE account_id = ?1 AND id = ?2", params![account_id, id])?;
         journal(&tx, "endgame", id, "delete", None)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    // -- Univers parallèle et Guerres des monnaies ---------------------------
+
+    /// Ce que le joueur a noté pour un mode, du plus récent au plus ancien.
+    pub fn mode_entries(&self, account_id: &str, mode: &str) -> Result<Vec<ModeEntry>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, mode, kind, at, data FROM mode_entries WHERE account_id = ?1 AND mode = ?2
+             ORDER BY at DESC, id DESC",
+        )?;
+        let rows = st.query_map(params![account_id, mode], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, String>(4)?))
+        })?;
+        rows.map(|row| {
+            let (id, mode, kind, at, data) = row?;
+            Ok(ModeEntry { id, mode, kind, at, data: serde_json::from_str(&data)? })
+        })
+        .collect()
+    }
+
+    /// Ajoute (identifiant vide) ou remplace une entrée.
+    pub fn save_mode_entry(&mut self, account_id: &str, entry: &ModeEntry) -> Result<String> {
+        if !["universe", "currency"].contains(&entry.mode.as_str()) || !["run", "plan", "goal"].contains(&entry.kind.as_str()) {
+            return Err(Error::Invalid("mode ou type d'entrée inconnu".into()));
+        }
+        let data = serde_json::to_string(&entry.data)?;
+        if !entry.data.is_object() || data.len() > 20_000 {
+            return Err(Error::Invalid("entrée illisible ou trop longue".into()));
+        }
+        let id = if entry.id.is_empty() { new_id() } else { entry.id.clone() };
+        let at = if entry.at == 0 { now_secs() } else { entry.at };
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO mode_entries (id, account_id, mode, kind, at, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (id) DO UPDATE SET at = excluded.at, data = excluded.data
+             WHERE account_id = excluded.account_id",
+            params![id, account_id, entry.mode, entry.kind, at, data],
+        )?;
+        journal(&tx, "mode", &id, "save", Some(data))?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub fn delete_mode_entry(&mut self, account_id: &str, id: &str) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM mode_entries WHERE account_id = ?1 AND id = ?2", params![account_id, id])?;
+        journal(&tx, "mode", id, "delete", None)?;
         tx.commit()?;
         Ok(())
     }

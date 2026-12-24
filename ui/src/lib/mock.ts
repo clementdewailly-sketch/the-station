@@ -6,6 +6,7 @@ import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
 import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
 import suiviRaw from "../../../src-tauri/catalogue/suivi.json?raw";
 import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
+import type { ModeEntry } from "./modes";
 import type { Comparison, KitPack, Pack, SuiviPack } from "./types";
 
 const pack: Pack = JSON.parse(packRaw);
@@ -125,6 +126,8 @@ function sampleBuilds(o: OwnedCharacter): BuildEntry[] {
   ];
 }
 
+let modeEntries: { account: string; entry: ModeEntry }[] = [];
+
 let runs: EndgameRun[] = [
   { id: "a", at: now() - 3600, source: "ecran", checked: false, mode: "pure_fiction", success: true, stage: 4, cycles: null, score: 38452, nodes: [20000, 18452], stars: null, teams: [[1310, 1225, 1303, 1301], [1006, 1213, 1203, 1208]] },
   { id: "b", at: now() - 9 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 7, score: null, nodes: [3, 4], stars: 3, teams: [] },
@@ -238,6 +241,20 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return "added";
     case "combat_update":
       return { status: "up_to_date" };
+    case "modes_pack":
+      return JSON.parse((await import("../../../src-tauri/catalogue/modes.json?raw")).default);
+    case "modes_update":
+      return { status: "up_to_date" };
+    case "mode_entries":
+      return modeEntries.filter((e) => e.account === a.accountId && e.entry.mode === a.mode).map((e) => structuredClone(e.entry)).sort((x, y) => y.at - x.at);
+    case "mode_entry_save": {
+      const entry = { ...a.entry, id: a.entry.id || crypto.randomUUID(), at: a.entry.at || now() };
+      modeEntries = [...modeEntries.filter((e) => e.entry.id !== entry.id), { account: a.accountId, entry }];
+      return entry.id;
+    }
+    case "mode_entry_delete":
+      modeEntries = modeEntries.filter((e) => e.entry.id !== a.id);
+      return null;
     case "setting_get":
       return settings.get(a.key) ?? null;
     case "setting_set":
