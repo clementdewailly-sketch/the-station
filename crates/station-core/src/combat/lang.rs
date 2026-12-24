@@ -380,7 +380,7 @@ pub enum Stmt {
     /// Dégâts bruts du niveau lui-même : des frappes au hasard, qui n'appartiennent à personne.
     Quake { n: Expr, times: Expr },
     Punch(Expr),
-    Banger { sel: Sel, n: Expr, dur: Expr },
+    Banger { sel: Sel, filter: Option<Expr>, n: Expr, dur: Expr },
     Extra { sel: Sel },
     Summon { memo: u16 },
     Dismiss { memo: u16 },
@@ -396,7 +396,7 @@ pub enum Stmt {
     /// Avance l'action d'Aha, sans déclencher de Moment d'Aha.
     AhaAdv(Expr),
     /// Fait lancer sa compétence d'allégresse à une unité.
-    Els { sel: Sel, n: Expr },
+    Els { sel: Sel, filter: Option<Expr>, n: Expr },
     /// Fait lancer son ultime à une unité, sans condition.
     FreeUlt { sel: Sel },
     Tough { sel: Sel, n: Expr },
@@ -1310,9 +1310,10 @@ impl Parser {
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {
                 let sel = self.sel()?;
+                let filter = self.filter()?;
                 let n = self.expr()?;
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
-                Stmt::Banger { sel, n, dur }
+                Stmt::Banger { sel, filter, n, dur }
             }
             "extra" => Stmt::Extra { sel: self.sel()? },
             "summon" => Stmt::Summon { memo: self.name()? },
@@ -1339,7 +1340,7 @@ impl Parser {
                 Stmt::Aha { n, mult }
             }
             "ahaadv" => Stmt::AhaAdv(self.expr()?),
-            "useels" => Stmt::Els { sel: self.sel()?, n: self.expr()? },
+            "useels" => Stmt::Els { sel: self.sel()?, filter: self.filter()?, n: self.expr()? },
             "freeult" => Stmt::FreeUlt { sel: self.sel()? },
             "tough" => Stmt::Tough { sel: self.sel()?, n: self.expr()? },
             "shatter" => Stmt::Shatter { sel: self.sel()?, mult: self.expr()? },

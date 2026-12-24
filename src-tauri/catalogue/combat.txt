@@ -14,6 +14,8 @@ char 1501 { role dps          # Sparxie
     sp -(max(0, k * 0.6 - thrill))
     thrill -= k
     punch k * 1.2
+    # Ascension de l'Allégresse : le gros cadeau rend plus de Panache selon le Banger.
+    if has(self, faces) { punch k * 0.2 * min((has(self, faces2) ? $929.4 : $29.4), floor(self.banger / (has(self, faces2) ? $929.2 : $29.2)) * (has(self, faces2) ? $929.3 : $29.3)) }
     if e(2) { buff self cd min(0.4, k * 0.1) dur 2 id ex2 }
     hit one $1 + $09.4 * k atk
     hit adj $2 + $09.5 * k atk
@@ -26,10 +28,10 @@ char 1501 { role dps          # Sparxie
     if e(4) { punch 5; buff self elation 0.36 dur 3 id ex4 }
     hit foes $04.2 ela }
   var t2n
-  els { hit foes $2 ela; hit rnd $1 * (has(self, faces) ? 1 + $29.5 : 1) ela x $3 + (e(6) ? min(40, taken) : 0); thrill += $4 }
+  els { hit foes $2 ela; hit rnd $1 * (has(self, faces) ? 1 + (has(self, faces2) ? $929.5 : $29.5) : 1) ela x $3 + (e(6) ? min(40, taken) : 0); thrill += $4 }
   t1 { pass elation max(0, min(0.8, floor((self.atk - 2000) / 100) * 0.05)) }
   t3 { pass cd min(0.8, punch * 0.08) to allies }
-  pass defign $29.1 to allies if has(self, faces)
+  pass defign (has(self, faces2) ? $929.1 : $29.1) to allies if has(self, faces)
   e1 { on ahaend { punch 5 }  pass pen min(0.15, punch * 0.015) to allies }
   e2 { on ahaend if w > 0 { extra self; thrill += 2 } }
   e6 { pass pen 0.2 }
@@ -45,10 +47,10 @@ char 1502 { role support      # Yao Guang
   skill { zone = $1 + 1; punch $3 }
   on turn if n == 0 { zone -= 1 }
   pass elation $02.2 * self.elation to allies if zone > 0
-  ult { punch $1; buff allies pen $2 dur $3; if has(self, faces) { energy self $29.2 raw; punch $29.4 }
+  ult { punch $1; buff allies pen $2 dur $3; if has(self, faces) { energy self (has(self, faces2) ? $929.2 : $29.2) raw; punch (has(self, faces2) ? $929.4 : $29.4) }
     aha e(1) ? 40 : $4 mult e(4) ? 1.5 : 1 }
   on allyattack if self.banger > 0 {
-    var_b = $04.1 * (has(self, faces) ? 1 + $29.1 : 1) * (n > 0 ? 2 : 1)
+    var_b = $04.1 * (has(self, faces) ? 1 + (has(self, faces2) ? $929.1 : $29.1) : 1) * (n > 0 ? 2 : 1)
     if src.elation > self.elation { hit rnd var_b ela as add by src punch self.banger } else { hit rnd var_b ela as add punch self.banger }
   }
   var var_b
@@ -82,7 +84,7 @@ char 1503 { role sustain      # Pearl
   var ask; var ask0
   # Au début, le Canon est celui qui ouvre le combat : le premier équipier à lancer son ultime.
   on allycast if is(ult) && !same(src, self) && path(src, Elation) && (ask0 > 0 && src.isdps || same(src, carry) && ask > 0) { if ask0 > 0 && src.isdps { ask0 = 0 } else { ask = 0 } energy self 90 raw }
-  on allyturnend if grant > 0 && same(src, carry) { grant = 0; punch -($03.7 * bonus * (has(self, faces) ? 1 - $29.3 : 1)) }
+  on allyturnend if grant > 0 && same(src, carry) { grant = 0; punch -($03.7 * bonus * (has(self, faces) ? 1 - (has(self, faces2) ? $929.3 : $29.3) : 1)) }
   els { buff allies mark id perle dur 3 }
   on allyattack if has(src, perle) && !same(src, self) {
     drop src perle
@@ -103,18 +105,20 @@ char 1503 { role sustain      # Pearl
 
 char 1505 { role dps          # Evanescia
   tech hit { hit foes 1 atk; banger self 20 }
-  var acc; var lock; var over
+  var acc; var lock; var over; var tot; var fort
   cap 480
-  over has(self, faces) ? $29.3 : 0
+  over has(self, faces) ? (has(self, faces2) ? $929.3 : $29.3) : 0
   skill { hit one $2 atk; hit adj $3 atk; punch $4; hit blast $04.7 ela }
   basic { hit one $1 atk }
-  ult { hit foes $1 atk; hit rnd $3 atk x 5 + (tr(1) ? (nfoes >= 3 ? 1 : nfoes == 2 ? 2 : 4) : 0) t 5
-    hit foes $04.6 ela punch max(480, self.banger)
-    hit rnd $04.8 ela x 5 + (tr(1) ? (nfoes >= 3 ? 1 : nfoes == 2 ? 2 : 4) : 0) punch max(480, self.banger)
+  ult { hit foes $1 * (1 + fort) atk; hit rnd $3 * (1 + fort) atk x 5 + (tr(1) ? (nfoes >= 3 ? 1 : nfoes == 2 ? 2 : 4) : 0) t 5
+    hit foes $04.6 * (1 + fort) ela punch max(480, self.banger)
+    hit rnd $04.8 * (1 + fort) ela x 5 + (tr(1) ? (nfoes >= 3 ? 1 : nfoes == 2 ? 2 : 4) : 0) punch max(480, self.banger)
+    fort = 0
     if e(6) && first == 0 { first = 1; energy self 120 raw } }
   var first
   on energygain if same(src, self) && lock == 0 { lock = 1; acc += min($3, n); banger self min(100, n) dur e(6) ? 3 : 2; lock = 0 }
   on bangergain if same(src, self) && lock == 0 { lock = 1; acc += min($3, min(100, n)); energy self min(100, n) raw; lock = 0 }
+  on bangergain if same(src, self) && has(self, faces) { tot += n; if tot >= (has(self, faces2) ? $929.4 : $29.4) { tot -= (has(self, faces2) ? $929.4 : $29.4); fort = (has(self, faces2) ? $929.1 : $29.1) } }
   on allycast if acc >= $3 { acc -= $3; do fox }
   on ahaend if acc >= $3 { acc -= $3; do fox }
   ab fox fua 4 en $4 { hit foes $1 atk; hit foes $2 ela
@@ -122,7 +126,7 @@ char 1505 { role dps          # Evanescia
     if e(1) { useels self max(1, self.banger) } }
   els { hit foes $2 ela; banger self $1 + (e(1) ? 10 : 0) }
   pass elation $5 * self.cd
-  pass defign $29.2 if has(self, faces)
+  pass defign (has(self, faces2) ? $929.2 : $29.2) if has(self, faces)
   t1 { pass cr 0.3
     on bangergain if (charid(src, 1501) || charid(src, 1502) || charid(src, 1503) || charid(src, 8009) || charid(src, 8010)) { banger self n * (e(2) ? 0.75 : 0.5) } }
   t3 { on bangergain if !same(src, self) && src.isally { banger self n * (e(2) ? 1 : 0.5) dur 3 } }
@@ -136,7 +140,7 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   tech each { hit split $03.3 ela punch 99; punch $03.6 }
   special
   cap $1
-  over has(self, faces) ? $29.1 : $2
+  over has(self, faces) ? (has(self, faces2) ? $929.1 : $29.1) : $2
   ultif god == 0
   var god; var luck = 1; var gained
   # Eidolon 2 : le tour en plus vient dès que le compte y est, même hors de son tour.
@@ -165,7 +169,8 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   els { if god > 0 { hit rnd $21.1 ela x $21.2 punch taken * (e(4) ? 5 : 1); luck = 1 } else { energy self $1 raw }
     if tr(2) { energy self taken >= 40 ? 40 : taken >= 20 ? 20 : 0 raw; gained += taken >= 40 ? 40 : taken >= 20 ? 20 : 0 } }
   t1 { pass elation self.spd >= 160 ? 0.5 + floor(min(100, self.spd - 160)) * 0.02 : 0 }
-  pass cd $29.3 if has(self, faces)
+  pass cd (has(self, faces2) ? $929.3 : $29.3) if has(self, faces)
+  on bangergain if same(src, self) && has(self, faces) { energy self n * (has(self, faces2) ? $929.2 : $29.2) raw; gained += n * (has(self, faces2) ? $929.2 : $29.2) }
   e1 { pass vuln 0.2 to foes if god > 0 }
   e6 { pass merry 0.5 if god > 0; pass resdown 0.2 to foes; on start { implant foes el Quantum dur 99 } on wave { implant foes el Imaginary dur 99 } }
 }
@@ -183,18 +188,17 @@ char 1511 { role sub          # Aeon ★ Aha
     if tr(1) { hit foes 0.2 ela as add el Quantum; sp 1 }
     energy self $04.7 raw }
   on allyturn if has(src, emanation) && n == 0 { energy self $02.6 raw }
-  ult { ahaadv $5; buff allies mark id faces dur $6 srctick; hit foes $2 ela; hit rnd $4 ela x $3 t 5; healed0 = 0
+  ult { ahaadv $5; buff allies mark id faces dur $6 srctick; if e(2) { buff allies mark id faces2 dur $6 srctick } hit foes $2 ela; hit rnd $4 ela x $3 t 5; healed0 = 0
     if e(6) && first == 0 { first = 1; ahaadv 1; punch 100 } }
   var first
   els { hit foes $1 ela; hit split ($2 + (e(4) ? 0.25 * $2 : 0)) * ahadmg true; energy self $04.7 raw }
   on punchgain if ready > 0 && punch >= $2 { ready = 0; energy self $3 raw; buff allies cd $9 dur $10 id chute }
-  on ahaend { ready = 1 }
-  pass cr $29.3, defign $29.2 if has(self, faces)
+  on ahaend { ready = 1; if w > 0 && has(self, faces) { punch (has(self, faces2) ? $929.1 : $29.1) * n } }
+  pass cr (has(self, faces2) ? $929.3 : $29.3), defign (has(self, faces2) ? $929.2 : $29.2) if has(self, faces)
   pass debt e(6) ? 0.2 : $31.3 to foes
   t2 { on healed if same(tgt, self) && !same(src, self) && healed0 == 0 { healed0 = 1; energy self 1 raw } }
   t3 { pass elation self.spd >= 150 ? 1.5 : self.spd >= 125 ? 1.2 : 0; on start { adv self 0.3 } }
   e1 { on start { energy self 5 raw } pass merry 0.15 to allies }
-  note "La dette d'allégresse est approchée : elle achève un ennemi sous 10 % de PV."
 }
 
 char 1513 { role dps          # Aventurine • Vague ardente
@@ -207,7 +211,9 @@ char 1513 { role dps          # Aventurine • Vague ardente
   ab check { if fervor >= 10 * (fired + 1) && fired < (e(2) ? 5 : e(1) ? 3 : 1) { fired += 1; calling = 1; useels self $04.5; calling = 0; allin = 1 } }
   on allyattack if !same(src, self) { fervor += $7; punch $6
     if tr(3) && trig < 6 { trig += 1; fervor += 2; buff allies cd 0.48 dur 3 id fete }
-    if tr(2) && npath(Elation) == 1 { banger self 2; punch 1; buff self ahaspd 25 id elan }
+    # Avec Aha pour seule équipière d'Allégresse, son Ascension active aussi cet effet, en plus fort.
+    if tr(2) && (npath(Elation) == 1 || npath(Elation) == 2 && has(self, faces)) { banger self 2; punch 1; buff self ahaspd 25 id elan }
+    if npath(Elation) == 2 && has(self, faces) { fervor += (has(self, faces2) ? $929.3 : $29.3); punch (has(self, faces2) ? $929.4 : $29.4) }
     do check }
   els { uses += 1
     if (allin > 0 && calling == 0) || (e(6) && uses > 2) { hit foes $21.1 ela; hit rnd $21.4 ela x $21.3; hit rnd $21.2 ela x fervor
@@ -215,6 +221,7 @@ char 1513 { role dps          # Aventurine • Vague ardente
     else { hit foes $1 ela; hit rnd $3 ela x $2 }
     if e(2) { fervor += 4 } }
   on ahaend { drop self elan }
+  pass spd% (has(self, faces2) ? $929.2 : $29.2) to allies if npath(Elation) == 2 && has(self, faces)
   t1 { pass elation self.spd >= 140 ? 0.3 + min(200, self.spd - 140) * 0.01 : 0 }
   t2 { pass elation 0.2 to allies if npath(Elation) >= 2; pass elation 0.8 if npath(Elation) >= 2 }
   t3 { pass cd 0.48 }
@@ -224,14 +231,22 @@ char 1513 { role dps          # Aventurine • Vague ardente
 
 char 8009 8010 { role support # Pionnier (Allégresse)
   tech { buff allies elation 0.2 dur 3 id tech }
-  var plus; var next
+  var plus; var next; var fort; var fait
   skill { banger self $2 + next; next = 0; hit foes $1 atk; hit foes $04.3 ela punch max(self.banger, carry.banger); if e(1) { plus = min(3, plus + 1) } }
   basic { hit one $1 atk }
-  ult { punch $6; cleanse carry 1; buff carry cd $1 dur $2; if e(2) { buff carry elation 0.12 dur 2 id tb2 }
-    if path(carry, Elation) { banger carry $4 + plus * 2; plus = 0; useels carry $5 } else { adv carry $3 }
+  ult { punch $6
+    # Pendant l'Ascension de l'Allégresse, il vise Aiôn ★ Aha : sa propre comicompétence part avant, plus forte.
+    if has(self, faces) {
+      buff allies cd $1 + (has(self, faces2) ? $929.1 : $29.1) dur $2; if e(2) { buff mates where charid(u, 1511) elation 0.12 dur 2 id tb2 }
+      banger mates where charid(u, 1511) $4 + plus * 2; plus = 0
+      fort = (has(self, faces2) ? $929.2 : $29.2); useels self $5; fort = 0; fait = dealt
+      useels mates where charid(u, 1511) $5; hit split fait * (has(self, faces2) ? $929.3 : $29.3) true
+    } else { cleanse carry 1; buff carry cd $1 dur $2; if e(2) { buff carry elation 0.12 dur 2 id tb2 }
+    if path(carry, Elation) { banger carry $4 + plus * 2; plus = 0; useels carry $5 } else { adv carry $3 } }
     if tr(2) { sp 1 } }
   on attack { energy self $1 raw; punch $2 }
-  els { if e(6) { buff self cd 1 dur 3 id tb6 } if e(4) { debuff foes vuln 0.1 dur 2 id tb4 } hit rnd $2 ela x $1; hit split $3 ela }
+  els { if e(6) { buff self cd 1 dur 3 id tb6 } if e(4) { debuff foes vuln 0.1 dur 2 id tb4 } if fort > 0 { hit rnd $2 * (1 + fort) ela x $1 punch max(self.banger, carry.banger); hit split $3 * (1 + fort) ela punch max(self.banger, carry.banger) }
+    else { hit rnd $2 ela x $1; hit split $3 ela } }
   on allycast if is(els) { next = 2 }
   t1 { pass elation max(0, min(0.6, floor((self.atk - 1000) / 200) * 0.1)) }
   t2 { pass cr 0.15 }

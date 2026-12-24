@@ -40,6 +40,8 @@ char 1015 { role dps
 - Survie : `absorb X` (protège X PV du coup en cours), `suffer sel X` (une autre cible subit X à la place), `cleanse sel n` (retire n malus), `ward sel n` (bloque les n prochains contrôles), `shield … dur d cap X` (boucliers qui s'additionnent jusqu'à X), stat `steady` (chances de résister à un contrôle).
 - Retrait : `retire sel` met des alliés hors du terrain (ni actions ni coups reçus), `rejoin sel` les fait revenir ; `pause` et `resume` arrêtent seulement leurs tours. `foeturnend` suit le tour d'un ennemi, `nready` compte ceux qui vont agir aussitôt.
 - Événements de survie : `hurting` juste avant un coup (`n` = dégâts, `src` = la cible) et `fatal` quand une unité va tomber : la soigner la sauve.
+- Ascension de l'Allégresse : `has(self, faces)` ; ses valeurs sont celles de la compétence 29 (`$29.x`), et `$929.x` donne les mêmes renforcées par l'eidolon 2 d'Aha (marque `faces2`).
+- `pass debt x to foes` (Dette d'Allégresse) : l'ennemi commence chaque nouvelle phase avec une part `x` de ses PV en moins.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang.rs`.
 
 ## Le comportement des ennemis

@@ -107,6 +107,31 @@ fn crane_divin() {
     assert!(played > 0);
 }
 
+/// Ascension de l'Allégresse : l'ultime du Pionnier lance sa comicompétence, puis
+/// celle d'Aha. La Dette d'Allégresse retire un dixième des PV à chaque nouvelle phase.
+#[test]
+fn ascension_de_l_allegresse() {
+    use station_core::combat::{builds, team};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
+    let Some(n) = node else { return };
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let team: Vec<_> = [8009, 1505, 1503, 1511]
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
+        .collect();
+    let fight = f.rot.fight(n, None, &f.lib);
+    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
+    let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
+    let film: Vec<_> = o.film.iter().filter(|x| x.who < 4).collect();
+    let ascended = film.windows(3).any(|w| {
+        (w[0].kind, w[0].who, w[1].kind, w[1].who, w[2].kind, w[2].who) == ("ult", 0, "ela", 0, "ela", 3)
+    });
+    assert!(ascended, "l'ultime du Pionnier ne suit pas l'Ascension");
+}
+
 /// Chaque valeur citée dans combat.txt (`$1`, `$04.2`…) existe bien dans les
 /// données : sinon elle vaudrait zéro sans prévenir.
 #[test]

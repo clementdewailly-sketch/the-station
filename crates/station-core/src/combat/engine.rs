@@ -1867,9 +1867,12 @@ impl<'a> Sim<'a> {
                 let n = self.eval(n, c);
                 self.add_punch(n, c.me);
             }
-            Stmt::Banger { sel, n, dur } => {
+            Stmt::Banger { sel, filter, n, dur } => {
                 let dur = self.eval(dur, c) as i32;
                 for u in self.select(*sel, c).iter() {
+                    if !self.passes(filter, u, c) {
+                        continue;
+                    }
                     let n = self.eval(n, &Ctx { u, ..*c });
                     self.add_banger(u, n, dur);
                 }
@@ -1939,9 +1942,12 @@ impl<'a> Sim<'a> {
                     u.rem = (u.rem - n * GAUGE).max(0.0);
                 }
             }
-            Stmt::Els { sel, n } => {
+            Stmt::Els { sel, filter, n } => {
                 let n = self.eval(n, c);
                 for u in self.select(*sel, c).iter() {
+                    if !self.passes(filter, u, c) {
+                        continue;
+                    }
                     let tgt = self.main_foe();
                     self.perform_named(u, ELS, tgt, n.max(0.01), 1.0);
                 }
@@ -2359,7 +2365,7 @@ impl<'a> Sim<'a> {
     fn bury(&mut self, by: usize) {
         if self.scripted() {
             for f in self.foe0..self.foe0 + FIELD {
-                self.finish_off(f);
+                self.claim(f);
             }
             self.reap(by);
             self.refill();
@@ -2370,7 +2376,7 @@ impl<'a> Sim<'a> {
             if !self.units[f].active {
                 continue;
             }
-            self.finish_off(f);
+            self.claim(f);
             if self.units[f].hp > 0.0 {
                 continue;
             }
@@ -2381,6 +2387,8 @@ impl<'a> Sim<'a> {
                 u.tough = u.max_tough;
                 u.broken = false;
                 u.rem = GAUGE;
+                self.souls[f].phase += 1;
+                self.claim(f);
                 continue;
             }
             self.units[f].active = false;
@@ -2394,15 +2402,24 @@ impl<'a> Sim<'a> {
         self.refill();
     }
 
-    /// Dette d'allégresse : achève un ennemi à qui il reste peu de PV.
-    fn finish_off(&mut self, f: usize) {
-        if !self.units[f].active || self.units[f].hp <= 0.0 || self.units[f].phases > 1 {
+    /// Dette d'allégresse : une part des PV max est réclamée, et les PV actuels qui s'y
+    /// trouvent sont perdus. Elle grandit avec les PV perdus : elle ne prend donc rien
+    /// dans la phase en cours, seulement au début de la suivante. À partir de 20 %
+    /// (eidolon 6), elle vaut dès le départ.
+    fn claim(&mut self, f: usize) {
+        if !self.units[f].active || self.units[f].hp <= 0.0 {
             return;
         }
         let debt = self.stat(f, Stat::Debt, &self.ctx(0, f));
-        if debt > 0.0 && self.units[f].hp <= debt * self.units[f].st.base_hp {
-            let left = self.units[f].hp;
-            self.drain_foe(f, left);
+        if debt <= 0.0 {
+            return;
+        }
+        if self.souls[f].phase <= 1 && debt < 0.2 {
+            return;
+        }
+        let extra = self.units[f].hp - (1.0 - debt) * self.top(f);
+        if extra > 1e-6 {
+            self.drain_foe(f, extra);
         }
     }
 
@@ -2524,6 +2541,7 @@ impl<'a> Sim<'a> {
         // Les ennemis n'arrivent pas tous prêts à jouer en même temps.
         u.rem = GAUGE * f.delay.unwrap_or(self.style.foe_delay);
         self.units[slot] = u;
+        self.souls[slot].phase = 1;
     }
 
     /// Ultimes disponibles : les soutiens d'abord, l'attaquant principal ensuite.
