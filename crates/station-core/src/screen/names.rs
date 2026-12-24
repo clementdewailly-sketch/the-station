@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::text::{best, normalize, similarity};
 use crate::catalogue::{Catalogue, Slot};
 
 /// Noms d'une autre langue du jeu (identifiant → nom).
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ExtraNames {
     #[serde(default)]
     characters: HashMap<String, String>,
@@ -22,6 +22,25 @@ pub struct ExtraNames {
     paths: HashMap<String, String>,
     #[serde(default)]
     achievements: HashMap<String, String>,
+}
+
+impl ExtraNames {
+    /// Ajoute les noms d'une autre liste ; ceux déjà connus restent.
+    pub fn extend(&mut self, other: &ExtraNames) {
+        let pairs = [
+            (&mut self.characters, &other.characters),
+            (&mut self.light_cones, &other.light_cones),
+            (&mut self.relics, &other.relics),
+            (&mut self.relic_sets, &other.relic_sets),
+            (&mut self.paths, &other.paths),
+            (&mut self.achievements, &other.achievements),
+        ];
+        for (mine, theirs) in pairs {
+            for (id, name) in theirs {
+                mine.entry(id.clone()).or_insert_with(|| name.clone());
+            }
+        }
+    }
 }
 
 /// Personnage désigné par l'en-tête de la fiche.

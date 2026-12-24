@@ -825,7 +825,12 @@ impl Watcher {
     /// Résultat accompagné des équipes vues pendant le défi.
     fn endgame(&mut self, result: EndgameResult) -> Event {
         // Deux nœuds, sauf si l'écran en montre un autre nombre.
-        let nodes = if result.nodes.is_empty() { 2 } else { result.nodes.len() };
+        // L'Arbitre de l'instable se joue un adversaire à la fois.
+        let nodes = match result.nodes.len() {
+            0 if result.mode == EndgameMode::AnomalyArbitration => 1,
+            0 => 2,
+            n => n,
+        };
         let teams = if self.last_mode.is_some() { teams_of_run(&self.run_teams, nodes) } else { Vec::new() };
         self.run_teams.clear();
         Event::Endgame { result, teams }

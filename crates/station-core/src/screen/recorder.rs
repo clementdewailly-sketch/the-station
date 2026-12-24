@@ -4,7 +4,8 @@
 //! est à l'écran (son UID est affiché en bas du jeu) et, pour un personnage
 //! inconnu, d'avoir vu son niveau.
 
-use crate::db::{Account, Db, ReadingEffect};
+use crate::db::{Account, BagEffect, Db, ReadingEffect};
+use crate::enka::Relic;
 use crate::error::Result;
 
 use super::{EndgameResult, Lineup, Reading};
@@ -30,6 +31,7 @@ pub struct Recorder {
     lineups: Vec<Lineup>,
     runs: Vec<(EndgameResult, Vec<Lineup>)>,
     achievements: Vec<u32>,
+    bag: Vec<Relic>,
     /// Vrai s'il y a quelque chose de nouveau à essayer d'écrire.
     dirty: bool,
     last_target: Option<Target>,
@@ -44,6 +46,7 @@ impl Recorder {
             self.lineups.clear();
             self.runs.clear();
             self.achievements.clear();
+            self.bag.clear();
         }
         self.uid = Some(uid);
         self.dirty = true;
@@ -73,6 +76,12 @@ impl Recorder {
     /// Succès vus comme accomplis dans la liste du jeu.
     pub fn push_achievements(&mut self, ids: Vec<u32>) {
         self.achievements.extend(ids);
+        self.dirty = true;
+    }
+
+    /// Relique du Sac que personne ne porte.
+    pub fn push_bag(&mut self, relic: Relic) {
+        self.bag.push(relic);
         self.dirty = true;
     }
 
@@ -119,6 +128,9 @@ impl Recorder {
         if !ids.is_empty() {
             db.set_achievements(account, &ids, true)?;
             changed = true;
+        }
+        for relic in std::mem::take(&mut self.bag) {
+            changed |= db.save_bag_relic(account, &relic, "ecran")? != BagEffect::Known;
         }
         // Le résumé d'abord : c'est lui qui crée un personnage inconnu.
         let mut queue = std::mem::take(&mut self.pending);

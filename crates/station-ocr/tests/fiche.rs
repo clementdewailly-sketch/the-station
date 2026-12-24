@@ -307,6 +307,16 @@ fn the_bag_and_the_achievements_are_read() {
     let events = seen("sac");
     let [Event::BagRelic(r)] = events.as_slice() else { panic!("{events:?}") };
     assert_eq!((r.piece_id, r.level, r.subs.len()), (61292, 15, 4));
+    let mut recorder = Recorder::default();
+    recorder.push_bag(r.clone());
+    recorder.push_bag(r.clone());
     // « 3/4 » n'est pas accompli ; « Claim » l'est, sa récompense attend.
     assert_eq!(seen("succes"), [Event::Achievements(vec![4010101, 4010103])]);
+
+    recorder.push_achievements(vec![4010101, 4010103]);
+    let mut db = Db::open_in_memory().unwrap();
+    let account = db.ensure_account("700123456").unwrap();
+    let target = recorder.target(&db.accounts().unwrap(), "");
+    assert!(recorder.flush(&mut db, &target).unwrap());
+    assert_eq!((db.bag(&account.id).unwrap().len(), db.achievements(&account.id).unwrap().len()), (1, 2));
 }

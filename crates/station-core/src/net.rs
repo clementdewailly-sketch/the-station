@@ -159,6 +159,11 @@ pub fn download_kits() -> Result<Vec<u8>> {
     download_data("kits.json")
 }
 
+/// Noms anglais du jeu, pour lire un jeu réglé dans cette langue.
+pub fn download_names() -> Result<Vec<u8>> {
+    download_data("noms-en.json")
+}
+
 /// Rotations de fin de jeu, et description des effets pour la simulation.
 pub fn download_combat() -> Result<(Vec<u8>, String)> {
     let rotations = download_data("rotations.json")?;

@@ -124,6 +124,9 @@ export interface ScreenStatus {
   unknown_uid: string | null;
   unknown_name: { name: string; path: string } | null;
   samples_left: number;
+  /** Succès et reliques libres lus depuis l'ouverture du jeu. */
+  achievements: number;
+  bag: number;
   /** Largeur et hauteur de l'image du jeu. */
   image: [number, number] | null;
   tour: {

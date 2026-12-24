@@ -165,6 +165,12 @@
         </div>
       {/if}
 
+      {#if s.achievements || s.bag}
+        <p>
+          Lu aussi dans le jeu : {[s.achievements ? count(s.achievements, "succès accompli", "succès accomplis") : "", s.bag ? count(s.bag, "relique libre", "reliques libres") : ""].filter(Boolean).join(" et ")}.
+        </p>
+      {/if}
+
       <div class="stack" style="gap: var(--s2)">
         {#if tour?.running}
           <div class="row notice" role="status">
@@ -220,7 +226,9 @@
           <li>Commence par l'onglet Détails du personnage, puis le cône, les reliques, les traces et les eidolons.</li>
           <li>Laisse chaque écran affiché une à deux secondes, sans le recouvrir. Pour les reliques, clique sur chacune.</li>
           <li>Ton équipe est lue pendant l'exploration, grâce aux quatre noms affichés à droite. Pour la relier à un résultat de fin de jeu, attends deux secondes avant d'engager chaque combat.</li>
-          <li>Seul ce que le personnage porte est retenu : tu peux parcourir ton inventaire sans rien changer.</li>
+          <li>Sur la fiche d'un personnage, seul ce qu'il porte est retenu : regarder d'autres reliques ne change rien à son build.</li>
+          <li>Dans ton Sac, onglet Reliques, clique sur une relique que personne ne porte : elle est ajoutée à tes reliques libres.</li>
+          <li>Ouvre la liste de tes succès et fais-la défiler, une seconde ou deux par écran : ceux qui sont accomplis sont cochés dans l'app. Quelques-uns portent le même titre et restent à cocher à la main.</li>
         </ol>
       </details>
       <details>
