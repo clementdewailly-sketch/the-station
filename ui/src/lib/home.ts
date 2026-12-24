@@ -11,6 +11,7 @@ import AchievementsBlock from "../components/home/AchievementsBlock.svelte";
 import BossBlock from "../components/home/BossBlock.svelte";
 import CharactersBlock from "../components/home/CharactersBlock.svelte";
 import EndgameBlock from "../components/home/EndgameBlock.svelte";
+import ModesBlock from "../components/home/ModesBlock.svelte";
 import RelicsBlock from "../components/home/RelicsBlock.svelte";
 import UpgradesBlock from "../components/home/UpgradesBlock.svelte";
 import WarpsBlock from "../components/home/WarpsBlock.svelte";
@@ -38,6 +39,7 @@ export const blocks: Record<string, BlockInfo> = {
   warps: { title: "Pitié", icon: "warps", page: "warps", size: 1, component: WarpsBlock },
   bosses: { title: "Boss du moment", icon: "boss", page: "simulation", size: 2, component: BossBlock },
   endgame: { title: "Derniers résultats", icon: "endgame", page: "endgame", size: 1, component: EndgameBlock },
+  modes: { title: "Univers parallèle et Guerres des monnaies", icon: "universe", page: "universe", size: 2, component: ModesBlock },
   upgrades: { title: "À améliorer en premier", icon: "upgrade", page: "roster", size: 2, component: UpgradesBlock },
   relics: { title: "Reliques", icon: "relics", page: "relics", size: 1, component: RelicsBlock },
   achievements: { title: "Succès", icon: "achievements", page: "achievements", size: 1, component: AchievementsBlock },

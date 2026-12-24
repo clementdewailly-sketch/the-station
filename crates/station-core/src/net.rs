@@ -193,6 +193,11 @@ pub fn download_kits() -> Result<Vec<u8>> {
     download_data("kits.json")
 }
 
+/// Univers parallèle et Guerres des monnaies.
+pub fn download_modes() -> Result<Vec<u8>> {
+    download_data("modes.json")
+}
+
 /// Personnages, cônes et succès tout juste sortis (voir [`crate::complement`]).
 pub fn download_complement() -> Result<Vec<u8>> {
     download_data("complement.json")

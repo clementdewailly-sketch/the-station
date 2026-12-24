@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
 export interface Account {
@@ -573,7 +574,7 @@ export interface FarmPlace {
   id: number;
   planar: boolean;
   sets: [number, number];
-  /** Vide pour les ornements, extraits dans l'Univers divergent. */
+  /** Vide pour les ornements, extraits dans l'Univers parallèle. */
   name: string;
   name_en: string;
   worth: number;
@@ -592,6 +593,12 @@ export interface RelicOverview {
 export interface RelicInput { set_id: number; slot: SlotId; rarity: number; level: number; main: string; subs: [string, number][] }
 
 export const api = {
+  modesPack: () => callPack<ModesPack>("modes_pack"),
+  modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
+  /** Parties, compositions et objectifs notés pour un mode. */
+  modeEntries: <T>(accountId: string, mode: ModeId) => call<ModeEntry<T>[]>("mode_entries", { accountId, mode }),
+  modeEntrySave: (accountId: string, entry: ModeEntry<object>) => call<string>("mode_entry_save", { accountId, entry }),
+  modeEntryDelete: (accountId: string, id: string) => call<void>("mode_entry_delete", { accountId, id }),
   relicsReport: (accountId: string) => call<RelicOverview>("relics_report", { accountId }),
   relicNotes: (accountId: string, characterId: number) => call<[string, RelicFit][]>("relics_notes", { accountId, characterId }),
   relicJudge: (accountId: string, input: RelicInput) => call<JudgedRelic>("relics_judge", { accountId, input }),

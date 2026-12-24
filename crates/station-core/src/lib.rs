@@ -11,6 +11,7 @@ pub mod enka;
 pub mod error;
 pub mod gacha;
 pub mod kits;
+pub mod modes;
 pub mod odds;
 pub mod relics;
 pub mod screen;

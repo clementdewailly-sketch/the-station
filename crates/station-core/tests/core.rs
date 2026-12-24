@@ -231,3 +231,37 @@ fn warp_files_and_pity() {
     assert_eq!((again.added, again.already_known), (0, 10));
     assert_eq!(db.pulls(&acc.id).unwrap(), all);
 }
+
+#[test]
+fn mode_entries_roundtrip() {
+    use serde_json::json;
+    use station_core::db::ModeEntry;
+
+    let mut db = Db::open_in_memory().unwrap();
+    let a = db.ensure_account("700000001").unwrap().id;
+    let b = db.ensure_account("700000002").unwrap().id;
+    let entry = |id: &str, mode: &str, kind: &str, at: u64, data| ModeEntry { id: id.into(), mode: mode.into(), kind: kind.into(), at, data };
+
+    let old = db.save_mode_entry(&a, &entry("", "currency", "run", 10, json!({ "won": true }))).unwrap();
+    let new = db.save_mode_entry(&a, &entry("", "currency", "plan", 20, json!({ "units": [1, 2] }))).unwrap();
+    db.save_mode_entry(&a, &entry("", "universe", "run", 0, json!({}))).unwrap();
+    let list = db.mode_entries(&a, "currency").unwrap();
+    assert_eq!(list.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), [&new, &old], "du plus récent au plus ancien");
+    assert_eq!(list[1].data["won"], true);
+    assert!(db.mode_entries(&a, "universe").unwrap()[0].at > 0, "date remplie");
+
+    // Modifier garde la même ligne ; un autre compte ne peut ni la voir ni la changer.
+    db.save_mode_entry(&a, &entry(&old, "currency", "run", 10, json!({ "won": false }))).unwrap();
+    db.save_mode_entry(&b, &entry(&old, "currency", "run", 10, json!({ "won": 1 }))).ok();
+    db.delete_mode_entry(&b, &new).unwrap();
+    let list = db.mode_entries(&a, "currency").unwrap();
+    assert_eq!((list.len(), &list[1].data["won"]), (2, &json!(false)));
+    assert!(db.mode_entries(&b, "currency").unwrap().is_empty());
+
+    assert!(db.save_mode_entry(&a, &entry("", "autre", "run", 0, json!({}))).is_err());
+    assert!(db.save_mode_entry(&a, &entry("", "universe", "run", 0, json!([1]))).is_err());
+    assert!(db.save_mode_entry(&a, &entry("", "universe", "run", 0, json!({ "note": "x".repeat(30_000) }))).is_err());
+
+    db.delete_mode_entry(&a, &old).unwrap();
+    assert_eq!(db.mode_entries(&a, "currency").unwrap().len(), 1);
+}
