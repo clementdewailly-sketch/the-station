@@ -393,6 +393,8 @@ pub enum Stmt {
     Implant { sel: Sel, element: Option<u8>, dur: Expr },
     /// Aha joue aussitôt, avec un nombre fixe de punchlines.
     Aha { n: Expr, mult: Expr },
+    /// Avance l'action d'Aha, sans déclencher de Moment d'Aha.
+    AhaAdv(Expr),
     /// Fait lancer sa compétence d'allégresse à une unité.
     Els { sel: Sel, n: Expr },
     /// Fait lancer son ultime à une unité, sans condition.
@@ -1336,6 +1338,7 @@ impl Parser {
                 let mult = if self.word("mult") { self.expr()? } else { Expr::Num(1.0) };
                 Stmt::Aha { n, mult }
             }
+            "ahaadv" => Stmt::AhaAdv(self.expr()?),
             "useels" => Stmt::Els { sel: self.sel()?, n: self.expr()? },
             "freeult" => Stmt::FreeUlt { sel: self.sel()? },
             "tough" => Stmt::Tough { sel: self.sel()?, n: self.expr()? },

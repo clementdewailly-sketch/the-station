@@ -1932,6 +1932,13 @@ impl<'a> Sim<'a> {
                 let (n, mult) = (self.eval(n, c), self.eval(mult, c));
                 self.aha_instant(Some(n), mult);
             }
+            Stmt::AhaAdv(n) => {
+                let n = self.eval(n, c);
+                if self.aha != NONE {
+                    let u = &mut self.units[self.aha];
+                    u.rem = (u.rem - n * GAUGE).max(0.0);
+                }
+            }
             Stmt::Els { sel, n } => {
                 let n = self.eval(n, c);
                 for u in self.select(*sel, c).iter() {

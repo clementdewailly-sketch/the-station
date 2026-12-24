@@ -183,9 +183,9 @@ char 1511 { role sub          # Aeon ★ Aha
     if tr(1) { hit foes 0.2 ela as add el Quantum; sp 1 }
     energy self $04.7 raw }
   on allyturn if has(src, emanation) && n == 0 { energy self $02.6 raw }
-  ult { aha 0; ahaadv = 1; buff allies mark id faces dur $6 srctick; hit foes $2 ela; hit rnd $4 ela x $3 t 5; healed0 = 0
-    if e(6) && first == 0 { first = 1; punch 100 } }
-  var ahaadv; var first
+  ult { ahaadv $5; buff allies mark id faces dur $6 srctick; hit foes $2 ela; hit rnd $4 ela x $3 t 5; healed0 = 0
+    if e(6) && first == 0 { first = 1; ahaadv 1; punch 100 } }
+  var first
   els { hit foes $1 ela; hit split ($2 + (e(4) ? 0.25 * $2 : 0)) * ahadmg true; energy self $04.7 raw }
   on punchgain if ready > 0 && punch >= $2 { ready = 0; energy self $3 raw; buff allies cd $9 dur $10 id chute }
   on ahaend { ready = 1 }

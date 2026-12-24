@@ -36,7 +36,7 @@ char 1015 { role dps
 
 - `$1` : paramètre de la compétence en cours, au bon niveau. `$04.2` : 2e paramètre de la compétence dont l'identifiant finit par 04. Pour un cône ou un mode : paramètres de l'effet.
 - Cibles : `one`, `adj`, `foes`, `rest`, `rnd`, `self`, `allies`, `chars`, `mates`, `memos`, `pair`, `low`, `fast`, `slow`, `carry` (l'attaquant mis en avant), `src`, `tgt`.
-- Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `summon`, `dismiss`, `do`, `if … else …`.
+- Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `aha` (Moment d'Aha entier), `ahaadv x` (avance seulement l'action d'Aha), `summon`, `dismiss`, `do`, `if … else …`.
 - Survie : `absorb X` (protège X PV du coup en cours), `suffer sel X` (une autre cible subit X à la place), `cleanse sel n` (retire n malus), `ward sel n` (bloque les n prochains contrôles), `shield … dur d cap X` (boucliers qui s'additionnent jusqu'à X), stat `steady` (chances de résister à un contrôle).
 - Retrait : `retire sel` met des alliés hors du terrain (ni actions ni coups reçus), `rejoin sel` les fait revenir ; `pause` et `resume` arrêtent seulement leurs tours. `foeturnend` suit le tour d'un ennemi, `nready` compte ceux qui vont agir aussitôt.
 - Événements de survie : `hurting` juste avant un coup (`n` = dégâts, `src` = la cible) et `fatal` quand une unité va tomber : la soigner la sauve.

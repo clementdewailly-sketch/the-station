@@ -438,6 +438,7 @@ impl Env<'_> {
             Stmt::Banger { sel, n, dur } => Stmt::Banger { sel: *sel, n: x(n), dur: x(dur) },
             Stmt::Implant { sel, element, dur } => Stmt::Implant { sel: *sel, element: *element, dur: x(dur) },
             Stmt::Aha { n, mult } => Stmt::Aha { n: x(n), mult: x(mult) },
+            Stmt::AhaAdv(n) => Stmt::AhaAdv(x(n)),
             Stmt::Els { sel, n } => Stmt::Els { sel: *sel, n: x(n) },
             Stmt::Tough { sel, n } => Stmt::Tough { sel: *sel, n: x(n) },
             Stmt::Shatter { sel, mult } => Stmt::Shatter { sel: *sel, mult: x(mult) },
