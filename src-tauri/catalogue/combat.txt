@@ -46,7 +46,7 @@ char 1502 { role support      # Yao Guang
   basic { hit one $1 atk; hit adj $2 atk; punch $02.3 }
   skill { zone = $1 + 1; punch $3 }
   on turn if n == 0 { zone -= 1 }
-  pass elation $02.2 * self.elation to allies if zone > 0
+  pass elaconv $02.2 * self.elabase to allies if zone > 0
   ult { punch $1; buff allies pen $2 dur $3; if has(self, faces) { energy self (has(self, faces2) ? $929.2 : $29.2) raw; punch (has(self, faces2) ? $929.4 : $29.4) }
     aha e(1) ? 40 : $4 mult e(4) ? 1.5 : 1 }
   on allyattack if self.banger > 0 {
@@ -94,7 +94,7 @@ char 1503 { role sustain      # Pearl
   var bloc; var sauves
   on hurting if src.isally && self.banger > 0 { bloc = min($04.2 * n, self.banger * $04.5); absorb bloc; banger self -(bloc / $04.5) }
   pass dr $04.4 to allies if u.hpp <= $04.1
-  t1 { pass elation self.def >= 2400 ? 0.32 + floor(min(3600, self.def - 2400) / 100) * 0.03 : 0; pass ohb 0.2 * self.elation }
+  t1 { pass elation self.def >= 2400 ? 0.32 + floor(min(3600, self.def - 2400) / 100) * 0.03 : 0; pass ohb 0.2 * self.elabase }
   t2 { pass eres 0.5 to allies if self.banger > 0
     on allyturn { banger self max(0, min(5, $04.3 - self.banger)) dur 99 } }
   e1 { on fatal if src.isally && sauves < 2 { sauves += 1; heal src 0.5 * src.hp }

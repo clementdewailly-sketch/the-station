@@ -1379,7 +1379,8 @@ impl Reader {
             "StatusResistanceBase" | "StatusResistance" => Stat::Eres,
             "StatusProbabilityBase" | "StatusProbability" => Stat::Ehr,
             "BreakDamageAddedRatioBase" | "BreakDamageAddedRatio" => Stat::Be,
-            "ElationDamageAddedRatioConvert" | "ElationDamageAddedRatioBase" | "ElationDamageAddedRatio" => Stat::Ela,
+            "ElationDamageAddedRatioConvert" => Stat::ElaConv,
+            "ElationDamageAddedRatioBase" | "ElationDamageAddedRatio" => Stat::Ela,
             "Level_FinalDamageAddedRatio" => Stat::Mult,
             "StanceBreakAddedRatio" => Stat::Wbe,
             _ => {
