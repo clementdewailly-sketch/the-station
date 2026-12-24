@@ -172,7 +172,9 @@ pub fn parse_relic(cat: &Catalogue, names: &Names, lines: &[Line]) -> Result<Rel
         })
         .ok_or(unsure)?;
 
-    let subs = solve_subs(cat, piece, level, &stats[1..]).ok_or(unsure)?;
+    let shown: Option<Vec<(&str, Shown)>> =
+        stats[1..].iter().map(|(label, value, _)| Some((property(label, value.percent)?, *value))).collect();
+    let subs = solve_subs(cat, piece, level, &shown.ok_or(unsure)?).ok_or(unsure)?;
     if subs.iter().any(|s| s.property == main.property) {
         return Err(unsure);
     }
@@ -203,17 +205,16 @@ fn evenly_spaced(stats: &[(String, Shown, f32)]) -> bool {
 
 /// Retrouve les jets de chaque sous-stat. Le total est connu : 3 ou 4 stats de
 /// départ en 5★ (une de moins par étoile), plus une tous les 3 niveaux.
-fn solve_subs(
+pub(crate) fn solve_subs(
     cat: &Catalogue,
     piece: &RelicPiece,
     level: u32,
-    shown: &[(String, Shown, f32)],
+    shown: &[(&str, Shown)],
 ) -> Option<Vec<SubStat>> {
     let group = cat.pack.sub_affixes.iter().find(|g| g.id == piece.sub_group)?;
     let mut options: Vec<(&Affix, Vec<(u32, u32)>)> = Vec::with_capacity(shown.len());
-    for (label, value, _) in shown {
-        let p = property(label, value.percent)?;
-        let a = group.affixes.iter().find(|a| a.property == p)?;
+    for (p, value) in shown {
+        let a = group.affixes.iter().find(|a| a.property == *p)?;
         if options.iter().any(|(b, _)| b.id == a.id) {
             return None;
         }

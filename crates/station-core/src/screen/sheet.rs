@@ -111,7 +111,7 @@ pub fn is_worn(action: &[Line]) -> bool {
 
 /// Nombre affiché : valeur (fraction pour un pourcentage) et nature.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Shown {
+pub(crate) struct Shown {
     pub value: f64,
     pub percent: bool,
     /// Chiffre collé après « % » : la pastille du nombre d'améliorations.
@@ -120,7 +120,7 @@ pub(super) struct Shown {
 
 /// Lit une valeur de stat. Refuse tout ce qui n'a pas exactement la forme
 /// utilisée par le jeu (« 81.1% », « 3025 », « 104.2 »).
-pub(super) fn parse_value(text: &str) -> Option<Shown> {
+pub(crate) fn parse_value(text: &str) -> Option<Shown> {
     let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     let t = t.trim_start_matches(|c: char| !c.is_ascii_digit()).trim_end_matches(|c: char| !c.is_ascii_digit() && c != '%');
     if let Some((n, after)) = t.split_once('%') {
