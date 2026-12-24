@@ -14,6 +14,16 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.5",
+    date: "24 décembre 2026",
+    notes: [
+      "Crâne divin de l'indulgence : la survie suit deux combats filmés. L'équipe démarre à la moitié de ses PV, et « Instant d'indulgence » revient au bon rythme.",
+      "Tous les boss : leurs comptes à rebours ont la bonne vitesse et peuvent être avancés.",
+      "Yao Guang et Perle : l'Allégresse prêtée par la zone n'augmente plus les soins de Perle, comme en jeu.",
+      "À savoir : contre le Crâne divin, le simulateur reste optimiste, car il évite les tirs de roulette les plus risqués.",
+    ],
+  },
+  {
     version: "0.5.4",
     date: "24 décembre 2026",
     notes: [
