@@ -35,7 +35,7 @@
               {/if}
             </div>
             <dl class="small num">
-              <div><dt>PV</dt><dd>{big(foe.hp * foe.phases)}{#if foe.phases > 1}<span class="dim"> en {foe.phases} barres</span>{/if}</dd></div>
+              <div><dt>PV</dt><dd>{big(foe.life)}{#if foe.phases > 1}<span class="dim"> en {foe.phases} barres</span>{/if}</dd></div>
               <div><dt>VIT</dt><dd>{Math.round(foe.speed)}</dd></div>
               <div><dt>Robustesse</dt><dd>{foe.toughness > 0 ? Math.round(foe.toughness) : "spéciale"}</dd></div>
             </dl>

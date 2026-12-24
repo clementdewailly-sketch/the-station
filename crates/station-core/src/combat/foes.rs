@@ -2533,6 +2533,15 @@ impl<'a> Sim<'a> {
                     if new != old && self.units[u].foe {
                         let n = self.souls[u].beast.map_or(1, |b| b.phases);
                         self.units[u].phases = (n + 1).saturating_sub(new).max(1);
+                        // Chaque phase a sa part de PV et de robustesse.
+                        let size = |p| self.souls[u].beast.map_or([1.0; 2], |b| b.size(p));
+                        let (was, now) = (size(old), size(new));
+                        if was != now {
+                            self.souls[u].base_hp *= now[0] / was[0];
+                            self.units[u].max_tough *= now[1] / was[1];
+                            self.units[u].tough *= now[1] / was[1];
+                            self.refresh(u);
+                        }
                         self.mark("phase", u, new as f64);
                         self.emit(On::MonsterPhaseChanged, u, Ev { value: new as f64, ..Ev::of(u) });
                     }

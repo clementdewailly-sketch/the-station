@@ -38,13 +38,38 @@ self.addEventListener("message", (e) => {
 
 const known = new Map(FICHIERS.map(([file, hash]) => [new URL(file, self.registration.scope).href, `${file}?v=${hash}`]));
 
+// La source limite le nombre de demandes. On en fait donc peu à la fois, et un
+// refus passager (429, 5xx) met toutes les images en pause avant de redemander.
+const MAX_DOWNLOADS = 6;
+const PAUSES = [2000, 6000];
+let running = 0;
+let resumeAt = 0;
+const queue = [];
+
+async function download(url) {
+  if (running >= MAX_DOWNLOADS) await new Promise((ok) => queue.push(ok));
+  else running++;
+  try {
+    for (let i = 0; ; i++) {
+      while (Date.now() < resumeAt) await new Promise((ok) => setTimeout(ok, resumeAt - Date.now()));
+      const r = await fetch(url, { mode: "cors", credentials: "omit" });
+      if ((r.status !== 429 && r.status < 500) || i >= PAUSES.length) return r;
+      resumeAt = Math.max(resumeAt, Date.now() + PAUSES[i]);
+    }
+  } finally {
+    // La place passe directement à la demande suivante.
+    if (queue.length) queue.shift()();
+    else running--;
+  }
+}
+
 async function image(request) {
   const cache = await caches.open(IMAGES);
   const url = request.url.replace(/\?.*$/, "");
   const hit = await cache.match(url);
   if (hit) return hit;
   // Demandée avec l'accord de la source, pour pouvoir la garder et la dessiner.
-  const r = await fetch(url, { mode: "cors", credentials: "omit" });
+  const r = await download(url);
   if (r.ok) {
     await cache.put(url, r.clone());
     const keys = await cache.keys();
