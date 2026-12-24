@@ -80,6 +80,9 @@ export async function tour({ page, send, wait, until }) {
     const out = await page(`(async () => {
       const out = [];
       for (const t of document.querySelectorAll("main .term")) {
+        // Comme un joueur : on ne survole que ce qui est à l'écran.
+        t.scrollIntoView({ block: "nearest", behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 60));
         t.dispatchEvent(new PointerEvent("pointerenter"));
         await new Promise((r) => setTimeout(r, 60));
         const r = t.querySelector("[popover]").getBoundingClientRect(), at = t.getBoundingClientRect();
