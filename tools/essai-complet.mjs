@@ -171,7 +171,9 @@ export async function tour({ page, send, wait, until }) {
     // L'agrandissement passe par la fenêtre elle-même : on mesure son effet.
     const scale = async (name) => { await click('[role=group][aria-label="Taille de l\'interface"] button', name); await wait(500); return page("innerWidth"); };
     const [small, large] = [await scale("100"), await scale("150")];
-    if (Math.abs(small / large - 1.5) > 0.03) defects.push(`Taille de l'interface sans effet (${small} puis ${large} px)`);
+    // L'agrandissement s'arrête quand il ne resterait plus 960 px de large.
+    const expected = Math.max(small / 1.5, Math.min(small, 960));
+    if (Math.abs(large / expected - 1) > 0.03) defects.push(`Taille de l'interface sans effet (${small} puis ${large} px)`);
     await look("Interface à 150 %");
     await scale("Auto");
     facts.push(`Taille de l'interface : ${small} px à 100 %, ${large} px à 150 %`);
