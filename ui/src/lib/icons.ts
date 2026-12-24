@@ -60,6 +60,8 @@ import TrainFront from "@lucide/svelte/icons/train-front";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
 import Orbit from "@lucide/svelte/icons/orbit";
+import Share2 from "@lucide/svelte/icons/share-2";
+import Copy from "@lucide/svelte/icons/copy";
 
 export const icons = {
   home: House,
@@ -121,6 +123,8 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  share: Share2,
+  copy: Copy,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

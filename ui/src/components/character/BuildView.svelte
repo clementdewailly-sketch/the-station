@@ -8,7 +8,7 @@
   import Term from "../Term.svelte";
   import BuildExtras from "./BuildExtras.svelte";
 
-  let { owned }: { owned: OwnedCharacter } = $props();
+  let { owned, foreign = false }: { owned: OwnedCharacter; /** Build d'un autre joueur : sans mon historique. */ foreign?: boolean } = $props();
   const lc = $derived(owned.light_cone ? catalogue.lightCones.get(owned.light_cone.id) : undefined);
 
   // Ensembles actifs : nombre de pièces portées par ensemble.
@@ -76,7 +76,7 @@
     {/if}
   </section>
 
-  <BuildExtras {owned} />
+  <BuildExtras {owned} {foreign} />
 </div>
 
 <style>

@@ -32,7 +32,7 @@ fn is_safe(path: &str) -> bool {
         && path.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.'))
 }
 
-fn percent_decode(s: &str) -> String {
+pub fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -170,6 +170,9 @@ pub fn serve(ctx: UriSchemeContext<'_, Wry>, req: Request<Vec<u8>>, responder: U
             Some(bytes) => Response::builder()
                 .header(header::CONTENT_TYPE, "image/png")
                 .header(header::CACHE_CONTROL, "max-age=604800")
+                // Sans cet accord, un dessin fait avec ces images ne peut pas
+                // être exporté (images à partager).
+                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
                 .body(bytes),
             None => Response::builder()
                 .status(StatusCode::NOT_FOUND)
