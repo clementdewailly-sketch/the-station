@@ -14,6 +14,27 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.4.0",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulateur : les ennemis suivent leur vrai comportement en jeu (ordre des attaques, invocations, phases, contrôles). L'app donne tes chances de victoire sur 400 combats et ce qui fait tomber l'équipe. Les règles pas encore reproduites sont indiquées sous chaque ennemi.",
+      "« Regarder le combat » : un combat rejoué action par action, avec le calcul de chaque coup. L'équipe est jouée par l'app, un bon joueur peut faire mieux.",
+      "Nouvelle page « Reliques » : une note pour chaque relique, les meilleurs échanges entre tes personnages, quoi garder, monter ou recycler, et où farmer en premier. Importe tes personnages pour que ces conseils soient justes.",
+      "Vœux : un plan de tirage qui calcule tes chances d'obtenir chaque objectif, et « Qui tirer », qui estime ce que chaque personnage ferait gagner à tes équipes.",
+      "Un guide complet pour chaque personnage : le jouer tour par tour, avec qui, où investir en premier, et des remplaçants pris parmi les tiens.",
+      "Version 4.8 du jeu : Ellen et Astra Yao ont leur page complète, avec leurs cônes et 31 succès. La simulation ne les gère pas encore.",
+      "Bouton « Partager » : une image à poster ou un lien pour un build, une équipe, un résultat ou une simulation. Pour ouvrir un lien reçu, colle-le dans l'app avec Ctrl + V.",
+      "Import automatique : il reprend là où il s'est arrêté, retente une lecture ratée et finit par la liste de ce qui manque.",
+      "Lecture à l'écran, à confirmer dans ton jeu : une relique libre du Sac s'ajoute quand tu cliques dessus, et tes succès se cochent quand tu fais défiler leur liste.",
+      "Succès : recherche en français ou en anglais, épingles, jades restants et import d'une liste.",
+      "L'interface grandit avec la fenêtre et reste lisible en 4K. Sa taille se règle aussi à la main, de 90 à 150 %.",
+      "Recherche rapide avec Ctrl + K : personnages en français ou en anglais, pages, modes et réglages.",
+      "Fin de jeu et accueil : pour chaque mode, le dernier résultat, le record, les progrès et ce qui reste à faire avant la fin de la rotation.",
+      "Compte : tes personnages par élément et par voie, et la liste des fiches à compléter.",
+      "Nouveau fond avec l'illustration d'un personnage au choix, et la fenêtre se rouvre à la même place.",
+    ],
+  },
+  {
     version: "0.3.2",
     date: "23 décembre 2026",
     notes: [

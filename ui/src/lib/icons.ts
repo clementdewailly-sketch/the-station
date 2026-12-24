@@ -63,6 +63,8 @@ import Move from "@lucide/svelte/icons/move";
 import Pin from "@lucide/svelte/icons/pin";
 import Archive from "@lucide/svelte/icons/archive";
 import Gem from "@lucide/svelte/icons/gem";
+import ArrowRight from "@lucide/svelte/icons/arrow-right";
+import Recycle from "@lucide/svelte/icons/recycle";
 import Orbit from "@lucide/svelte/icons/orbit";
 import Share2 from "@lucide/svelte/icons/share-2";
 import Copy from "@lucide/svelte/icons/copy";
@@ -133,6 +135,9 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  relics: Gem,
+  to: ArrowRight,
+  recycle: Recycle,
   share: Share2,
   copy: Copy,
   pause: Pause,
