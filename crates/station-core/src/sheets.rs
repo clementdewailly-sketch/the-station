@@ -154,6 +154,9 @@ pub struct Sheet {
     /// Version renforcée par une mise à jour du jeu, activable en jeu.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enhanced: Option<Variant>,
+    /// Source, quand la fiche vient du complément (voir [`crate::complement`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 impl Sheet {
@@ -639,6 +642,7 @@ pub fn build(files: &Files, lang: &str, revision: &str, game_version: &str, buil
             promotions: promotions(g)?,
             base: variant(&raw, &c.ranks, &skills, &trees)?,
             enhanced,
+            source: None,
         });
     }
     characters.sort_by_key(|c| c.id);

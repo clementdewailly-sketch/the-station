@@ -312,7 +312,9 @@ impl Worker {
     fn watcher(&self, cat: &Arc<Catalogue>) -> Result<Watcher, String> {
         let dir = self.app.path().resource_dir().map_err(|e| e.to_string())?.join("modeles");
         let ocr = Ocr::load(&dir, 2).map_err(|e| format!("modèles de lecture introuvables ou abîmés : {e}"))?;
-        let extra: ExtraNames = serde_json::from_slice(EXTRA_NAMES).map_err(|e| e.to_string())?;
+        let mut extra: ExtraNames = serde_json::from_slice(EXTRA_NAMES).map_err(|e| e.to_string())?;
+        let state = self.app.state::<AppState>();
+        extra.extend(&crate::complement(&state).names_en);
         Ok(Watcher::new(ocr, cat.clone(), &extra))
     }
 

@@ -13,7 +13,7 @@
   {#each variant.eidolons as e (e.rank)}
     {@const has = !!owned && owned.eidolon >= e.rank}
     <li class="panel" class:has>
-      <span class="icon"><GameImage path={e.icon} alt="" size={58} bare /></span>
+      <span class="icon"><GameImage path={e.icon} alt="" mark={`E ${e.rank}`} size={58} bare /></span>
       <div class="stack">
         <div class="row head"><span class="num rank">E{e.rank}</span><h3>{gendered(e.name)}</h3>{#if has}<span class="tag ok">Débloqué</span>{/if}</div>
         <GameText desc={e.desc} />

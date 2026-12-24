@@ -121,7 +121,7 @@ export interface Kit {
   targets?: Target[];
   /** De la plus à la moins prioritaire ; à égalité dans un groupe. */
   traces?: TraceName[][];
-  guide?: { url: string; checked: string };
+  guide?: { url: string; checked: string; also?: { name: string; url: string }[] };
   goals: { level: number; cone_level: number; relic_level: number; relic_rarity: number; basic: number; skills: number; rolls: number };
 }
 
@@ -227,6 +227,8 @@ export interface Sheet {
   base: Variant;
   /** Version renforcée, pour les personnages remis à niveau par le jeu. */
   enhanced?: Variant;
+  /** Source, quand la fiche précède la source habituelle. */
+  source?: string;
 }
 
 export interface ConeSheet {

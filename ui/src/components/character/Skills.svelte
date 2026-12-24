@@ -50,7 +50,7 @@
         {@const caps = skillCaps(variant, s)}
         {@const level = levelOf(s)}
         <article>
-          <span class="icon"><GameImage path={s.icon} alt="" size={46} bare /></span>
+          <span class="icon"><GameImage path={s.icon} alt="" mark={gendered(s.name)} size={46} bare /></span>
           <div class="grow stack">
             <div class="row head">
               <h3>{gendered(s.name)}</h3>

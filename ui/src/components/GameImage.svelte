@@ -2,11 +2,11 @@
   // Image de la source communautaire, avec repli lisible si elle ne charge pas.
   import { catalogue } from "../lib/store.svelte";
 
-  let { path, alt, size = 48, round = false, bare = false }: { path: string; alt: string; size?: number; round?: boolean; /** Sans fond : icônes d'élément, de voie… */ bare?: boolean } = $props();
+  let { path, alt, size = 48, round = false, bare = false, mark = "" }: { path: string; alt: string; size?: number; round?: boolean; /** Sans fond : icônes d'élément, de voie… */ bare?: boolean; /** Texte dont les initiales remplacent l'image absente, si `alt` est vide. */ mark?: string } = $props();
   let failed = $state(false);
   const src = $derived(catalogue.asset(path));
   const initials = $derived(
-    alt
+    (alt || mark)
       .split(/[\s(]+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -22,7 +22,7 @@
 {#if src && !failed}
   <img {src} {alt} width={size} height={size} class:round class:bare loading="lazy" decoding="async" onerror={() => (failed = true)} />
 {:else}
-  <span class="fallback" class:round class:bare style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.36}px" role="img" aria-label={alt}>{initials}</span>
+  <span class="fallback" class:round class:bare style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.36}px" role="img" aria-label={alt} aria-hidden={!alt}>{initials}</span>
 {/if}
 
 <style>

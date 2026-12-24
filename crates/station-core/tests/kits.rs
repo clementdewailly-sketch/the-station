@@ -2,11 +2,14 @@
 
 use std::collections::BTreeMap;
 
+use station_core::complement::Complement;
 use station_core::catalogue::{Catalogue, Slot};
 use station_core::kits::{compare, useful_rolls, Build, BuildRelic, Effort, Improvement, Kit, Kits, Step, Tier};
 
 fn catalogue() -> Catalogue {
-    Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap()
+    let mut pack = Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap().pack;
+    Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap().fill_pack(&mut pack);
+    Catalogue::new(pack)
 }
 
 fn kits() -> Kits {
