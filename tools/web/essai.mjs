@@ -6,7 +6,7 @@
 //
 // Le navigateur vient de CHROME, sinon de l'endroit habituel sous Linux.
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -50,6 +50,12 @@ const defects = [];
 const layout = [];
 const facts = [];
 const errors = [];
+/** Images que GitHub a refusé de donner sur le moment (trop de demandes, panne). */
+const refused = new Set();
+/** Images cassées à l'écran : [où, adresse]. Triées à la fin, une fois tous les refus connus. */
+const broken = [];
+const IMAGES = "https://raw.githubusercontent.com/";
+const bare = (url) => url.replace(/\?.*$/, "");
 /** Ouvre un onglet au format iPhone et renvoie de quoi le piloter. */
 async function open(url) {
   const tab = await (await fetch(`${debug}/json/new?about:blank`, { method: "PUT" })).json();
@@ -61,7 +67,11 @@ async function open(url) {
     const m = JSON.parse(data);
     if (m.id) pending.get(m.id)?.(m);
     else if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    else if (m.method === "Log.entryAdded" && m.params.entry.level === "error") errors.push(`${m.params.entry.text} ${m.params.entry.url ?? ""}`);
+    else if (m.method === "Log.entryAdded" && m.params.entry.level === "error") {
+      const { text, url = "" } = m.params.entry;
+      if (url.startsWith(IMAGES) && /status of (429|5\d\d)|net::ERR_/.test(text)) refused.add(bare(url));
+      else errors.push(`${text} ${url}`);
+    }
   };
   const send = (method, params = {}) => new Promise((ok) => (pending.set(++n, ok), ws.send(js({ id: n, method, params }))));
   const page = async (expression) => {
@@ -90,7 +100,8 @@ let t; // onglet en cours
 let shot = 0;
 const look = async (where, settle = 500) => {
   await wait(settle);
-  for (const f of await t.page(`(${inspect})()`)) (/^(déborde|texte coupé)/.test(f) ? layout : defects).push(`${where} : ${f}`);
+  for (const u of await t.page("[...document.querySelectorAll('img')].filter((i) => i.src && i.complete && !i.naturalWidth).map((i) => i.src)")) broken.push([where, bare(u)]);
+  for (const f of (await t.page(`(${inspect})()`)).filter((f) => !f.includes("image(s) absente(s)"))) (/^(déborde|texte coupé)/.test(f) ? layout : defects).push(`${where} : ${f}`);
   for (const f of await t.page(`(${small})()`)) layout.push(`${where} : ${f}`);
   if (!shots) return;
   const { result } = await t.send("Page.captureScreenshot", { format: "jpeg", quality: 70 });
@@ -274,6 +285,39 @@ try {
   });
 } catch (e) {
   defects.push(e.message);
+}
+
+/** Fichiers d'une source à une révision, demandés à git : il ne compte pas dans la limite des images. */
+function listing(repo, revision) {
+  const dir = mkdtempSync(join(tmpdir(), "images-"));
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 1 << 28, timeout: 90_000, stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    git("init", "-q");
+    git("fetch", "-q", "--depth=1", "--filter=blob:none", `https://github.com/${repo}`, revision);
+    return new Set(git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "FETCH_HEAD").split("\n"));
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Une image cassée sans refus de GitHub est un défaut. Une image refusée aussi,
+// si la source ne l'a pas : le refus ne doit pas cacher une image absente.
+for (const [where, url] of broken) if (!refused.has(url)) defects.push(`${where} : image absente, ${decodeURIComponent(url)}`);
+if (refused.size) {
+  const known = new Map();
+  let unsure = 0;
+  for (const url of refused) {
+    const [owner, name, revision, ...path] = decodeURIComponent(url.slice(IMAGES.length)).split("/");
+    const from = `${owner}/${name} ${revision}`;
+    if (!known.has(from)) known.set(from, listing(`${owner}/${name}`, revision));
+    const files = known.get(from);
+    if (!files) unsure++;
+    else if (!files.has(path.join("/"))) defects.push(`image absente de la source : ${decodeURIComponent(url)}`);
+  }
+  facts.push(`${refused.size} image(s) refusée(s) un moment par GitHub, ${unsure ? `dont ${unsure} non vérifiée(s)` : "toutes présentes dans la source ou signalées"}`);
+  if (unsure) layout.push(`${unsure} image(s) refusée(s) par GitHub, et liste de la source illisible : présence non vérifiée`);
 }
 
 defects.push(...new Set(errors.map((e) => `erreur dans la page : ${e}`)));
