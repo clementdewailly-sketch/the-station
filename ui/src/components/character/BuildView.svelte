@@ -15,7 +15,7 @@
   let notes = $state.raw(new Map<string, RelicFit>());
   $effect(() => {
     const account = app.account;
-    if (!account || !owned.relics.length) return;
+    if (!account || foreign || !owned.relics.length) return;
     let current = true;
     api.relicNotes(account.id, owned.character_id).then((n) => { if (current) notes = new Map(n); }, () => {});
     return () => (current = false);
