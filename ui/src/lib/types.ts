@@ -248,3 +248,34 @@ export interface SheetPack {
   cones: ConeSheet[];
   items: GameItem[];
 }
+
+// Paquet du suivi (miroir de station-core/src/suivi.rs).
+
+export interface AchievementExtra {
+  id: number;
+  jades: number;
+  /** Titre et description en anglais. */
+  title: string;
+  desc: string;
+  /** Version d'arrivée, connue à partir de la 4.8. */
+  since?: string;
+  /** Texte français d'un succès pas encore au catalogue. */
+  fr?: { series: number; title: string; desc: string; hide_desc?: string; hidden: boolean };
+}
+
+export interface SuiviPack {
+  info: { format: number; fingerprint: string; built_at: number };
+  version: string;
+  /** Objets des bannières, même absents du catalogue. */
+  items: { id: number; name: string; path: string; element?: string }[];
+  /** Objet vedette de chaque bannière, par numéro. */
+  featured: Record<string, number>;
+  /** Cône de signature de chaque personnage limité. */
+  signatures: Record<string, number>;
+  gifts: { id: number; text: string }[];
+  income: { id: string; name: string; jades: number; passes: number; until: number }[];
+  news: { text: string; url: string; until: number }[];
+  series: AchievementSeriesOrder[];
+  achievements: AchievementExtra[];
+}
+export interface AchievementSeriesOrder { id: number; name: string; order: number }

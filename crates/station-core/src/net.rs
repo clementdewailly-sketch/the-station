@@ -198,6 +198,11 @@ pub fn download_complement() -> Result<Vec<u8>> {
     download_data("complement.json")
 }
 
+/// Paquet du suivi : bannières et succès.
+pub fn download_suivi() -> Result<Vec<u8>> {
+    download_data("suivi.json")
+}
+
 /// Rotations de fin de jeu, comportement des ennemis et description des effets
 /// pour la simulation.
 pub struct CombatFiles {

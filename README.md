@@ -45,10 +45,11 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `tools/complement` | Construit `catalogue/complement.json` depuis TurnBasedGameData : les personnages, cônes, reliques et succès sortis que StarRailRes n'a pas encore. Fusionné au chargement, sans jamais remplacer StarRailRes. `--verifier 1512,1513` compare le script à des fiches connues. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`) et traduit les règles de leurs ennemis (`catalogue/comportements.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
+| `tools/suivi` | Construit `catalogue/suivi.json` : bannières et succès. Les dates, prises dans les annonces officielles, se tiennent à la main dans `calendrier.json` ; voir son `LISEZMOI.md`. |
 | `design` | Logo original (SVG). |
-| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits et des boss. |
+| `.github/workflows` | Construction Windows et publication des versions ; mise à jour quotidienne des kits, des boss, des bannières et des succès. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les nouveautés puis les kits : `node tools/complement/construire.mjs`, `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les nouveautés puis les kits : `node tools/complement/construire.mjs`, `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`. Régénérer les bannières et les succès : `node tools/suivi/construire.mjs`.
 
 ## Crédits
 

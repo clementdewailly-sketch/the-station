@@ -1,0 +1,67 @@
+# Relève chaque jour les bannières et les succès et les publie sur
+# la branche principale si quelque chose a changé. L'app le télécharge d'elle-même.
+#
+# Deux travaux séparés : celui qui lit les sources externes n'a aucun droit
+# d'écriture, celui qui publie ne fait que valider et enregistrer un fichier.
+
+name: Vœux et succès
+
+on:
+  schedule:
+    - cron: "53 5 * * *" # l'app lit le résultat à chaque lancement
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: suivi
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construction et contrôles
+        run: node tools/suivi/construire.mjs
+      - name: Tests du cœur avec les nouvelles données
+        run: cargo test --release -p station-core --test suivi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suivi
+          path: src-tauri/catalogue/suivi.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publier:
+    needs: construire
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: suivi
+          path: src-tauri/catalogue
+      - name: Enregistrer si les données ont changé
+        run: |
+          if git diff --quiet -- src-tauri/catalogue/suivi.json; then
+            echo "Suivi inchangé."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/catalogue/suivi.json
+          git commit -m "Vœux et succès : mise à jour automatique"
+          # L'autre tâche du matin a pu publier entre-temps.
+          git pull --rebase
+          git push

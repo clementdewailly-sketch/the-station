@@ -2,7 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
-import type { Comparison, KitPack, Pack, PackInfo, SheetPack } from "./types";
+import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SuiviPack } from "./types";
 
 export interface Account {
   id: string;
@@ -166,7 +166,7 @@ export interface Pull {
   time: string;
 }
 
-export type Pool = "character" | "light_cone" | "standard" | "departure" | "other";
+export type Pool = "character" | "light_cone" | "collab_character" | "collab_light_cone" | "standard" | "departure" | "other";
 
 export interface FiveStar {
   item_id: number;
@@ -174,6 +174,8 @@ export interface FiveStar {
   time: string;
   pity: number;
   lost_fifty_fifty: boolean;
+  /** Obtenu grâce à la garantie. */
+  was_guaranteed: boolean;
 }
 
 export interface PoolStats {
@@ -186,6 +188,11 @@ export interface PoolStats {
   five_stars: FiveStar[];
   four_star_count: number;
   average_pity: number;
+  /** 50/50 joués, hors garantie, et gagnés. */
+  fifty_played: number;
+  fifty_won: number;
+  /** Part des joueurs moins chanceux, de 0 à 1. */
+  luck: number | null;
   first_time: string | null;
   last_time: string | null;
 }
@@ -436,6 +443,43 @@ export interface NodePlan {
   pick: number | null;
 }
 
+export interface Banner {
+  id: number;
+  kind: "character" | "light_cone";
+  item: number;
+  /** En secondes. */
+  begin: number;
+  end: number;
+  rerun: boolean;
+  fours: number[];
+}
+
+export interface Counter { pity: number; guaranteed: boolean }
+export interface Counters { character: Counter; light_cone: Counter; collab_character?: Counter; collab_light_cone?: Counter }
+
+export interface GoalOdds {
+  /** Chance en suivant le plan, puis en ne visant que cet objectif. */
+  chance: number;
+  alone: number;
+  /** Sauts qui suffisent une fois sur deux, neuf fois sur dix, et toujours. */
+  half: number;
+  most: number;
+  worst: number;
+}
+export interface PlanOdds { goals: GoalOdds[]; all: number; left: number }
+
+/** Ce qu'un personnage à obtenir ferait gagner sur un mode. */
+export interface Gain {
+  character: number;
+  cone: number | null;
+  nodes: { before: number | null; after: number | null; team: number[] }[];
+  /** Part du temps gagnée, de 0 à 1. */
+  gain: number;
+  /** Combats jouables en plus. */
+  opened: number;
+  used: boolean;
+}
+
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -529,6 +573,14 @@ export const api = {
 
   warpsImport: (path: string) => call<WarpImport[]>("warps_import", { path }),
   warps: (accountId: string) => call<{ stats: PoolStats[]; pulls: Pull[] }>("warps_get", { accountId }),
+
+  warpsBanners: (accountId: string | null) => call<Banner[]>("warps_banners", { accountId }),
+  warpsPlan: (start: Counters, goals: { pool: Pool; copies: number; budget: number }[]) => call<PlanOdds>("warps_plan", { start, goals }),
+  warpsExport: (accountId: string, path: string) => call<number>("warps_export", { accountId, path }),
+  combatGains: (accountId: string, mode: string, candidates: { character: number; cone: number | null }[]) =>
+    call<Gain[]>("combat_gains", { accountId, mode, candidates }),
+  suiviPack: () => callPack<SuiviPack>("suivi_pack"),
+  suiviUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("suivi_update", { force }),
 
   achievements: (accountId: string) => call<[number, number][]>("achievements_get", { accountId }),
   achievementsSet: (accountId: string, ids: number[], done: boolean) =>
