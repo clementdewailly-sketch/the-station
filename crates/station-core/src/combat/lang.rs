@@ -187,6 +187,8 @@ pub enum Func {
     Floor,
     /// Nombre d'ennemis présents.
     NFoes,
+    /// Ennemis sur le point d'agir.
+    NReady,
     /// PV restants, en fraction : hpp(qui).
     Hpp,
     /// PV restants du personnage le plus mal en point, en fraction.
@@ -376,6 +378,8 @@ pub enum Stmt {
     Dismiss { memo: u16 },
     /// Met des unités hors du combat, ou les y remet.
     Pause { sel: Sel, on: bool },
+    /// Retrait : comme une pause, et les ennemis ne peuvent plus viser ces alliés.
+    Away { sel: Sel, on: bool },
     /// Relance la dernière compétence utilisée, sans son coût.
     Again { sel: Sel },
     Implant { sel: Sel, element: Option<u8>, dur: Expr },
@@ -411,6 +415,7 @@ pub enum Event {
     AllyTurn,
     AllyTurnEnd,
     FoeTurn,
+    FoeTurnEnd,
     /// Avant une de ses propres actions.
     Before,
     AllyBefore,
@@ -448,9 +453,9 @@ pub enum Event {
     Fatal,
 }
 
-pub const N_EVENTS: usize = 34;
+pub const N_EVENTS: usize = 35;
 
-const EVENTS: [(&str, Event); 33] = [
+const EVENTS: [(&str, Event); 34] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -458,6 +463,7 @@ const EVENTS: [(&str, Event); 33] = [
     ("allyturn", Event::AllyTurn),
     ("allyturnend", Event::AllyTurnEnd),
     ("foeturn", Event::FoeTurn),
+    ("foeturnend", Event::FoeTurnEnd),
     ("before", Event::Before),
     ("allybefore", Event::AllyBefore),
     ("cast", Event::Cast),
@@ -1289,6 +1295,8 @@ impl Parser {
             "summon" => Stmt::Summon { memo: self.name()? },
             "dismiss" => Stmt::Dismiss { memo: self.name()? },
             "pause" => Stmt::Pause { sel: self.sel()?, on: true },
+            "retire" => Stmt::Away { sel: self.sel()?, on: true },
+            "rejoin" => Stmt::Away { sel: self.sel()?, on: false },
             "resume" => Stmt::Pause { sel: self.sel()?, on: false },
             "again" => Stmt::Again { sel: self.sel()? },
             "implant" => {
@@ -1448,6 +1456,7 @@ impl Parser {
                     "spare" => Expr::Spare,
                     "spmax" => Expr::SpMax,
                     "time" => Expr::Time,
+                    "nready" => Expr::Call(Func::NReady, Who::Me, 0),
                     "nfoes" => Expr::Call(Func::NFoes, Who::Me, 0),
                     "lowhp" => Expr::Call(Func::LowHp, Who::Me, 0),
                     "taken" => Expr::Call(Func::Taken, Who::Me, 0),

@@ -4,6 +4,7 @@ use station_core::catalogue::Catalogue;
 use station_core::combat::engine::Sim;
 use station_core::combat::lang::{parse, Kind, Library};
 use station_core::combat::rotations::Rotations;
+use station_core::complement::Complement;
 use station_core::combat::setup::{fighter, Build, Data};
 use station_core::sheets::Sheets;
 
@@ -15,9 +16,15 @@ struct Fixtures {
 }
 
 fn fixtures() -> Fixtures {
+    // Avec les nouveautés que la source habituelle n'a pas encore, comme l'app.
+    let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
+    let mut pack = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
+    news.fill_pack(&mut pack);
+    let mut sheets = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+    news.fill_sheets(&mut sheets);
     Fixtures {
-        cat: Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap(),
-        sheets: Sheets::from_json(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap(),
+        cat: Catalogue::new(pack),
+        sheets: Sheets::new(sheets),
         lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
         rot: Rotations::with_scripts(
             include_bytes!("../../../src-tauri/catalogue/rotations.json"),
@@ -70,7 +77,7 @@ fn cache_les_rotations_a_venir() {
 #[cfg(debug_assertions)]
 fn les_valeurs_citees_existent() {
     use station_core::combat::builds;
-    use station_core::combat::setup::{mode_script, ConeRef, MISSING};
+use station_core::combat::setup::{mode_script, ConeRef, MISSING};
     use station_core::kits::{Kits, Tier};
     let f = fixtures();
     let d = f.data();
@@ -153,7 +160,7 @@ fn chacun_peut_jouer_seul() {
 /// Repères chiffrés vérifiables à la main : dégâts d'une attaque isolée.
 #[test]
 fn formule_des_degats() {
-    use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
+use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
     let f = fixtures();
     let d = f.data();
     // Seele niveau 80, sans équipement ni trace : compétence de niveau 1.
@@ -188,7 +195,7 @@ fn formule_des_degats() {
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, minions: Vec::new(), guest_atk: 1.0, book: None };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, book: None };
     let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
@@ -464,7 +471,7 @@ fn repartition() {
 #[test]
 #[ignore]
 fn film() {
-    use station_core::combat::setup::Quirk;
+use station_core::combat::setup::Quirk;
     use station_core::combat::{builds, team};
     use station_core::kits::{Kits, Tier};
     let f = fixtures();
@@ -549,4 +556,35 @@ fn gaps() {
         }
     }
     println!("{all:#?}");
+}
+
+/// Chances de victoire et conseils pour gagner, combat par combat :
+/// EQUIPES="1501,1511,1502,1503", à lancer avec --nocapture.
+#[test]
+#[ignore]
+fn secours() {
+    use station_core::combat::advice::Context;
+    use station_core::kits::Kits;
+    let f = fixtures();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let ctx = Context { data: &d, kits: &kits, rotations: &f.rot };
+    let teams = std::env::var("EQUIPES").unwrap_or("1015,1306,1508,1217".into());
+    for ids in teams.split(' ') {
+        let ids: Vec<u32> = ids.split(',').map(|i| i.parse().unwrap()).collect();
+        let (team, roster) = faulty(&f, &kits, [ids[0], ids[1], ids[2], ids[3]]);
+        for r in &f.rot.rotations {
+            for n in &r.nodes {
+                let t0 = std::time::Instant::now();
+                let rep = ctx.analyse(n, &team, &roster).unwrap();
+                println!(
+                    "\n{} {} : {:.0} % ({:.0} % des PV), {} combats en {:?}",
+                    r.mode, n.name, rep.odds.wins * 100.0, rep.odds.done * 100.0, rep.tests, t0.elapsed()
+                );
+                for a in &rep.odds.rescues {
+                    println!("   {:3.0} % {} {:?}", a.wins * 100.0, a.character, a.change);
+                }
+            }
+        }
+    }
 }

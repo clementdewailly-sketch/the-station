@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use super::builds::{main_choices, main_value, model, roll, spread, SLOTS};
 use super::lang::Role;
-use super::live::Duel;
+use super::live::{Bout, Duel};
 use super::rotations::{Node, Rotations};
 use super::setup::{fighter, Build, ConeRef, Data, Fighter, RelicRef, Style};
 use super::team::{Bench, Played};
@@ -23,6 +23,13 @@ use crate::kits::{Kits, Tier};
 const MIN_GAIN: f64 = 0.015;
 /// Équipes départagées par de vrais tirages, pour chaque combat.
 const FINALISTS: usize = 12;
+/// Chances de victoire au-delà desquelles il n'y a plus rien à sauver.
+const SAFE: f64 = 0.95;
+/// Combats joués pour dégrossir, puis pour mesurer une chance de victoire.
+const TRY: u64 = 16;
+const PROOF: u64 = 96;
+/// Hausse des chances de victoire à partir de laquelle un conseil est donné.
+const MIN_WINS: f64 = 0.06;
 /// Part des variantes qui doivent confirmer le gain.
 const AGREE: f64 = 0.75;
 
@@ -105,8 +112,8 @@ pub enum Finding {
     Starved { character: u32, turns: u32, of: u32 },
     /// Beaucoup de points perdus : la barre était pleine.
     Wasted { points: f64 },
-    /// L'équipe encaisse plus que ses PV.
-    Fragile { characters: Vec<u32>, sustain: bool },
+    /// Ni soin ni bouclier dans l'équipe.
+    Unprotected,
     /// L'ennemi est souvent ou jamais en faille.
     Broken { share: f64, breaks: u32 },
     /// Garder les ultimes de soutien pour le tour de l'attaquant.
@@ -141,6 +148,26 @@ pub struct ChoiceReport {
     pub clear: f64,
 }
 
+/// Conseil pour gagner plus souvent, mesuré avec de vrais tirages.
+#[derive(Debug, Clone, Serialize)]
+pub struct Rescue {
+    pub character: u32,
+    #[serde(flatten)]
+    pub change: Change,
+    pub effort: Effort,
+    /// Part de victoires après le changement.
+    pub wins: f64,
+}
+
+/// Chances de victoire de l'équipe, et ce qui les améliore.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Odds {
+    pub wins: f64,
+    /// Part des PV ennemis retirés, en moyenne.
+    pub done: f64,
+    pub rescues: Vec<Rescue>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Report {
     /// Valeur d'action moyenne pour tout vaincre.
@@ -157,6 +184,7 @@ pub struct Report {
     pub allies: Vec<AllyReport>,
     pub findings: Vec<Finding>,
     pub advices: Vec<Advice>,
+    pub odds: Odds,
     /// Temps en appliquant les premiers conseils compatibles.
     pub plan: Option<Plan>,
     /// Combats joués pour cette analyse.
@@ -223,6 +251,8 @@ impl Context<'_> {
         advices.sort_by(|a, b| (b.gain / b.effort.cost()).total_cmp(&(a.gain / a.effort.cost())));
         let advices = tidy(advices);
         let plan = self.plan(&bench, builds, &advices, &styles);
+        let (odds, fights) = self.odds(&bench, builds, &team, &advices, roster);
+        bench.count.set(bench.count.get() + fights);
 
         let o = &base.outcome;
         let allies = builds
@@ -258,10 +288,143 @@ impl Context<'_> {
             allies,
             findings,
             advices,
+            odds,
             plan,
             tests: bench.count.get(),
             covered: team.iter().all(|f| f.covered),
         })
+    }
+
+    /// Chances de victoire, et changements qui les améliorent nettement. Les
+    /// essais partent de ce qui fait perdre : les personnages qui tombent, le
+    /// soigneur, puis le manque de dégâts.
+    fn odds(&self, bench: &Bench, builds: &[Build], team: &[Fighter], advices: &[Advice], roster: &[Build]) -> (Odds, u32) {
+        let (d, fight) = (self.data, bench.fight);
+        let duel = Duel { fight, lib: d.library, team };
+        let (style, _) = duel.style();
+        let seeds: Vec<u64> = (5001..5001 + PROOF).collect();
+        let base = duel.many(style, seeds[0]..=seeds[seeds.len() - 1]);
+        let share = |l: &[Bout]| l.iter().filter(|b| b.won).count() as f64 / l.len().max(1) as f64;
+        let wins = share(&base);
+        let mut odds = Odds { wins, done: base.iter().map(|b| b.done).sum::<f64>() / base.len() as f64, rescues: Vec::new() };
+        let mut count = 400 + PROOF as u32;
+        if wins >= SAFE {
+            return (odds, count);
+        }
+        let mut jobs: Vec<Job> = Vec::new();
+        let mut push = |ally: usize, change: Change, effort: Effort| {
+            let mut b = builds[ally].clone();
+            if !jobs.iter().any(|j| j.ally == ally && j.change == change) && (lend(roster, &mut b, &change) || apply(d, &mut b, &change)) {
+                jobs.push(Job { ally, build: b, change, effort });
+            }
+        };
+        for a in advices.iter().take(8) {
+            if let Some(i) = builds.iter().position(|b| b.character == a.character) {
+                push(i, a.change.clone(), a.effort);
+            }
+        }
+        for (i, b) in builds.iter().enumerate() {
+            let falls = base.iter().filter(|x| x.falls.iter().any(|f| f.ally == i)).count() as f64 / base.len() as f64;
+            let sustain = team[i].role == Role::Sustain;
+            if falls < 0.1 && !sustain || b.assumed {
+                continue;
+            }
+            for r in &b.relics {
+                let full = if r.rarity >= 5 { 15 } else { 12 };
+                if r.level < full {
+                    push(i, Change::RelicLevel { slot: r.slot.clone(), from: r.level, to: full }, Effort::Materials);
+                }
+                let wants: &[&str] = match (r.slot.as_str(), sustain) {
+                    ("body", true) => &["HealRatioBase", "HPAddedRatio", "DefenceAddedRatio"],
+                    ("feet", true) => &["SpeedDelta", "HPAddedRatio", "DefenceAddedRatio"],
+                    ("rope", true) => &["SPRatioBase", "HPAddedRatio", "DefenceAddedRatio"],
+                    ("body" | "feet" | "sphere" | "rope", _) => &["HPAddedRatio", "DefenceAddedRatio"],
+                    _ => &[],
+                };
+                for to in wants.iter().filter(|to| **to != r.main.0) {
+                    let change = Change::MainStat { slot: r.slot.clone(), from: r.main.0.clone(), to: to.to_string() };
+                    push(i, change, Effort::Farm);
+                }
+            }
+            for p in ["HPAddedRatio", "DefenceAddedRatio", "SpeedDelta"] {
+                let amount = roll(d.catalogue, p) * 4.0;
+                push(i, Change::Rolls { property: p.into(), rolls: 4, amount }, Effort::Farm);
+            }
+        }
+        // Un autre équipier : un second protecteur, ou un protecteur différent.
+        let role = |id: u32| d.library.scripts.get(&(super::lang::Kind::Character, id)).map(|s| s.role);
+        let ids: HashSet<u32> = builds.iter().map(|b| b.character).collect();
+        for (i, old) in builds.iter().enumerate().filter(|(i, _)| *i != style.carry) {
+            let others: HashSet<u32> = ids.iter().copied().filter(|x| *x != old.character).collect();
+            let known = advices.iter().filter_map(|a| match a.change {
+                Change::Swap { out, r#in } if out == old.character => Some(r#in),
+                _ => None,
+            });
+            let known: HashSet<u32> = known.collect();
+            for b in roster.iter().filter(|b| b.level >= 60 && !ids.contains(&b.character) && !twin(&others, b.character)) {
+                if role(b.character) == Some(Role::Sustain) || known.contains(&b.character) {
+                    let change = Change::Swap { out: old.character, r#in: b.character };
+                    jobs.push(Job { ally: i, build: b.clone(), change, effort: Effort::Now });
+                }
+            }
+        }
+        let teams: Vec<Option<Vec<Fighter>>> = jobs
+            .iter()
+            .map(|j| {
+                let mut all = builds.to_vec();
+                all[j.ally] = j.build.clone();
+                self.team(&all).filter(|t| t.iter().all(|f| f.covered))
+            })
+            .collect();
+        let play = |k: usize, seeds: &[u64]| -> Vec<Bout> {
+            let Some(team) = &teams[k] else { return Vec::new() };
+            let duel = Duel { fight, lib: d.library, team };
+            seeds.iter().map(|&s| Bout::new(s, duel.run(style, s, false))).collect()
+        };
+        // D'abord un tri rapide : victoires, puis dégâts infligés.
+        let all: Vec<usize> = (0..jobs.len()).filter(|&k| teams[k].is_some()).collect();
+        let score = |l: &[Bout]| l.iter().map(|b| if b.won { 2.0 } else { b.done }).sum::<f64>();
+        let heat = &seeds[..TRY as usize];
+        let floor = score(&base[..TRY as usize]);
+        let tried = parallel(&all, |&k| score(&play(k, heat)));
+        count += all.len() as u32 * TRY as u32;
+        let mut left: Vec<(usize, f64)> = all.into_iter().zip(tried).filter(|x| x.1 > floor).collect();
+        left.sort_by(|a, b| b.1.total_cmp(&a.1));
+        left.truncate(10);
+        let pairs: Vec<(usize, u64)> = left.iter().flat_map(|x| seeds.iter().map(move |s| (x.0, *s))).collect();
+        let played = parallel(&pairs, |&(k, s)| play(k, &[s]).pop().is_some_and(|b| b.won));
+        count += pairs.len() as u32;
+        for (x, won) in left.iter().zip(played.chunks(seeds.len())) {
+            let now = won.iter().filter(|w| **w).count() as f64 / won.len() as f64;
+            // Mêmes tirages avant et après : seuls comptent les combats qui changent d'issue.
+            let up = won.iter().zip(&base).filter(|(w, b)| **w && !b.won).count() as f64;
+            let down = won.iter().zip(&base).filter(|(w, b)| !**w && b.won).count() as f64;
+            if now - wins >= MIN_WINS && (up - down).powi(2) >= 6.0 * (up + down) {
+                let j = &jobs[x.0];
+                odds.rescues.push(Rescue {
+                    character: builds[j.ally].character,
+                    change: j.change.clone(),
+                    effort: j.effort,
+                    wins: now,
+                });
+            }
+        }
+        let worth = |r: &Rescue| (r.wins - wins) / r.effort.cost();
+        odds.rescues.sort_by(|a, b| worth(b).total_cmp(&worth(a)));
+        // Une seule idée par personnage et par genre, deux équipiers au plus.
+        let mut seen: HashMap<(u32, std::mem::Discriminant<Change>), u32> = HashMap::new();
+        let mut swaps = 0;
+        odds.rescues.retain(|r| {
+            if matches!(r.change, Change::Swap { .. }) {
+                swaps += 1;
+                return swaps <= 2;
+            }
+            let n = seen.entry((r.character, std::mem::discriminant(&r.change))).or_insert(0);
+            *n += 1;
+            *n == 1
+        });
+        odds.rescues.truncate(4);
+        (odds, count)
     }
 
     /// Cumule les premiers conseils tant qu'ils continuent d'aider.
@@ -333,6 +496,29 @@ fn tidy(all: Vec<Advice>) -> Vec<Advice> {
         }
     }
     out
+}
+
+/// Applique un changement qui prend l'équipement d'un autre personnage, ou un
+/// cône à obtenir ; faux pour les autres.
+fn lend(roster: &[Build], b: &mut Build, c: &Change) -> bool {
+    let of = |id: &u32| roster.iter().find(|r| r.character == *id);
+    match c {
+        Change::Cone { to, owner: Some(o), .. } => {
+            let Some(cone) = of(o).and_then(|r| r.cone.clone()).filter(|c| c.id == *to) else { return false };
+            b.cone = Some(cone);
+        }
+        Change::Cone { to, owner: None, .. } => {
+            let level = b.cone.as_ref().map_or(80, |c| c.level.max(70));
+            b.cone = Some(ConeRef { id: *to, level, promotion: 6, rank: 1 });
+        }
+        Change::Relic { slot, owner, .. } => {
+            let Some(r) = of(owner).and_then(|o| o.relics.iter().find(|r| r.slot == *slot)) else { return false };
+            let Some(mine) = b.relics.iter_mut().find(|r| r.slot == *slot) else { return false };
+            *mine = r.clone();
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// Applique un changement à un build ; faux s'il ne s'applique pas.
@@ -821,17 +1007,8 @@ impl Lab<'_> {
         if o.sp_starved * 4 > t.turns.max(1) {
             out.push(Finding::Starved { character: id, turns: o.sp_starved, of: t.turns });
         }
-        let weak: Vec<u32> = o
-            .allies
-            .iter()
-            .zip(self.builds)
-            .zip(&self.team)
-            .filter(|((a, _), f)| a.overkill > 0.5 * f.statics.base_hp.max(1.0))
-            .map(|((_, b), _)| b.character)
-            .collect();
-        let sustain = self.team.iter().any(|f| f.role == Role::Sustain);
-        if !weak.is_empty() || !sustain {
-            out.push(Finding::Fragile { characters: weak, sustain });
+        if !self.team.iter().any(|f| f.role == Role::Sustain) {
+            out.push(Finding::Unprotected);
         }
         if o.breaks > 0 {
             out.push(Finding::Broken { share: o.broken_share, breaks: o.breaks });
@@ -871,10 +1048,9 @@ fn twin(ids: &HashSet<u32>, id: u32) -> bool {
     let person = |i: u32| match i {
         8001..=8099 => 8000,
         1001 | 1224 => 1001,
-        1002 | 1213 | 1414 => 1002,
         i => i,
     };
-    id >= 8000 && ids.iter().any(|i| person(*i) == person(id))
+    ids.iter().any(|i| person(*i) == person(id))
 }
 
 // ---------------------------------------------------------------------------
