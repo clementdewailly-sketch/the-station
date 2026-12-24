@@ -11,6 +11,8 @@ use std::collections::HashSet;
 
 use station_core::screen::{Anchor, Tab};
 
+use crate::portraits::Portrait;
+
 /// Point de l'interface de référence (1920 × 1080).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
@@ -56,8 +58,8 @@ pub struct View {
     /// Niveau du personnage, s'il a été lu.
     pub level: Option<u32>,
     pub shown: Shown,
-    /// Miniature de la rangée de portraits, pour savoir si elle a défilé.
-    pub bar: Vec<u8>,
+    /// Portraits visibles en haut de la fiche, de gauche à droite.
+    pub portraits: Vec<Portrait>,
     /// Augmente à chaque changement du panneau.
     pub seq: u64,
     /// Hauteur des onglets, telle que lue à l'écran.
@@ -90,9 +92,13 @@ pub enum Shown {
 
 const TAB_X: f32 = 243.0;
 const AVATAR_Y: f32 = 65.0;
-const AVATARS: (f32, f32) = (480.0, 1430.0);
-/// Moins qu'un portrait de large : aucun n'est sauté.
-const AVATAR_STEP: f32 = 60.0;
+/// Un portrait plus au bord peut être coupé : il sera choisi après défilement.
+const AVATARS: (f32, f32) = (470.0, 1440.0);
+/// Début et fin d'un glissement de sept portraits : les neuf visibles en gardent
+/// deux, qui prouvent qu'aucun n'a été sauté.
+const DRAG: (f32, f32) = (1360.0, 604.0);
+/// Au plus, pour une très longue rangée.
+const MAX_DRAGS: u32 = 60;
 /// Emplacement « Tête » de la page des reliques.
 const HEAD: Point = Point { x: 740.0, y: 285.0, anchor: Anchor::Center };
 const SLOTS: [&str; 6] = ["head", "hands", "body", "feet", "sphere", "rope"];
@@ -110,9 +116,13 @@ const KEY_WAIT: f64 = 2.0;
 const MAX_NEXT: usize = 11;
 /// Attente du retour de la fiche avant de conclure qu'on est perdu.
 const SHEET_WAIT: f64 = 5.0;
+/// Un nom déjà affiché ne change pas : attente avant un second clic sur son
+/// portrait, puis avant de passer au suivant.
 const AVATAR_WAIT: f64 = 0.9;
-/// Le temps d'un glissement et de l'arrêt de la rangée.
-const DRAG_WAIT: f64 = 1.5;
+/// Fiche au nom inconnu : le temps que l'en-tête finisse d'apparaître.
+const UNKNOWN_WAIT: f64 = 0.8;
+/// Avant de juger une rangée immobile après un glissement.
+const DRAG_WAIT: f64 = 0.3;
 const START_DELAY: f64 = 2.0;
 const START_WAIT: f64 = 120.0;
 
@@ -131,15 +141,10 @@ pub fn is_safe(p: Point) -> bool {
     (120.0..=1440.0).contains(&p.x) && (-200.0..=640.0).contains(&p.y)
 }
 
-/// La rangée de portraits a-t-elle défilé entre deux miniatures ? Un simple
-/// changement de portrait choisi ou une lueur n'en modifie qu'une petite part.
-fn scrolled(before: &[u8], after: &[u8]) -> bool {
-    let n = before.iter().zip(after).filter(|(a, b)| a.abs_diff(**b) > 14).count();
-    before.len() != after.len() || n * 5 > before.len()
+/// Même rangée, aux mêmes places.
+fn still(before: &[Portrait], after: &[Portrait]) -> bool {
+    before.len() == after.len() && before.iter().zip(after).all(|(a, b)| (a.x - b.x).abs() < 5.0 && a.same(b))
 }
-
-/// Au plus, pour revenir au début d'une très longue rangée.
-const MAX_REWINDS: u32 = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Step {
@@ -151,10 +156,11 @@ enum Step {
     /// Page des reliques, après ce nombre d'appuis sur « suivante ».
     Relic(usize),
     LeaveRelics,
-    /// Retour au début de la rangée de portraits.
-    Rewind(u32),
-    /// Portrait à cette abscisse.
+    /// Choix du prochain portrait.
+    Pick,
+    /// Portrait cliqué, à cette abscisse : on attend sa fiche.
     Avatar(f32),
+    /// Rangée glissée : on attend qu'elle s'arrête.
     Dragged,
 }
 
@@ -180,13 +186,14 @@ pub struct Tour {
     /// Niveau en dessous duquel seul l'onglet Détails est lu.
     min_level: u32,
     visited: HashSet<u32>,
-    new_on_page: bool,
-    /// La rangée a été ramenée à son début.
-    rewound: bool,
-    /// Rangée de portraits avant de la faire glisser.
-    bar: Vec<u8>,
-    /// Où reprendre la rangée de portraits après une fiche.
-    resume: f32,
+    /// Portraits déjà ouverts.
+    opened: Vec<Portrait>,
+    /// Rangée vue à l'image précédente, puis avant le dernier glissement.
+    row: Vec<Portrait>,
+    dragged: Vec<Portrait>,
+    drags: u32,
+    /// Le bout droit a été atteint : on revient vers la gauche.
+    leftward: bool,
     failures: u32,
     /// Personnages déjà lus en entier lors d'un import précédent.
     skip: HashSet<u32>,
@@ -222,10 +229,11 @@ impl Tour {
             before: None,
             min_level,
             visited: HashSet::new(),
-            new_on_page: false,
-            rewound: false,
-            bar: Vec::new(),
-            resume: AVATARS.0,
+            opened: Vec::new(),
+            row: Vec::new(),
+            dragged: Vec::new(),
+            drags: 0,
+            leftward: false,
             failures: 0,
             skip: HashSet::new(),
             skipped: 0,
@@ -319,7 +327,7 @@ impl Tour {
     pub fn step(&mut self, view: &View, now: f64) -> Action {
         // Onglets, emplacements et portraits n'existent que sur la fiche : aucun
         // clic tant qu'elle n'est pas visible.
-        let on_sheet = matches!(self.step, Step::Tab(_) | Step::RelicsTab | Step::Rewind(_) | Step::Avatar(_))
+        let on_sheet = matches!(self.step, Step::Tab(_) | Step::RelicsTab | Step::Pick | Step::Avatar(_) | Step::Dragged)
             || self.step == Step::OpenRelics && self.acted.is_none();
         if on_sheet && !view.sheet {
             let since = *self.hidden.get_or_insert(now);
@@ -336,10 +344,9 @@ impl Tour {
                         return Action::Wait;
                     }
                     self.visited.insert(id);
-                    self.new_on_page = true;
                     if self.skip.contains(&id) {
                         self.skipped += 1;
-                        return self.go(Step::Rewind(0), view, now);
+                        return self.go(Step::Pick, view, now);
                     }
                     self.begin(id);
                     return self.go(Step::Tab(0), view, now);
@@ -443,68 +450,85 @@ impl Tour {
                 if waited > SHEET_WAIT + KEY_WAIT { Action::Done(End::Lost) } else { Action::Wait }
             }
 
-            Step::Rewind(n) => {
-                if self.acted.is_none() {
-                    self.acted = Some(now);
-                    self.bar = view.bar.clone();
-                    return Action::Drag(avatar(view, 520.0), avatar(view, 1360.0));
-                }
-                if waited < DRAG_WAIT {
-                    return Action::Wait;
-                }
-                if n + 1 < MAX_REWINDS && scrolled(&self.bar, &view.bar) {
-                    return self.go(Step::Rewind(n + 1), view, now);
-                }
-                self.rewound = true;
-                self.resume = AVATARS.0;
-                self.go(Step::Avatar(AVATARS.0), view, now)
-            }
+            Step::Pick => self.pick(view, now),
 
             Step::Avatar(x) => {
-                if x > AVATARS.1 {
-                    if !self.new_on_page {
-                        return Action::Done(End::Finished);
+                let new = view.character.filter(|id| self.before != Some(*id));
+                if let Some(id) = new {
+                    if !self.visited.insert(id) {
+                        return self.go(Step::Pick, view, now);
                     }
-                    self.new_on_page = false;
-                    self.resume = AVATARS.0;
-                    self.bar = view.bar.clone();
-                    self.go(Step::Dragged, view, now);
-                    return Action::Drag(avatar(view, 1360.0), avatar(view, 520.0));
+                    if self.skip.contains(&id) {
+                        self.skipped += 1;
+                        return self.go(Step::Pick, view, now);
+                    }
+                    self.begin(id);
+                    return self.go(Step::Tab(0), view, now);
                 }
-                let Some(at) = self.acted else {
-                    self.acted = Some(now);
+                // Nom que l'app ne connaît pas : rien à y lire.
+                if view.character.is_none() && self.before.is_some() && waited > UNKNOWN_WAIT {
+                    return self.go(Step::Pick, view, now);
+                }
+                if waited < AVATAR_WAIT {
+                    return Action::Wait;
+                }
+                if self.tries == 0 {
+                    // Clic ignoré, ou portrait du personnage déjà affiché.
+                    (self.tries, self.since) = (1, now);
                     return Action::Click(avatar(view, x));
-                };
-                if let Some(id) = view.character.filter(|id| self.before != Some(*id)) {
-                    if self.visited.insert(id) {
-                        self.new_on_page = true;
-                        if self.skip.contains(&id) {
-                            self.skipped += 1;
-                            return self.go(Step::Avatar(x + AVATAR_STEP), view, now);
-                        }
-                        self.resume = x + AVATAR_STEP;
-                        self.begin(id);
-                        return self.go(Step::Tab(0), view, now);
-                    }
-                    return self.go(Step::Avatar(x + AVATAR_STEP), view, now);
                 }
-                if now - at > AVATAR_WAIT {
-                    return self.go(Step::Avatar(x + AVATAR_STEP), view, now);
-                }
-                Action::Wait
+                self.go(Step::Pick, view, now)
             }
 
             Step::Dragged => {
-                if waited > DRAG_WAIT {
-                    if !scrolled(&self.bar, &view.bar) {
-                        // Bout de la rangée : tout a été vu.
+                let row = std::mem::replace(&mut self.row, view.portraits.clone());
+                if waited < DRAG_WAIT || !still(&row, &view.portraits) && waited < SHEET_WAIT {
+                    return Action::Wait;
+                }
+                if still(&self.dragged, &view.portraits) {
+                    // Bout de la rangée.
+                    if self.leftward {
                         return Action::Done(End::Finished);
                     }
-                    return self.go(Step::Avatar(AVATARS.0), view, now);
+                    self.leftward = true;
+                } else if !view.portraits.iter().any(|p| self.opened.iter().any(|o| o.same(p))) {
+                    // Allé trop loin : un portrait a pu passer sans être vu.
+                    return self.drag(view, now, !self.leftward, 0.5);
                 }
-                Action::Wait
+                self.go(Step::Pick, view, now)
             }
         }
+    }
+
+    /// Clique sur le premier portrait pas encore ouvert ; à défaut, fait
+    /// défiler la rangée.
+    fn pick(&mut self, view: &View, now: f64) -> Action {
+        // Un portrait choisi peut faire bouger la rangée : on attend l'arrêt.
+        let row = std::mem::replace(&mut self.row, view.portraits.clone());
+        let waited = now - self.since;
+        if view.portraits.is_empty() || !still(&row, &view.portraits) {
+            return if waited > SHEET_WAIT { Action::Done(End::Lost) } else { Action::Wait };
+        }
+        let reachable = |p: &&Portrait| (AVATARS.0..=AVATARS.1).contains(&p.x);
+        let next = view.portraits.iter().filter(reachable).find(|p| !self.opened.iter().any(|o| o.same(p)));
+        if let Some(p) = next {
+            self.opened.push(p.clone());
+            self.go(Step::Avatar(p.x), view, now);
+            return Action::Click(avatar(view, p.x));
+        }
+        if self.drags >= MAX_DRAGS {
+            return Action::Done(End::Finished);
+        }
+        self.drag(view, now, self.leftward, 1.0)
+    }
+
+    /// Fait défiler la rangée d'une part de [`DRAG`], vers son début ou sa fin.
+    fn drag(&mut self, view: &View, now: f64, to_start: bool, part: f32) -> Action {
+        self.drags += 1;
+        self.dragged = view.portraits.clone();
+        self.go(Step::Dragged, view, now);
+        let (right, left) = (avatar(view, DRAG.0), avatar(view, DRAG.0 + (DRAG.1 - DRAG.0) * part));
+        if to_start { Action::Drag(left, right) } else { Action::Drag(right, left) }
     }
 
     fn after_tab(&mut self, i: usize, view: &View, now: f64) -> Action {
@@ -528,7 +552,7 @@ impl Tour {
 
     fn next_character(&mut self) -> Step {
         self.visits.extend(self.current.take());
-        if self.rewound { Step::Avatar(self.resume) } else { Step::Rewind(0) }
+        Step::Pick
     }
 
     /// Un onglet n'a pas répondu : au deuxième d'affilée, on s'arrête.
@@ -551,221 +575,4 @@ impl Tour {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Faux jeu : trois portraits de 100 points, le deuxième personnage n'a
-    /// pas de relique aux mains, le troisième est de bas niveau.
-    struct Game {
-        character: usize,
-        roster: usize,
-        /// Premier portrait visible ; neuf tiennent à l'écran.
-        scroll: usize,
-        tab: Tab,
-        relic: Option<usize>,
-        seq: u64,
-        frozen: bool,
-        log: Vec<String>,
-        /// Appuis sur « suivante » que le jeu ignore.
-        deaf: usize,
-        /// Emplacement illisible au premier passage.
-        blurred: Option<usize>,
-    }
-
-    impl Game {
-        fn view(&self) -> View {
-            if self.relic.is_some() && self.relic == self.blurred {
-                return View { shown: Shown::Unsure, ..self.base() };
-            }
-            let part = match (self.relic, self.tab) {
-                (Some(i), _) if self.character == 1 && i == 1 => None,
-                (Some(i), _) => Some(format!("relic:{}", SLOTS[i])),
-                (None, Tab::Relics) => return View { shown: Shown::Nothing, ..self.base() },
-                (None, tab) => TABS.iter().find(|t| t.0 == tab).map(|t| t.2.to_string()),
-            };
-            View { shown: part.map_or(Shown::NotWorn, Shown::Read), ..self.base() }
-        }
-
-        fn base(&self) -> View {
-            let level = if self.character == 2 { 20 } else { 80 };
-            View {
-                sheet: self.relic.is_none(),
-                // Le titre reste affiché au-dessus de la liste des reliques.
-                tab: Some(self.tab),
-                character: Some(1000 + self.character as u32),
-                level: Some(level),
-                shown: Shown::Nothing,
-                bar: vec![(self.scroll * 20) as u8; 50],
-                seq: self.seq,
-                ..View::default()
-            }
-        }
-
-        fn act(&mut self, a: Action) {
-            if self.frozen {
-                return;
-            }
-            self.seq += 1;
-            if let Action::Click(p) | Action::Drag(p, _) = a {
-                assert!(is_safe(p), "clic hors de la zone permise : {p:?}");
-            }
-            match a {
-                Action::Click(p) if p == HEAD => {
-                    assert_eq!((self.tab, self.relic), (Tab::Relics, None));
-                    self.relic = Some(0);
-                }
-                Action::Click(p) if p.x == TAB_X => {
-                    assert_eq!(self.relic, None, "onglet cliqué hors de la fiche");
-                    self.tab = match p.y as u32 {
-                        155 => Tab::Details,
-                        248 => Tab::LightCone,
-                        342 => Tab::Traces,
-                        434 => Tab::Relics,
-                        528 => Tab::Eidolons,
-                        y => panic!("clic imprévu à {y}"),
-                    };
-                }
-                Action::Click(p) => {
-                    assert_eq!((p.y, self.relic), (AVATAR_Y, None), "clic imprévu");
-                    let i = self.scroll + ((p.x - 455.0) / 99.0) as usize;
-                    if i < self.roster {
-                        self.character = i;
-                    }
-                }
-                Action::NextRelic if self.deaf > 0 => self.deaf -= 1,
-                Action::NextRelic => {
-                    let i = self.relic.expect("page des reliques");
-                    if self.blurred == Some(i) {
-                        self.blurred = None;
-                    }
-                    self.relic = Some((i + 1) % 6);
-                }
-                Action::Back => {
-                    assert!(self.relic.take().is_some(), "retour demandé hors de la page des reliques");
-                }
-                Action::Drag(a, b) => {
-                    assert_eq!(self.relic, None, "portraits glissés hors de la fiche");
-                    let last = self.roster.saturating_sub(9);
-                    self.scroll = if a.x < b.x { self.scroll.saturating_sub(8) } else { (self.scroll + 8).min(last) };
-                }
-                Action::Wait | Action::Done(_) => {}
-            }
-        }
-    }
-
-    fn play(frozen: bool) -> (End, Vec<String>, usize) {
-        play_from(Game { frozen, ..game(3) })
-    }
-
-    fn game(roster: usize) -> Game {
-        Game { character: 0, roster, scroll: 0, tab: Tab::Details, relic: None, seq: 0, frozen: false, log: Vec::new(), deaf: 0, blurred: None }
-    }
-
-    fn play_from(game: Game) -> (End, Vec<String>, usize) {
-        let (end, log, tour) = play_tour(game, Tour::new(60, 0.0));
-        (end, log, tour.visited())
-    }
-
-    fn play_tour(mut game: Game, mut tour: Tour) -> (End, Vec<String>, Tour) {
-        for i in 0..20_000 {
-            let view = game.view();
-            if let Shown::Read(p) = &view.shown {
-                let entry = format!("{}:{p}", game.character);
-                if game.log.last() != Some(&entry) {
-                    game.log.push(entry);
-                }
-            }
-            match tour.step(&view, i as f64 * 0.2) {
-                Action::Done(end) => return (end, game.log, tour),
-                a if a != Action::Wait => game.act(a),
-                _ => {}
-            }
-        }
-        panic!("le parcours ne se termine pas");
-    }
-
-    #[test]
-    fn every_character_is_read_once() {
-        let (end, log, visited) = play(false);
-        assert_eq!((end, visited), (End::Finished, 3));
-        let of = |c: &str| log.iter().filter(|l| l.starts_with(c)).cloned().collect::<HashSet<_>>();
-        assert_eq!(of("0:").len(), 10);
-        // Emplacement vide : passé sans bloquer la suite.
-        assert_eq!(of("1:").len(), 9);
-        assert!(of("1:").contains("1:relic:rope"));
-        // Bas niveau : seul l'onglet Détails est ouvert pour lui.
-        assert!(!of("2:").iter().any(|l| l.contains("relic") || l.contains("traces")));
-    }
-
-    /// Parti du milieu d'une longue liste, l'import revient au début et va
-    /// jusqu'au dernier.
-    #[test]
-    fn a_long_roster_is_read_from_end_to_end() {
-        let game = Game { character: 14, scroll: 10, tab: Tab::Traces, ..game(31) };
-        let (end, log, visited) = play_from(game);
-        assert_eq!((end, visited), (End::Finished, 31));
-        for c in (0..31).filter(|c| *c > 2) {
-            assert_eq!(log.iter().filter(|l| l.starts_with(&format!("{c}:"))).collect::<HashSet<_>>().len(), 10, "personnage {c}");
-        }
-    }
-
-    /// Une touche ignorée ou une relique floue ne décale pas la suite.
-    #[test]
-    fn a_missed_key_or_a_blurred_relic_is_tried_again() {
-        for g in [Game { deaf: 1, ..game(1) }, Game { blurred: Some(3), ..game(1) }] {
-            let (end, log, tour) = play_tour(g, Tour::new(60, 0.0));
-            assert_eq!(end, End::Finished);
-            assert_eq!(log.iter().collect::<HashSet<_>>().len(), 10, "{log:?}");
-            assert_eq!(tour.visits(), [Visit { character: 1000, missed: vec![], summary_only: false }]);
-        }
-    }
-
-    /// Une touche qui ne répond jamais : le reste est lu, et ce qui manque est dit.
-    #[test]
-    fn what_was_not_read_is_reported() {
-        let (end, _, tour) = play_tour(Game { deaf: 99, ..game(1) }, Tour::new(60, 0.0));
-        assert_eq!(end, End::Finished);
-        assert_eq!(tour.visits()[0].missed, ["relic:hands", "relic:body", "relic:feet", "relic:sphere", "relic:rope"]);
-    }
-
-    /// Reprise : les personnages déjà lus en entier ne sont pas rouverts.
-    #[test]
-    fn a_second_import_skips_what_is_done() {
-        let mut tour = Tour::new(60, 0.0);
-        tour.skip((1000..1025).collect());
-        let (end, log, tour) = play_tour(Game { character: 14, scroll: 10, ..game(31) }, tour);
-        assert_eq!((end, tour.visited(), tour.skipped()), (End::Finished, 31, 25));
-        assert_eq!(tour.visits().iter().map(|v| v.character).collect::<Vec<_>>(), (1025..1031).collect::<Vec<_>>());
-        assert!(!log.iter().any(|l| l.contains("relic") && l[..2].parse::<u32>().is_ok_and(|c| c < 25)));
-    }
-
-    /// Les onglets sont cliqués là où ils ont été lus.
-    #[test]
-    fn tabs_are_clicked_where_they_were_read() {
-        let mut tour = Tour::new(0, 0.0);
-        let view = View {
-            sheet: true,
-            tab: Some(Tab::Traces),
-            character: Some(1001),
-            tabs: vec![(Tab::Details, 131.0)],
-            ..View::default()
-        };
-        let clicked = (0..30).find_map(|i| match tour.step(&view, i as f64 * 0.3) {
-            Action::Click(p) => Some(p.y),
-            _ => None,
-        });
-        assert_eq!(clicked, Some(131.0));
-    }
-
-    #[test]
-    fn stops_when_the_game_ignores_clicks() {
-        assert_eq!(play(true).0, End::NoResponse);
-    }
-
-    #[test]
-    fn gives_up_without_a_character_sheet() {
-        let mut tour = Tour::new(0, 0.0);
-        assert_eq!(tour.step(&View::default(), 1.0), Action::Wait);
-        assert_eq!(tour.step(&View::default(), START_WAIT + 1.0), Action::Done(End::NoSheet));
-    }
-}
+mod tests;

@@ -14,6 +14,7 @@ use station_core::catalogue::Catalogue;
 use station_core::enka::Relic;
 use station_core::screen::{self, *};
 
+use crate::portraits::portraits;
 use crate::tour::{Shown, View};
 use crate::{Image, Ocr, OcrError, Rect};
 
@@ -412,8 +413,7 @@ impl Watcher {
         }
 
         if self.tabs {
-            let bar = Zone { y: AVATAR_BAR.y + self.view.top, ..AVATAR_BAR };
-            self.view.bar = Signature::of(img, Self::rect(&view, bar)).0;
+            self.view.portraits = portraits(img, &view, self.view.top);
         }
         if self.context.is_some() || self.header.is_some() || self.tabs {
             let sig = Signature::of(img, Self::rect(&view, SIDEBAR));
@@ -721,8 +721,6 @@ impl Watcher {
     }
 }
 
-/// Rangée de portraits, en haut de la fiche.
-const AVATAR_BAR: Zone = Zone { x: 470.0, y: 30.0, w: 980.0, h: 70.0, anchor: Anchor::Center };
 
 /// Colonne des pastilles, à droite des sous-stats d'une relique.
 const BADGES: Zone = Zone { x: 1846.0, y: 325.0, w: 44.0, h: 180.0, anchor: Anchor::Right };
