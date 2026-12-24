@@ -6,7 +6,7 @@
 
 use crate::db::{Account, BagEffect, Db, ReadingEffect};
 use crate::enka::Relic;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::provenance::Source;
 
 use super::{EndgameResult, Lineup, Reading};
@@ -30,6 +30,8 @@ pub struct Recorder {
     uid: Option<String>,
     pending: Vec<(u32, Reading)>,
     lineups: Vec<Lineup>,
+    /// Équipes des emplacements du jeu : numéro, nom affiché, membres.
+    game_teams: Vec<(u32, Option<String>, Lineup)>,
     runs: Vec<(EndgameResult, Vec<Lineup>)>,
     achievements: Vec<u32>,
     bag: Vec<Relic>,
@@ -45,6 +47,7 @@ impl Recorder {
         if self.uid.as_ref().is_some_and(|u| *u != uid) {
             self.pending.clear();
             self.lineups.clear();
+            self.game_teams.clear();
             self.runs.clear();
             self.achievements.clear();
             self.bag.clear();
@@ -65,6 +68,14 @@ impl Recorder {
     pub fn push_lineup(&mut self, team: Lineup) {
         self.lineups.retain(|t| *t != team);
         self.lineups.push(team);
+        self.dirty = true;
+    }
+
+    /// Équipe d'un emplacement du jeu, à partir de 1. Sans membre, l'emplacement
+    /// est vide : à n'envoyer que si c'est sûr, l'équipe connue est alors retirée.
+    pub fn push_game_team(&mut self, slot: u32, name: Option<String>, team: Lineup) {
+        self.game_teams.retain(|(s, ..)| *s != slot);
+        self.game_teams.push((slot, name, team));
         self.dirty = true;
     }
 
@@ -120,6 +131,14 @@ impl Recorder {
         for team in std::mem::take(&mut self.lineups) {
             let team = db.resolve_lineup(account, &team)?;
             changed |= db.record_lineup(account, &team)?;
+        }
+        for (slot, name, team) in std::mem::take(&mut self.game_teams) {
+            let team = db.resolve_lineup(account, &team)?;
+            // Une équipe impossible est une mauvaise lecture : le reste s'écrit quand même.
+            match db.save_game_team(account, slot, name.as_deref(), &team) {
+                Err(Error::Invalid(_)) => {}
+                saved => changed |= saved?,
+            }
         }
         for (run, teams) in std::mem::take(&mut self.runs) {
             let teams = teams.iter().map(|t| db.resolve_lineup(account, t)).collect::<Result<_>>()?;

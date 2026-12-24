@@ -166,6 +166,33 @@ pub struct SeenLineup {
     pub last_at: u64,
 }
 
+/// Équipe enregistrée : composée dans l'app, ou relevée dans un emplacement du jeu.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Team {
+    /// Vide pour une nouvelle équipe.
+    #[serde(default)]
+    pub id: String,
+    /// Nom choisi par le joueur dans l'app ; vide s'il n'en a pas donné.
+    #[serde(default)]
+    pub name: String,
+    /// Emplacement dans le jeu, à partir de 1. Ses membres suivent alors le jeu.
+    #[serde(default)]
+    pub game_slot: Option<u32>,
+    /// Nom affiché par le jeu.
+    #[serde(default)]
+    pub game_name: String,
+    /// De un à quatre personnages, dans l'ordre.
+    pub characters: Vec<u32>,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub created_at: u64,
+    #[serde(flatten)]
+    pub stamp: Stamp,
+}
+
 /// Effet d'une lecture à l'écran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

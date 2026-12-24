@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use crate::catalogue::Catalogue;
 use crate::combat::recruit::Found;
 use crate::combat::rotations::server_offset;
-use crate::db::{Account, CharacterInput, Db, EndgameRun, ModeEntry, PullImportReport};
+use crate::db::{Account, CharacterInput, Db, EndgameRun, ModeEntry, PullImportReport, Team};
 use crate::kits::{self, Kits};
 use crate::odds::{self, Goal};
 use crate::sheets::Sheets;
@@ -117,6 +117,15 @@ pub fn call(
         "build_delete" => reply(lock(db)?.delete_build(&a.account()?, &a.get::<String>("id")?)?),
         "lineups_list" => reply(lock(db)?.lineups(&a.account()?)?),
         "lineup_delete" => reply(lock(db)?.delete_lineup(&a.account()?, &a.get::<String>("id")?)?),
+        "teams_list" => reply(lock(db)?.teams(&a.account()?)?),
+        "team_save" => {
+            let team: Team = a.get("team")?;
+            if team.characters.iter().any(|id| game.catalogue.character(*id).is_none()) {
+                return Err(invalid("personnage inconnu du catalogue"));
+            }
+            reply(lock(db)?.save_team(&a.account()?, &team)?)
+        }
+        "team_delete" => reply(lock(db)?.delete_team(&a.account()?, &a.get::<String>("id")?)?),
         "endgame_list" => reply(lock(db)?.endgame_runs(&a.account()?)?),
         "endgame_save" => reply(lock(db)?.save_endgame_run(&a.account()?, &a.get::<EndgameRun>("run")?)?),
         "endgame_delete" => reply(lock(db)?.delete_endgame_run(&a.account()?, &a.get::<String>("id")?)?),
