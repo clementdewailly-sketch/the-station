@@ -99,6 +99,7 @@ export const slotNames: Record<string, string> = {
 export const sourceNames: Record<string, { short: string; long: string }> = {
   enka: { short: "Vitrine", long: "Lu depuis la vitrine" },
   ecran: { short: "Écran", long: "Lu à l'écran" },
+  partage: { short: "Partage", long: "Reçu par un lien" },
   manuel: { short: "Manuel", long: "Saisi à la main" },
 };
 export const sourceName = (s: string) => sourceNames[s] ?? sourceNames.manuel;

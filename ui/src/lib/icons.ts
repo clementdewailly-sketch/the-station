@@ -66,6 +66,8 @@ import Dices from "@lucide/svelte/icons/dices";
 import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
 import WandSparkles from "@lucide/svelte/icons/wand-sparkles";
 import Gem from "@lucide/svelte/icons/gem";
+import Share2 from "@lucide/svelte/icons/share-2";
+import Copy from "@lucide/svelte/icons/copy";
 
 export const icons = {
   home: House,
@@ -133,6 +135,8 @@ export const icons = {
   swap: ArrowUpDown,
   suggest: WandSparkles,
   curio: Gem,
+  share: Share2,
+  copy: Copy,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

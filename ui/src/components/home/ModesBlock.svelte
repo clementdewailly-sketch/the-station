@@ -4,7 +4,7 @@
   import { nextWeek, weeksUntil } from "../../lib/modes";
   import { left, modes, offset } from "../../lib/modes.svelte";
   import { app, catalogue } from "../../lib/store.svelte";
-  import { gendered } from "../../lib/format";
+  import { gendered, plural } from "../../lib/format";
   import GameImage from "../GameImage.svelte";
   import Meter from "../Meter.svelte";
 
@@ -50,7 +50,7 @@
 
 {#snippet goals(mode: "universe" | "currency")}
   {@const p = progress(mode)}
-  {#if p.done}<Meter value={(p.done / p.all) * 100} label="Objectifs de la saison" thin /><span class="small dim num">{p.done} objectifs sur {p.all}</span>{/if}
+  {#if p.done}<Meter value={(p.done / p.all) * 100} label="Objectifs de la saison" thin /><span class="small dim num">{plural(p.done, "objectif")} sur {p.all}</span>{/if}
 {/snippet}
 
 <style>

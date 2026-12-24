@@ -30,6 +30,7 @@ export const routes = define({
   currency: { plain: "Guerres des monnaies", station: "Salle des marchés", icon: "currency", group: "endgame", load: () => import("../pages/Currency.svelte") },
   warps: { plain: "Vœux", station: "Registre des vœux", icon: "warps", group: "collection", load: () => import("../pages/Warps.svelte") },
   achievements: { plain: "Succès", station: "Archives des succès", icon: "achievements", group: "collection", load: () => import("../pages/Achievements.svelte") },
+  shared: { plain: "Partage reçu", station: "Correspondance", icon: "link", parent: "account", load: () => import("../pages/Shared.svelte") },
   settings: { plain: "Réglages", station: "Salle des machines", icon: "settings", group: "system", load: () => import("../pages/Settings.svelte") },
 });
 

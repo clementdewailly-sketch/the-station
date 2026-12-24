@@ -79,7 +79,7 @@
       {#if plan.team.length}
         <p class="small dim">
           {#if team.length}Équations mises en avant : {team.map((t) => tagNames[t.tag]).join(", ")}. L'app se fie aux rôles que le jeu donne à tes personnages et aux mots du texte des équations.
-          {:else}Le jeu ne donne pas de rôle à ces personnages dans les Guerres des monnaies : l'app ne peut pas trier les équations pour eux.{/if}
+          {:else}Aucun thème reconnu pour ces personnages : l'app ne peut pas trier les équations pour eux.{/if}
         </p>
       {/if}
     </section>
