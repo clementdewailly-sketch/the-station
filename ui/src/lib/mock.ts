@@ -112,11 +112,12 @@ function sampleComparison(o: OwnedCharacter): [number, Comparison[]] | null {
   ];
 }
 
+// `?hoyolab=expired-tools` : succès et vœux à rouvrir.
 // `?hoyolab=1` : connecté ; `?hoyolab=check` : connecté, avec ce problème.
 const asked = new URLSearchParams(location.search).get("hoyolab");
 let hoyolab: HoyolabStatus = {
-  supported: true, connected: !!asked, waiting: false, reading: false, auto: true, read_at: now() - 2 * 3600, next_at: 0,
-  problem: asked && asked !== "1" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, missing: [] },
+  supported: true, connected: !!asked, waiting: false, reading: false, auto: true, tools: asked !== "expired-tools", renew: false, read_at: now() - 2 * 3600, next_at: 0,
+  problem: asked && asked !== "1" && asked !== "expired-tools" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, achievements: 14, warps: 3, missing: [] },
 };
 const liveNote = (): LiveNote => ({
   at: now() - 2 * 3600, energy: 143, energy_max: 300, full_at: now() - 2 * 3600 + 157 * 360, reserve: 420, daily: 300, daily_max: 500, echoes: 1, echoes_max: 3,
@@ -193,7 +194,7 @@ function stats(list: Pull[]): PoolStats[] {
     const pool = poolOf(p.gacha_type);
     let s = map.get(pool);
     if (!s) {
-      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, average_pity: 0, fifty_played: 0, fifty_won: 0, luck: null, first_time: p.time, last_time: p.time };
+      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, four_stars_known: true, average_pity: 0, fifty_played: 0, fifty_won: 0, luck: null, first_time: p.time, last_time: p.time };
       map.set(pool, s);
     }
     s.total++; s.pity5++; s.pity4++; s.last_time = p.time;

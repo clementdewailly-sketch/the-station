@@ -121,11 +121,14 @@ export interface HoyolabStatus {
   waiting: boolean;
   reading: boolean;
   auto: boolean;
+  /** Succès et vœux lisibles sans se reconnecter, et si le joueur a demandé que ce soit toujours le cas. */
+  tools: boolean;
+  renew: boolean;
   read_at: number;
   next_at: number;
   problem: string | null;
   /** `missing` : pages refusées et raison. */
-  report: { added: number; updated: number; runs: number; skipped: number; missing: [string, string][] } | null;
+  report: { added: number; updated: number; runs: number; skipped: number; achievements: number; warps: number; missing: [string, string][] } | null;
 }
 
 /** Énergie et activités au moment `at`. */
@@ -250,6 +253,8 @@ export interface PoolStats {
   guaranteed: boolean;
   five_stars: FiveStar[];
   four_star_count: number;
+  /** Faux : compteurs de HoYoLAB, qui ne donne que les 5★. */
+  four_stars_known: boolean;
   average_pity: number;
   /** 50/50 joués, hors garantie, et gagnés. */
   fifty_played: number;
@@ -734,7 +739,7 @@ export const api = {
   screenDiagnostic: () => call<string>("screen_diagnostic"),
   hoyolabStatus: () => call<HoyolabStatus>("hoyolab_status"),
   hoyolabNote: (accountId: string) => call<LiveNote | null>("hoyolab_note", { accountId }),
-  hoyolabOpen: (check: boolean) => call<void>("hoyolab_open", { check }),
+  hoyolabOpen: (check: boolean, renew = false) => call<void>("hoyolab_open", { check, renew }),
   hoyolabRead: (auto: boolean) => call<void>("hoyolab_read", { auto }),
   hoyolabAuto: (on: boolean) => call<void>("hoyolab_auto", { on }),
   hoyolabDisconnect: () => call<void>("hoyolab_disconnect"),

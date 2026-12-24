@@ -78,7 +78,7 @@
 {#if loaded}
   {#if tab === "plan"}<Plan jadesLeft={left} />
   {:else if tab === "who"}<Banners />
-  {:else if pulls.length}<History {stats} {pulls} />
+  {:else if stats.length}<History {stats} {pulls} />
   {:else}
     <section class="panel stack how">
       <h2>Comment importer ton historique</h2>
@@ -87,8 +87,9 @@
         <li>Clique sur « Importer un historique » et choisis ce fichier. Le compte correspondant est créé s'il n'existe pas.</li>
         <li>Tu peux réimporter un fichier plus récent à tout moment : les sauts déjà connus ne sont jamais comptés deux fois.</li>
       </ol>
+      {#if app.hoyolab?.supported}<p>Plus simple : connecte ton compte HoYoLAB dans « Compte et import ». L'app y lit tes 5★ et ta pitié. Les 3★, les 4★ et les dates ne se trouvent que dans un fichier.</p>{/if}
       <p class="dim">Pas d'historique sous la main ? Saisis simplement ta pitié dans « Mon plan » : les chances se calculent aussi bien.</p>
-      <p class="small dim">The Station lit uniquement le fichier que tu lui donnes ; elle ne touche jamais au jeu.</p>
+      <p class="small dim">Dans les deux cas, The Station ne touche jamais au jeu.</p>
     </section>
   {/if}
 {/if}

@@ -10,6 +10,7 @@
   const s = $derived(app.hoyolab);
   let asking = $state(false);
   let accepted = $state(false);
+  let renew = $state(false);
   let now = $state(Date.now() / 1000);
   $effect(() => {
     const t = setInterval(() => (now = Date.now() / 1000), 15_000);
@@ -20,6 +21,7 @@
   const pages: Record<string, string> = {
     note: "énergie", index: "nombre de succès", "avatar/info": "personnages", challenge: "Mémoire du chaos", challenge_story: "Pure fiction",
     challenge_boss: "Ombre de l'apocalypse", challenge_peak: "Arbitrage d'anomalie",
+    achievements: "succès", warps: "vœux", tools: "succès et vœux",
   };
   /** Ce qui a arrêté la lecture, puis quoi faire. */
   const problems: Record<string, string> = {
@@ -33,7 +35,10 @@
     failed: "La lecture s'est arrêtée sur une erreur inattendue. Copie le diagnostic ci-dessous et transmets-le à Claude.",
   };
   const problem = $derived(s?.problem ? (problems[s.problem] ?? problems.failed) : "");
-  const missing = $derived((s?.report?.missing ?? []).filter(([, code]) => code !== s?.problem));
+  /** Succès et vœux ont leur propre accès, que HoYoLAB referme après deux jours. */
+  const tools = ["achievements", "warps", "tools"];
+  const closed = $derived(!!s?.connected && !s.tools && !s.reading);
+  const missing = $derived((s?.report?.missing ?? []).filter(([page, code]) => code !== s?.problem && !(closed && tools.includes(page))));
   const energyHidden = $derived(missing.some(([page, code]) => page === "note" && code === "hidden"));
 
   const read = $derived.by(() => {
@@ -44,10 +49,13 @@
       ...some(r.added, "personnage ajouté", "personnages ajoutés"),
       ...some(r.updated, "personnage mis à jour", "personnages mis à jour"),
       ...some(r.runs, "résultat de fin de jeu", "résultats de fin de jeu"),
+      ...some(r.achievements, "succès coché", "succès cochés"),
+      ...(r.warps ? ["vœux à jour"] : []),
     ].join(", ") || "rien de nouveau";
   });
 
-  const connect = (check: boolean) => app.run(() => api.hoyolabOpen(check));
+  const connect = (check: boolean) => app.run(() => api.hoyolabOpen(check, renew));
+  const propose = () => ((accepted = false), (renew = s?.renew ?? false), (asking = true));
   function accept() {
     asking = false;
     void connect(false);
@@ -71,13 +79,13 @@
         </button>{/if}
         <button onclick={disconnect}>Se déconnecter</button>
       {:else}
-        <button class="primary" disabled={s.waiting} onclick={() => ((accepted = false), (asking = true))}>{s.problem === "expired" ? "Se reconnecter…" : "Se connecter…"}</button>
+        <button class="primary" disabled={s.waiting} onclick={propose}>{s.problem === "expired" ? "Se reconnecter…" : "Se connecter…"}</button>
       {/if}
     </div>
 
     <div class="stack" role="status">
       {#if s.waiting}
-        <p class="notice">{s.connected ? "Réponds au contrôle dans la fenêtre HoYoLAB, puis ferme-la : la lecture reprendra." : "Connecte-toi dans la fenêtre HoYoLAB : elle se ferme seule ensuite, et la lecture commence."}</p>
+        <p class="notice">{s.problem === "check" ? "Réponds au contrôle dans la fenêtre HoYoLAB, puis ferme-la : la lecture reprendra." : "Connecte-toi dans la fenêtre HoYoLAB : elle se ferme seule ensuite, et la lecture commence."}</p>
       {:else if problem}
         <p class="notice">{problem}</p>
       {/if}
@@ -86,6 +94,12 @@
 
     {#if s.connected}
       <LiveNote full />
+      {#if closed && s.read_at && !s.waiting}
+        <div class="notice row">
+          <p class="grow">Pour lire tes succès et tes vœux, HoYoLAB demande une nouvelle connexion. Le reste continue de se mettre à jour.</p>
+          <button onclick={propose}>Se reconnecter…</button>
+        </div>
+      {/if}
       {#if energyHidden}
         <p class="notice small">Ton énergie n'est pas visible : dans HoYoLAB, page « Chroniques de combat », réglages, active les notes en temps réel. L'app ne change pas ce réglage à ta place.</p>
       {/if}
@@ -99,7 +113,7 @@
         <button onclick={copyDiagnostic}>Copier le diagnostic</button>
       </details>
     {:else if !s.waiting}
-      <p>Tous tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, ton nombre de succès et ton énergie, sans ouvrir chaque fiche dans le jeu.</p>
+      <p>Tous tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, tes succès, tes 5★ et ta pitié, ton énergie : sans ouvrir chaque fiche dans le jeu.</p>
       <p class="small dim">Accès non officiel : lis l'avertissement avant de te connecter.</p>
     {/if}
   </section>
@@ -121,6 +135,12 @@
       <li>Ta connexion reste sur ce PC, chiffrée par Windows. Elle ne part ni dans tes sauvegardes, ni dans la synchro, ni dans un partage.</li>
       <li>Tu peux te déconnecter à tout moment, ce qui l'efface. Changer ton mot de passe HoYoverse la rend aussi inutilisable.</li>
     </ul>
+    <label class="renew">
+      <input type="checkbox" bind:checked={renew} />
+      <span>Garder l'accès à mes succès et à mes vœux
+        <span class="small dim">Sans cette case, il faut te reconnecter tous les deux jours environ pour les relire. Avec elle, The Station garde aussi, chiffré sur ce PC, un jeton qui donne plus de droits sur ton compte HoYoLAB. L'app ne s'en sert que pour ces deux lectures, mais un logiciel malveillant sur ton PC pourrait en faire plus.</span>
+      </span>
+    </label>
     <label><input type="checkbox" bind:checked={accepted} /> J'ai compris le risque et je veux connecter mon compte</label>
     <div class="row">
       <span class="grow"></span>
@@ -134,5 +154,8 @@
   .hoyolab { margin-top: var(--s4); }
   .hoyolab.on { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
   ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--s2); }
+  .renew { align-items: flex-start; }
+  .renew input { flex: none; margin-top: 0.2rem; }
+  .renew .small { display: block; margin-top: var(--s1); }
   details p { margin: var(--s2) 0; }
 </style>

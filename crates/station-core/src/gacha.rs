@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalogue::Catalogue;
 use crate::error::{Error, Result};
+use crate::hoyolab::WarpRead;
 
 /// Un saut, tel que stocké.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -305,6 +306,8 @@ pub struct PoolStats {
     pub guaranteed: bool,
     pub five_stars: Vec<FiveStar>,
     pub four_star_count: u32,
+    /// Faux si les compteurs viennent de HoYoLAB, qui ne donne que les 5 étoiles.
+    pub four_stars_known: bool,
     /// Moyenne de sauts par 5 étoiles (0 s'il n'y en a pas).
     pub average_pity: f64,
     /// 50/50 joués (hors garantie), et gagnés.
@@ -316,14 +319,9 @@ pub struct PoolStats {
     pub last_time: Option<String>,
 }
 
-/// Calcule les statistiques de chaque bannière. `pulls` doit être trié dans
-/// l'ordre chronologique (voir [`sort_pulls`]). `featured` : objet vedette de
-/// chaque bannière, par numéro.
-pub fn stats(pulls: &[Pull], featured: &HashMap<u32, u32>) -> Vec<PoolStats> {
-    let mut by_pool: BTreeMap<Pool, PoolStats> = BTreeMap::new();
-    for p in pulls {
-        let pool = Pool::of(p.gacha_type);
-        let s = by_pool.entry(pool).or_insert_with(|| PoolStats {
+impl PoolStats {
+    fn new(pool: Pool) -> Self {
+        Self {
             pool,
             total: 0,
             pity5: 0,
@@ -332,13 +330,46 @@ pub fn stats(pulls: &[Pull], featured: &HashMap<u32, u32>) -> Vec<PoolStats> {
             guaranteed: false,
             five_stars: Vec::new(),
             four_star_count: 0,
+            four_stars_known: true,
             average_pity: 0.0,
             fifty_played: 0,
             fifty_won: 0,
             luck: None,
             first_time: None,
             last_time: None,
-        });
+        }
+    }
+
+    fn push_five(&mut self, item_id: u32, name: String, time: String, pity: u32, lost: bool) {
+        // Une garantie ne peut pas être perdue : si l'historique le dit,
+        // c'est qu'il manque des sauts, et le 50/50 a bien été joué.
+        let sure = self.guaranteed && !lost;
+        if self.pool.has_guarantee() && !sure {
+            self.fifty_played += 1;
+            self.fifty_won += u32::from(!lost);
+        }
+        self.five_stars.push(FiveStar { item_id, name, time, pity, lost_fifty_fifty: lost, was_guaranteed: sure });
+        self.guaranteed = lost;
+    }
+
+    fn averaged(mut self) -> Self {
+        if !self.five_stars.is_empty() {
+            let sum: u32 = self.five_stars.iter().map(|f| f.pity).sum();
+            self.average_pity = sum as f64 / self.five_stars.len() as f64;
+            self.luck = crate::odds::luck(self.pool, self.five_stars.len(), sum);
+        }
+        self
+    }
+}
+
+/// Calcule les statistiques de chaque bannière. `pulls` doit être trié dans
+/// l'ordre chronologique (voir [`sort_pulls`]). `featured` : objet vedette de
+/// chaque bannière, par numéro.
+pub fn stats(pulls: &[Pull], featured: &HashMap<u32, u32>) -> Vec<PoolStats> {
+    let mut by_pool: BTreeMap<Pool, PoolStats> = BTreeMap::new();
+    for p in pulls {
+        let pool = Pool::of(p.gacha_type);
+        let s = by_pool.entry(pool).or_insert_with(|| PoolStats::new(pool));
         s.total += 1;
         s.pity5 += 1;
         s.pity4 += 1;
@@ -351,22 +382,7 @@ pub fn stats(pulls: &[Pull], featured: &HashMap<u32, u32>) -> Vec<PoolStats> {
                 let star = p.gacha_id.parse().ok().and_then(|g: u32| featured.get(&g));
                 let lost = pool.has_guarantee()
                     && star.map_or_else(|| STANDARD_FIVE_STARS.contains(&p.item_id), |s| *s != p.item_id);
-                // Une garantie ne peut pas être perdue : si l'historique le dit,
-                // c'est qu'il manque des sauts, et le 50/50 a bien été joué.
-                let sure = s.guaranteed && !lost;
-                if pool.has_guarantee() && !sure {
-                    s.fifty_played += 1;
-                    s.fifty_won += u32::from(!lost);
-                }
-                s.five_stars.push(FiveStar {
-                    item_id: p.item_id,
-                    name: p.name.clone(),
-                    time: p.time.clone(),
-                    pity: s.pity5,
-                    lost_fifty_fifty: lost,
-                    was_guaranteed: sure,
-                });
-                s.guaranteed = lost;
+                s.push_five(p.item_id, p.name.clone(), p.time.clone(), s.pity5, lost);
                 s.pity5 = 0;
                 s.pity4 = 0;
             }
@@ -379,13 +395,69 @@ pub fn stats(pulls: &[Pull], featured: &HashMap<u32, u32>) -> Vec<PoolStats> {
     }
     by_pool
         .into_values()
-        .map(|mut s| {
-            if !s.five_stars.is_empty() {
-                let sum: u32 = s.five_stars.iter().map(|f| f.pity).sum();
-                s.average_pity = sum as f64 / s.five_stars.len() as f64;
-                s.luck = crate::odds::luck(s.pool, s.five_stars.len(), sum);
-            }
-            s
-        })
+        .map(PoolStats::averaged)
         .collect()
+}
+
+/// Complète les statistiques de l'historique importé avec les 5 étoiles lus sur
+/// HoYoLAB. Bannière par bannière, la source la plus avancée donne les
+/// compteurs ; les dates, que HoYoLAB ne donne pas, sont reprises du fichier.
+pub fn with_hoyolab(mut stats: Vec<PoolStats>, reads: &[WarpRead]) -> Vec<PoolStats> {
+    for r in reads {
+        match stats.iter_mut().find(|s| s.pool == r.pool) {
+            Some(s) => {
+                if let Some(new) = merged(s, r) {
+                    *s = new;
+                }
+            }
+            None => stats.extend(merged(&PoolStats::new(r.pool), r)),
+        }
+    }
+    stats.sort_by_key(|s| s.pool);
+    stats
+}
+
+/// `None` : l'historique importé est plus récent, il est gardé tel quel.
+fn merged(old: &PoolStats, read: &WarpRead) -> Option<PoolStats> {
+    let (known, seen) = (&old.five_stars, &read.fives);
+    let (k, s) = (known.len(), seen.len());
+    // Combien de 5 étoiles de HoYoLAB, depuis le plus ancien, sont déjà couverts
+    // par le fichier : les deux listes sont calées l'une sur l'autre.
+    let common = if k == 0 || s == 0 {
+        if k > 0 || (s == 0 && old.pity5 > read.pity) {
+            return None;
+        }
+        0
+    } else {
+        let fits = |k: usize, s: usize| (1..=k.min(s)).all(|i| known[k - i].item_id == seen[s - i].item);
+        let ahead = (0..s).find(|n| fits(k, s - n));
+        let behind = (1..k).find(|n| fits(k - n, s));
+        match (ahead, behind) {
+            // Le fichier a des 5 étoiles que HoYoLAB n'avait pas encore.
+            (a, Some(b)) if a.is_none_or(|a| b < a) => return None,
+            (Some(0), _) if old.pity5 > read.pity => return None,
+            (Some(a), _) => s - a,
+            (None, _) => 0,
+        }
+    };
+    let mut out = PoolStats::new(old.pool);
+    // Ce que HoYoLAB n'a plus, avant sa première ligne.
+    let earlier = if common > 0 { k.saturating_sub(common) } else { 0 };
+    for f in &known[..earlier] {
+        out.push_five(f.item_id, f.name.clone(), f.time.clone(), f.pity, f.lost_fifty_fifty);
+    }
+    for (i, f) in seen.iter().enumerate() {
+        let time = (i < common && common - i <= k).then(|| known[k - (common - i)].time.clone());
+        out.push_five(f.item, f.name.clone(), time.unwrap_or_default(), f.count, old.pool.has_guarantee() && !f.up);
+    }
+    out.pity5 = read.pity;
+    out.total = read.pity + out.five_stars.iter().map(|f| f.pity).sum::<u32>();
+    out.first_time.clone_from(&old.first_time);
+    // Aucun saut depuis le fichier : ses 4 étoiles sont encore justes.
+    out.four_stars_known = old.total > 0 && out.pity5 == old.pity5 && common == s;
+    if out.four_stars_known {
+        (out.pity4, out.four_star_count) = (old.pity4, old.four_star_count);
+        out.last_time.clone_from(&old.last_time);
+    }
+    Some(out.averaged())
 }

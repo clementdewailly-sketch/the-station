@@ -77,7 +77,7 @@ impl Db {
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE accounts SET nickname = ?2, level = ?3, world_level = ?4, signature = ?5,
-                 achievement_count = ?6, character_count = ?7, showcase_at = ?8,
+                 achievement_count = CASE WHEN ?6 > 0 THEN ?6 ELSE achievement_count END, character_count = ?7, showcase_at = ?8,
                  showcase_next_at = ?9, updated_at = ?8
              WHERE id = ?1",
             params![
