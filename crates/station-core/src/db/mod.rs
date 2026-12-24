@@ -16,6 +16,7 @@ mod migrations;
 mod reading;
 mod relics;
 mod runs;
+mod transfer;
 mod types;
 
 use std::path::{Path, PathBuf};

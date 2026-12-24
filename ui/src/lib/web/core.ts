@@ -173,6 +173,13 @@ export async function invoke<T>(command: string, args: Record<string, unknown> =
   return JSON.parse(await (long ? inTurn(command, args) : main.ask<string>({ kind: "call", command, args: text })));
 }
 
+/** Met à jour les données d'ici avec un envoi du PC, lu par l'appareil photo. */
+export const receive = (text: string) => main.ask<void>({ kind: "receive", text });
+/** Date du dernier envoi reçu, si on peut encore l'annuler. */
+export const receivedAt = () => main.ask<number | null>({ kind: "before" });
+/** Échange les données actuelles avec celles d'avant le dernier envoi. */
+export const undoReceive = () => main.ask<void>({ kind: "undo" });
+
 /** Remplace tout par une sauvegarde faite sur le PC. */
 export async function restore(token: string) {
   await main.ask({ kind: "restore", bytes: await readFile(token) });

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { Receiver, Sender, SIZES, expand, squeeze } from "../../ui/src/lib/transfer/codes.ts";
 import { decode, encode, findCode, linkFor, pieceInfo } from "../../ui/src/lib/share/snapshot.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../src-tauri/catalogue/fr.json", import.meta.url)));
@@ -79,4 +80,39 @@ test("les liens faux sont refusés avec une phrase claire", async () => {
 test("la signature est nettoyée", async () => {
   const s = await decode(await wire([1, 1, 0, "a\u202eb\u0000c" + "x".repeat(60), [[1102]]]));
   assert.equal(s.by, "abc" + "x".repeat(21));
+});
+
+test("codes du PC à l'iPhone : lus dans le désordre, avec des pertes et des intrus", async () => {
+  const text = JSON.stringify({ format: "the-station-1", tables: Array.from({ length: 9000 }, (_, i) => Math.sin(i).toString(36)) });
+  const data = await squeeze(text);
+  for (const size of Object.values(SIZES)) {
+    const sender = new Sender(data, size);
+    let extra = 0;
+    for (let round = 0; round < 5; round++) {
+      const r = new Receiver();
+      let all = null;
+      let read = 0;
+      for (let seq = round * 977; !all; seq++) {
+        if (seq % 3 === 1) continue; // manqué
+        const frame = sender.frame(seq);
+        assert.ok(r.add(frame));
+        assert.ok(r.add(frame), "le même deux fois");
+        assert.equal(r.add(new TextEncoder().encode("https://exemple.fr/une-affiche-dans-la-piece")), false);
+        read++;
+        all = r.done();
+      }
+      assert.deepEqual(all, data);
+      extra = Math.max(extra, read - sender.blocks);
+    }
+    assert.ok(extra <= 14, `${extra} codes de trop`);
+    console.log(`  ${data.length} octets, ${sender.blocks} blocs, au plus ${extra} codes en trop`);
+  }
+  assert.equal(await expand(data), text);
+
+  // Un nouvel envoi remplace celui en cours de lecture.
+  const r = new Receiver();
+  r.add(new Sender(data, SIZES.fast).frame(1));
+  const other = new Uint8Array([1, 2, 3]);
+  r.add(new Sender(other, SIZES.fast).frame(1));
+  assert.deepEqual(r.done(), other);
 });

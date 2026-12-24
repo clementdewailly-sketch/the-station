@@ -763,6 +763,10 @@ export const api = {
       throw new Error(typeof e === "string" ? e : String(e));
     }
   },
+  /** Du PC à l'iPhone : tout ce qu'il faut envoyer, en texte. */
+  transferPack: () => core<string>("transfer_pack"),
+  /** Quelque chose a été noté ici depuis le dernier envoi reçu. */
+  transferTouched: () => core<boolean>("transfer_touched"),
   backupSave: (path: string) => call<void>("backup_save", { path }),
   /** Remplace toutes les données ; renvoie la copie gardée de celles d'avant. */
   backupRestore: (path: string) => call<string>("backup_restore", { path }),

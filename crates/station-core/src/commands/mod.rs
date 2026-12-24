@@ -85,6 +85,10 @@ pub fn call(
         "setting_get" => reply(lock(db)?.setting(&a.get::<String>("key")?)?),
         "setting_set" => reply(lock(db)?.set_setting(&a.get::<String>("key")?, &a.get::<String>("value")?)?),
 
+        // Du PC à l'iPhone : le texte à envoyer, et s'il y a ici du nouveau à perdre.
+        "transfer_pack" => reply(lock(db)?.to_transfer()?),
+        "transfer_touched" => reply(lock(db)?.touched()?),
+
         "accounts_list" => reply(lock(db)?.accounts()?),
         "account_add" => reply(lock(db)?.ensure_account(a.get::<String>("uid")?.trim())?),
         "account_rename" => reply(lock(db)?.rename_account(&a.get::<String>("id")?, &a.get::<String>("nickname")?)?),
