@@ -185,7 +185,8 @@ impl Context<'_> {
         let seen: Vec<Vec<Option<(f64, Style)>>> = parallel(&built, |f| {
             fights
                 .iter()
-                .map(|x| f.as_ref().and_then(|f| Bench::new(&x[0].1, self.data.library).glance(f)))
+                .zip(bar)
+                .map(|(x, b)| f.as_ref().and_then(|f| Bench::new(&x[0].1, self.data.library).glance(f, b * HOPELESS)))
                 .collect()
         });
         // Bien plus lente que ce que le joueur a déjà : inutile d'aller plus loin.
@@ -198,17 +199,19 @@ impl Context<'_> {
             let (team, (_, style)) = (built[t].as_ref()?, seen[t][n]?);
             let (choice, fight) = match fights[n].as_slice() {
                 [one] => one,
-                many => many
-                    .iter()
-                    .map(|x| (Bench::new(&x.1, self.data.library).once(team, style), x))
-                    .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .map(|(_, x)| x)?,
+                many => {
+                    let mut top = (f64::INFINITY, many.first()?);
+                    for x in many {
+                        let t = Bench::new(&x.1, self.data.library).once(team, style, top.0);
+                        if t < top.0 {
+                            top = (t, x);
+                        }
+                    }
+                    top.1
+                }
             };
             let (choice, bench) = (*choice, Bench::new(fight, self.data.library));
-            let mut ways: Vec<(f64, Style)> =
-                styles(team).into_iter().map(|s| (bench.once(team, s), s)).collect();
-            ways.sort_by(|a, b| a.0.total_cmp(&b.0));
-            ways.truncate(2);
+            let ways = bench.quickest(team, styles(team), 2, f64::INFINITY);
             // La moyenne des variantes ne sert qu'aux équipes qui peuvent compter.
             let clear = if ways[0].0 > bar[n] * CLOSE {
                 ways[0].0
