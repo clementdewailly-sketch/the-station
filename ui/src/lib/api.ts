@@ -214,6 +214,8 @@ export interface WarpImport {
 export interface Foe {
   id: number;
   name: string;
+  /** Nom de fichier de ses images, vide s'il n'en a pas. */
+  icon: string;
   /** 0 : ordinaire, 1 : élite, 2 : boss. */
   rank: number;
   hp: number;
@@ -224,6 +226,8 @@ export interface Foe {
   weak: number[];
   res: number[];
   abilities: { name: string; desc: string }[];
+  /** Règles de l'ennemi pas encore reproduites ; absent si son comportement est inconnu. */
+  gaps: number | null;
 }
 
 export interface CombatEffect {
@@ -341,8 +345,93 @@ export interface Report {
   covered: boolean;
 }
 
+/** Un coup : qui, sur qui, combien, et les facteurs du calcul. */
+export interface Blow {
+  from: number;
+  to: number;
+  dmg: number;
+  el: number;
+  /** Absent pour des dégâts qui ne font jamais de critique. */
+  crit: boolean | null;
+  scale: string;
+  /** Base, multiplicateur, bonus, critique, défense, résistance, vulnérabilité, robustesse, autres. */
+  parts: number[];
+}
+
+/** État d'une unité à une étape du combat. */
+export interface Shot {
+  unit: number;
+  /** Place du personnage dont elle dépend, -1 sinon. */
+  owner: number;
+  /** Numéro de l'ennemi, 0 pour un allié. */
+  foe: number;
+  hp: number;
+  max_hp: number;
+  shield: number;
+  energy: number;
+  cap: number;
+  tough: number;
+  max_tough: number;
+  broken: boolean;
+  speed: number;
+  /** Valeur d'action avant son prochain tour. */
+  wait: number;
+  paused: boolean;
+  /** Nom, cumuls, tours restants (négatif : permanent), malus. */
+  effects: [string, number, number, boolean][];
+  /** ATQ, taux critique, dégâts critiques, effet de Rupture, allégresse. */
+  stats: number[];
+}
+
+export interface Frame {
+  at: number;
+  kind: string;
+  who: number;
+  label: string;
+  attack: number;
+  blows: Blow[];
+  /** Ce qui arrive : (quoi, unité, montant). */
+  marks: [string, number, number][];
+  sp: number;
+  sp_max: number;
+  punch: number;
+  state: Shot[];
+}
+
+export interface Face {
+  name: string;
+  icon: string;
+  rank: number;
+  weak: number[];
+  gaps: string[] | null;
+}
+
+/** Le même combat rejoué des centaines de fois, et un combat typique à regarder. */
+export interface Live {
+  fights: number;
+  wins: number;
+  /** Temps des victoires : un sur dix, médian, neuf sur dix. */
+  times: [number, number, number] | null;
+  /** Début de la première colonne, largeur, nombre de victoires par colonne. */
+  bars: [number, number, number[]] | null;
+  clean: number;
+  /** Part des PV ennemis retirés dans une défaite typique. */
+  done: number | null;
+  limit: number;
+  first: number;
+  carry: number;
+  reserve: number;
+  hold: boolean;
+  choice: number | null;
+  team: { id: number; falls: number; killers: { foe: number; attack: string; share: number }[] }[];
+  foes: Record<string, Face>;
+  won: boolean;
+  seed: number;
+  film: Frame[];
+}
+
 export interface NodePlan {
-  ranked: { team: number[]; clear: number; choice: number | null }[];
+  ranked: { team: number[]; clear: number; choice: number | null; /** Part de combats gagnés, si elle a été mesurée. */ wins: number | null }[];
   /** Équipe retenue, sans personnage en double entre les combats. */
   pick: number | null;
 }
@@ -389,6 +478,8 @@ export const api = {
   combatUpdate: (force: boolean) => call<{ status: "updated" | "up_to_date" | "skipped" }>("combat_update", { force }),
   combatAnalyse: (accountId: string, mode: string, index: number, members: number[]) =>
     call<Report>("combat_analyse", { accountId, mode, index, members }),
+  combatLive: (accountId: string, mode: string, index: number, members: number[]) =>
+    call<Live>("combat_live", { accountId, mode, index, members }),
   combatAssign: (accountId: string, mode: string) => call<NodePlan[]>("combat_assign", { accountId, mode }),
 
   appInfo: () => call<AppInfo>("app_info"),

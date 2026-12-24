@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use super::builds::{main_choices, main_value, model, roll, spread, SLOTS};
 use super::lang::Role;
+use super::live::Duel;
 use super::rotations::{Node, Rotations};
 use super::setup::{fighter, Build, ConeRef, Data, Fighter, RelicRef, Style};
 use super::team::{Bench, Played};
@@ -20,6 +21,8 @@ use crate::kits::{Kits, Tier};
 
 /// Gain en dessous duquel un conseil ne vaut pas la peine d'être donné.
 const MIN_GAIN: f64 = 0.015;
+/// Équipes départagées par de vrais tirages, pour chaque combat.
+const FINALISTS: usize = 12;
 /// Part des variantes qui doivent confirmer le gain.
 const AGREE: f64 = 0.75;
 
@@ -883,6 +886,11 @@ pub struct TeamResult {
     pub team: Vec<u32>,
     pub clear: f64,
     pub choice: Option<u32>,
+    /// Part des combats gagnés avec de vrais tirages, parmi les équipes les plus rapides.
+    pub wins: Option<f64>,
+    /// Ce qui classe les équipes : temps moyen, alourdi par les défaites.
+    #[serde(skip)]
+    cost: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -948,13 +956,15 @@ impl Context<'_> {
         let teams = self.candidates(roster, played);
         let build = |t: &[u32]| -> Option<Vec<Build>> { t.iter().map(|i| by_id.get(i).map(|b| (*b).clone())).collect() };
         // Premier tri rapide de toutes les équipes, réparti sur les cœurs.
+        // Les attaques simplifiées des ennemis suffisent à ce stade.
+        let plain = Rotations { book: None, ..self.rotations.clone() };
         let quick: Vec<Vec<f64>> = parallel(&teams, |t| {
             let f = build(t).and_then(|b| self.team(&b));
             nodes
                 .iter()
                 .map(|n| {
                     let Some(f) = &f else { return f64::MAX };
-                    let fight = self.rotations.fight(n, n.choices.first().copied(), self.data.library);
+                    let fight = plain.fight(n, n.choices.first().copied(), self.data.library);
                     Bench::new(&fight, self.data.library).quick(f)
                 })
                 .collect()
@@ -986,15 +996,40 @@ impl Context<'_> {
         }
         let done = parallel(&jobs, |&(n, t)| {
             let (p, choice, _) = self.play(&nodes[n], &build(&teams[t])?)?;
-            Some(TeamResult { team: teams[t].clone(), clear: p.clear, choice })
+            Some((TeamResult { team: teams[t].clone(), clear: p.clear, choice, wins: None, cost: p.clear }, p.style))
         });
-        let mut plans: Vec<NodePlan> = nodes.iter().map(|_| NodePlan { ranked: Vec::new(), pick: None }).collect();
+        let mut found: Vec<Vec<(TeamResult, Style)>> = nodes.iter().map(|_| Vec::new()).collect();
         for ((n, _), r) in jobs.iter().zip(done) {
-            plans[*n].ranked.extend(r);
+            found[*n].extend(r);
         }
-        for p in &mut plans {
-            p.ranked.sort_by(|a, b| a.clear.total_cmp(&b.clear));
+        // Enfin de vrais tirages pour les plus rapides : gagner compte avant tout.
+        let mut finals: Vec<(usize, usize)> = Vec::new();
+        for (n, l) in found.iter_mut().enumerate() {
+            l.sort_by(|a, b| a.0.clear.total_cmp(&b.0.clear));
+            finals.extend((0..l.len().min(FINALISTS)).map(|i| (n, i)));
         }
+        let tried = parallel(&finals, |&(n, i)| {
+            let (r, style) = &found[n][i];
+            let fight = self.rotations.fight(&nodes[n], r.choice, self.data.library);
+            let team = self.team(&build(&r.team)?)?;
+            Some(Duel { fight: &fight, lib: self.data.library, team: &team }.trial(*style, 24))
+        });
+        for (&(n, i), t) in finals.iter().zip(tried) {
+            if let Some((wins, cost)) = t {
+                (found[n][i].0.wins, found[n][i].0.cost) = (Some(wins), cost);
+            }
+        }
+        let mut plans: Vec<NodePlan> = found
+            .into_iter()
+            .map(|l| {
+                let (mut a, b): (Vec<_>, Vec<_>) = l.into_iter().map(|(r, _)| r).partition(|r| r.wins.is_some());
+                a.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+                // Les autres équipes restent derrière, au mieux à égalité.
+                let worst = a.last().map_or(0.0, |r| r.cost);
+                a.extend(b.into_iter().map(|r| TeamResult { cost: r.cost.max(worst), ..r }));
+                NodePlan { ranked: a, pick: None }
+            })
+            .collect();
         pick(&mut plans[..distinct]);
         for p in &mut plans[distinct..] {
             p.pick = (!p.ranked.is_empty()).then_some(0);
@@ -1047,7 +1082,7 @@ fn pick(plans: &mut [NodePlan]) {
             let k = used.len();
             used.extend(&t.team);
             now.push(Some(i));
-            go(plans, n + 1, used, cost + t.clear, now, best);
+            go(plans, n + 1, used, cost + t.cost, now, best);
             now.pop();
             used.truncate(k);
         }

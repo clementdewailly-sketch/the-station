@@ -60,6 +60,11 @@ import TrainFront from "@lucide/svelte/icons/train-front";
 import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
 import Orbit from "@lucide/svelte/icons/orbit";
+import Pause from "@lucide/svelte/icons/pause";
+import StepBack from "@lucide/svelte/icons/step-back";
+import StepForward from "@lucide/svelte/icons/step-forward";
+import SkipBack from "@lucide/svelte/icons/skip-back";
+import SkipForward from "@lucide/svelte/icons/skip-forward";
 import Share2 from "@lucide/svelte/icons/share-2";
 import Copy from "@lucide/svelte/icons/copy";
 
@@ -123,6 +128,11 @@ export const icons = {
   upgrade: Wrench,
   move: Move,
   orbit: Orbit,
+  pause: Pause,
+  before: StepBack,
+  after: StepForward,
+  earlier: SkipBack,
+  later: SkipForward,
   share: Share2,
   copy: Copy,
 } satisfies Record<string, Component<any>>;

@@ -99,7 +99,7 @@ impl<'a> Bench<'a> {
         carries(team)
             .into_iter()
             .map(|carry| {
-                let s = |reserve| Style { carry, reserve, hold: false, foe_delay: 0.8, foe_hp: 1.0 };
+                let s = |reserve| Style { carry, reserve, hold: false, foe_delay: 0.8, foe_hp: 1.0, finish: false };
                 self.one(team, s(1.0)).clear_time.min(self.one(team, s(0.0)).clear_time)
             })
             .fold(f64::MAX, f64::min)
@@ -123,7 +123,7 @@ fn styles(team: &[Fighter]) -> Vec<Style> {
     for carry in carries(team) {
         for reserve in [0.0, 1.0, 2.0] {
             for hold in [false, true] {
-                out.push(Style { carry, reserve, hold, foe_delay: VARIANTS[0].0, foe_hp: 1.0 });
+                out.push(Style { carry, reserve, hold, foe_delay: VARIANTS[0].0, foe_hp: 1.0, finish: false });
             }
         }
     }
