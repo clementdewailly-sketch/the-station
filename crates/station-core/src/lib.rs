@@ -20,6 +20,8 @@ pub mod sheets;
 pub mod suivi;
 
 #[cfg(feature = "db")]
+pub mod commands;
+#[cfg(feature = "db")]
 pub mod db;
 #[cfg(feature = "net")]
 pub mod net;
