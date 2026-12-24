@@ -1,5 +1,6 @@
 //! Enregistrement des lectures à l'écran, historique des builds, fin de jeu.
 
+use station_core::provenance::Source;
 use station_core::catalogue::{Catalogue, Slot};
 use station_core::db::{Account, CharacterInput, Db, EndgameRun, ReadingEffect, SCHEMA_VERSION};
 use station_core::enka::{self, LightConeState, Relic, Stat, SubStat};
@@ -49,7 +50,7 @@ fn a_character_is_created_from_its_summary_only() {
     db.apply_reading(&a.id, FIREFLY, &relic(Slot::Head, 61191, 0.1296)).unwrap();
 
     let c = db.characters(&a.id).unwrap().pop().unwrap();
-    assert_eq!((c.level, c.eidolon, c.source.as_str()), (80, 2, "ecran"));
+    assert_eq!((c.level, c.eidolon, c.stamp.source.as_str()), (80, 2, "ecran"));
     assert_eq!(c.light_cone.as_ref().unwrap().id, 23025);
     assert_eq!(c.traces, [(1310001, 6), (1310002, 10)]);
     assert_eq!(c.relics.len(), 1);
@@ -232,16 +233,16 @@ fn replaced_relics_go_to_the_bag() {
     db.apply_reading(&a.id, FIREFLY, &relic(Slot::Head, 61191, 0.2203)).unwrap();
     let bag = db.bag(&a.id).unwrap();
     assert_eq!(bag.len(), 1);
-    assert_eq!(bag[0].relic.subs[0].value, 0.1296);
-    assert_eq!(db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.1296), "ecran").unwrap(), BagEffect::Known);
-    assert_eq!(db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.2203), "ecran").unwrap(), BagEffect::Known, "portée");
+    assert_eq!(bag[0].subs[0].value, 0.1296);
+    assert_eq!(db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.1296), Source::Ecran).unwrap(), BagEffect::Known);
+    assert_eq!(db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.2203), Source::Ecran).unwrap(), BagEffect::Known, "portée");
     db.apply_reading(&a.id, FIREFLY, &relic(Slot::Head, 61191, 0.1296)).unwrap();
     let bag = db.bag(&a.id).unwrap();
     assert_eq!(bag.len(), 1);
-    assert_eq!(bag[0].relic.subs[0].value, 0.2203);
+    assert_eq!(bag[0].subs[0].value, 0.2203);
     // Seules les reliques non portées peuvent être oubliées.
     let id = db.characters(&a.id).unwrap()[0].relics[0].id.clone();
-    db.delete_bag_relics(&a.id, &[id, bag[0].relic.id.clone()]).unwrap();
+    db.delete_bag_relics(&a.id, &[id, bag[0].id.clone()]).unwrap();
     assert!(db.bag(&a.id).unwrap().is_empty());
     assert_eq!(db.characters(&a.id).unwrap()[0].relics.len(), 1);
 }
@@ -257,11 +258,11 @@ fn a_leveled_relic_stays_one_relic() {
         r.subs[0].rolls = 3;
         r
     };
-    assert_eq!(db.save_bag_relic(&a.id, &low, "manuel").unwrap(), BagEffect::Added);
-    assert_eq!(db.save_bag_relic(&a.id, &high(0.19), "ecran").unwrap(), BagEffect::Updated);
+    assert_eq!(db.save_bag_relic(&a.id, &low, Source::Manuel).unwrap(), BagEffect::Added);
+    assert_eq!(db.save_bag_relic(&a.id, &high(0.19), Source::Ecran).unwrap(), BagEffect::Updated);
     assert_eq!(db.bag(&a.id).unwrap().len(), 1);
     // Équipée à +12 puis montée : l'ancienne ne reste pas dans le sac.
-    db.delete_bag_relics(&a.id, &[db.bag(&a.id).unwrap()[0].relic.id.clone()]).unwrap();
+    db.delete_bag_relics(&a.id, &[db.bag(&a.id).unwrap()[0].id.clone()]).unwrap();
     db.apply_reading(&a.id, FIREFLY, &summary(80, 134.0)).unwrap();
     db.apply_reading(&a.id, FIREFLY, &Reading::Relic { relic: low }).unwrap();
     db.apply_reading(&a.id, FIREFLY, &Reading::Relic { relic: high(0.19) }).unwrap();
@@ -313,16 +314,16 @@ fn wearing_a_relic_swaps_it() {
         db.apply_reading(&a.id, id, &summary(80, 134.0)).unwrap();
         db.apply_reading(&a.id, id, &relic(Slot::Head, 61191, crit)).unwrap();
     }
-    db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.1), "manuel").unwrap();
+    db.save_bag_relic(&a.id, &worn(Slot::Head, 61191, 0.1), Source::Manuel).unwrap();
     let of = |db: &Db, id| db.characters(&a.id).unwrap().into_iter().find(|c| c.character_id == id).unwrap();
     let crit = |db: &Db, id| of(db, id).relics.iter().map(|r| r.subs[0].value).collect::<Vec<_>>();
     let taken = of(&db, 1306).relics[0].id.clone();
     db.wear_relics(&a.id, FIREFLY, &[taken]).unwrap();
     assert_eq!((crit(&db, FIREFLY), crit(&db, 1306)), (vec![0.2203], vec![0.1296]));
     assert!(of(&db, 1306).stats.is_none(), "stats périmées");
-    let bag = db.bag(&a.id).unwrap()[0].relic.id.clone();
+    let bag = db.bag(&a.id).unwrap()[0].id.clone();
     db.wear_relics(&a.id, FIREFLY, &[bag]).unwrap();
     assert_eq!(crit(&db, FIREFLY), [0.1]);
-    assert_eq!(db.bag(&a.id).unwrap()[0].relic.subs[0].value, 0.2203);
+    assert_eq!(db.bag(&a.id).unwrap()[0].subs[0].value, 0.2203);
     assert!(db.wear_relics(&a.id, FIREFLY, &["inconnue".into()]).is_err());
 }

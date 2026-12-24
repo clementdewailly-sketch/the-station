@@ -7,6 +7,7 @@
 use crate::db::{Account, BagEffect, Db, ReadingEffect};
 use crate::enka::Relic;
 use crate::error::Result;
+use crate::provenance::Source;
 
 use super::{EndgameResult, Lineup, Reading};
 
@@ -130,7 +131,7 @@ impl Recorder {
             changed = true;
         }
         for relic in std::mem::take(&mut self.bag) {
-            changed |= db.save_bag_relic(account, &relic, "ecran")? != BagEffect::Known;
+            changed |= db.save_bag_relic(account, &relic, Source::Ecran)? != BagEffect::Known;
         }
         // Le résumé d'abord : c'est lui qui crée un personnage inconnu.
         let mut queue = std::mem::take(&mut self.pending);

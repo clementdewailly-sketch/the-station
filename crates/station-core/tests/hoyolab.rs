@@ -158,7 +158,7 @@ fn enregistrement() {
     let r = db.apply_hoyolab(&a.id, &read).unwrap();
     assert_eq!((r.added, r.updated, r.relics), (1, 0, 2));
     let first = db.characters(&a.id).unwrap();
-    assert_eq!((first[0].source.as_str(), first[0].promotion, first[0].relics.len()), ("hoyolab", 6, 2));
+    assert_eq!((first[0].stamp.source.as_str(), first[0].promotion, first[0].relics.len()), ("hoyolab", 6, 2));
 
     // Relire la même chose ne change rien, reliques comprises.
     let r = db.apply_hoyolab(&a.id, &read).unwrap();

@@ -9,6 +9,7 @@ use serde_json::json;
 use super::fights::{with_player, Player};
 use super::{invalid, lock, reply, Args, Game};
 use crate::db::{Db, OwnedRelic};
+use crate::provenance::Source;
 use crate::relics::value::Rank;
 use crate::relics::{from_input, judge_one, notes, report, Account, Piece, RelicInput, SLOTS};
 use crate::Result;
@@ -50,7 +51,7 @@ impl Bag {
         for c in db.characters(account)? {
             relics.extend(c.relics.into_iter().map(|relic| Known { owner: Some(c.character_id), relic }));
         }
-        relics.extend(db.bag(account)?.into_iter().map(|b| Known { owner: None, relic: b.relic }));
+        relics.extend(db.bag(account)?.into_iter().map(|relic| Known { owner: None, relic }));
         // Un réglage abîmé ne bloque pas l'analyse.
         let saved = db.setting(&format!("relics.ranks.{account}"))?;
         let ranks = saved.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
@@ -94,7 +95,7 @@ pub(super) fn call(db: &Mutex<Db>, game: &Game, command: &str, a: &Args) -> Resu
         }
         "relics_add" => {
             let relic = from_input(&game.catalogue, &a.get::<RelicInput>("input")?)?;
-            reply(lock(db)?.save_bag_relic(&account, &relic, "manuel")?)
+            reply(lock(db)?.save_bag_relic(&account, &relic, Source::Manuel)?)
         }
         // Oublie des reliques du sac, recyclées en jeu.
         "relics_forget" => reply(lock(db)?.delete_bag_relics(&account, &a.get::<Vec<String>>("ids")?)?),
