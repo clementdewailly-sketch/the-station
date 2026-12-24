@@ -19,7 +19,11 @@ fn fixtures() -> Fixtures {
         cat: Catalogue::from_json(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap(),
         sheets: Sheets::from_json(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap(),
         lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
-        rot: Rotations::from_json(include_bytes!("../../../src-tauri/catalogue/rotations.json")).unwrap(),
+        rot: Rotations::with_scripts(
+            include_bytes!("../../../src-tauri/catalogue/rotations.json"),
+            include_bytes!("../../../src-tauri/catalogue/comportements.json"),
+        )
+        .unwrap(),
     }
 }
 
@@ -164,7 +168,9 @@ fn formule_des_degats() {
         shown: None,
         assumed: false,
     };
-    let who = fighter(&d, &b).unwrap();
+    let mut who = fighter(&d, &b).unwrap();
+    // Sans sa technique, qui renforce le premier coup.
+    std::sync::Arc::make_mut(&mut who.kit).techs.clear();
     let foe = Foe {
         id: 1,
         hp: 1e9,
@@ -178,10 +184,12 @@ fn formule_des_degats() {
         elite: true,
         boss: true,
         effect_res: 0.3,
-        attacks: vec![Attack { mult: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
+        delay: None,
+        attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
+        quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0 };
-    let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0 };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, minions: Vec::new(), guest_atk: 1.0, book: None };
+    let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
     let hits: Vec<_> = o.log.iter().map(|l| l.2.clone()).collect();
@@ -409,6 +417,15 @@ fn exemple_interface() {
     let all = serde_json::json!({ "at": now, "now": v, "plans": plans, "report": report });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-combat.json");
     std::fs::write(path, serde_json::to_string(&all).unwrap()).unwrap();
+    // Le combat à regarder, joué par une équipe bien réglée.
+    let ids = [1501, 1511, 1502, 1503];
+    let fighters: Vec<_> = ids
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 4.0).unwrap()).unwrap())
+        .collect();
+    let live = station_core::combat::live::live(&f.rot, &f.lib, node, &ids, &fighters);
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-live.json");
+    std::fs::write(path, serde_json::to_string(&live).unwrap()).unwrap();
 }
 
 /// Répartition d'un compte sur une rotation : temps et cohérence.
@@ -438,7 +455,98 @@ fn repartition() {
             let names: Vec<_> = t
                 .map(|t| t.team.iter().map(|i| f.cat.character(*i).unwrap().name.clone()).collect())
                 .unwrap_or_default();
-            println!("  {} : {:?} {:.0}", n.name, names, t.map_or(0.0, |t| t.clear));
+            println!("  {} : {:?} {:?}", n.name, names, t.map(|t| (t.clear.round(), t.wins)));
         }
     }
+}
+
+/// Combat filmé avec de vrais tirages, pour la maquette de l'environnement.
+#[test]
+#[ignore]
+fn film() {
+    use station_core::combat::setup::Quirk;
+    use station_core::combat::{builds, team};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let ids: Vec<u32> = std::env::var("EQUIPE")
+        .unwrap_or("1015,1306,1508,1217".into())
+        .split(',')
+        .map(|x| x.parse().unwrap())
+        .collect();
+    let quality = std::env::var("QUALITE").ok().and_then(|q| q.parse().ok()).unwrap_or(3.0);
+    let builds: Vec<Build> = ids
+        .iter()
+        .map(|i| builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, quality).unwrap())
+        .collect();
+    let team: Vec<_> = builds.iter().map(|b| fighter(&d, b).unwrap()).collect();
+    let r = f.rot.current("aa", now(), 3600).unwrap();
+    let n = &r.nodes[0];
+    let mut fight = f.rot.fight(n, None, &f.lib);
+    // Ce que faisait le moteur jusqu'ici, pour comparer.
+    let old = team::Bench::new(&fight, &f.lib).play(&team).unwrap();
+    for w in &mut fight.waves {
+        for foe in &mut w.foes {
+            foe.delay = Some(1.0);
+            foe.quirk = match foe.id {
+                2013010 => Quirk::Warden,
+                3013010 => Quirk::Shell,
+                3024020 => Quirk::Sam,
+                x => panic!("{x}"),
+            };
+        }
+    }
+    println!("avant : {:.0}", old.clear);
+    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
+    let mean = Sim::new(&fight, &team, &f.lib.names, style, false).run();
+    let mut runs: Vec<(f64, u64, usize)> = (1..=500)
+        .map(|s| {
+            let o = Sim::new(&fight, &team, &f.lib.names, style, false).with_dice(s).run();
+            let down = o.allies.iter().filter(|a| a.lowest_hp <= 0.0).count();
+            (if o.cleared { o.time } else { 9999.0 }, s, down)
+        })
+        .collect();
+    runs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    println!("moyenne {:.0} ; {:?}", mean.time, [0, 50, 125, 250, 375, 450, 499].map(|i| runs[i]));
+    println!("tombés {} ; finis {}", runs.iter().filter(|r| r.2 > 0).count(), runs.iter().filter(|r| r.0 < 9000.0).count());
+    println!("sans perte {:?}", runs.iter().filter(|r| r.2 == 0).map(|r| (r.0 as i32, r.1)).step_by(15).collect::<Vec<_>>());
+    let seed = std::env::var("GRAINE").ok().and_then(|g| g.parse().ok()).unwrap_or(runs[250].1);
+    let o = Sim::new(&fight, &team, &f.lib.names, style, true).with_dice(seed).run();
+    let film: Vec<_> = o
+        .film
+        .iter()
+        .map(|x| {
+            serde_json::json!({
+                "t": x.at, "k": x.kind, "w": x.who, "l": x.label, "a": x.attack, "sp": x.sp, "p": x.punch, "m": x.marks,
+                "b": x.blows.iter().map(|b| (b.from, b.to, b.dmg, b.el, b.crit, b.scale, b.parts)).collect::<Vec<_>>(),
+                "s": x.state.iter().map(|s| serde_json::json!({
+                    "u": s.unit, "o": s.owner, "f": s.foe, "hp": s.hp, "mh": s.max_hp, "sh": s.shield, "en": s.energy, "cap": s.cap,
+                    "to": s.tough, "li": s.lit, "ga": s.gauge, "gu": s.guard, "op": s.open, "mt": s.max_tough, "br": s.broken, "v": s.speed, "av": s.wait, "z": s.paused, "fx": s.effects, "st": s.stats,
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let all = serde_json::json!({
+        "team": ids, "seed": seed, "time": o.time, "cleared": o.cleared, "mean": mean.time,
+        "damage": o.allies.iter().map(|a| a.total).collect::<Vec<_>>(),
+        "runs": runs.iter().map(|r| (r.0, r.2)).collect::<Vec<_>>(), "film": film,
+    });
+    std::fs::write(std::env::var("SORTIE").unwrap_or("/tmp/film.json".into()), serde_json::to_string(&all).unwrap()).unwrap();
+}
+
+#[test]
+#[ignore]
+fn gaps() {
+    let b = station_core::combat::book::Book::from_json(&std::fs::read(std::env::var("LIVRE").unwrap()).unwrap()).unwrap();
+    let mut all = std::collections::BTreeMap::<String, usize>::new();
+    let mut l: Vec<_> = b.beasts.values().collect();
+    l.sort_by_key(|b| b.id);
+    for x in l {
+        println!("{} {} {:.1}% {:?}", x.id, x.name, x.fidelity() * 100.0, x.gaps);
+        for g in &x.gaps {
+            *all.entry(g.clone()).or_default() += 1;
+        }
+    }
+    println!("{all:#?}");
 }

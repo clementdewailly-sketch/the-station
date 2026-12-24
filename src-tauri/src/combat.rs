@@ -6,6 +6,7 @@ use serde::Serialize;
 use station_core::combat::advice::{stand_in, ChoiceReport, Context, NodePlan, Report};
 use station_core::combat::builds::owned;
 use station_core::combat::lang::{self, Library};
+use station_core::combat::live::{live, Live};
 use station_core::combat::rotations::{server_offset, Node, Rotations, RotationsInfo};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view, CombatView};
@@ -15,6 +16,7 @@ use tauri::State;
 use crate::{catalogue, lock_db, sheets, write_atomic, AppState, CheckedOnce, Res, UiError};
 
 const EMBEDDED_ROTATIONS: &[u8] = include_bytes!("../catalogue/rotations.json");
+const EMBEDDED_SCRIPTS: &[u8] = include_bytes!("../catalogue/comportements.json");
 const EMBEDDED_LIBRARY: &str = include_str!("../catalogue/combat.txt");
 
 struct Loaded {
@@ -22,9 +24,9 @@ struct Loaded {
     library: Library,
 }
 
-fn load(rotations: &[u8], library: &str) -> Result<Loaded, String> {
+fn load(rotations: &[u8], scripts: &[u8], library: &str) -> Result<Loaded, String> {
     Ok(Loaded {
-        rotations: Rotations::from_json(rotations).map_err(|e| e.to_string())?,
+        rotations: Rotations::with_scripts(rotations, scripts).map_err(|e| e.to_string())?,
         library: lang::parse(library).map_err(|e| e.to_string())?,
     })
 }
@@ -41,9 +43,13 @@ impl Combat {
     /// et au moins aussi récents que ceux de l'app.
     pub fn new(data_dir: &std::path::Path) -> Self {
         let dir = data_dir.join("catalogue");
-        let mut loaded = load(EMBEDDED_ROTATIONS, EMBEDDED_LIBRARY).expect("données de combat embarquées valides");
-        let disk = std::fs::read(dir.join("rotations.json")).ok().zip(std::fs::read_to_string(dir.join("combat.txt")).ok());
-        if let Some(disk) = disk.and_then(|(r, l)| load(&r, &l).ok()) {
+        let mut loaded = load(EMBEDDED_ROTATIONS, EMBEDDED_SCRIPTS, EMBEDDED_LIBRARY).expect("données de combat embarquées valides");
+        let disk = || {
+            let read = |f: &str| std::fs::read(dir.join(f)).ok();
+            let library = std::fs::read_to_string(dir.join("combat.txt")).ok()?;
+            load(&read("rotations.json")?, &read("comportements.json")?, &library).ok()
+        };
+        if let Some(disk) = disk() {
             if disk.rotations.info.built_at >= loaded.rotations.info.built_at {
                 loaded = disk;
             }
@@ -70,19 +76,20 @@ pub async fn combat_update(state: State<'_, AppState>, force: bool) -> Res<Comba
     if !force && !state.combat.checked.is_due(last) {
         return Ok(CombatUpdate { status: "skipped", info: current });
     }
-    let (rotations, library) =
+    let files =
         tauri::async_runtime::spawn_blocking(net::download_combat).await.map_err(|e| UiError(e.to_string()))??;
     // Une description écrite pour une version plus récente de l'app est refusée
     // ici : on garde alors celle de l'app.
-    let fresh = load(&rotations, &library).map_err(UiError)?;
+    let fresh = load(&files.rotations, &files.scripts, &files.library).map_err(UiError)?;
     lock_db(&state)?.set_setting("combat.checked_at", &now_secs().to_string())?;
     state.combat.checked.done();
     let info = fresh.rotations.info.clone();
     if info.fingerprint == current.fingerprint || info.built_at <= current.built_at {
         return Ok(CombatUpdate { status: "up_to_date", info: current });
     }
-    write_atomic(&state.combat.dir.join("rotations.json"), &rotations)?;
-    write_atomic(&state.combat.dir.join("combat.txt"), library.as_bytes())?;
+    write_atomic(&state.combat.dir.join("rotations.json"), &files.rotations)?;
+    write_atomic(&state.combat.dir.join("comportements.json"), &files.scripts)?;
+    write_atomic(&state.combat.dir.join("combat.txt"), files.library.as_bytes())?;
     *state.combat.loaded.write().map_err(|_| UiError("données de combat indisponibles".into()))? = Arc::new(fresh);
     Ok(CombatUpdate { status: "updated", info })
 }
@@ -204,6 +211,26 @@ pub async fn combat_analyse(
         let builds = team(ctx, roster, &members)?;
         ctx.analyse(node(ctx, &mode, index, off)?, &builds, roster)
             .ok_or_else(|| UiError("personnage pas encore pris en charge par la simulation".into()))
+    })
+    .await
+}
+
+/// Le combat rejoué des centaines de fois contre le vrai comportement des
+/// ennemis, avec un combat typique à regarder.
+#[tauri::command]
+pub async fn combat_live(
+    state: State<'_, AppState>,
+    account_id: String,
+    mode: String,
+    index: usize,
+    members: Vec<u32>,
+) -> Res<Live> {
+    work(&state, account_id, move |ctx, roster, off, _| {
+        let builds = team(ctx, roster, &members)?;
+        let fighters = ctx
+            .team(&builds)
+            .ok_or_else(|| UiError("personnage pas encore pris en charge par la simulation".into()))?;
+        Ok(live(ctx.rotations, ctx.data.library, node(ctx, &mode, index, off)?, &members, &fighters))
     })
     .await
 }

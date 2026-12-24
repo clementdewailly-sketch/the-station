@@ -27,7 +27,7 @@ const WORKERS: usize = 4;
 
 /// Seuls les chemins d'images de la source sont acceptés, sans remontée de dossier.
 fn is_safe(path: &str) -> bool {
-    (path.starts_with("icon/") || path.starts_with("image/"))
+    ["icon/", "image/", "monster/icon/", "monster/figure/"].iter().any(|d| path.starts_with(d))
         && path.ends_with(".png")
         && !path.contains("..")
         && path.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.'))
@@ -201,6 +201,7 @@ mod tests {
     fn only_source_images_are_served() {
         assert!(is_safe("icon/character/1310.png"));
         assert!(is_safe("image/character_preview/1310.png"));
+        assert!(is_safe("monster/figure/Monster_1002011.png"));
         for bad in ["icon/../../joueur.sqlite", "icon/..png/../x.png", "joueur.sqlite", "/etc/x.png", "icon/a b.png", "icon\\a.png"] {
             assert!(!is_safe(bad), "{bad}");
         }

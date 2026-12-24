@@ -495,6 +495,27 @@ pub struct Handler {
     pub body: Block,
 }
 
+/// Technique utilisée juste avant le combat.
+#[derive(Debug, Clone)]
+pub struct Tech {
+    pub kind: TechKind,
+    /// Départage deux techniques qui s'excluent : la plus haute l'emporte.
+    pub rank: u8,
+    /// Se répète au début de chaque vague.
+    pub each: bool,
+    pub body: Block,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TechKind {
+    /// S'ajoute à toutes les autres.
+    Free,
+    /// Crée une dimension : une seule à la fois.
+    Zone,
+    /// Attaque l'ennemi pour lancer le combat : une seule aussi.
+    Hit,
+}
+
 #[derive(Debug, Clone)]
 pub struct Ability {
     pub name: u16,
@@ -550,6 +571,7 @@ pub struct Script {
     pub cap: Option<Expr>,
     pub overflow: Option<Expr>,
     pub ult_if: Option<Expr>,
+    pub techs: Vec<Tech>,
     /// Ce que le script ne reproduit pas : montré dans l'app.
     pub notes: Vec<String>,
 }
@@ -935,6 +957,18 @@ impl Parser {
                         "cap" => s.cap = Some(self.expr()?),
                         "over" => s.overflow = Some(self.expr()?),
                         "ultif" => s.ult_if = Some(self.expr()?),
+                        "tech" => {
+                            let kind = if self.word("zone") {
+                                TechKind::Zone
+                            } else if self.word("hit") {
+                                TechKind::Hit
+                            } else {
+                                TechKind::Free
+                            };
+                            let rank = if self.word("first") { 1 } else { 0 };
+                            let each = self.word("each");
+                            s.techs.push(Tech { kind, rank, each, body: self.block()? });
+                        }
                         "note" => match self.peek() {
                             Some(Tok::Str(t)) => {
                                 s.notes.push(t.clone());

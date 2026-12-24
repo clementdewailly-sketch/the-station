@@ -100,12 +100,17 @@ pub enum Shape {
     Single,
     Blast,
     All,
+    /// Balayage : trois cibles de suite depuis la gauche, ou depuis la droite.
+    Left,
+    Right,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct Attack {
     /// Part de l'ATQ de l'ennemi.
     pub mult: f64,
+    /// Part d'ATQ sur les voisins, si elle diffère.
+    pub side: f64,
     pub shape: Shape,
     /// Énergie rendue au personnage touché.
     pub energy: f64,
@@ -126,7 +131,23 @@ pub struct Foe {
     pub elite: bool,
     pub boss: bool,
     pub effect_res: f64,
+    /// Part de la jauge à parcourir à l'arrivée, si le jeu la donne.
+    pub delay: Option<f64>,
     pub attacks: Arc<[Attack]>,
+    pub quirk: Quirk,
+}
+
+/// Comportement propre à un ennemi, écrit d'après les tables du jeu.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Quirk {
+    #[default]
+    None,
+    /// Sam : faiblesses protégées, Combustion secondaire, points calcinés.
+    Sam,
+    /// Gardien aurumaton : taux de sanction.
+    Warden,
+    /// Carapace de colère réprimée : carapace et deux actions par tour.
+    Shell,
 }
 
 #[derive(Debug, Clone)]
@@ -134,6 +155,8 @@ pub struct Wave {
     pub foes: Vec<Foe>,
     /// Fiction pure : part des PV de l'élite retirée par petit ennemi vaincu.
     pub chip: f64,
+    /// Fiction pure : les renforts arrivent sans fin, et la vague finit avec son élite.
+    pub horde: bool,
 }
 
 pub struct Fight {
@@ -143,11 +166,18 @@ pub struct Fight {
     pub limit: f64,
     /// Durée du premier cycle ; les suivants durent 100.
     pub first: f64,
+    /// Ennemis que ceux du combat peuvent invoquer.
+    pub minions: Vec<Foe>,
+    /// Multiplicateur d'ATQ de l'étage, pour ce qui frappe sans être un ennemi.
+    pub guest_atk: f64,
+    /// Scripts des ennemis. Sans eux, chacun enchaîne ses attaques dans l'ordre.
+    pub book: Option<Arc<super::book::Book>>,
 }
 
 impl Fight {
     pub fn total_hp(&self) -> f64 {
-        self.waves.iter().flat_map(|w| &w.foes).map(|f| f.hp * f.phases.max(1) as f64).sum()
+        let counted = |w: &'_ Wave, f: &Foe| !w.horde || f.elite;
+        self.waves.iter().flat_map(|w| w.foes.iter().filter(move |f| counted(w, f))).map(|f| f.hp * f.phases.max(1) as f64).sum()
     }
 }
 
@@ -166,6 +196,14 @@ pub struct Style {
     /// PV des ennemis par rapport à la normale : 1 pour un vrai combat. De
     /// petits écarts lissent l'effet d'un coup de trop ou de moins.
     pub foe_hp: f64,
+    /// Achever d'abord l'ennemi le plus entamé, au lieu de viser le plus solide.
+    pub finish: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self { carry: 0, reserve: 1.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -446,6 +484,7 @@ impl Env<'_> {
             cap: self.opt(&s.cap),
             overflow: self.opt(&s.overflow),
             ult_if: self.opt(&s.ult_if),
+            techs: s.techs.iter().map(|t| Tech { body: self.block(&t.body), ..t.clone() }).collect(),
             notes: s.notes.clone(),
         })
     }

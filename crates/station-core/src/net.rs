@@ -129,11 +129,24 @@ impl Default for Images {
     }
 }
 
+/// Dépôt des textures du jeu, pour les images des ennemis.
+const TEXTURES: &str = "umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput";
+
+/// Adresse d'une image : `monster/icon/…` et `monster/figure/…` viennent des
+/// textures du jeu, le reste de la source du catalogue.
+fn image_url(revision: &str, path: &str) -> String {
+    match path.strip_prefix("monster/").and_then(|p| p.split_once('/')) {
+        Some(("icon", file)) => format!("https://raw.githubusercontent.com/{TEXTURES}/monsterroundicon/{file}"),
+        Some(("figure", file)) => format!("https://raw.githubusercontent.com/{TEXTURES}/monsterfigure/{file}"),
+        _ => catalogue::asset_url(revision, path),
+    }
+}
+
 impl Images {
     /// Contenu d'une image, ou `None` si aucune source ne l'a. `others` :
     /// adresses de secours, pour ce que la source habituelle n'a pas encore.
     pub fn fetch(&self, revision: &str, path: &str, others: &[String]) -> Result<Option<Vec<u8>>> {
-        let (status, body) = get(&self.agent, &catalogue::asset_url(revision, path), None)?;
+        let (status, body) = get(&self.agent, &image_url(revision, path), None)?;
         match status {
             200 if image_type(&body).is_some() => return Ok(Some(body)),
             404 => {}
@@ -185,12 +198,21 @@ pub fn download_complement() -> Result<Vec<u8>> {
     download_data("complement.json")
 }
 
-/// Rotations de fin de jeu, et description des effets pour la simulation.
-pub fn download_combat() -> Result<(Vec<u8>, String)> {
+/// Rotations de fin de jeu, comportement des ennemis et description des effets
+/// pour la simulation.
+pub struct CombatFiles {
+    pub rotations: Vec<u8>,
+    /// Comportement des ennemis.
+    pub scripts: Vec<u8>,
+    pub library: String,
+}
+
+pub fn download_combat() -> Result<CombatFiles> {
     let rotations = download_data("rotations.json")?;
+    let scripts = download_data("comportements.json")?;
     let library = String::from_utf8(download_data("combat.txt")?)
         .map_err(|_| Error::Network("description des combats illisible".into()))?;
-    Ok((rotations, library))
+    Ok(CombatFiles { rotations, scripts, library })
 }
 
 /// Résultat brut d'une demande à Enka.

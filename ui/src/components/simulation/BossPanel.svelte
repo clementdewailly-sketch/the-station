@@ -7,6 +7,7 @@
   import GameText from "../character/GameText.svelte";
   import GameImage from "../GameImage.svelte";
   import Icon from "../Icon.svelte";
+  import FoeArt from "./FoeArt.svelte";
 
   let { node, chosen = null }: { node: CombatNode; /** Effet au choix retenu par la simulation. */ chosen?: number | null } = $props();
   const element = (i: number) => catalogue.elements.get(elementIds[i]);
@@ -21,6 +22,7 @@
         {#each wave as foe}
           <li class="fill" class:boss={foe.rank === 2}>
             <div class="row name">
+              <FoeArt icon={foe.icon} size={foe.rank === 2 ? 56 : 44} />
               <strong class="grow">{gendered(foe.name)}</strong>
               {#if ranks[foe.rank]}<span class="tag" class:accent={foe.rank === 2}>{ranks[foe.rank]}</span>{/if}
             </div>
@@ -43,6 +45,11 @@
                 {#each foe.abilities as a}<p class="small"><strong>{gendered(a.name)}.</strong> <span class="dim">{gendered(a.desc)}</span></p>{/each}
               </details>
             {/if}
+            <p class="small dim known">
+              {#if foe.gaps === 0}<Icon name="check" size={14} />Comportement repris du jeu en entier
+              {:else if foe.gaps === null}Comportement inconnu : l'ennemi frappe comme un ennemi ordinaire
+              {:else}Comportement repris du jeu, sauf {foe.gaps} {foe.gaps > 1 ? "détails" : "détail"}{/if}
+            </p>
           </li>
         {/each}
       </ul>
@@ -77,7 +84,9 @@
   ul { list-style: none; margin: 0; padding: 0; }
   ul, .effects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: var(--s3); }
   li, .effects > div { display: flex; flex-direction: column; gap: var(--s2); }
-  .name { gap: var(--s2); align-items: flex-start; flex-wrap: nowrap; }
+  .name { gap: var(--s2); align-items: center; flex-wrap: nowrap; }
+  .known { display: flex; align-items: center; gap: 5px; margin-top: auto; }
+  .known :global(svg) { color: var(--ok); flex: none; }
   strong { font-weight: 600; }
   .boss strong { font-size: 1.08rem; }
   .weak { gap: var(--s1); min-height: 24px; }

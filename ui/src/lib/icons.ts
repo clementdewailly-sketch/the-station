@@ -62,6 +62,11 @@ import Move from "@lucide/svelte/icons/move";
 import Orbit from "@lucide/svelte/icons/orbit";
 import Share2 from "@lucide/svelte/icons/share-2";
 import Copy from "@lucide/svelte/icons/copy";
+import Pause from "@lucide/svelte/icons/pause";
+import StepBack from "@lucide/svelte/icons/step-back";
+import StepForward from "@lucide/svelte/icons/step-forward";
+import SkipBack from "@lucide/svelte/icons/skip-back";
+import SkipForward from "@lucide/svelte/icons/skip-forward";
 
 export const icons = {
   home: House,
@@ -125,6 +130,11 @@ export const icons = {
   orbit: Orbit,
   share: Share2,
   copy: Copy,
+  pause: Pause,
+  before: StepBack,
+  after: StepForward,
+  earlier: SkipBack,
+  later: SkipForward,
 } satisfies Record<string, Component<any>>;
 
 export type IconName = keyof typeof icons;

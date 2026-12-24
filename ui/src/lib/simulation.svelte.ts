@@ -1,6 +1,6 @@
 // Boss du moment, équipes simulées et textes de l'analyse.
 
-import { api, type Advice, type CombatView, type Finding, type ModeView, type NodePlan, type Report } from "./api";
+import { api, type Advice, type CombatView, type Finding, type Live, type ModeView, type NodePlan, type Report } from "./api";
 import { app, catalogue } from "./store.svelte";
 import { characterName, endgameNames, gendered, slotNames, statName, statValue } from "./format";
 import { setName } from "./kits";
@@ -34,6 +34,7 @@ class Simulation {
   error = $state("");
   private plans = new Map<string, Promise<NodePlan[]>>();
   private reports = new Map<string, Promise<Report>>();
+  private lives = new Map<string, Promise<Live>>();
   private stamp = "";
 
   /** Oublie les résultats quand les personnages ou les données ont changé. */
@@ -43,6 +44,7 @@ class Simulation {
       this.stamp = stamp;
       this.plans.clear();
       this.reports.clear();
+      this.lives.clear();
     }
   }
 
@@ -72,6 +74,10 @@ class Simulation {
 
   analyse(account: string, mode: Mode, node: number, team: number[]) {
     return this.keep(this.reports, `${mode}/${node}/${team}`, () => api.combatAnalyse(account, mode, node, team));
+  }
+
+  live(account: string, mode: Mode, node: number, team: number[]) {
+    return this.keep(this.lives, `${mode}/${node}/${team}`, () => api.combatLive(account, mode, node, team));
   }
 }
 

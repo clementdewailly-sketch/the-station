@@ -124,6 +124,8 @@ class Catalogue {
   asset(path: string): string {
     if (!path || !this.pack) return "";
     if (inTauri) return convertFileSrc(path, "station");
+    const [, dir, file] = /^monster\/(icon|figure)\/(.+)$/.exec(path) ?? [];
+    if (dir) return `https://raw.githubusercontent.com/umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput/monster${dir === "icon" ? "roundicon" : "figure"}/${file}`;
     return `https://raw.githubusercontent.com/${this.pack.info.source}/${this.pack.info.revision}/${path}`;
   }
 }
