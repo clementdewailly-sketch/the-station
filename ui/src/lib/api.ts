@@ -518,6 +518,15 @@ export const api = {
   achievementsSet: (accountId: string, ids: number[], done: boolean) =>
     call<void>("achievements_set", { accountId, ids, done }),
 
+  /** Écrit une image PNG créée par l'app. Les octets passent bruts, sans détour par du texte. */
+  imageWrite: async (path: string, png: Uint8Array) => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try {
+      await invoke("image_write", png, { headers: { path: encodeURIComponent(path) } });
+    } catch (e) {
+      throw new Error(typeof e === "string" ? e : String(e));
+    }
+  },
   backupSave: (path: string) => call<void>("backup_save", { path }),
   textWrite: (path: string, contents: string) => call<void>("text_file_write", { path, contents }),
   textRead: (path: string) => call<string>("text_file_read", { path }),

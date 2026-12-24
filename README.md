@@ -23,6 +23,7 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Boss et simulation** : les ennemis en cours dans les quatre modes de fin de jeu (faiblesses, PV, effets du moment), tes meilleures équipes contre eux, et une analyse qui rejoue le combat des milliers de fois en changeant un réglage à la fois (traces, cône, statistiques, reliques, équipiers) pour classer ce qui fait vraiment gagner du temps. Tout est calculé sur l'ordinateur, sans service payant.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Apparence** : 6 styles tout prêts, 9 ambiances, accent libre, polices, coins, surfaces, position du menu, fond, animations ; accueil en blocs à déplacer ; thèmes à enregistrer, exporter et importer ; contraste lisible garanti (WCAG AA).
+- **Partage** : une image à poster ou un lien pour un build, une équipe, un résultat, une simulation ou la liste des personnages. Le lien contient tout, sans serveur ni UID (`ui/src/lib/share`).
 - **Mises à jour** : catalogue du jeu, fiches, kits, analyses et boss vérifiés à chaque lancement (puis toutes les 3 h), app mise à jour automatiquement.
 
 ## Sécurité du compte

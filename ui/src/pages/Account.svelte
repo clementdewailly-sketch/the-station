@@ -5,6 +5,7 @@
   import { ask } from "../lib/dialogs";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
+  import ReceivedLinks from "../components/share/ReceivedLinks.svelte";
   import ScreenReader from "../components/ScreenReader.svelte";
   import Term from "../components/Term.svelte";
 
@@ -124,6 +125,9 @@
 
 <ScreenReader />
 
+<div class="received"><ReceivedLinks /></div>
+
 <style>
+  .received { margin-top: var(--s4); }
   .accounts { gap: var(--s4); }
 </style>
