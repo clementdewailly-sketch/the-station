@@ -98,7 +98,7 @@ stats! {
     Err "err", Ehr "ehr", Eres "eres", Ohb "ohb", InHeal "inheal", ShieldB "shieldb",
     // Chances de résister à un effet de contrôle.
     Steady "steady",
-    True "true", Ela "elation", Merry "merry", Mult "mult",
+    True "true", Ela "elation", ElaConv "elaconv", Merry "merry", Mult "mult",
     Dr "dr", Aggro "aggro", AhaSpd "ahaspd", Exo "exo", Debt "debt",
     // La robustesse retirée compte aussi en super faille avant la rupture.
     SbAny "sbany",
@@ -213,6 +213,8 @@ pub enum Func {
     Ehr,
     Eres,
     Ela,
+    /// Sans la part convertie.
+    ElaBase,
     Ohb,
     Energy,
     MaxEnergy,
@@ -1517,6 +1519,7 @@ impl Parser {
             "ehr" => Func::Ehr,
             "eres" => Func::Eres,
             "elation" => Func::Ela,
+            "elabase" => Func::ElaBase,
             "ohb" => Func::Ohb,
             "energy" => Func::Energy,
             "maxenergy" => Func::MaxEnergy,

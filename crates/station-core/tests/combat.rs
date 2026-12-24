@@ -90,11 +90,19 @@ fn crane_divin() {
         .collect();
     let fight = f.rot.fight(n, None, &f.lib);
     let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
-    let mut played = 0;
+    let (mut played, mut called) = (0, 0);
     for seed in 1..=12 {
         let o = Sim::new(&fight, &team, &f.lib.names, style, true).with_dice(seed).run();
         // Vu en vidéo : le combat s'ouvre avec un point de Panache par personnage d'Allégresse.
         assert!(o.film[0].punch >= 4.0, "{} de Panache", o.film[0].punch);
+        // Vu en vidéo : « Restes corrompus » retire la moitié des PV à l'entrée, et rien ne les rend.
+        let open = o.film.iter().find(|x| x.at > 0.0).unwrap();
+        assert!(open.state.iter().filter(|s| s.foe == 0 && s.max_hp > 0.0).all(|s| s.hp < 0.6 * s.max_hp), "équipe entière au départ");
+        // Vu en vidéo : une barre de PV vidée ramène aussitôt « Instant d'indulgence ».
+        let full = o.film.iter().filter(|x| x.marks.iter().any(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0));
+        for x in full {
+            called += o.film.iter().any(|y| y.label == "Instant d'indulgence" && y.at == x.at) as usize;
+        }
         for x in o.film.iter().filter(|x| x.label == "Roulette du destin") {
             played += 1;
             let shots = x.marks.iter().filter(|m| m.0 == "touche").count();
@@ -104,7 +112,7 @@ fn crane_divin() {
         let refills = steps().filter(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0).count();
         assert!(!o.cleared || refills >= 1, "PV jamais refaits");
     }
-    assert!(played > 0);
+    assert!(played > 0 && called > 0, "{played} roulettes, {called} rappels");
 }
 
 /// Ascension de l'Allégresse : l'ultime du Pionnier lance sa comicompétence, puis
@@ -282,7 +290,7 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, book: None };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
     let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();

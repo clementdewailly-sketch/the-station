@@ -217,6 +217,7 @@ function deroule(id) {
   return {
     level: s.Level, waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}),
     power: arrondi(v(niveaux.get(`${s.HardLevelGroup}/${s.Level}`)?.AttackRatio ?? 1)),
+    pace: arrondi(v(niveaux.get(`${s.HardLevelGroup}/${s.Level}`)?.SpeedRatio ?? 1)),
   };
 }
 

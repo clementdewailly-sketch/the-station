@@ -176,6 +176,8 @@ pub struct Fight {
     pub minions: Vec<Foe>,
     /// Multiplicateur d'ATQ de l'étage, pour ce qui frappe sans être un ennemi.
     pub guest_atk: f64,
+    /// La même chose pour leur VIT.
+    pub guest_spd: f64,
     /// Scripts des ennemis. Sans eux, chacun enchaîne ses attaques dans l'ordre.
     pub book: Option<Arc<super::book::Book>>,
 }
