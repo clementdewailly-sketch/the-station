@@ -43,7 +43,7 @@
       </section>
 
       <section class="panel stack">
-        <h2>Comment le jouer</h2>
+        <h2>Comment jouer</h2>
         <ol class="play">{#each review.rotation ?? review.play as t}<li>{t}</li>{/each}</ol>
         {#if review.tips?.length}
           <h3 class="tips">À retenir</h3>
