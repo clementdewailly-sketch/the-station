@@ -23,13 +23,13 @@
     const known = (data?.teams ?? []).map((members) => ({ kind: "known", members: members.map((m) => ({ ...m, id: shownAs(m.id) })) }));
     const ours = (data?.review?.teams ?? []).map((t) => ({ kind: t.kind as string, members: t.ids.map(shownAs).map((x) => ({ id: x, cone: cone(x) })) }));
     return [...ours.filter((t) => t.kind === "proposed"), ...known, ...ours.filter((t) => t.kind === "accessible")]
-      .map((t) => {
+      .map((t, i) => {
         const ids = t.members.map((m) => m.id);
         const missing = owned.size ? ids.filter((x) => !has(x) && sameAs(x) !== sameAs(id)) : [];
         const others = (owned.size ? missing : ids.filter((x) => sameAs(x) !== sameAs(id)))
           .map((out) => ({ out, by: replacements(bond, ids, out, id, owned).map(shownAs) }))
           .filter((r) => r.by.length);
-        return { ...t, missing: missing.length, others };
+        return { ...t, rank: i + 1, missing: missing.length, have: ids.filter(has).length, others };
       })
       .sort((a, b) => Number(a.missing > 0) - Number(b.missing > 0));
   });
@@ -44,14 +44,14 @@
 </script>
 
 <div class="stack all">
-  {#if data?.review}<section class="panel stack"><h2>Avec qui le jouer</h2><p class="long">{data.review.team}</p>{#if data.review.synergies?.length}<Synergies list={data.review.synergies} {owned} />{:else if !teams.length}<Partners text={data.review.team} self={id} />{/if}</section>{/if}
+  {#if data?.review}<section class="panel stack"><h2>Avec qui</h2><p class="long">{data.review.team}</p>{#if data.review.synergies?.length}<Synergies list={data.review.synergies} {owned} />{:else if !teams.length}<Partners text={data.review.team} self={id} />{/if}</section>{/if}
 
   {#if teams.length}
     <div class="teams">
-      {#each teams as { members, missing, kind, others }, i}
+      {#each teams as { members, rank, have, kind, others }}
         <section class="panel stack">
-          <div class="row"><h2 class="grow">{kind === "accessible" ? "Équipe accessible" : `Équipe ${i + 1}`}</h2>
-            {#if owned.size}<span class="tag" class:ok={!missing}>{missing ? `${4 - missing} sur 4 enregistrés` : "Tu les as tous"}</span>{/if}
+          <div class="row"><h2 class="grow">{kind === "accessible" ? "Équipe accessible" : `Équipe ${rank}`}</h2>
+            {#if owned.size}<span class="tag" class:ok={have === 4}>{have === 4 ? "Tu les as tous" : have ? `${have} sur 4 dans ton compte` : "Aucun dans ton compte"}</span>{/if}
           </div>
           <ul>
             {#each members as m (m.id)}
