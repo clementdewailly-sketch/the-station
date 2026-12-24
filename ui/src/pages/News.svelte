@@ -15,7 +15,7 @@
 
 {#if actus.pack}
   <section class="panel stack">
-    <Segmented label="Filtrer les actualités" bind:value={kind} options={[{ id: "", label: "Toutes" }, ...(Object.entries(newsKinds) as [News["kind"], string][]).map(([id, label]) => ({ id, label }))]} />
+    <div class="row"><Segmented label="Filtrer les actualités" bind:value={kind} options={[{ id: "", label: "Toutes" }, ...(Object.entries(newsKinds) as [News["kind"], string][]).map(([id, label]) => ({ id, label }))]} /></div>
     <NewsList news={shown} />
   </section>
   <p class="small dim foot">Dernier changement relevé {ago(actus.pack.built_at)}. Textes © HoYoverse.</p>

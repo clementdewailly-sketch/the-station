@@ -605,6 +605,12 @@ impl Db {
         Ok(())
     }
 
+    /// Nombre de succès affiché par le jeu ; ne coche rien.
+    pub fn set_achievement_count(&mut self, id: &str, count: u32) -> Result<()> {
+        self.conn.execute("UPDATE accounts SET achievement_count = ?2 WHERE id = ?1", params![id, count])?;
+        Ok(())
+    }
+
     pub fn delete_account(&mut self, id: &str) -> Result<()> {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM accounts WHERE id = ?1", params![id])?;
