@@ -11,9 +11,11 @@ pub mod enka;
 pub mod error;
 pub mod gacha;
 pub mod kits;
+pub mod odds;
 pub mod relics;
 pub mod screen;
 pub mod sheets;
+pub mod suivi;
 
 #[cfg(feature = "db")]
 pub mod db;

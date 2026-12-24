@@ -2,10 +2,11 @@
 //! formats d'échange communautaires produits par les outils d'export
 //! d'historique. Calcul des compteurs de pitié et des statistiques.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
+use crate::catalogue::Catalogue;
 use crate::error::{Error, Result};
 
 /// Un saut, tel que stocké.
@@ -66,7 +67,9 @@ struct RawItem {
     name: String,
     #[serde(default)]
     item_type: String,
-    rank_type: NumOrStr,
+    /// Facultatif dans UIGF v4 : retrouvé alors par le catalogue.
+    #[serde(default)]
+    rank_type: Option<NumOrStr>,
     time: String,
 }
 
@@ -103,7 +106,10 @@ fn convert(items: Vec<RawItem>) -> Result<Vec<Pull>> {
         out.push(Pull {
             gacha_type: it.gacha_type.to_u32().ok_or_else(bad)?,
             item_id: it.item_id.to_u32().ok_or_else(bad)?,
-            rank: it.rank_type.to_u32().ok_or_else(bad)? as u8,
+            rank: match &it.rank_type {
+                Some(r) => r.to_u32().filter(|r| (3..=5).contains(r)).ok_or_else(bad)? as u8,
+                None => 0,
+            },
             id: it.id.into_string(),
             gacha_id: it.gacha_id.map(NumOrStr::into_string).unwrap_or_default(),
             name: it.name,
@@ -158,17 +164,73 @@ pub fn parse_file(bytes: &[u8]) -> Result<Vec<ImportFile>> {
     ))
 }
 
+/// Complète les lignes sans rareté ni nom, que UIGF v4 autorise.
+pub fn complete(pulls: &mut [Pull], cat: &Catalogue) -> Result<()> {
+    for p in pulls {
+        let known = cat
+            .character(p.item_id)
+            .map(|c| (c.rarity, &c.name))
+            .or_else(|| cat.light_cone(p.item_id).map(|l| (l.rarity, &l.name)));
+        if p.rank == 0 {
+            p.rank = known.map(|k| k.0).ok_or_else(|| {
+                Error::Import(format!("le fichier ne donne pas la rareté de l'objet {}, inconnu du catalogue", p.item_id))
+            })?;
+        }
+        if p.name.is_empty() {
+            p.name = known.map(|k| k.1.clone()).unwrap_or_default();
+        }
+    }
+    Ok(())
+}
+
+/// Fuseau du serveur d'un UID, en heures : les dates de l'historique y sont écrites.
+pub fn server_timezone(uid: &str) -> i8 {
+    (crate::combat::rotations::server_offset(uid) / 3600) as i8
+}
+
+/// Historique d'un compte au format UIGF v4, relisible par les autres outils.
+pub fn to_uigf(uid: &str, pulls: &[Pull], now: u64) -> serde_json::Value {
+    let list: Vec<_> = pulls
+        .iter()
+        .map(|p| {
+            serde_json::json!({
+                "id": p.id,
+                "gacha_id": p.gacha_id,
+                "gacha_type": p.gacha_type.to_string(),
+                "item_id": p.item_id.to_string(),
+                "count": "1",
+                "time": p.time,
+                "name": p.name,
+                "item_type": p.item_type,
+                "rank_type": p.rank.to_string(),
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "info": {
+            "export_timestamp": now,
+            "export_app": "The Station",
+            "export_app_version": env!("CARGO_PKG_VERSION"),
+            "version": "v4.0",
+        },
+        "hkrpg": [{ "uid": uid, "timezone": server_timezone(uid), "lang": "fr-fr", "list": list }],
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Statistiques
 // ---------------------------------------------------------------------------
 
-/// Bannières dont la pitié est commune. Les bannières de collaboration
-/// partagent pitié et garantie avec les bannières d'événement correspondantes.
+/// Bannières dont la pitié est commune. Les bannières de la collaboration Fate
+/// ont leurs propres compteurs, indépendants de toutes les autres (règles
+/// affichées en jeu : « calculées indépendamment de tous les autres types »).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Pool {
     Character,
     LightCone,
+    CollabCharacter,
+    CollabLightCone,
     Standard,
     Departure,
     Other,
@@ -177,8 +239,10 @@ pub enum Pool {
 impl Pool {
     pub fn of(gacha_type: u32) -> Pool {
         match gacha_type {
-            11 | 21 => Pool::Character,
-            12 | 22 => Pool::LightCone,
+            11 => Pool::Character,
+            12 => Pool::LightCone,
+            21 => Pool::CollabCharacter,
+            22 => Pool::CollabLightCone,
             1 => Pool::Standard,
             2 => Pool::Departure,
             _ => Pool::Other,
@@ -188,7 +252,7 @@ impl Pool {
     /// Nombre de sauts garantissant un 5 étoiles.
     pub fn hard_pity(self) -> u32 {
         match self {
-            Pool::LightCone => 80,
+            Pool::LightCone | Pool::CollabLightCone => 80,
             Pool::Departure => 50,
             _ => 90,
         }
@@ -196,12 +260,18 @@ impl Pool {
 
     /// Bannière avec 50/50 (ou 75/25) et garantie.
     pub fn has_guarantee(self) -> bool {
-        matches!(self, Pool::Character | Pool::LightCone)
+        self.is_light_cone() || matches!(self, Pool::Character | Pool::CollabCharacter)
+    }
+
+    pub fn is_light_cone(self) -> bool {
+        matches!(self, Pool::LightCone | Pool::CollabLightCone)
     }
 }
 
 /// Objets 5 étoiles de la bannière permanente : en obtenir un sur une
-/// bannière d'événement signifie que le 50/50 (ou 75/25) a été perdu.
+/// bannière d'événement signifie que le 50/50 (ou 75/25) a été perdu. Ne sert
+/// que si la bannière est inconnue : depuis la 3.2, le joueur peut aussi choisir
+/// d'anciens personnages limités dans la liste des « perdus ».
 pub const STANDARD_FIVE_STARS: &[u32] = &[
     // Personnages : Himeko, Welt, Bronya, Gepard, Clara, Yanqing, Bailu.
     1003, 1004, 1101, 1104, 1107, 1209, 1211,
@@ -218,6 +288,8 @@ pub struct FiveStar {
     pub pity: u32,
     /// Objet de la bannière permanente obtenu sur une bannière d'événement.
     pub lost_fifty_fifty: bool,
+    /// Obtenu grâce à la garantie : aucun 50/50 n'a été joué.
+    pub was_guaranteed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -235,13 +307,19 @@ pub struct PoolStats {
     pub four_star_count: u32,
     /// Moyenne de sauts par 5 étoiles (0 s'il n'y en a pas).
     pub average_pity: f64,
+    /// 50/50 joués (hors garantie), et gagnés.
+    pub fifty_played: u32,
+    pub fifty_won: u32,
+    /// Part des joueurs qui ont eu moins de chance, de 0 à 1, avec autant de 5 étoiles.
+    pub luck: Option<f64>,
     pub first_time: Option<String>,
     pub last_time: Option<String>,
 }
 
 /// Calcule les statistiques de chaque bannière. `pulls` doit être trié dans
-/// l'ordre chronologique (voir [`sort_pulls`]).
-pub fn stats(pulls: &[Pull]) -> Vec<PoolStats> {
+/// l'ordre chronologique (voir [`sort_pulls`]). `featured` : objet vedette de
+/// chaque bannière, par numéro.
+pub fn stats(pulls: &[Pull], featured: &HashMap<u32, u32>) -> Vec<PoolStats> {
     let mut by_pool: BTreeMap<Pool, PoolStats> = BTreeMap::new();
     for p in pulls {
         let pool = Pool::of(p.gacha_type);
@@ -255,6 +333,9 @@ pub fn stats(pulls: &[Pull]) -> Vec<PoolStats> {
             five_stars: Vec::new(),
             four_star_count: 0,
             average_pity: 0.0,
+            fifty_played: 0,
+            fifty_won: 0,
+            luck: None,
             first_time: None,
             last_time: None,
         });
@@ -267,13 +348,23 @@ pub fn stats(pulls: &[Pull]) -> Vec<PoolStats> {
         s.last_time = Some(p.time.clone());
         match p.rank {
             5 => {
-                let lost = pool.has_guarantee() && STANDARD_FIVE_STARS.contains(&p.item_id);
+                let star = p.gacha_id.parse().ok().and_then(|g: u32| featured.get(&g));
+                let lost = pool.has_guarantee()
+                    && star.map_or_else(|| STANDARD_FIVE_STARS.contains(&p.item_id), |s| *s != p.item_id);
+                // Une garantie ne peut pas être perdue : si l'historique le dit,
+                // c'est qu'il manque des sauts, et le 50/50 a bien été joué.
+                let sure = s.guaranteed && !lost;
+                if pool.has_guarantee() && !sure {
+                    s.fifty_played += 1;
+                    s.fifty_won += u32::from(!lost);
+                }
                 s.five_stars.push(FiveStar {
                     item_id: p.item_id,
                     name: p.name.clone(),
                     time: p.time.clone(),
                     pity: s.pity5,
                     lost_fifty_fifty: lost,
+                    was_guaranteed: sure,
                 });
                 s.guaranteed = lost;
                 s.pity5 = 0;
@@ -292,6 +383,7 @@ pub fn stats(pulls: &[Pull]) -> Vec<PoolStats> {
             if !s.five_stars.is_empty() {
                 let sum: u32 = s.five_stars.iter().map(|f| f.pity).sum();
                 s.average_pity = sum as f64 / s.five_stars.len() as f64;
+                s.luck = crate::odds::luck(s.pool, s.five_stars.len(), sum);
             }
             s
         })

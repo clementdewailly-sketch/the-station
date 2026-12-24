@@ -1,0 +1,67 @@
+# Relève chaque jour les noms anglais du jeu, qui servent à lire un jeu réglé en
+# anglais, et les publie sur la branche principale si quelque chose a changé. L'app le télécharge d'elle-même.
+#
+# Deux travaux séparés : celui qui lit les sources externes n'a aucun droit
+# d'écriture, celui qui publie ne fait que valider et enregistrer un fichier.
+
+name: Noms anglais
+
+on:
+  schedule:
+    - cron: "5 6 * * *" # l'app lit le résultat à chaque lancement
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: noms
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construction et contrôles
+        run: node tools/noms/construire.mjs
+      - name: Tests du cœur avec les nouveaux noms
+        run: cargo test --release -p station-core --test screen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noms
+          path: src-tauri/catalogue/noms-en.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publier:
+    needs: construire
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: noms
+          path: src-tauri/catalogue
+      - name: Enregistrer si les noms ont changé
+        run: |
+          if git diff --quiet -- src-tauri/catalogue/noms-en.json; then
+            echo "Noms inchangés."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/catalogue/noms-en.json
+          git commit -m "Noms anglais : mise à jour automatique"
+          # L'autre tâche du matin a pu publier entre-temps.
+          git pull --rebase
+          git push

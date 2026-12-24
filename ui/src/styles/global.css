@@ -93,6 +93,7 @@ a { color: var(--accent); }
 .icon { flex: none; }
 /* Les icônes de voie sont blanches dans la source : inversées sur fond clair. */
 [data-scheme="light"] .path-icon img { filter: invert(0.8); }
+[data-scheme="light"] img[src*="icon/element/"] { filter: brightness(0.8) saturate(1.3); }
 
 /* Chiffres alignés en colonnes partout où ils comptent. */
 .num, table, .stat { font-variant-numeric: tabular-nums; }
@@ -246,6 +247,19 @@ select option { background: var(--panel-strong); color: var(--text); }
   border-radius: 99px;
   background: var(--accent);
   transition: width calc(var(--speed) * 4) var(--ease);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--text-dim);
+  background: var(--fill);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
 }
 
 details > summary { cursor: pointer; color: var(--text-dim); transition: color var(--speed); }

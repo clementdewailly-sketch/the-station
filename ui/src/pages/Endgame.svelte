@@ -2,6 +2,8 @@
   import { api, type EndgameMode, type EndgameRun, type SeenLineup } from "../lib/api";
   import { app } from "../lib/store.svelte";
   import { ago, dateTime, endgameNames, int, pageTitle, runOutcome, sourceName } from "../lib/format";
+  import { summary } from "../lib/endgame";
+  import { remaining, simulation } from "../lib/simulation.svelte";
   import { ask } from "../lib/dialogs";
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
@@ -26,9 +28,11 @@
     void app.revision;
     void app.account?.id;
     void load();
+    void simulation.load();
   });
 
   const shown = $derived(runs.filter((r) => !mode || r.mode === mode));
+  const modes = $derived(summary(runs));
   const toCheck = $derived(runs.filter((r) => !r.checked).length);
 
   const blank = (): EndgameRun => ({
@@ -81,6 +85,22 @@
     <button class="primary" onclick={() => app.go("account")}>Ajouter mon compte</button>
   </Empty>
 {:else}
+  <div class="modes stagger">
+    {#each modes as m (m.mode)}
+      <section class="panel mode">
+        <div class="row head"><h2 class="grow">{endgameNames[m.mode]}</h2>{#if m.end}<span class="tag" class:ok={m.done} title={m.done ? "Déjà noté pendant cette rotation" : "Aucun résultat noté pendant cette rotation"}>{m.done ? "Fait" : "À faire"}, encore {remaining(m.end)}</span>{/if}</div>
+        {#if m.last}
+          <div><span class="big-num">{runOutcome(m.last).split(" ")[0]}</span> <span class="dim">{runOutcome(m.last).split(" ").slice(1).join(" ")}</span></div>
+          <p class="small dim">{m.last.stage ? `Étage ${m.last.stage}, ` : ""}{ago(m.last.at)}{#if m.trend}<br /><span class={m.trend.better ? "better" : ""}>{m.trend.text}</span>{/if}</p>
+          {#if m.best && m.best !== m.last}<p class="small dim">Record : {runOutcome(m.best)}{m.best.stage ? `, étage ${m.best.stage}` : ""}</p>{/if}
+        {:else}
+          <p class="small dim">Aucun résultat noté pour ce mode.</p>
+        {/if}
+        <span class="grow"></span>
+        <button onclick={() => app.go("simulation", { mode: m.simulated })}><Icon name="simulation" size={16} />Préparer mes équipes</button>
+      </section>
+    {/each}
+  </div>
   <section class="panel stack">
     <div class="row">
       <h2 class="grow">Résultats</h2>
@@ -168,6 +188,15 @@
 {/if}
 
 <style>
+  .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-bottom: var(--s4); }
+  /* Quatre ou deux de front, jamais trois et une. */
+  @media (max-width: 1500px) { .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .modes { grid-template-columns: 1fr; } }
+  .mode { display: flex; flex-direction: column; gap: var(--s2); }
+  .mode h2 { font-size: 1.1rem; }
+  .mode button { align-self: flex-start; margin-top: var(--s2); }
+  .head { flex-wrap: nowrap; align-items: flex-start; }
+  .better { color: var(--ok); }
   .scroll { overflow-x: auto; }
   .check { color: var(--accent); }
   .lineups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }

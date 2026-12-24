@@ -198,6 +198,16 @@ pub fn download_complement() -> Result<Vec<u8>> {
     download_data("complement.json")
 }
 
+/// Paquet du suivi : bannières et succès.
+pub fn download_suivi() -> Result<Vec<u8>> {
+    download_data("suivi.json")
+}
+
+/// Noms anglais du jeu, pour lire un jeu réglé dans cette langue.
+pub fn download_names() -> Result<Vec<u8>> {
+    download_data("noms-en.json")
+}
+
 /// Rotations de fin de jeu, comportement des ennemis et description des effets
 /// pour la simulation.
 pub struct CombatFiles {

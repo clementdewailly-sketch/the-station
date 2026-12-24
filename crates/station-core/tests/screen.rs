@@ -304,6 +304,24 @@ fn english_endgame_result_ignores_the_record() {
 }
 
 #[test]
+fn achievements_are_kept_only_when_their_row_says_so() {
+    let n = names();
+    let lines = [
+        l("Ambre incandescent", 700.0, 300.0),
+        l("Emprunter la Voie de la Préservation", 760.0, 335.0),
+        l("Terminé", 1600.0, 300.0),
+        l("2026/04/12", 1600.0, 330.0),
+        l("Passage à l'âge adulte", 700.0, 440.0),
+        l("3/4", 1600.0, 450.0),
+        // Partagé par trois succès : on ne sait pas lequel.
+        l("C'est qui le patron ?", 700.0, 580.0),
+        l("2025/01/02", 1600.0, 590.0),
+    ];
+    assert_eq!(parse_achievements(&n, &lines), [4010101]);
+    assert!(is_achievements(&[l("Succès", 150.0, 60.0)]) && is_achievements(&[l("Achievements", 150.0, 60.0)]));
+}
+
+#[test]
 fn the_bag_is_recognized_and_says_who_wears_a_relic() {
     assert!(is_bag(&[l("Inventory", 148.0, 50.0), l("Relics", 140.0, 79.0)]));
     assert!(is_bag(&[l("Inventaire", 148.0, 50.0), l("Reliques", 140.0, 79.0)]));

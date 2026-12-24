@@ -3,6 +3,7 @@
   import type { OwnedCharacter } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
   import { characterName } from "../../lib/format";
+  import { matches } from "../../lib/names";
   import GameImage from "../GameImage.svelte";
   import Icon from "../Icon.svelte";
   import Modal from "../Modal.svelte";
@@ -22,11 +23,10 @@
   const levels = $derived(new Map(owned.map((o) => [o.character_id, o.level])));
   // Les Pionniers et Mars doubles ne vont pas dans la même équipe.
   const person = (id: number) => (id >= 8000 ? 8000 : id === 1224 ? 1001 : id);
-  const flat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
   const list = $derived(
     [...catalogue.characters.values()]
-      .filter((c) => covered.has(c.id) && flat(characterName(c)).includes(flat(search.trim())))
+      .filter((c) => covered.has(c.id) && matches(search, c.id, characterName(c)))
       // Le Pionnier existe en deux versions identiques : on garde celle choisie dans les réglages.
       .filter((c) => c.id < 8000 || levels.has(c.id) || (c.id % 2 === 1) === (app.prefs.trailblazer === "M"))
       .sort((a, b) => (levels.get(b.id) ?? 0) - (levels.get(a.id) ?? 0) || b.rarity - a.rarity || characterName(a).localeCompare(characterName(b))),
