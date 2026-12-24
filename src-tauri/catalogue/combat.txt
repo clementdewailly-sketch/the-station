@@ -614,7 +614,7 @@ char 8007 8008 { role support # Pionnier (Souvenir)
 
 char 1403 { role support      # Tribbie
   tech { num = 4 }
-  var num; var zone; var used
+  var num; var zone
   use skill if num <= 1 && spare >= 1
   use basic
   basic { hit one $1 hp; hit adj $2 hp }
@@ -622,9 +622,10 @@ char 1403 { role support      # Tribbie
   on turn { num -= 1; zone -= 1 }
   pass pen $02.1, defign e(4) ? 0.18 : 0 to allies if num > 0
   pass vuln $03.2 to foes if zone > 0
-  ult { zone = $4 + 1; hit foes $1 hp; used = 0; if e(6) { do poursuite } }
+  ult { zone = $4 + 1; hit foes $1 hp; drop mates trifait; if e(6) { do poursuite } }
   ab poursuite fua 4 { hit foes $1 * (e(6) ? 1 : 1) hp; if tr(1) { buff self dmg 0.72 dur 3 id tri max 3 } }
-  on allycast if is(ult) && !same(src, self) && !src.ismemo && used < 3 { used += 1; do poursuite }
+  # Une fois par équipier, jusqu'à son prochain ultime.
+  on allycast if is(ult) && !same(src, self) && !src.ismemo && !has(src, trifait) { buff src mark id trifait; do poursuite }
   on allyattack if zone > 0 { hit tgt $03.3 * (e(2) ? 1.2 : 1) hp as add x nhit * (e(2) ? 2 : 1) }
   t2 { pass hp 0.09 * 4 * carry.hp if zone > 0 }
   t3 { on start { energy self 30 } on allyattack if !same(src, self) { energy self 1.5 * nhit } }
