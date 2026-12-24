@@ -49,7 +49,7 @@
   <div class="majors">
     {#each majors(variant) as p (p.id)}
       <section class="panel stack">
-        <div class="row head"><span class="icon"><GameImage path={p.icon} alt="" size={40} bare /></span><div class="grow"><h3>{gendered(p.name ?? "")}</h3><p class="small dim">{unlockText(p)}</p></div></div>
+        <div class="row head"><span class="icon"><GameImage path={p.icon} alt="" mark={gendered(p.name ?? "")} size={40} bare /></span><div class="grow"><h3>{gendered(p.name ?? "")}</h3><p class="small dim">{unlockText(p)}</p></div></div>
         <GameText desc={p.desc!} rows={p.params ? [p.params] : []} />
       </section>
     {/each}

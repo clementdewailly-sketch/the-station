@@ -6,7 +6,7 @@ export type BaseTheme = "nuit" | "express" | "clair" | "contraste" | "jarilo" | 
 export type Corners = "soft" | "round" | "cut" | "square";
 export type Density = "compact" | "normal" | "airy";
 export type Motion = "full" | "reduced" | "none";
-export type Background = "plain" | "gradient" | "stars" | "image";
+export type Background = "plain" | "gradient" | "stars" | "image" | "character";
 export type Surface = "soft" | "glass" | "outline";
 export type Font = "barlow" | "condensed" | "sora" | "exo" | "legible";
 export type NavLayout = "full" | "compact" | "top";
@@ -38,6 +38,8 @@ export interface ThemeSettings {
   starsMove: boolean;
   /** Image de fond (data URL), utilisée si background = "image". */
   image: string;
+  /** Personnage illustré en fond, si background = "character". */
+  artwork: number;
   imageBlur: number;
   imageOpacity: number;
   motion: Motion;
@@ -61,6 +63,7 @@ export const defaultTheme: ThemeSettings = {
   stars: 50,
   starsMove: true,
   image: "",
+  artwork: 1308,
   imageBlur: 6,
   imageOpacity: 35,
   motion: "full",
@@ -409,7 +412,7 @@ const choices: { [K in keyof ThemeSettings]?: readonly ThemeSettings[K][] } = {
   cards: ["portrait", "compact"],
   wide: [true, false],
   elementTint: [true, false],
-  background: ["plain", "gradient", "stars", "image"],
+  background: ["plain", "gradient", "stars", "image", "character"],
   starsMove: [true, false],
   motion: ["full", "reduced", "none"],
 };
@@ -428,6 +431,7 @@ export function sanitizeTheme(input: unknown): ThemeSettings {
   if (typeof o.accent === "string" && (o.accent === "" || /^#[0-9a-f]{6}$/i.test(o.accent))) t.accent = o.accent;
   if (typeof o.image === "string" && (o.image === "" || o.image.startsWith("data:image/"))) t.image = o.image;
   t.stars = between(o.stars, 100, t.stars);
+  t.artwork = between(o.artwork, 1e6, t.artwork);
   t.imageBlur = between(o.imageBlur, 30, t.imageBlur);
   t.imageOpacity = between(o.imageOpacity, 100, t.imageOpacity);
   if (t.background === "image" && !t.image) t.background = "stars";

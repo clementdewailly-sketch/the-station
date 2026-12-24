@@ -2,20 +2,22 @@
   // Les six eidolons, avec ceux du joueur allumés.
   import type { OwnedCharacter } from "../../lib/api";
   import { gendered } from "../../lib/format";
-  import type { Variant } from "../../lib/types";
+  import type { Review, Variant } from "../../lib/types";
   import GameImage from "../GameImage.svelte";
   import GameText from "./GameText.svelte";
 
-  let { variant, owned }: { variant: Variant; owned?: OwnedCharacter } = $props();
+  let { variant, owned, advice }: { variant: Variant; owned?: OwnedCharacter; advice?: Review["eidolons"] } = $props();
 </script>
 
 <ol class="stagger">
   {#each variant.eidolons as e (e.rank)}
     {@const has = !!owned && owned.eidolon >= e.rank}
+    {@const why = advice?.find((a) => a.rank === e.rank)?.why}
     <li class="panel" class:has>
-      <span class="icon"><GameImage path={e.icon} alt="" size={58} bare /></span>
+      <span class="icon"><GameImage path={e.icon} alt="" mark={`E ${e.rank}`} size={58} bare /></span>
       <div class="stack">
-        <div class="row head"><span class="num rank">E{e.rank}</span><h3>{gendered(e.name)}</h3>{#if has}<span class="tag ok">Débloqué</span>{/if}</div>
+        <div class="row head"><span class="num rank">E{e.rank}</span><h3>{gendered(e.name)}</h3>{#if has}<span class="tag ok">Débloqué</span>{/if}{#if why}<span class="tag accent">Conseillé</span>{/if}</div>
+        {#if why}<p class="notice small">{why}</p>{/if}
         <GameText desc={e.desc} />
       </div>
     </li>

@@ -1,0 +1,27 @@
+{
+  "_lisez-moi": "Calendrier officiel des bannières, relevé à la main à chaque version (voir LISEZMOI.md). Rien qui vienne de fuites. « serveur » : heure du serveur du joueur ; sinon l'heure porte son fuseau.",
+  "version": "4.8",
+  "releve": "2026-12-23",
+  "sources": [
+    "https://www.hoyolab.com/article/47904098",
+    "https://timesaver.gg/blog/hsr-banner-schedule",
+    "https://hoyobuild.com/en/hsr/news/version-4-8-preview-warp-dates-events",
+    "https://hsr-build.com/banners"
+  ],
+  "phases": [
+    { "debut": "2026-12-23T11:00+08:00", "fin": "2027-02-01T03:59+08:00", "sauts": [2149, 2150], "vedettes4": ["Natasha", "Pela", "Hanya"] },
+    { "debut": "2026-12-23T11:00+08:00", "fin": "2027-01-13T11:59", "serveur": ["fin"], "sauts": [2151], "vedettes4": ["Natasha", "Pela", "Hanya"] },
+    { "debut": "2027-01-13T12:00", "fin": "2027-02-01T03:59+08:00", "serveur": ["debut"], "sauts": [2152], "vedettes4": ["Natasha", "Pela", "Hanya"] }
+  ],
+  "vedettes4_cones": ["Make the World Clamor", "Resolution Shines As Pearls of Sweat", "Concert for Two"],
+  "offerts": [
+    { "id": 1515, "texte": "Offerte en te connectant, de la 4.8 à la fin de la 5.0. Tirer sur sa bannière ne sert qu'à monter ses eidolons." }
+  ],
+  "revenus": [
+    { "id": "4.8-evenements", "nom": "Événements de la 4.8", "jades": 1860, "sauts": 0, "jusque": "2027-02-01T03:59+08:00" },
+    { "id": "4.8-cadeau", "nom": "Cadeau de connexion de la 4.8", "jades": 0, "sauts": 10, "jusque": "2027-02-01T03:59+08:00" }
+  ],
+  "annonces": [
+    { "texte": "À partir de la 5.0, une boutique permettra d'échanger des jetons gagnés en jouant contre un personnage 5★, parmi 16 personnages limités (dont Étincelle et Robin) et tous les permanents.", "source": "https://www.hoyolab.com/article/47788144", "jusque": "2027-02-01T03:59+08:00" }
+  ]
+}
