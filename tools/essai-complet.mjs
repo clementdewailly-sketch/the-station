@@ -143,6 +143,47 @@ export async function tour({ page, send, wait, until }) {
     }
   });
 
+  // --- Partage : image exportable, enregistrement, lien relu --------------------
+  await step("Partage", async () => {
+    await open("Personnages");
+    const share = async (what, nth = 0) => {
+      await page(`[...document.querySelectorAll("main button")].filter((b) => /^Partager/.test(b.innerText.trim() || b.getAttribute("aria-label") || ""))[${nth}].click()`);
+      await until(`Image à partager, ${what}`, () => page("!!document.querySelector('dialog .view img:not(.old)')?.naturalWidth && !document.querySelector('dialog button:disabled')"), 40);
+      await look(`Partage, ${what}`);
+    };
+    const link = () => page(`(async () => { let got = ""; navigator.clipboard.writeText = async (t) => { got = t; }; [...document.querySelectorAll("dialog button")].find((b) => b.innerText.includes("Copier le lien")).click(); await new Promise((r) => setTimeout(r, 200)); return got; })()`);
+    const seen = [];
+    await until("Mes personnages", () => page("document.querySelectorAll('button.portrait').length"));
+    for (const what of ["personnages", "build"]) {
+      if (what === "build") { await click("button.portrait"); await until("Fiche", () => page("!!document.querySelector('.hero h1')")); await wait(600); }
+      await share(what);
+      const url = await link();
+      if (real && what === "build") {
+        // L'image passe par le vrai enregistrement, dans le dossier de l'app.
+        const size = await page(`(async () => {
+          const call = window.__TAURI_INTERNALS__.invoke;
+          const { data_dir } = await call("app_info");
+          const img = document.querySelector("dialog .view img");
+          const c = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight });
+          c.getContext("2d").drawImage(img, 0, 0);
+          const bytes = new Uint8Array(await (await new Promise((ok) => c.toBlob(ok))).arrayBuffer());
+          await call("image_write", bytes, { headers: { path: encodeURIComponent(data_dir + "/partage été.png") } });
+          return bytes.length;
+        })()`);
+        facts.push(`Partage : image enregistrée (${size} octets)`);
+      }
+      await click("dialog button[aria-label=Fermer]");
+      await wait(300);
+      await page(`(() => { const d = new DataTransfer(); d.setData("text", ${js(url)}); document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); })()`);
+      await until(`Lien relu, ${what}`, () => page("document.querySelector('main h1')?.innerText.match(/^(Liste|Personnages|Build)/) && !document.querySelector('main').innerText.includes('Lecture du lien')"), 10);
+      await look(`Lien reçu, ${what}`);
+      seen.push(`${what} (${url.length} caractères)`);
+      await open("Personnages");
+      await wait(500);
+    }
+    facts.push(`Partage : liens relus, ${seen.join(", ")}`);
+  });
+
   // --- Réglages : chaque choix doit s'appliquer ------------------------------
   await step("Réglages", async () => {
     await open("Réglages");

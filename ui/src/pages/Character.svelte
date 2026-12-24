@@ -13,6 +13,8 @@
   import Skills from "../components/character/Skills.svelte";
   import Teams from "../components/character/Teams.svelte";
   import Traces from "../components/character/Traces.svelte";
+  import ShareButton from "../components/share/ShareButton.svelte";
+  import { fromBuild } from "../lib/share/make";
   import CharacterEditor from "../components/CharacterEditor.svelte";
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
@@ -81,7 +83,7 @@
         <p class="small dim">{sourceName(owned.source).long}, modifié le {dateTime(owned.updated_at)}</p>
       {/if}
       {#snippet actions()}
-        {#if owned}<button onclick={() => (editing = true)}><Icon name="edit" size={16} />Modifier</button>{/if}
+        {#if owned}<button onclick={() => (editing = true)}><Icon name="edit" size={16} />Modifier</button><ShareButton make={() => fromBuild(owned)} />{/if}
       {/snippet}
     </Hero>
   {/key}

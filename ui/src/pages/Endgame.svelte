@@ -9,6 +9,8 @@
   import Icon from "../components/Icon.svelte";
   import Modal from "../components/Modal.svelte";
   import PageHeader from "../components/PageHeader.svelte";
+  import ShareButton from "../components/share/ShareButton.svelte";
+  import { fromRun, fromTeam } from "../lib/share/make";
   import Segmented from "../components/Segmented.svelte";
   import Team from "../components/Team.svelte";
   import Term from "../components/Term.svelte";
@@ -125,6 +127,7 @@
               <td class="actions">
                 {#if !r.checked}<button class="check" title={sourceName(r.source).long} onclick={() => (editing = { ...r, teams: [...r.teams] })}>À vérifier</button>
                 {:else}<button onclick={() => (editing = { ...r, teams: [...r.teams] })}>Modifier</button>{/if}
+                <ShareButton iconOnly ghost label="Partager ce résultat" make={() => fromRun(r)} />
                 <button class="ghost icon-only" title="Supprimer" aria-label="Supprimer le résultat du {dateTime(r.at)}" onclick={() => remove(r)}><Icon name="delete" size={16} /></button>
               </td>
             </tr>
@@ -144,6 +147,7 @@
             <Team ids={l.characters} size={44} names />
             <span class="grow"></span>
             <span class="small dim">vue {ago(l.last_at)}</span>
+            <ShareButton iconOnly ghost label="Partager cette équipe" make={() => fromTeam(l.characters)} />
             <button class="ghost icon-only" title="Oublier" aria-label="Oublier cette équipe" onclick={() => removeLineup(l)}><Icon name="delete" size={16} /></button>
           </li>
         {/each}

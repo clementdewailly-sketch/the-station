@@ -3,6 +3,7 @@
   import { app } from "./lib/store.svelte";
   import { api } from "./lib/api";
   import { newSince, type Release } from "./lib/changelog";
+  import { findCode } from "./lib/share/snapshot";
   import { checkApp, scheduleCatalogueChecks } from "./lib/updates";
   import Nav from "./components/Nav.svelte";
   import Toasts from "./components/Toasts.svelte";
@@ -29,6 +30,13 @@
     }
   }
 
+  // Un lien de partage collé n'importe où (hors d'un champ) s'ouvre aussitôt.
+  function onpaste(e: ClipboardEvent) {
+    if (!app.ready || (e.target instanceof Element && e.target.closest("input, textarea"))) return;
+    const code = findCode(e.clipboardData?.getData("text") ?? "");
+    if (code) void app.go("shared", { code });
+  }
+
   onMount(async () => {
     await app.init();
     if (!app.ready || !app.info) return;
@@ -43,7 +51,7 @@
   });
 </script>
 
-<svelte:window {onkeydown} {onmouseup} onblur={() => (document.documentElement.dataset.idle = "")} onfocus={() => delete document.documentElement.dataset.idle} />
+<svelte:window {onkeydown} {onmouseup} {onpaste} onblur={() => (document.documentElement.dataset.idle = "")} onfocus={() => delete document.documentElement.dataset.idle} />
 <Backdrop />
 
 {#if app.fatal}

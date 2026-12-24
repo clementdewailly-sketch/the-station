@@ -667,6 +667,21 @@ fn text_file_write(path: String, contents: String) -> Res<()> {
     Ok(std::fs::write(path, contents)?)
 }
 
+/// Enregistre une image à partager. Les octets arrivent bruts, le chemin choisi
+/// par le joueur est dans l'en-tête « path ».
+#[tauri::command]
+fn image_write(request: tauri::ipc::Request) -> Res<()> {
+    let tauri::ipc::InvokeBody::Raw(png) = request.body() else {
+        return Err(UiError("image absente".into()));
+    };
+    let path = request.headers().get("path").and_then(|p| p.to_str().ok()).map(images::percent_decode);
+    let path = path.filter(|p| p.to_ascii_lowercase().ends_with(".png")).ok_or("nom d'image invalide")?;
+    if !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err(UiError("ce n'est pas une image PNG".into()));
+    }
+    Ok(std::fs::write(path, png)?)
+}
+
 #[tauri::command]
 fn text_file_read(path: String) -> Res<String> {
     let bytes = std::fs::read(&path)?;
@@ -770,6 +785,7 @@ pub fn run() {
             achievements_set,
             backup_save,
             text_file_write,
+            image_write,
             text_file_read,
             data_dir_open,
         ])
