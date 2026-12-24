@@ -233,7 +233,9 @@ export async function tour({ page, send, wait, until, port }) {
     await until("avertissement", () => page("!!document.querySelector('dialog[open] input[type=checkbox]')"));
     await look("HoYoLAB, avertissement");
     if (!real) return click("dialog[open] button", "Annuler");
-    await page("document.querySelector('dialog[open] input[type=checkbox]').click()");
+    // L'accès prolongé aux succès et aux vœux doit rester un choix du joueur.
+    if (await page("[...document.querySelectorAll('dialog[open] input[type=checkbox]')].some((i) => i.checked)")) defects.push("HoYoLAB : une case est cochée d'avance");
+    await click("dialog[open] label", "J'ai compris le risque");
     await wait(200);
     await click("dialog[open] button", "Ouvrir HoYoLAB");
     const target = await until("fenêtre HoYoLAB", async () =>
