@@ -95,6 +95,8 @@
 <style>
   .all { gap: var(--s4); }
   .head { align-items: flex-start; }
+  /* Certains auteurs écrivent leur titre sans une seule espace. */
+  .head > .grow { flex-basis: min(100%, 260px); min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 1.1rem; }
   .rows { display: flex; flex-direction: column; gap: var(--s4); }
   .line { display: flex; flex-direction: column; gap: var(--s2); }
