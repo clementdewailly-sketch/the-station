@@ -675,10 +675,13 @@ export const api = {
   warpsExport: (accountId: string, path: string) => call<number>("warps_export", { accountId, path }),
   /** `found` reçoit chaque résultat dès qu'il est prêt ; sans gain, le personnage n'est pas simulé. */
   combatGains: async (accountId: string, mode: string, candidates: { character: number; cone: number | null }[], found: (g: CandidateGain) => void) => {
-    const { Channel } = await import("@tauri-apps/api/core");
-    // Hors de l'app, le faux cœur appelle directement la fonction.
-    const channel = "__TAURI_INTERNALS__" in window ? new Channel<CandidateGain>(found) : { onmessage: found };
-    return call<void>("combat_gains", { accountId, mode, candidates, found: channel });
+    const args = { accountId, mode, candidates };
+    if (inTauri) {
+      const { Channel } = await import("@tauri-apps/api/core");
+      return call<void>("combat_gains", { ...args, found: new Channel<CandidateGain>(found) });
+    }
+    // Version web et faux cœur : tout arrive à la fin du mode.
+    (await call<CandidateGain[]>("combat_gains", args)).forEach(found);
   },
   suiviPack: () => callPack<SuiviPack>("suivi_pack"),
   suiviUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("suivi_update", { force }),
