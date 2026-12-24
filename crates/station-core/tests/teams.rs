@@ -94,3 +94,13 @@ fn a_version_3_backup_is_restored() {
     drop(db);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn teams_travel_to_the_phone() {
+    let mut pc = Db::open_in_memory().unwrap();
+    let a = pc.ensure_account("700000001").unwrap().id;
+    pc.save_team(&a, &team("Rupture", &[1310, 1225])).unwrap();
+    pc.save_game_team(&a, 3, Some("Team 3"), &[1303]).unwrap();
+    let phone = Db::open_in_memory().unwrap().from_transfer(&pc.to_transfer().unwrap()).unwrap();
+    assert_eq!(phone.teams(&a).unwrap(), pc.teams(&a).unwrap());
+}

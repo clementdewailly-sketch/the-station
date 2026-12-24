@@ -3,11 +3,21 @@
   import { app } from "../lib/store.svelte";
   import { ask, openFile, saveFile } from "../lib/dialogs";
   import { api } from "../lib/api";
-  import { restore } from "../lib/web/core";
+  import { receivedAt, restore, undoReceive } from "../lib/web/core";
+  import { ago } from "../lib/format";
   import { installed, isIos } from "../lib/web/update";
   import Icon from "./Icon.svelte";
+  import PhoneLink from "./transfer/PhoneLink.svelte";
 
   let busy = $state(false);
+  let last = $state<number | null>(null);
+  receivedAt().then((at) => (last = at), () => {});
+
+  async function undo() {
+    busy = true;
+    if (await app.run(async () => (await undoReceive(), true))) location.reload();
+    else busy = false;
+  }
 
   async function bring() {
     const file = await openFile("Sauvegarde", ["sqlite"], "Sauvegarde de The Station");
@@ -27,16 +37,20 @@
 <div class="stack all">
   <section class="panel stack">
     <h2>Mes données du PC</h2>
-    <ol>
-      <li>Sur ton PC, ouvre The Station, puis Réglages, et enregistre une sauvegarde.</li>
-      <li>Envoie-toi le fichier : iCloud Drive, mail, message…</li>
-      <li>Ici, choisis ce fichier.</li>
-    </ol>
+    <p>Sur l'accueil de l'app du PC, clique sur « Envoyer vers l'iPhone ». Ici, touche « Recevoir du PC » et vise le code affiché. Refais-le quand tu veux : les données d'ici sont remplacées par celles du PC, et ton thème et ton accueil restent.</p>
     <div class="row">
-      <button class="primary" disabled={busy} onclick={bring}><Icon name="upload" size={17} />{busy ? "Import en cours…" : "Choisir la sauvegarde"}</button>
-      <button disabled={busy} onclick={keep}><Icon name="download" size={17} />Sauvegarder ce qui est ici</button>
+      <PhoneLink kind="primary" />
+      {#if last}<button disabled={busy} onclick={undo}><Icon name="undo" size={17} />Revenir aux données d'avant ({ago(Math.floor(last / 1000))})</button>{/if}
     </div>
-    <p class="small dim">La lecture de la vitrine et la lecture à l'écran n'existent que sur PC. Tes données restent dans ce navigateur : rien n'est envoyé en ligne, et les deux appareils ne se synchronisent pas tout seuls.</p>
+    <details>
+      <summary>Avec un fichier de sauvegarde</summary>
+      <p class="small">Sur ton PC, dans Réglages, enregistre une sauvegarde, envoie-toi le fichier (iCloud Drive, mail…), puis choisis-le ici.</p>
+      <div class="row">
+        <button disabled={busy} onclick={bring}><Icon name="upload" size={17} />{busy ? "Import en cours…" : "Choisir la sauvegarde"}</button>
+        <button disabled={busy} onclick={keep}><Icon name="download" size={17} />Sauvegarder ce qui est ici</button>
+      </div>
+    </details>
+    <p class="small dim">La lecture de la vitrine et la lecture à l'écran n'existent que sur PC. Tes données restent dans ce navigateur : rien n'est envoyé en ligne.</p>
   </section>
 
   {#if !installed()}
@@ -54,5 +68,5 @@
 
 <style>
   .all { gap: var(--s4); margin-top: var(--s4); }
-  ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: var(--s1); }
+  details > :global(* + *) { margin-top: var(--s2); }
 </style>

@@ -282,6 +282,10 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     case "setting_set":
       settings.set(a.key, a.value);
       return null;
+    case "transfer_pack":
+      return crypto.getRandomValues(new Uint8Array(30_000)).join("");
+    case "transfer_touched":
+      return false;
     case "accounts_list":
       return accounts;
     case "account_add": {

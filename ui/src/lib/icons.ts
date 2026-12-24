@@ -24,6 +24,8 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import Trash from "@lucide/svelte/icons/trash";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import Download from "@lucide/svelte/icons/download";
+import Smartphone from "@lucide/svelte/icons/smartphone";
+import ScanQrCode from "@lucide/svelte/icons/scan-qr-code";
 import Upload from "@lucide/svelte/icons/upload";
 import ScanEye from "@lucide/svelte/icons/scan-eye";
 import Palette from "@lucide/svelte/icons/palette";
@@ -108,6 +110,8 @@ export const icons = {
   refresh: RefreshCw,
   download: Download,
   upload: Upload,
+  phone: Smartphone,
+  receive: ScanQrCode,
   scan: ScanEye,
   palette: Palette,
   show: Eye,

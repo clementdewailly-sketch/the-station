@@ -17,6 +17,7 @@ mod reading;
 mod relics;
 mod runs;
 mod teams;
+mod transfer;
 mod types;
 
 use std::path::{Path, PathBuf};

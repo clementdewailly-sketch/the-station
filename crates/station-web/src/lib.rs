@@ -74,6 +74,13 @@ impl Core {
         Ok(())
     }
 
+    /// Remplace la base par un envoi reçu du PC. Refusé : rien ne change.
+    pub fn receive(&mut self, text_sent: &str) -> Res<()> {
+        let fresh = self.db().from_transfer(text_sent).map_err(text)?;
+        self.db = Mutex::new(fresh);
+        Ok(())
+    }
+
     pub fn export(&mut self) -> Res<Vec<u8>> {
         self.db().to_bytes().map_err(text)
     }
@@ -136,6 +143,9 @@ mod page {
         }
         pub fn restore(&mut self, base: &[u8]) -> Result<(), JsValue> {
             self.0.restore(base).map_err(js)
+        }
+        pub fn receive(&mut self, sent: &str) -> Result<(), JsValue> {
+            self.0.receive(sent).map_err(js)
         }
         pub fn export(&mut self) -> Result<Vec<u8>, JsValue> {
             self.0.export().map_err(js)

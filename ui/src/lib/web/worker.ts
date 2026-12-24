@@ -8,6 +8,7 @@ interface Station {
   call(command: string, args: string): string;
   import_warps(bytes: Uint8Array): string;
   restore(base: Uint8Array): void;
+  receive(sent: string): void;
   export(): Uint8Array<ArrayBuffer>;
   changes(): number;
 }
@@ -20,7 +21,8 @@ export type Request =
   | { kind: "start"; root: string; keep: boolean; base?: Uint8Array }
   | { kind: "call"; command: string; args: string }
   | { kind: "warps" | "restore"; bytes: Uint8Array }
-  | { kind: "export" };
+  | { kind: "receive"; text: string }
+  | { kind: "export" | "before" | "undo" };
 
 let station: Station;
 let keep = false;
@@ -43,33 +45,44 @@ function store(): Promise<IDBDatabase> {
   }
   return opened;
 }
-const load = async () => (await done((await store()).transaction(STORE).objectStore(STORE).get("joueur"))) as Uint8Array | undefined;
+const load = async (key = "joueur") => (await done((await store()).transaction(STORE).objectStore(STORE).get(key))) as Uint8Array | undefined;
+/** Données d'avant le dernier envoi reçu du PC, et sa date. */
+const BEFORE = "avant";
+const BEFORE_AT = "avant-date";
+async function keepBefore(base: Uint8Array) {
+  const t = (await store()).transaction(STORE, "readwrite", { durability: "strict" });
+  t.objectStore(STORE).put(base, BEFORE);
+  t.objectStore(STORE).put(Date.now(), BEFORE_AT);
+  await new Promise<void>((ok, no) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); });
+}
 
-let saving = false;
+let saving: Promise<void> | null = null;
 let again = false;
 let saved = 0;
 /** Une écriture à la fois ; celles qui arrivent entre-temps sont regroupées. */
-async function save() {
-  if (saving) return void (again = true);
-  saving = true;
+function save(): Promise<void> {
+  again = true;
+  return (saving ??= write());
+}
+async function write() {
   try {
     do {
       again = false;
       const t = (await store()).transaction(STORE, "readwrite", { durability: "strict" });
       t.objectStore(STORE).put(station.export(), "joueur");
       await new Promise<void>((ok, no) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); });
-    } while (again);
+    } while (again as boolean);
   } catch (e) {
     postMessage({ lost: e instanceof Error ? e.message : String(e) });
   } finally {
-    saving = false;
+    saving = null;
   }
 }
 
-function written() {
+function written(): Promise<void> {
   saved = station.changes();
   stamp++;
-  if (keep) void save();
+  return keep ? save() : Promise.resolve();
 }
 
 /** Deux onglets ouverts écraseraient chacun le travail de l'autre. */
@@ -99,7 +112,7 @@ async function start(root: string, base?: Uint8Array) {
   const [module, catalogue, kits, sheets, rotations, scripts, library, complement, suivi, known] = await Promise.all([
     import(/* @vite-ignore */ `${root}coeur/station_web.js`) as Promise<Module>,
     bytes("donnees/fr.json"), bytes("donnees/kits.json"), bytes("donnees/fiches.json"), bytes("donnees/rotations.json"), bytes("donnees/comportements.json"), bytes("donnees/combat.txt"), bytes("donnees/complement.json"), bytes("donnees/suivi.json"),
-    keep ? alone().then(load) : base,
+    keep ? alone().then(() => load()) : base,
   ]);
   await module.default({ module_or_path: `${root}coeur/station_web_bg.wasm` });
   station = new module.Station(known ?? new Uint8Array(), catalogue, kits, sheets, rotations, scripts, new TextDecoder().decode(library), complement, suivi);
@@ -113,18 +126,38 @@ async function answer(m: Request): Promise<unknown> {
       return start(m.root, m.base);
     case "call": {
       const r = station.call(m.command, m.args);
-      if (station.changes() !== saved) written();
+      if (station.changes() !== saved) void written();
       return r;
     }
     case "warps": {
       const r = station.import_warps(m.bytes);
-      written();
+      void written();
       return r;
     }
     case "restore":
+      // La page se recharge juste après : l'enregistrement doit être fini.
       station.restore(m.bytes);
-      written();
+      await written();
       return null;
+    case "receive": {
+      const before = station.export();
+      const known = JSON.parse(station.call("accounts_list", "{}")).length > 0;
+      station.receive(m.text);
+      if (known) await keepBefore(before);
+      await written();
+      return null;
+    }
+    case "before":
+      return (await load(BEFORE_AT)) ?? null;
+    case "undo": {
+      const before = await load(BEFORE);
+      if (!before) throw "Il n'y a pas de données d'avant à reprendre.";
+      const now = station.export();
+      station.restore(before);
+      await keepBefore(now);
+      await written();
+      return null;
+    }
     case "export":
       return station.export();
   }

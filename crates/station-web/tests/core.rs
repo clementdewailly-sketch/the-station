@@ -149,3 +149,88 @@ fn a_simulation_runs() {
     let again = ask(&mut c, "combat_analyse", json!({ "accountId": id, "mode": mode, "index": 0, "members": team, "shares": shares }));
     assert!(close(&r, &again));
 }
+
+/// Un compte bien rempli : 60 personnages équipés, 1 200 reliques, 2 000 vœux, 1 000 succès.
+fn full_account(c: &mut Core) -> Value {
+    let pack: Value = serde_json::from_str(&c.call("catalogue_pack", "{}").unwrap()).unwrap();
+    let id = ask(c, "account_add", json!({ "uid": "700000004" }))["id"].clone();
+    let list = |key: &str| pack[key].as_array().unwrap().clone();
+    let subs = ["CriticalChanceBase", "CriticalDamageBase", "SpeedDelta", "AttackAddedRatio", "HPAddedRatio", "StatusProbabilityBase"];
+    // Deux jets par ligne, aux valeurs affichées par le jeu.
+    let two = |sub: &str| match sub {
+        "CriticalChanceBase" => [0.051, 0.055, 0.058, 0.061, 0.064],
+        "CriticalDamageBase" => [0.103, 0.11, 0.116, 0.123, 0.129],
+        "SpeedDelta" => [4.0, 4.0, 4.0, 5.0, 5.0],
+        _ => [0.069, 0.073, 0.077, 0.082, 0.086],
+    };
+    let sets: Vec<Value> = list("relic_sets").into_iter().filter(|s| s["planar"] == false).map(|s| s["id"].clone()).collect();
+    let mut seed = 7u32;
+    let mut roll = |n: usize| {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        (seed >> 16) as usize % n
+    };
+    for i in 0..1200 {
+        let (slot, main) = [("head", "HPDelta"), ("hands", "AttackDelta"), ("body", "DefenceAddedRatio"), ("feet", "DefenceAddedRatio")][i % 4];
+        let from = roll(subs.len());
+        let lines: Vec<Value> = (0..4).map(|k| subs[(from + k) % subs.len()]).map(|s| json!([s, two(s)[roll(5)]])).collect();
+        let input = json!({ "set_id": sets[roll(sets.len())], "slot": slot, "rarity": 5, "level": 15, "main": main, "subs": lines });
+        ask(c, "relics_add", json!({ "accountId": id, "input": input }));
+    }
+    let bag = ask(c, "relics_report", json!({ "accountId": id }))["relics"].as_array().unwrap().clone();
+    for (n, who) in list("characters").iter().filter(|x| x["id"].as_u64().unwrap() < 8000).take(60).enumerate() {
+        ask(c, "character_save", json!({ "accountId": id, "input": { "character_id": who["id"], "level": 80, "eidolon": n % 7, "light_cone": null } }));
+        let worn: Vec<Value> = (0..4).filter_map(|s| bag.get(n * 4 + s)).map(|r| r["id"].clone()).collect();
+        ask(c, "relics_wear", json!({ "accountId": id, "characterId": who["id"], "ids": worn }));
+    }
+    let ids: Vec<Value> = list("achievements").iter().take(1000).map(|a| a["id"].clone()).collect();
+    ask(c, "achievements_set", json!({ "accountId": id, "ids": ids, "done": true }));
+    let pulls: Vec<Value> = (0..2000u64)
+        .map(|i| json!({ "uid": "700000004", "id": (1_700_000_000_000_000_000 + i * 7_919).to_string(), "gacha_id": "2003", "gacha_type": "11", "item_id": (20000 + i % 23).to_string(), "name": format!("Cône {}", i % 23), "item_type": "Cône de lumière", "rank_type": "3", "count": "1", "time": format!("2025-{:02}-{:02} {:02}:{:02}:07", 1 + i / 170, 1 + i / 7 % 28, i % 24, i * 7 % 60) }))
+        .collect();
+    c.import_warps(json!({ "info": { "uid": "700000004", "lang": "fr-fr", "srgf_version": "v1.0", "region_time_zone": 1 }, "list": pulls }).to_string().as_bytes()).unwrap();
+    id
+}
+
+#[test]
+fn a_transfer_brings_everything_and_keeps_the_choices_of_the_phone() {
+    let mut desk = core(&[]).unwrap();
+    let id = full_account(&mut desk);
+    for (key, value) in [("theme", "pc"), ("farm.x", "plan"), ("hoyolab.note.x", "privé"), ("screen.nicknames", "privé"), ("kits.checked_at", "1")] {
+        ask(&mut desk, "setting_set", json!({ "key": key, "value": value }));
+    }
+    let sent: String = serde_json::from_value(ask(&mut desk, "transfer_pack", json!({}))).unwrap();
+    assert!(!sent.contains("privé") && !sent.contains("checked_at"), "réglages propres au PC envoyés");
+    if let Ok(path) = std::env::var("ENVOI") {
+        std::fs::write(path, &sent).unwrap();
+    }
+    let all = |c: &mut Core| {
+        ["characters_list", "relics_report", "achievements_get", "warps_get", "lineups_list"].map(|q| ask(c, q, json!({ "accountId": id })))
+    };
+    let get = |c: &mut Core, key: &str| ask(c, "setting_get", json!({ "key": key }));
+
+    // Téléphone neuf : il prend aussi l'apparence du PC.
+    let mut phone = core(&[]).unwrap();
+    phone.receive(&sent).unwrap();
+    assert_eq!(all(&mut phone), all(&mut desk));
+    assert_eq!((get(&mut phone, "theme"), get(&mut phone, "farm.x")), (json!("pc"), json!("plan")));
+    assert_eq!(ask(&mut phone, "transfer_touched", json!({})), false);
+
+    // Déjà utilisé : ses choix d'affichage restent, et ses ajouts sont signalés.
+    ask(&mut phone, "setting_set", json!({ "key": "theme", "value": "téléphone" }));
+    ask(&mut phone, "account_add", json!({ "uid": "700000005" }));
+    assert_eq!(ask(&mut phone, "transfer_touched", json!({})), true);
+    phone.receive(&sent).unwrap();
+    assert_eq!(ask(&mut phone, "accounts_list", json!({})).as_array().unwrap().len(), 1);
+    assert_eq!(get(&mut phone, "theme"), "téléphone");
+    let mut again = core(&phone.export().unwrap()).unwrap();
+    assert_eq!(all(&mut again), all(&mut desk));
+
+    // Refusé : rien ne change.
+    let newer = sent.replacen("\"schema\":", "\"schema\":9", 1);
+    let foreign = sent.replacen("\"achievements\"", "\"sqlite_master\"", 1);
+    for (wrong, why) in [("", "abîmées"), ("{}", "abîmées"), (&newer, "plus récente"), (&foreign, "abîmées")] {
+        let e = phone.receive(wrong).unwrap_err();
+        assert!(e.contains(why), "{e}");
+    }
+    assert_eq!(all(&mut phone), all(&mut desk));
+}

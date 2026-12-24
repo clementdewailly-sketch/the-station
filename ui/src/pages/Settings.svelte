@@ -10,6 +10,7 @@
   import { settingsTabs } from "../lib/settings";
   import { ask, openFile, saveFile } from "../lib/dialogs";
   import Icon from "../components/Icon.svelte";
+  import PhoneLink from "../components/transfer/PhoneLink.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import Segmented from "../components/Segmented.svelte";
   import Switch from "../components/Switch.svelte";
@@ -295,7 +296,7 @@
     <section class="panel stack">
       <h2>Mes données</h2>
       <p class="small dim">{#if inWeb}Tout est stocké dans ce navigateur, sur cet appareil. Garde une sauvegarde de temps en temps.{:else}Tout est stocké sur cet ordinateur, dans : <span class="path">{info?.data_dir}</span>{/if}</p>
-      <div class="row"><button onclick={backup}>Sauvegarder mes données…</button>{#if !inWeb}<button disabled={restoring} onclick={restore}>{restoring ? "Rechargement…" : "Recharger une sauvegarde…"}</button>{/if}</div>
+      <div class="row"><PhoneLink /><button onclick={backup}>Sauvegarder mes données…</button>{#if !inWeb}<button disabled={restoring} onclick={restore}>{restoring ? "Rechargement…" : "Recharger une sauvegarde…"}</button>{/if}</div>
     </section>
     <section class="panel stack">
       <h2>À propos</h2>

@@ -8,6 +8,7 @@
   import { blocks, layoutOf, type HomeData } from "../lib/home";
   import CharacterCard from "../components/CharacterCard.svelte";
   import Icon from "../components/Icon.svelte";
+  import PhoneLink from "../components/transfer/PhoneLink.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import Term from "../components/Term.svelte";
 
@@ -50,11 +51,12 @@
 
 {#if !app.account}
   <PageHeader title="Bienvenue à bord">
-    {#if inWeb}Reprends les données de ton PC en choisissant ta sauvegarde, ou ajoute ton compte et remplis-le à la main.{:else}
+    {#if inWeb}Récupère les données de ton PC en filmant le code qu'il affiche, ou ajoute ton compte et remplis-le à la main.{:else}
     Ajoute ton compte avec son <Term word="UID" /> : The Station lit ta <Term word="Vitrine" /> publique, sans mot de passe ni connexion au jeu.{/if}
   </PageHeader>
   <div class="row start">
-    <button class="primary" onclick={() => app.go("account")}>{inWeb ? "Reprendre mes données" : "Ajouter mon compte"}</button>
+    {#if inWeb}<PhoneLink kind="primary" />{/if}
+    <button class={inWeb ? "" : "primary"} onclick={() => app.go("account")}>Ajouter mon compte</button>
     <button onclick={() => app.go("warps")}>Importer mes vœux</button>
   </div>
   <h2 class="discover">Ou découvre les kits conseillés</h2>
@@ -69,6 +71,7 @@
         <button onclick={() => save([])}>Remettre comme au départ</button>
         <button class="primary" onclick={() => (editing = false)}><Icon name="check" />Terminé</button>
       {:else}
+        <PhoneLink kind="ghost" />
         <button class="ghost" onclick={() => (editing = true)}><Icon name="customize" />Personnaliser</button>
       {/if}
     {/snippet}
