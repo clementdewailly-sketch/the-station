@@ -93,6 +93,8 @@ fn crane_divin() {
     let mut played = 0;
     for seed in 1..=12 {
         let o = Sim::new(&fight, &team, &f.lib.names, style, true).with_dice(seed).run();
+        // Vu en vidéo : le combat s'ouvre avec un point de Panache par personnage d'Allégresse.
+        assert!(o.film[0].punch >= 4.0, "{} de Panache", o.film[0].punch);
         for x in o.film.iter().filter(|x| x.label == "Roulette du destin") {
             played += 1;
             let shots = x.marks.iter().filter(|m| m.0 == "touche").count();
@@ -103,6 +105,31 @@ fn crane_divin() {
         assert!(!o.cleared || refills >= 1, "PV jamais refaits");
     }
     assert!(played > 0);
+}
+
+/// Ascension de l'Allégresse : l'ultime du Pionnier lance sa comicompétence, puis
+/// celle d'Aha. La Dette d'Allégresse retire un dixième des PV à chaque nouvelle phase.
+#[test]
+fn ascension_de_l_allegresse() {
+    use station_core::combat::{builds, team};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
+    let Some(n) = node else { return };
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let team: Vec<_> = [8009, 1505, 1503, 1511]
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
+        .collect();
+    let fight = f.rot.fight(n, None, &f.lib);
+    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
+    let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
+    let film: Vec<_> = o.film.iter().filter(|x| x.who < 4).collect();
+    let ascended = film.windows(3).any(|w| {
+        (w[0].kind, w[0].who, w[1].kind, w[1].who, w[2].kind, w[2].who) == ("ult", 0, "ela", 0, "ela", 3)
+    });
+    assert!(ascended, "l'ultime du Pionnier ne suit pas l'Ascension");
 }
 
 /// Chaque valeur citée dans combat.txt (`$1`, `$04.2`…) existe bien dans les
@@ -189,6 +216,32 @@ fn chacun_peut_jouer_seul() {
             assert!(t.is_finite() && t > 0.0, "{} : {t}", c.id);
         }
     }
+}
+
+/// La lecture à l'écran ne donne que les compétences : les bonus de stats
+/// et les capacités ne doivent pas être comptés comme absents.
+#[test]
+fn traces_lues_a_l_ecran() {
+    let f = fixtures();
+    let d = f.data();
+    let atk = |traces: Option<std::collections::HashMap<u32, u32>>| {
+        let b = Build {
+            character: 1102,
+            level: 80,
+            promotion: 6,
+            eidolon: 0,
+            cone: None,
+            traces,
+            relics: Vec::new(),
+            shown: None,
+            assumed: false,
+        };
+        format!("{:?}", fighter(&d, &b).unwrap().statics)
+    };
+    let screen = atk(Some([(1102001, 6), (1102002, 10), (1102003, 10), (1102004, 10)].into()));
+    let empty = atk(Some([(1102001, 6), (1102101, 0)].into()));
+    assert_eq!(screen, atk(None));
+    assert_ne!(screen, empty);
 }
 
 /// Repères chiffrés vérifiables à la main : dégâts d'une attaque isolée.

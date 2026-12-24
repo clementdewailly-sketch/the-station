@@ -8,13 +8,27 @@ use station_core::catalogue::Catalogue;
 use station_core::combat::book::Book;
 use station_core::combat::live::Duel;
 use station_core::combat::engine::{Outcome, Sim};
-use station_core::combat::lang::{parse, Library};
+use station_core::combat::lang::{parse, Library, Stat};
 use station_core::combat::rotations::Rotations;
-use station_core::combat::setup::{fighter, Data, Fighter};
+use station_core::combat::setup::{fighter, ConeRef, Data, Fighter, RelicRef};
 use station_core::combat::{builds, team};
 use station_core::kits::{Kits, Tier};
 use station_core::complement::Complement;
 use station_core::sheets::Sheets;
+
+/// Stat de la fiche, sans les effets de combat.
+fn stat(f: &Fighter, key: &str) -> f64 {
+    let (b, a) = (&f.statics, |s: Stat| f.statics.add[s as usize]);
+    match key {
+        "HPDelta" => b.base_hp * (1.0 + a(Stat::HpP)) + a(Stat::Hp),
+        "AttackDelta" => b.base_atk * (1.0 + a(Stat::AtkP)) + a(Stat::Atk),
+        "DefenceDelta" => b.base_def * (1.0 + a(Stat::DefP)) + a(Stat::Def),
+        "SpeedDelta" => b.base_spd * (1.0 + a(Stat::SpdP)) + a(Stat::Spd),
+        "CriticalChanceBase" => a(Stat::Cr),
+        "CriticalDamageBase" => a(Stat::Cd),
+        _ => panic!("{key}"),
+    }
+}
 
 struct Bench {
     lib: Library,
@@ -42,6 +56,7 @@ fn bench(ids: &str) -> Bench {
     let d = Data { catalogue: &cat, sheets: &sheets, library: &lib, skills: &rot.skills, elation: &rot.elation };
     let ids: Vec<u32> = ids.split(',').map(|x| x.parse().unwrap()).collect();
     let q = var("QUALITE", 4.0);
+    let real: serde_json::Value = std::env::var("BUILDS").map_or(serde_json::json!({}), |f| serde_json::from_slice(&std::fs::read(f).unwrap()).unwrap());
     let team = ids
         .iter()
         .map(|i| {
@@ -54,7 +69,34 @@ fn bench(ids: &str) -> Bench {
                 let v = sheets.character(*i).unwrap().latest();
                 m.traces = Some(v.points.iter().map(|p| (p.id, p.max_level.min(if p.max_level > 6 { 10 } else { 6 }))).collect());
             }
-            fighter(&d, &m).unwrap()
+            // BUILDS=fichier : équipement relevé dans un vrai combat, par personnage.
+            if let Some(r) = real.get(&i.to_string()) {
+                m.eidolon = r["eidolon"].as_u64().unwrap_or(0) as u32;
+                if let Ok(c) = serde_json::from_value::<ConeRef>(r["cone"].clone()) {
+                    m.cone = Some(c);
+                }
+                if let Ok(x) = serde_json::from_value::<Vec<RelicRef>>(r["relics"].clone()) {
+                    m.relics = x;
+                }
+                if let Ok(x) = serde_json::from_value::<Vec<(u32, u32)>>(r["traces"].clone()) {
+                    m.traces = Some(x.into_iter().collect());
+                }
+                if let Some(set) = r["planar"].as_u64() {
+                    m.relics.iter_mut().filter(|x| x.slot == "sphere" || x.slot == "rope").for_each(|x| x.set_id = set as u32);
+                }
+                // Stats finales connues : l'écart passe par un bonus fixe.
+                let want: std::collections::HashMap<String, f64> = serde_json::from_value(r["final"].clone()).unwrap_or_default();
+                for (key, goal) in want {
+                    let now = stat(&fighter(&d, &m).unwrap(), &key);
+                    m.relics[0].subs.push((key, goal - now));
+                }
+            }
+            let f = fighter(&d, &m).unwrap();
+            if var("STATS", 0) == 1 {
+                let l: Vec<_> = ["SpeedDelta", "HPDelta", "AttackDelta", "DefenceDelta", "CriticalChanceBase", "CriticalDamageBase"].iter().map(|k| format!("{k} {:.3}", stat(&f, k))).collect();
+                println!("{i} E{} cône {:?} {}", m.eidolon, m.cone.as_ref().map(|c| (c.id, c.rank)), l.join(" "));
+            }
+            f
         })
         .collect();
     let names = ids.iter().map(|i| cat.character(*i).unwrap().name.clone()).collect();
@@ -86,11 +128,12 @@ fn show(b: &Bench, o: &Outcome) {
         let hits: Vec<_> = hits.iter().map(|(u, (d, n))| format!("{} {:.0}k×{n}", name(f, *u), d / 1000.0)).collect();
         let marks: Vec<_> = f.marks.iter().map(|(k, u, v)| format!("{k} {} {v:.0}", name(f, *u))).collect();
         let life: Vec<_> = f.state.iter().filter(|s| s.foe == 0).map(|s| format!("{:.0}", 100.0 * s.hp / s.max_hp)).collect();
-        println!("{:6.1} {:<6} {} « {} » SP{:.1} [{}] {} | {}", f.at, f.kind, name(f, f.who), f.label, f.sp, life.join(" "), hits.join(", "), marks.join(", "));
+        let power: Vec<_> = f.state.iter().filter(|s| s.foe == 0).map(|s| format!("{:.0}", s.energy)).collect();
+        println!("{:6.1} {:<6} {} « {} » SP{:.1} P{:.0} [{}] E[{}] {} | {}", f.at, f.kind, name(f, f.who), f.label, f.sp, f.punch, life.join(" "), power.join(" "), hits.join(", "), marks.join(", "));
         // COUPS=1 : base, multiplicateur, bonus, critique, défense, résistance, fragilité, robustesse, divers.
         if var("COUPS", 0) == 1 {
             for h in &f.blows {
-                let p: Vec<_> = h.parts.iter().map(|p| format!("{p:.2}")).collect();
+                let p: Vec<_> = h.parts.iter().map(|p| format!("{p:.4}")).collect();
                 println!("      » {} sur {} {:.0} {} [{}]", name(f, h.from), name(f, h.to), h.dmg, h.scale, p.join(" "));
             }
         }
@@ -126,7 +169,7 @@ fn tour() {
         println!("== {}", b.names.join(", "));
         for r in &b.rot.rotations {
             for n in &r.nodes {
-                let mut fight = b.rot.fight(n, n.choices.first().copied(), &b.lib);
+                let mut fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
                 let book = fight.book.take();
                 let old = team::Bench::new(&fight, &b.lib).play(&b.team).unwrap();
                 fight.book = book;
@@ -160,7 +203,7 @@ fn recit() {
     let b = bench(&var("EQUIPE", "1015,1306,1508,1217".to_string()));
     let r = &b.rot.rotations[var("RANG", 0usize)];
     let n = &r.nodes[var("COMBAT", 0usize)];
-    let fight = b.rot.fight(n, n.choices.first().copied(), &b.lib);
+    let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
     let style = team::Bench::new(&fight, &b.lib).play(&b.team).unwrap().style;
     let mut sim = Sim::new(&fight, &b.team, &b.lib.names, style, true);
     if var("GRAINE", 0) > 0 {
@@ -181,7 +224,7 @@ fn joute() {
         println!("== {}", b.names.join(", "));
         for r in &b.rot.rotations {
             for n in &r.nodes {
-                let fight = b.rot.fight(n, n.choices.first().copied(), &b.lib);
+                let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
                 let d = Duel { fight: &fight, lib: &b.lib, team: &b.team };
                 let t0 = std::time::Instant::now();
                 let style = d.style().0;

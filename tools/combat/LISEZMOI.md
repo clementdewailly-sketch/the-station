@@ -36,10 +36,12 @@ char 1015 { role dps
 
 - `$1` : paramètre de la compétence en cours, au bon niveau. `$04.2` : 2e paramètre de la compétence dont l'identifiant finit par 04. Pour un cône ou un mode : paramètres de l'effet.
 - Cibles : `one`, `adj`, `foes`, `rest`, `rnd`, `self`, `allies`, `chars`, `mates`, `memos`, `pair`, `low`, `fast`, `slow`, `carry` (l'attaquant mis en avant), `src`, `tgt`.
-- Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `summon`, `dismiss`, `do`, `if … else …`.
+- Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `aha` (Moment d'Aha entier), `ahaadv x` (avance seulement l'action d'Aha), `summon`, `dismiss`, `do`, `if … else …`.
 - Survie : `absorb X` (protège X PV du coup en cours), `suffer sel X` (une autre cible subit X à la place), `cleanse sel n` (retire n malus), `ward sel n` (bloque les n prochains contrôles), `shield … dur d cap X` (boucliers qui s'additionnent jusqu'à X), stat `steady` (chances de résister à un contrôle).
 - Retrait : `retire sel` met des alliés hors du terrain (ni actions ni coups reçus), `rejoin sel` les fait revenir ; `pause` et `resume` arrêtent seulement leurs tours. `foeturnend` suit le tour d'un ennemi, `nready` compte ceux qui vont agir aussitôt.
 - Événements de survie : `hurting` juste avant un coup (`n` = dégâts, `src` = la cible) et `fatal` quand une unité va tomber : la soigner la sauve.
+- Ascension de l'Allégresse : `has(self, faces)` ; ses valeurs sont celles de la compétence 29 (`$29.x`), et `$929.x` donne les mêmes renforcées par l'eidolon 2 d'Aha (marque `faces2`).
+- `pass debt x to foes` (Dette d'Allégresse) : l'ennemi commence chaque nouvelle phase avec une part `x` de ses PV en moins.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang.rs`.
 
 ## Le comportement des ennemis
@@ -74,3 +76,11 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 - Un personnage dont toutes les équipes sont lentes a sans doute un kit incomplet. C'est ainsi qu'on a vu que Robin Estivaria ne lançait pas son ultime pendant la Liesse (`ultpaused`).
 - Les effets de mode ont aussi un script : `_CreateBattleEvent` dans `StageConfig`, puis `BattleEventData`, puis `Config/ConfigAbility/BattleEventAbility_2.json`. La Turbulence mémorielle (3030150) en vient : `quake n x fois` frappe au hasard sans appartenir à personne.
 - Relevé du 24 décembre 2026, Arbitrage : 18 équipes sur 22 à moins de 40 % d'écart. Restent trop lentes : Luciole sans soigneur, Himeko Nova avec Welt. Trop rapide : Aiôn ★ Aha avec Yao Guang.
+
+## Comparer à un vrai combat
+
+- Rejouer une équipe avec son vrai équipement : `BUILDS=equipe.json` (hors du dépôt : ce sont des données de joueur), `CHOIX=n` pour l'effet de mode choisi, `STATS=1` pour afficher les stats à comparer à la fiche en jeu, `TRACE=1` pour le déroulé (`P` : Panache, `E[…]` : énergies) avec le test `joute`.
+- Relever dans la vidéo, action par action : valeur d'action, énergies, Panache, puis les dégâts. Tant que l'ordre et les ressources diffèrent, les dégâts ne veulent rien dire.
+- Ce qu'une vidéo du 24 décembre 2026 a tranché : +1 Panache par personnage d'Allégresse au début du combat et après chaque Liesse ; aucun Panache pour un point de compétence dépensé ; comicompétences jouées dans l'ordre croissant de leur priorité ; le premier tir de la roulette du Crâne divin est sans risque ; `ahastart` se déclenche avant que le Panache de la Liesse soit compté.
+- Le moment d'un effet compte : un bonus écrit « lorsque le porteur utilise… » s'applique presque toujours avant l'action (`on before`), rarement après (`on cast`). Les scripts du jeu tranchent : `Config/ConfigAbility/Equip` pour les cônes et les reliques, `Config/ConfigAbility/Avatar` pour les personnages ; `OnBeforeSkillUse` et `OnBeforeAttack` valent `on before`, `OnAfterSkillUse` et `OnAfterAttack` valent `on cast` ou `on attack`. Dans une compétence, regarder si `AddModifier` précède `DamageByAttackProperty`.
+- Une conversion de stats (« gagne X % de son Allégresse ») lit la stat complète, conversions des autres comprises : `stat()` écarte seulement celle qui est déjà en cours de calcul.

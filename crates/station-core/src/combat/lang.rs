@@ -380,7 +380,7 @@ pub enum Stmt {
     /// Dégâts bruts du niveau lui-même : des frappes au hasard, qui n'appartiennent à personne.
     Quake { n: Expr, times: Expr },
     Punch(Expr),
-    Banger { sel: Sel, n: Expr, dur: Expr },
+    Banger { sel: Sel, filter: Option<Expr>, n: Expr, dur: Expr },
     Extra { sel: Sel },
     Summon { memo: u16 },
     Dismiss { memo: u16 },
@@ -393,8 +393,10 @@ pub enum Stmt {
     Implant { sel: Sel, element: Option<u8>, dur: Expr },
     /// Aha joue aussitôt, avec un nombre fixe de punchlines.
     Aha { n: Expr, mult: Expr },
+    /// Avance l'action d'Aha, sans déclencher de Moment d'Aha.
+    AhaAdv(Expr),
     /// Fait lancer sa compétence d'allégresse à une unité.
-    Els { sel: Sel, n: Expr },
+    Els { sel: Sel, filter: Option<Expr>, n: Expr },
     /// Fait lancer son ultime à une unité, sans condition.
     FreeUlt { sel: Sel },
     Tough { sel: Sel, n: Expr },
@@ -449,6 +451,7 @@ pub enum Event {
     PunchGain,
     BangerGain,
     EnergyGain,
+    AhaStart,
     AhaEnd,
     MemoGone,
     MemoCome,
@@ -465,7 +468,7 @@ pub enum Event {
 
 pub const N_EVENTS: usize = 36;
 
-const EVENTS: [(&str, Event); 35] = [
+const EVENTS: [(&str, Event); 36] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -492,6 +495,7 @@ const EVENTS: [(&str, Event); 35] = [
     ("punchgain", Event::PunchGain),
     ("bangergain", Event::BangerGain),
     ("energygain", Event::EnergyGain),
+    ("ahastart", Event::AhaStart),
     ("ahaend", Event::AhaEnd),
     ("memogone", Event::MemoGone),
     ("memocome", Event::MemoCome),
@@ -1306,9 +1310,10 @@ impl Parser {
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {
                 let sel = self.sel()?;
+                let filter = self.filter()?;
                 let n = self.expr()?;
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
-                Stmt::Banger { sel, n, dur }
+                Stmt::Banger { sel, filter, n, dur }
             }
             "extra" => Stmt::Extra { sel: self.sel()? },
             "summon" => Stmt::Summon { memo: self.name()? },
@@ -1334,7 +1339,8 @@ impl Parser {
                 let mult = if self.word("mult") { self.expr()? } else { Expr::Num(1.0) };
                 Stmt::Aha { n, mult }
             }
-            "useels" => Stmt::Els { sel: self.sel()?, n: self.expr()? },
+            "ahaadv" => Stmt::AhaAdv(self.expr()?),
+            "useels" => Stmt::Els { sel: self.sel()?, filter: self.filter()?, n: self.expr()? },
             "freeult" => Stmt::FreeUlt { sel: self.sel()? },
             "tough" => Stmt::Tough { sel: self.sel()?, n: self.expr()? },
             "shatter" => Stmt::Shatter { sel: self.sel()?, mult: self.expr()? },
