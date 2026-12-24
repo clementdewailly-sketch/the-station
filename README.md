@@ -20,6 +20,7 @@ Une fois les versions publiées (onglet **Releases**), l'app se met à jour tout
 - **Page de chaque personnage** : analyse écrite pour l'app (rôle, points forts et faibles, comment le jouer, avec qui), compétences avec leurs valeurs à chaque niveau, eidolons, traces, stats par niveau, matériaux restants, kits, équipes et ton build. Tout est lisible sans connexion.
 - **Kits recommandés** : pour chaque personnage, trois kits (casu, recommandé, expert) avec cônes, reliques, stats visées et équipes ; comparaison avec ton build et liste de ce qu'il faut améliorer en premier.
 - **Boss et simulation** : les ennemis en cours dans les quatre modes de fin de jeu (faiblesses, PV, effets du moment), tes meilleures équipes contre eux, et les chances de victoire sur 400 combats joués contre le vrai comportement des ennemis, un combat à regarder action par action, et une analyse qui rejoue le combat des milliers de fois en changeant un réglage à la fois (traces, cône, statistiques, reliques, équipiers) pour classer ce qui fait vraiment gagner du temps. Tout est calculé sur l'ordinateur, sans service payant.
+- **Reliques** : note sur 100 de chaque relique pour chaque personnage, meilleure répartition entre tes personnages, quoi garder, monter ou recycler, et classement des cavernes et ornements à farmer. Les conseils viennent des kits et de probabilités exactes, pas d'un combat simulé.
 - **Lecture à l'écran** (à activer) : quand tu regardes la fiche d'un personnage dans le jeu, l'app lit ses stats, son cône, ses reliques et ses traces et met à jour son build, avec un historique daté. Les équipes affichées pendant l'exploration et les écrans de résultat de fin de jeu sont notés aussi.
 - **Apparence** : 6 styles tout prêts, 9 ambiances, accent libre, polices, coins, surfaces, position du menu, fond, animations ; accueil en blocs à déplacer ; thèmes à enregistrer, exporter et importer ; contraste lisible garanti (WCAG AA).
 - **Partage** : une image à poster ou un lien pour un build, une équipe, un résultat, une simulation ou la liste des personnages. Le lien contient tout, sans serveur ni UID (`ui/src/lib/share`).
@@ -55,7 +56,7 @@ Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les
 
 - Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0), et TurnBasedGameData (DimbreathBot) pour les nouveautés. Images et noms : © HoYoverse.
 - Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
-- Poids des sous-stats, équipes et formules de dégâts (relues puis réécrites) : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
+- Poids des sous-stats, équipes, probabilités des reliques et formules de dégâts (relues puis réécrites) : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
 - Boss, effets et conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Images des ennemis : [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures). © HoYoverse.
 - Vitrine des joueurs : [Enka.Network](https://enka.network).

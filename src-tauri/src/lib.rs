@@ -3,6 +3,7 @@
 
 mod combat;
 mod images;
+mod relics;
 mod screen;
 mod suivi;
 
@@ -769,6 +770,12 @@ pub fn run() {
             suivi::warps_banners,
             suivi::warps_plan,
             suivi::warps_export,
+            relics::relics_report,
+            relics::relics_notes,
+            relics::relics_judge,
+            relics::relics_add,
+            relics::relics_forget,
+            relics::relics_wear,
             setting_get,
             setting_set,
             accounts_list,
