@@ -3,9 +3,11 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
 import { api, inTauri, type Account, type AppInfo, type ScreenStatus } from "./api";
+import { inEnglish } from "./names";
 import { route, routes, type Page } from "./routes";
+import { applyScale, type Scale } from "./scale";
 import { applyTheme, defaultTheme, sanitizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
-import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack } from "./types";
+import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack, SuiviPack } from "./types";
 
 export type { Page };
 export type Params = Record<string, string>;
@@ -33,12 +35,16 @@ export interface Prefs {
   /** Disposition de l'accueil ; vide = celle de départ. */
   home: HomeBlock[];
   savedThemes: SavedTheme[];
+  /** Noms des personnages, cônes et reliques : ceux du jeu en français ou en anglais. */
+  names: "fr" | "en";
+  /** Taille de l'interface, en pour cent, ou adaptée à la fenêtre. */
+  scale: Scale;
   version: number;
 }
 
 const defaultPrefs: Prefs = {
   plainNames: true, trailblazer: "M", appUpdates: "auto", activeAccount: "",
-  hiddenPages: [], startPage: "home", home: [], savedThemes: [], version: 2,
+  hiddenPages: [], startPage: "home", home: [], savedThemes: [], names: "fr", scale: "auto", version: 2,
 };
 
 /** Une étape de navigation, avec sa position de défilement pour le retour. */
@@ -82,6 +88,26 @@ class Catalogue {
       },
     );
     return this.reading;
+  }
+
+  /** Bannières, jades et titres anglais des succès : lus à la première page qui les demande. */
+  suivi = $state.raw<SuiviPack | null>(null);
+  private readingSuivi: Promise<void> | null = null;
+
+  needSuivi(): Promise<void> {
+    this.readingSuivi ??= api.suiviPack().then(
+      (p) => void (this.suivi = p),
+      (e) => {
+        this.readingSuivi = null;
+        throw e;
+      },
+    );
+    return this.readingSuivi;
+  }
+
+  async refreshSuivi() {
+    this.readingSuivi = null;
+    await this.needSuivi();
   }
 
   /** Relit les fiches après une mise à jour, si une page les a déjà demandées. */
@@ -152,6 +178,8 @@ class AppState {
   theme = $state<ThemeSettings>({ ...defaultTheme });
   accentAdjusted = $state(false);
   toasts = $state<Toast[]>([]);
+  /** Recherche rapide ouverte. */
+  searching = $state(false);
   /** État de la lecture à l'écran, tenu à jour par le cœur. */
   screen = $state.raw<ScreenStatus | null>(null);
   /** Incrémenté à chaque changement de données, pour recharger les pages. */
@@ -229,8 +257,6 @@ class AppState {
         api.settingGet("prefs"),
         api.settingGet("theme"),
       ]);
-      catalogue.load(pack);
-      catalogue.loadKits(kits);
       this.info = info;
       this.accounts = accounts;
       if (prefs) {
@@ -239,6 +265,9 @@ class AppState {
         if (!saved.version) delete saved.plainNames;
         this.prefs = { ...defaultPrefs, ...saved, version: defaultPrefs.version };
       }
+      this.loadPack(pack);
+      catalogue.loadKits(kits);
+      await applyScale(this.prefs.scale);
       if (theme) this.theme = sanitizeTheme(JSON.parse(theme));
       this.applyTheme();
       const start = this.prefs.startPage in routes ? this.prefs.startPage : "home";
@@ -280,8 +309,22 @@ class AppState {
     this.revision++;
   }
 
+  private loadPack(pack: Pack) {
+    catalogue.load(this.prefs.names === "en" ? inEnglish(pack) : pack);
+  }
+
+  async setNames(names: Prefs["names"]) {
+    await this.savePrefs({ names });
+    await this.reloadCatalogue();
+  }
+
+  async setScale(scale: Scale) {
+    await this.savePrefs({ scale });
+    await applyScale(scale);
+  }
+
   async reloadCatalogue() {
-    catalogue.load(await api.cataloguePack());
+    this.loadPack(await api.cataloguePack());
     await catalogue.refreshSheets();
     this.info = await api.appInfo();
     this.revision++;

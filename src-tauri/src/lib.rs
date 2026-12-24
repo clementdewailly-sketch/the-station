@@ -4,7 +4,9 @@
 mod combat;
 mod images;
 mod modes;
+mod relics;
 mod screen;
+mod suivi;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +15,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use station_core::catalogue::{Catalogue, PackInfo};
+use station_core::complement::Complement;
 use station_core::db::{
     Account, BuildEntry, CharacterInput, Db, EndgameRun, OwnedCharacter, PullImportReport, SeenLineup,
     ShowcaseReport,
@@ -23,6 +26,7 @@ use station_core::sheets::Sheets;
 use station_core::{enka, net, now_secs};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
+use tauri_plugin_window_state::StateFlags;
 
 use screen::{Command, Screen};
 
@@ -32,6 +36,8 @@ const EMBEDDED_PACK: &[u8] = include_bytes!("../catalogue/fr.json");
 const EMBEDDED_KITS: &[u8] = include_bytes!("../catalogue/kits.json");
 /// Fiches détaillées embarquées (construites avec le catalogue).
 const EMBEDDED_SHEETS: &[u8] = include_bytes!("../catalogue/fiches.json");
+/// Nouveautés du jeu que la source habituelle n'a pas encore (tools/complement).
+const EMBEDDED_COMPLEMENT: &[u8] = include_bytes!("../catalogue/complement.json");
 const LANG: &str = "fr";
 /// Les bases sont vérifiées à chaque lancement, puis à cet intervalle tant que
 /// l'app reste ouverte.
@@ -73,11 +79,13 @@ struct AppState {
     loaded: RwLock<Loaded>,
     kits: RwLock<LoadedKits>,
     sheets: RwLock<LoadedSheets>,
+    complement: RwLock<Arc<Complement>>,
     images: images::Store,
     catalogue_checked: CheckedOnce,
     kits_checked: CheckedOnce,
     combat: combat::Combat,
     modes: modes::Modes,
+    suivi: suivi::Store,
     data_dir: PathBuf,
 }
 
@@ -92,6 +100,10 @@ impl AppState {
 
     fn sheets_path(&self) -> PathBuf {
         self.data_dir.join("catalogue").join("fiches.json")
+    }
+
+    fn complement_path(&self) -> PathBuf {
+        self.data_dir.join("catalogue").join("complement.json")
     }
 }
 
@@ -119,18 +131,29 @@ fn sheets(state: &AppState) -> Arc<Sheets> {
     state.sheets.read().map(|l| l.sheets.clone()).unwrap_or_else(|p| p.into_inner().sheets.clone())
 }
 
+fn complement(state: &AppState) -> Arc<Complement> {
+    state.complement.read().map(|c| c.clone()).unwrap_or_else(|p| p.into_inner().clone())
+}
+
+/// Le complément le plus récent, téléchargé ou embarqué.
+fn load_complement(path: &std::path::Path) -> Arc<Complement> {
+    let embedded = Complement::from_json(EMBEDDED_COMPLEMENT).expect("complément embarqué valide");
+    let disk = std::fs::read(path).ok().and_then(|b| Complement::from_json(&b).ok());
+    Arc::new(disk.filter(|d| d.info.built_at >= embedded.info.built_at).unwrap_or(embedded))
+}
+
 /// Charge le catalogue : celui téléchargé s'il est valide et au moins aussi
 /// récent que celui embarqué, sinon celui embarqué.
-fn load_catalogue(path: &std::path::Path) -> Loaded {
+fn load_catalogue(path: &std::path::Path, extra: &Complement) -> Loaded {
     let embedded = Catalogue::from_json(EMBEDDED_PACK).expect("paquet embarqué valide");
-    if let Ok(bytes) = std::fs::read(path) {
-        if let Ok(disk) = Catalogue::from_json(&bytes) {
-            if disk.info().built_at >= embedded.info().built_at {
-                return Loaded { catalogue: Arc::new(disk), json: Arc::new(bytes), from_disk: true };
-            }
-        }
-    }
-    Loaded { catalogue: Arc::new(embedded), json: Arc::new(EMBEDDED_PACK.to_vec()), from_disk: false }
+    let disk = std::fs::read(path).ok().and_then(|bytes| Some((Catalogue::from_json(&bytes).ok()?, bytes)));
+    let (cat, bytes, from_disk) = match disk {
+        Some((disk, bytes)) if disk.info().built_at >= embedded.info().built_at => (disk, bytes, true),
+        _ => (embedded, EMBEDDED_PACK.to_vec(), false),
+    };
+    let mut pack = cat.pack;
+    let json = if extra.fill_pack(&mut pack) { serde_json::to_vec(&pack).unwrap_or(bytes) } else { bytes };
+    Loaded { catalogue: Arc::new(Catalogue::new(pack)), json: Arc::new(json), from_disk }
 }
 
 /// Même règle que le catalogue pour les kits recommandés.
@@ -147,16 +170,39 @@ fn load_kits(path: &std::path::Path) -> LoadedKits {
 }
 
 /// Même règle encore pour les fiches détaillées.
-fn load_sheets(path: &std::path::Path) -> LoadedSheets {
+fn load_sheets(path: &std::path::Path, extra: &Complement) -> LoadedSheets {
     let embedded = Sheets::from_json(EMBEDDED_SHEETS).expect("fiches embarquées valides");
-    if let Ok(bytes) = std::fs::read(path) {
-        if let Ok(disk) = Sheets::from_json(&bytes) {
-            if disk.pack.info.built_at >= embedded.pack.info.built_at {
-                return LoadedSheets { sheets: Arc::new(disk), json: Arc::new(bytes) };
-            }
-        }
+    let disk = std::fs::read(path).ok().and_then(|bytes| Some((Sheets::from_json(&bytes).ok()?, bytes)));
+    let (sheets, bytes) = match disk {
+        Some((disk, bytes)) if disk.pack.info.built_at >= embedded.pack.info.built_at => (disk, bytes),
+        _ => (embedded, EMBEDDED_SHEETS.to_vec()),
+    };
+    let mut pack = sheets.pack;
+    let json = if extra.fill_sheets(&mut pack) { serde_json::to_vec(&pack).unwrap_or(bytes) } else { bytes };
+    LoadedSheets { sheets: Arc::new(Sheets::new(pack)), json: Arc::new(json) }
+}
+
+/// Remet en service les bases enregistrées sur l'ordinateur, complément compris.
+fn reload_bases(state: &AppState) -> Res<()> {
+    let extra = load_complement(&state.complement_path());
+    let (loaded, sheets) =
+        (load_catalogue(&state.pack_path(), &extra), load_sheets(&state.sheets_path(), &extra));
+    *state.complement.write().map_err(|_| UiError("catalogue indisponible".into()))? = extra;
+    *state.sheets.write().map_err(|_| UiError("fiches indisponibles".into()))? = sheets;
+    *state.loaded.write().map_err(|_| UiError("catalogue indisponible".into()))? = loaded;
+    state.images.retry_missing();
+    Ok(())
+}
+
+/// Télécharge le complément publié et l'enregistre s'il est plus récent.
+fn fetch_complement(path: &std::path::Path, current: &Complement) -> Res<bool> {
+    let bytes = net::download_complement()?;
+    let fresh = Complement::from_json(&bytes)?;
+    if fresh.info.fingerprint == current.info.fingerprint || fresh.info.built_at <= current.info.built_at {
+        return Ok(false);
     }
-    LoadedSheets { sheets: Arc::new(embedded), json: Arc::new(EMBEDDED_SHEETS.to_vec()) }
+    write_atomic(path, &bytes)?;
+    Ok(true)
 }
 
 /// Écrit un fichier d'un coup : en cas d'échec, l'ancien reste en place.
@@ -231,6 +277,16 @@ async fn catalogue_update(app: tauri::AppHandle, state: State<'_, AppState>, for
     }
     let last_source = setting("catalogue.source_at")?;
 
+    // Sans réseau, la vérification du catalogue qui suit donnera l'erreur.
+    let (path, extra) = (state.complement_path(), complement(&state));
+    let new_extra = tauri::async_runtime::spawn_blocking(move || fetch_complement(&path, &extra).unwrap_or(false))
+        .await
+        .map_err(|e| UiError(e.to_string()))?;
+    if new_extra {
+        reload_bases(&state)?;
+        images::prefetch(&app, Duration::from_secs(1));
+    }
+
     let (cur, cur_sheets) = (current.clone(), current_sheets.clone());
     let (packs, source) = tauri::async_runtime::spawn_blocking(move || -> station_core::Result<_> {
         let revision = match net::latest_revision() {
@@ -260,32 +316,28 @@ async fn catalogue_update(app: tauri::AppHandle, state: State<'_, AppState>, for
     };
     let Some((pack, sheet_pack)) = packs else {
         checked()?;
-        return Ok(CatalogueUpdate { status: "up_to_date", info: current });
+        return Ok(CatalogueUpdate { status: if new_extra { "updated" } else { "up_to_date" }, info: current });
     };
 
     let new_pack = pack.info.fingerprint != current.fingerprint;
     let new_sheets = sheet_pack.info.fingerprint != current_sheets.fingerprint;
     if new_sheets {
         let bytes = serde_json::to_vec(&sheet_pack)?;
-        let fresh = Sheets::from_json(&bytes)?;
+        Sheets::from_json(&bytes)?;
         write_atomic(&state.sheets_path(), &bytes)?;
-        let mut slot = state.sheets.write().map_err(|_| UiError("fiches indisponibles".into()))?;
-        *slot = LoadedSheets { sheets: Arc::new(fresh), json: Arc::new(bytes) };
     }
-    let mut info = current;
     if new_pack {
         let bytes = serde_json::to_vec(&pack)?;
-        let fresh = Catalogue::from_json(&bytes)?;
+        Catalogue::from_json(&bytes)?;
         write_atomic(&state.pack_path(), &bytes)?;
-        info = fresh.info().clone();
-        let mut loaded = state.loaded.write().map_err(|_| UiError("catalogue indisponible".into()))?;
-        *loaded = Loaded { catalogue: Arc::new(fresh), json: Arc::new(bytes), from_disk: true };
     }
     checked()?;
     if new_pack || new_sheets {
+        reload_bases(&state)?;
         images::prefetch(&app, Duration::from_secs(1));
     }
-    Ok(CatalogueUpdate { status: if new_pack || new_sheets { "updated" } else { "up_to_date" }, info })
+    let info = catalogue(&state).info().clone();
+    Ok(CatalogueUpdate { status: if new_pack || new_sheets || new_extra { "updated" } else { "up_to_date" }, info })
 }
 
 // ---------------------------------------------------------------------------
@@ -569,7 +621,11 @@ struct WarpImport {
 #[tauri::command]
 fn warps_import(state: State<AppState>, path: String) -> Res<Vec<WarpImport>> {
     let bytes = std::fs::read(&path).map_err(|e| UiError(format!("lecture du fichier impossible : {e}")))?;
-    let files = gacha::parse_file(&bytes)?;
+    let mut files = gacha::parse_file(&bytes)?;
+    let cat = catalogue(&state);
+    for f in &mut files {
+        gacha::complete(&mut f.pulls, &cat)?;
+    }
     let mut db = lock_db(&state)?;
     let mut out = Vec::with_capacity(files.len());
     for f in files {
@@ -589,7 +645,7 @@ struct Warps {
 #[tauri::command]
 fn warps_get(state: State<AppState>, account_id: String) -> Res<Warps> {
     let pulls = lock_db(&state)?.pulls(&account_id)?;
-    Ok(Warps { stats: gacha::stats(&pulls), pulls })
+    Ok(Warps { stats: gacha::stats(&pulls, &state.suivi.get().featured), pulls })
 }
 
 // ---------------------------------------------------------------------------
@@ -664,23 +720,32 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            // La fenêtre se rouvre là où elle était, à la même taille.
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db = Db::open(&data_dir.join("joueur.sqlite"))?;
-            let loaded = load_catalogue(&data_dir.join("catalogue").join(format!("{LANG}.json")));
+            let extra = load_complement(&data_dir.join("catalogue").join("complement.json"));
+            let loaded = load_catalogue(&data_dir.join("catalogue").join(format!("{LANG}.json")), &extra);
             let kits = load_kits(&data_dir.join("catalogue").join("kits.json"));
-            let sheets = load_sheets(&data_dir.join("catalogue").join("fiches.json"));
+            let sheets = load_sheets(&data_dir.join("catalogue").join("fiches.json"), &extra);
             app.manage(AppState {
                 db: Mutex::new(db),
                 loaded: RwLock::new(loaded),
                 kits: RwLock::new(kits),
                 sheets: RwLock::new(sheets),
+                complement: RwLock::new(extra),
                 images: images::Store::new(&data_dir),
                 catalogue_checked: CheckedOnce::default(),
                 kits_checked: CheckedOnce::default(),
                 combat: combat::Combat::new(&data_dir),
                 modes: modes::Modes::new(&data_dir),
+                suivi: suivi::Store::new(&data_dir),
                 data_dir,
             });
             // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
@@ -707,6 +772,18 @@ pub fn run() {
             modes::mode_entries,
             modes::mode_entry_save,
             modes::mode_entry_delete,
+            combat::combat_gains,
+            suivi::suivi_pack,
+            suivi::suivi_update,
+            suivi::warps_banners,
+            suivi::warps_plan,
+            suivi::warps_export,
+            relics::relics_report,
+            relics::relics_notes,
+            relics::relics_judge,
+            relics::relics_add,
+            relics::relics_forget,
+            relics::relics_wear,
             setting_get,
             setting_set,
             accounts_list,

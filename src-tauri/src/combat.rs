@@ -7,6 +7,7 @@ use station_core::combat::advice::{stand_in, ChoiceReport, Context, NodePlan, Re
 use station_core::combat::builds::owned;
 use station_core::combat::lang::{self, Library};
 use station_core::combat::live::{live, Live};
+use station_core::combat::recruit::{Gain, Recruit};
 use station_core::combat::rotations::{server_offset, Node, Rotations, RotationsInfo};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view, CombatView};
@@ -99,7 +100,7 @@ pub async fn combat_update(state: State<'_, AppState>, force: bool) -> Res<Comba
 // ---------------------------------------------------------------------------
 
 /// Décalage horaire du serveur du compte.
-fn offset(state: &AppState, account_id: Option<&str>) -> Res<i64> {
+pub fn offset(state: &AppState, account_id: Option<&str>) -> Res<i64> {
     let Some(id) = account_id else { return Ok(server_offset("")) };
     let uid = lock_db(state)?.accounts()?.into_iter().find(|a| a.id == id).map(|a| a.uid);
     Ok(server_offset(uid.as_deref().unwrap_or("")))
@@ -125,7 +126,7 @@ pub struct Quick {
 }
 
 /// Travail long : hors du fil principal, avec les données du compte figées.
-async fn work<T: Send + 'static>(
+pub async fn work<T: Send + 'static>(
     state: &AppState,
     account_id: String,
     f: impl FnOnce(&Context, &[Build], i64, Vec<Vec<u32>>) -> Res<T> + Send + 'static,
@@ -153,7 +154,7 @@ async fn work<T: Send + 'static>(
         f(&ctx, &roster, off, played)
     })
     .await
-    .map_err(|e| UiError(format!("simulation interrompue ({e})")))?
+    .map_err(|e| UiError(format!("calcul interrompu ({e})")))?
 }
 
 fn node<'a>(ctx: &'a Context, mode: &str, node: usize, off: i64) -> Res<&'a Node> {
@@ -246,6 +247,40 @@ pub async fn combat_assign(state: State<'_, AppState>, account_id: String, mode:
         // Les personnages à peine montés ne feraient que ralentir la recherche.
         let ready: Vec<Build> = roster.iter().filter(|b| b.level >= 60).cloned().collect();
         Ok(ctx.assign(&r.nodes, &ready, &played, distinct(&mode, r.nodes.len())))
+    })
+    .await
+}
+
+#[derive(serde::Deserialize)]
+pub struct Candidate {
+    character: u32,
+    cone: Option<u32>,
+}
+
+/// Ce que chaque personnage à obtenir ferait gagner sur un mode. Ceux que la
+/// simulation ne sait pas jouer sont absents de la réponse.
+#[tauri::command]
+pub async fn combat_gains(
+    state: State<'_, AppState>,
+    account_id: String,
+    mode: String,
+    candidates: Vec<Candidate>,
+) -> Res<Vec<Gain>> {
+    work(&state, account_id, move |ctx, roster, off, played| {
+        let r = ctx
+            .rotations
+            .current(&mode, now_secs() as i64, off)
+            .ok_or_else(|| UiError("aucune rotation en cours".into()))?;
+        let ready: Vec<Build> = roster.iter().filter(|b| b.level >= 60).cloned().collect();
+        // Des dizaines de candidats à comparer : les attaques simplifiées des
+        // ennemis suffisent, et répondent bien plus vite que de vrais tirages.
+        let plain = Rotations { book: None, ..ctx.rotations.clone() };
+        let ctx = &Context { data: ctx.data, kits: ctx.kits, rotations: &plain };
+        let base = ctx.baseline(&r.nodes, &ready, &played, distinct(&mode, r.nodes.len()));
+        Ok(candidates
+            .iter()
+            .filter_map(|c| ctx.gain(&base, &r.nodes, &ready, &played, Recruit { character: c.character, cone: c.cone }))
+            .collect())
     })
     .await
 }

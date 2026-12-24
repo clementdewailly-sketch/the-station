@@ -23,7 +23,7 @@
       .run(() => Promise.all([api.characters(acc.id), api.kitsCompare(acc.id), api.warps(acc.id), api.achievements(acc.id), api.endgame(acc.id)]))
       .then((r) => {
         if (stale || !r) return;
-        data = { characters: r[0], compared: r[1], pools: r[2].stats, achieved: r[3].length, runs: r[4] };
+        data = { characters: r[0], compared: r[1], pools: r[2].stats, achieved: r[3].map(([id]) => id), runs: r[4] };
       });
     return () => (stale = true);
   });

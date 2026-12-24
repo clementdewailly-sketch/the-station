@@ -99,7 +99,7 @@
       {/if}
 
       {#if tab === "build"}
-        <Overview {id} {comparisons} {open} />
+        <Overview {id} {comparisons} {characters} {open} />
       {:else if tab === "kits"}
         <KitPanel characterId={id} {comparisons} {owned} />
       {:else if tab === "equipes"}
@@ -110,7 +110,7 @@
       {:else if sheet && variant}
         {#key original}
           {#if tab === "competences"}<Skills {variant} {owned} />
-          {:else if tab === "eidolons"}<Eidolons {variant} {owned} />
+          {:else if tab === "eidolons"}<Eidolons {variant} {owned} advice={!original || !sheet.enhanced ? catalogue.kits.get(id)?.review?.eidolons : undefined} />
           {:else if tab === "traces"}<Traces {sheet} {variant} {owned} />
           {:else}<Materials {sheet} {variant} {owned} />{/if}
         {/key}
@@ -122,7 +122,7 @@
     </div>
   {/key}
   {#if versioned && catalogue.sheetPack}
-    <p class="small dim source">Données du jeu, version {catalogue.sheetPack.info.game_version}, via {catalogue.sheetPack.info.source}. © HoYoverse.</p>
+    <p class="small dim source">Données du jeu{#if sheet?.source}{" "}via {sheet.source}{:else}, version {catalogue.sheetPack.info.game_version}, via {catalogue.sheetPack.info.source}{/if}. © HoYoverse.</p>
   {/if}
 {:else}
   <Empty icon="characters" title="Personnage inconnu" text="Il n'est pas encore dans le catalogue de l'app."><button class="primary" onclick={() => app.go("roster")}>Voir tous les personnages</button></Empty>

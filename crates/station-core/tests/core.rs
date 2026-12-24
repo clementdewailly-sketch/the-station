@@ -198,7 +198,7 @@ fn warp_files_and_pity() {
     // Ordre chronologique rétabli.
     assert!(pulls.windows(2).all(|w| w[0].id < w[1].id));
 
-    let stats = gacha::stats(pulls);
+    let stats = gacha::stats(pulls, &Default::default());
     let ch = stats.iter().find(|s| s.pool == Pool::Character).unwrap();
     assert_eq!(ch.total, 10);
     assert_eq!(ch.five_stars.len(), 1);
