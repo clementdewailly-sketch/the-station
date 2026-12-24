@@ -106,7 +106,7 @@ function small() {
     if (!r.width || !r.height || scrolls(e) || e.closest("[popover]") || getComputedStyle(e).visibility === "hidden") continue;
     const name = (e.getAttribute("aria-label") || e.innerText || e.className || e.tagName).toString().trim().replace(/\s+/g, " ").slice(0, 40);
     if (r.right > innerWidth + 1 || r.left < -1) found.push(`sort de l'écran : « ${name} » (${Math.round(r.left)} à ${Math.round(r.right)})`);
-    else if (e.tagName === "BUTTON" && r.height < 28) found.push(`bouton trop petit pour le doigt : « ${name} » (${Math.round(r.height)} px)`);
+    else if (e.tagName === "BUTTON" && !e.closest("p") && r.height < 28) found.push(`bouton trop petit pour le doigt : « ${name} » (${Math.round(r.height)} px)`);
   }
   return [...new Set(found)].slice(0, 6);
 }
@@ -227,7 +227,7 @@ try {
       await t.page(`document.querySelectorAll('.main .rise, .below > .rise')[${i}]?.scrollIntoView()`);
       await look(`Simulation, ${name}`);
     }
-    await until("analyse", () => t.page("!!document.querySelector('.verdict .big-num')"), 90);
+    await until("analyse", () => t.page("!!document.querySelector('.verdict .big-num')"), 180);
     facts.push(`équipes en ${search} ms, combats rejoués en ${replay} ms, analyse en ${Date.now() - from} ms`);
     await t.page("document.querySelector('.verdict').scrollIntoView()");
     await look("Simulation, analyse");

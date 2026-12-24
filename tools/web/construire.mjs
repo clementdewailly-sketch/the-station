@@ -29,7 +29,7 @@ if (!process.argv.includes("--coeur-pret") || !existsSync(join(heart, "station_w
 cpSync(join(root, "ui/public"), files, { recursive: true });
 cpSync(join(root, "tools/web/public"), files, { recursive: true });
 mkdirSync(join(files, "donnees"), { recursive: true });
-for (const f of ["fr.json", "kits.json", "fiches.json", "rotations.json", "comportements.json", "combat.txt", "complement.json", "suivi.json"]) cpSync(join(root, "src-tauri/catalogue", f), join(files, "donnees", f));
+for (const f of ["fr.json", "kits.json", "fiches.json", "rotations.json", "comportements.json", "combat.txt", "complement.json", "suivi.json", "modes.json"]) cpSync(join(root, "src-tauri/catalogue", f), join(files, "donnees", f));
 
 run("npx", ["vite", "build", "--mode", "web"]);
 
