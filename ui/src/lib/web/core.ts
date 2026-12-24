@@ -12,6 +12,8 @@ class Engine {
   private waiting = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
   private next = 1;
   stamp = 0;
+  /** Arrêté net : il ne répondra plus correctement. */
+  broken = false;
 
   constructor(private onlost?: (why: string) => void) {
     this.worker.onmessage = ({ data }) => {
@@ -19,13 +21,21 @@ class Engine {
       const w = this.waiting.get(data.id);
       this.waiting.delete(data.id);
       this.stamp = data.stamp;
+      if (data.broken) this.broken = true;
       if (data.error !== undefined) w?.no(new Error(data.error));
       else w?.ok(data.result);
     };
     this.worker.onerror = (e) => {
+      this.broken = true;
       for (const w of this.waiting.values()) w.no(new Error(`Le moteur de l'app s'est arrêté (${e.message || "mémoire insuffisante"}). Recharge la page.`));
       this.waiting.clear();
     };
+  }
+
+  stop() {
+    this.worker.terminate();
+    for (const w of this.waiting.values()) w.no(new Error("Le calcul s'est arrêté. Relance-le."));
+    this.waiting.clear();
   }
 
   ask<T>(request: Request): Promise<T> {
@@ -45,19 +55,37 @@ const main = new Engine((why) => lost.forEach((f) => f(why)));
 const ready = main.ask<void>({ kind: "start", root, keep: true });
 ready.catch(() => {});
 
-// Second fil pour les simulations : l'app reste utilisable pendant le calcul.
-let calc: { engine: Engine; ready: Promise<void>; stamp: number } | null = null;
+// Fils à part pour les simulations : l'app reste utilisable pendant le calcul,
+// et une équipe n'attend pas la fin de la recherche lancée avant elle.
+const LIMIT = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+interface Calc { engine: Engine; ready: Promise<void>; stamp: number; busy: number }
+const calcs: Calc[] = [];
 async function calculate(command: string, args: string): Promise<string> {
   const base = await main.ask<Uint8Array>({ kind: "export" });
-  if (!calc) {
+  let calc = calcs.reduce<Calc | undefined>((a, b) => (a && a.busy <= b.busy ? a : b), undefined);
+  if (!calc || (calc.busy && calcs.length < LIMIT)) {
     const engine = new Engine();
-    calc = { engine, ready: engine.ask<void>({ kind: "start", root, keep: false, base }), stamp: main.stamp };
+    calc = { engine, ready: engine.ask<void>({ kind: "start", root, keep: false, base }), stamp: main.stamp, busy: 0 };
+    calcs.push(calc);
   } else if (calc.stamp !== main.stamp) {
     calc.stamp = main.stamp;
     void calc.engine.ask({ kind: "restore", bytes: base });
   }
-  await calc.ready;
-  return calc.engine.ask({ kind: "call", command, args });
+  calc.busy++;
+  try {
+    await calc.ready;
+    return await calc.engine.ask({ kind: "call", command, args });
+  } catch (e) {
+    // Fil mal démarré ou arrêté : le prochain calcul en ouvre un neuf.
+    const at = calcs.indexOf(calc);
+    if (calc.engine.broken && at >= 0) {
+      calcs.splice(at, 1);
+      calc.engine.stop();
+    }
+    throw e;
+  } finally {
+    calc.busy--;
+  }
 }
 
 const pack = async (file: string) => (await fetch(`${root}donnees/${file}`)).arrayBuffer();
@@ -90,7 +118,7 @@ export async function invoke<T>(command: string, args: Record<string, unknown> =
   await ready;
   if (command in here) return (await here[command](args as Record<string, string>)) as T;
   const text = JSON.stringify(args);
-  const long = command === "combat_assign" || command === "combat_analyse";
+  const long = ["combat_assign", "combat_analyse", "combat_live"].includes(command);
   return JSON.parse(await (long ? calculate(command, text) : main.ask<string>({ kind: "call", command, args: text })));
 }
 

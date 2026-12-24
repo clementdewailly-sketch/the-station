@@ -13,6 +13,7 @@ use station_core::catalogue::Catalogue;
 use station_core::combat::advice::{stand_in, Context};
 use station_core::combat::builds::owned;
 use station_core::combat::lang::{self, Library};
+use station_core::combat::live::live;
 use station_core::combat::rotations::{server_offset, Node, Rotations};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view};
@@ -33,6 +34,8 @@ pub struct Packs<'a> {
     pub kits: &'a [u8],
     pub sheets: &'a [u8],
     pub rotations: &'a [u8],
+    /// Comportement des ennemis.
+    pub scripts: &'a [u8],
     pub library: &'a str,
 }
 
@@ -68,7 +71,7 @@ impl Core {
             catalogue: Catalogue::from_json(packs.catalogue).map_err(text)?,
             kits: Kits::from_json(packs.kits).map_err(text)?,
             sheets: Sheets::from_json(packs.sheets).map_err(text)?,
-            rotations: Rotations::from_json(packs.rotations).map_err(text)?,
+            rotations: Rotations::with_scripts(packs.rotations, packs.scripts).map_err(text)?,
             library: lang::parse(packs.library).map_err(text)?,
         })
     }
@@ -171,6 +174,13 @@ impl Core {
                     reply(ctx.analyse(node(ctx, &mode, index, off)?, &builds, roster).ok_or(NOT_COVERED)?)
                 })
             }
+            "combat_live" => {
+                let (mode, index, members): (String, usize, Vec<u32>) = (a.get("mode")?, a.get("index")?, a.get("members")?);
+                self.work(&a.account()?, |ctx, roster, off, _| {
+                    let fighters = ctx.team(&team(ctx, roster, &members)?).ok_or(NOT_COVERED)?;
+                    reply(live(ctx.rotations, ctx.data.library, node(ctx, &mode, index, off)?, &members, &fighters))
+                })
+            }
             "combat_assign" => {
                 let mode: String = a.get("mode")?;
                 self.work(&a.account()?, |ctx, roster, off, played| {
@@ -242,9 +252,9 @@ mod page {
     #[wasm_bindgen]
     impl Station {
         #[wasm_bindgen(constructor)]
-        pub fn new(base: &[u8], catalogue: &[u8], kits: &[u8], sheets: &[u8], rotations: &[u8], library: &str) -> Result<Station, JsValue> {
+        pub fn new(base: &[u8], catalogue: &[u8], kits: &[u8], sheets: &[u8], rotations: &[u8], scripts: &[u8], library: &str) -> Result<Station, JsValue> {
             console_error_panic_hook::set_once();
-            super::Core::new(base, super::Packs { catalogue, kits, sheets, rotations, library }).map(Station).map_err(js)
+            super::Core::new(base, super::Packs { catalogue, kits, sheets, rotations, scripts, library }).map(Station).map_err(js)
         }
         pub fn call(&mut self, command: &str, args: &str) -> Result<String, JsValue> {
             self.0.call(command, args).map_err(js)

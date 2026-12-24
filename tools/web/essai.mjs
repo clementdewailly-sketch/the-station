@@ -211,8 +211,14 @@ try {
     await look("Simulation, équipes");
     await click(".main li .pick");
     from = Date.now();
+    await until("combats rejoués", () => t.page("document.querySelectorAll('.below > .rise').length"), 60);
+    const replay = Date.now() - from;
+    for (const [i, name] of ["chances de victoire", "combat à regarder"].entries()) {
+      await t.page(`document.querySelectorAll('.main .rise, .below > .rise')[${i}]?.scrollIntoView()`);
+      await look(`Simulation, ${name}`);
+    }
     await until("analyse", () => t.page("!!document.querySelector('.verdict .big-num')"), 90);
-    facts.push(`équipes en ${search} ms, analyse en ${Date.now() - from} ms`);
+    facts.push(`équipes en ${search} ms, combats rejoués en ${replay} ms, analyse en ${Date.now() - from} ms`);
     await t.page("document.querySelector('.verdict').scrollIntoView()");
     await look("Simulation, analyse");
   });

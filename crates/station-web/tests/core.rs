@@ -12,6 +12,7 @@ fn core(base: &[u8]) -> Result<Core, String> {
             kits: include_bytes!("../../../src-tauri/catalogue/kits.json"),
             sheets: include_bytes!("../../../src-tauri/catalogue/fiches.json"),
             rotations: include_bytes!("../../../src-tauri/catalogue/rotations.json"),
+            scripts: include_bytes!("../../../src-tauri/catalogue/comportements.json"),
             library: include_str!("../../../src-tauri/catalogue/combat.txt"),
         },
     )
@@ -104,5 +105,7 @@ fn a_simulation_runs() {
     assert!(plans[0]["ranked"][0]["clear"].as_f64().unwrap() > 0.0);
     let team = plans[0]["ranked"][0]["team"].clone();
     let r = ask(&mut c, "combat_analyse", json!({ "accountId": id, "mode": mode, "index": 0, "members": team }));
+    let live = ask(&mut c, "combat_live", json!({ "accountId": id, "mode": mode, "index": 0, "members": team }));
+    assert!(live["fights"].as_u64().unwrap() > 0 && !live["film"].as_array().unwrap().is_empty());
     assert!(r["tests"].as_u64().unwrap() > 0);
 }

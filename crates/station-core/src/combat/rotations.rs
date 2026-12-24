@@ -55,6 +55,9 @@ pub struct Text {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Monster {
     pub name: String,
+    /// Nom de fichier de ses images, sans extension.
+    #[serde(default)]
+    pub icon: String,
     /// 0 : ordinaire, 1 : élite, 2 : boss.
     pub rank: u8,
     pub weak: Vec<u8>,
@@ -100,6 +103,16 @@ pub struct Node {
     pub effects: Vec<u32>,
     pub choices: Vec<u32>,
     pub waves: Vec<WaveRow>,
+    /// Ennemis que ceux-ci peuvent invoquer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minions: Vec<FoeRow>,
+    /// Multiplicateur d'ATQ de l'étage.
+    #[serde(default = "one")]
+    pub power: f64,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 fn first_cycle() -> f64 {
@@ -109,6 +122,13 @@ fn first_cycle() -> f64 {
 /// « Mêlée du milieu de partie » de l'Arbitrage d'anomalie : écrite dans
 /// `combat.txt`, car la source des rotations ne la rattache à aucun combat.
 const MAYHEM: u32 = 900_001;
+
+/// Fiction pure : au-delà de ce nombre, les ennemis d'une vague arrivent par renforts.
+const HORDE: usize = 10;
+/// « Agrégat fictif » : jauge invisible d'une vague sans élite. Chaque ennemi
+/// vaincu lui retire un vingtième de ses PV, et sa chute finit la vague.
+const GATHERING: u32 = 8_003_060;
+const GATHERED: usize = 20;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Rotation {
@@ -130,6 +150,9 @@ pub struct Rotations {
     pub effects: BTreeMap<u32, Effect>,
     pub skills: HashMap<u32, SkillInfo>,
     pub elation: HashMap<u32, i32>,
+    /// Scripts des ennemis, chargés à part.
+    #[serde(skip)]
+    pub book: Option<Arc<super::book::Book>>,
 }
 
 /// Décalage horaire du serveur d'un compte, en secondes.
@@ -172,11 +195,22 @@ impl Rotations {
                 if n.waves.is_empty() || n.waves.iter().any(|w| w.foes.is_empty()) {
                     return Err(Error::Catalogue(format!("{} : combat sans ennemi", rot.name)));
                 }
-                if n.waves.iter().flat_map(|w| &w.foes).any(|f| !r.monsters.contains_key(&f.0)) {
+                if n.waves.iter().flat_map(|w| &w.foes).chain(&n.minions).any(|f| !r.monsters.contains_key(&f.0)) {
                     return Err(Error::Catalogue(format!("{} : ennemi inconnu", rot.name)));
                 }
             }
         }
+        Ok(r)
+    }
+
+    /// Avec le comportement des ennemis, écrit au même moment que les rotations.
+    pub fn with_scripts(bytes: &[u8], scripts: &[u8]) -> Result<Self> {
+        let mut r = Self::from_json(bytes)?;
+        let book = super::book::Book::from_json(scripts)?;
+        if book.fingerprint != r.info.fingerprint {
+            return Err(Error::Catalogue("les comportements des ennemis ne vont pas avec ces rotations".into()));
+        }
+        r.book = Some(Arc::new(book));
         Ok(r)
     }
 
@@ -194,9 +228,22 @@ impl Rotations {
         let waves = n
             .waves
             .iter()
-            .map(|w| Wave {
-                chip: w.chip,
-                foes: w.foes.iter().map(|f| self.foe(f, n.level)).collect(),
+            .map(|w| {
+                let mut foes: Vec<Foe> = w.foes.iter().map(|f| self.foe(f, n.level)).collect();
+                let horde = w.foes.len() > HORDE;
+                let mut chip = w.chip;
+                if horde && foes[0].id == GATHERING {
+                    // Vague sans élite : elle finit au bout de vingt ennemis vaincus.
+                    foes.truncate(1 + GATHERED);
+                    if self.book.is_some() {
+                        foes[0].hp = foes[1..].iter().map(|f| f.hp).sum();
+                        foes.extend(w.foes[1 + GATHERED..].iter().map(|f| self.foe(f, n.level)));
+                        chip = 1.0 / GATHERED as f64;
+                    } else {
+                        foes.remove(0);
+                    }
+                }
+                Wave { chip, foes, horde: horde && chip > 0.0 }
             })
             .collect();
         let modes = n
@@ -207,7 +254,8 @@ impl Rotations {
             .chain((n.first > 150.0).then_some(MAYHEM))
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
-        Fight { waves, modes, limit: n.limit, first: n.first }
+        let minions = n.minions.iter().map(|f| self.foe(f, n.level)).collect();
+        Fight { waves, modes, limit: n.limit, first: n.first, minions, guest_atk: n.power, book: self.book.clone() }
     }
 
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {
@@ -217,6 +265,7 @@ impl Rotations {
             .iter()
             .map(|a| Attack {
                 mult: a.0,
+                side: 0.0,
                 shape: match a.1 {
                     0 => Shape::Single,
                     1 => Shape::Blast,
@@ -227,7 +276,7 @@ impl Rotations {
             .collect();
         // Sans attaque connue (ses invocations frappent pour lui) : une frappe moyenne.
         let attacks = if attacks.is_empty() {
-            vec![Attack { mult: 2.5, shape: Shape::Single, energy: 10.0 }].into()
+            vec![Attack { mult: 2.5, side: 0.0, shape: Shape::Single, energy: 10.0 }].into()
         } else {
             attacks
         };
@@ -244,7 +293,9 @@ impl Rotations {
             elite: m.rank >= 1,
             boss: m.rank >= 2,
             effect_res: f.5,
+            delay: None,
             attacks,
+            quirk: Default::default(),
         }
     }
 }
