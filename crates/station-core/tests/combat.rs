@@ -302,6 +302,72 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
     assert!(dealt.is_some_and(|b| (b - expected).abs() <= 1.0), "{dealt:?} au lieu de {expected:.1}");
 }
 
+/// Joue un petit kit écrit pour l'essai (Seele niveau 80 sans équipement) et rend
+/// l'ATQ de base et les dégâts de chaque attaque normale. `n` : nombre de porteurs du kit.
+fn essai(kit: &str, n: usize) -> (f64, Vec<f64>) {
+    use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
+    let mut f = fixtures();
+    f.lib = parse(kit).unwrap_or_else(|e| panic!("{e}"));
+    let b = Build {
+        character: 1102,
+        level: 80,
+        promotion: 6,
+        eidolon: 0,
+        cone: None,
+        traces: Some(Default::default()),
+        relics: Vec::new(),
+        shown: None,
+        assumed: false,
+    };
+    let team: Vec<_> = (0..n).map(|_| fighter(&f.data(), &b).unwrap()).collect();
+    let foe = Foe {
+        id: 1,
+        hp: 1e9,
+        atk: 0.0,
+        speed: 1.0,
+        level: 80.0,
+        weak: 0,
+        res: [0.2; 7],
+        toughness: 300.0,
+        phases: 1,
+        elite: true,
+        boss: true,
+        effect_res: 0.0,
+        delay: None,
+        attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
+        quirk: Default::default(),
+    };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false };
+    let atk = team[0].statics.base_atk;
+    let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
+    (atk, o.log.iter().filter_map(|l| l.2.strip_prefix("basic ")?.parse().ok()).collect())
+}
+
+/// Deux porteurs du même cône : l'effet marqué `own` se cumule, l'autre se remplace.
+#[test]
+fn deux_exemplaires_du_meme_effet() {
+    for (own, expected) in [("own", 1.2), ("", 1.1)] {
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ debuff foes vuln 0.1 dur 5 id marque {own}; hit one 1 atk }} }}");
+        let (atk, hits) = essai(&kit, 2);
+        let plain = atk * (1.0 + 0.05 * 0.5) * 0.5 * 0.8 * 0.9;
+        println!("{hits:?}, sans effet {plain:.1}");
+        assert!((hits[0] / plain - 1.1).abs() < 0.003, "premier porteur : {hits:?}");
+        assert!((hits[1] / plain - expected).abs() < 0.003, "second porteur : {hits:?}");
+    }
+}
+
+/// `crbare` lit le taux critique sans la part qui le complète elle-même : ce qui
+/// dépasse 100 % est ce qui reste après l'avoir comblé (Score caché, vérifié sur vidéo).
+#[test]
+fn surplus_de_taux_critique() {
+    let kit = "char 1102 { role dps\n use basic\n basic { hit one 1 atk }\n pass cr min(1.2, max(0, 1 - self.cr))\n pass cd max(0, 1.2 - max(0, 1 - self.crbare)) }";
+    let (atk, hits) = essai(kit, 1);
+    // Taux de base 5 % : 0,95 comble le taux, il reste 0,25 de DGT critiques.
+    let expected = atk * (1.0 + 0.5 + 0.25) * 0.5 * 0.8 * 0.9;
+    assert!((hits[0] - expected).abs() <= 1.0, "{hits:?} au lieu de {expected:.1}");
+}
+
 /// Équipes de référence contre les boss en cours : `cargo test --release -- --ignored --nocapture etalon`.
 #[test]
 #[ignore]

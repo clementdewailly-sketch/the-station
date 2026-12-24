@@ -387,7 +387,7 @@ impl Env<'_> {
                 punch: o(punch),
                 times: o(times),
             },
-            Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, debuff } => Stmt::Buff {
+            Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff } => Stmt::Buff {
                 sel: *sel,
                 filter: o(filter),
                 mods: self.mods(mods),
@@ -397,6 +397,7 @@ impl Env<'_> {
                 max: o(max),
                 add: o(add),
                 chance: o(chance),
+                own: *own,
                 debuff: *debuff,
             },
             Stmt::Dot { sel, id, element, mult, scale, dur, chance, max, add } => Stmt::Dot {
