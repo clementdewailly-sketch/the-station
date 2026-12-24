@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/station-core", "crates/station-ocr", "crates/station-capture", "crates/station-web", "src-tauri"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 rust-version = "1.94"
 
