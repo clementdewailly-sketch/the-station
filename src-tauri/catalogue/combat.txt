@@ -707,6 +707,7 @@ char 1101 { role support      # Bronya
   on turnend if pret > 0 { pret = 0; adv self $04.1 }
   skill { cleanse carry 1; adv carry 1; buff carry dmg $1 dur $3 + (e(6) ? 1 : 0) id commandement; if e(1) { sp 0.5 } if e(2) { buff carry spd% 0.3 dur 2 id br2 } }
   ult { buff allies atk% $1, cd $2 * self.cd + $3 dur $4 id belobog }
+  t2 { on start { buff allies def% 0.2 dur 2 id brodef } }
   t3 { pass dmg 0.1 to allies }
 }
 
@@ -1912,15 +1913,16 @@ char 1001 { role sustain      # March 7th (Préservation)
 
 char 1003 { role dps          # Himeko
   tech zone { debuff foes vuln.Fire 0.1 dur 2 id tech }
-  var charge = 1 max $04.2
+  var charge = 1 max $04.2; var lance
   use skill if sp >= 1
   use basic
-  basic { hit one $1 atk }
-  skill { hit one $1 atk; hit adj $2 atk }
-  ult { hit foes $1 atk; if e(6) { hit rnd 0.4 * $1 atk x 2 } }
+  basic { lance = 0; hit one $1 atk }
+  skill { lance = 0; hit one $1 atk; hit adj $2 atk }
+  ult { lance = 1; hit foes $1 atk; if e(6) { hit rnd 0.4 * $1 atk x 2 } }
+  on kill if same(src, self) && lance > 0 { energy self $03.2 }
   on break { charge += 1 }
   on allyattack if charge >= $04.2 && !(same(src, self) && is(fua)) { charge = 0; do suivi; if e(1) { buff self spd% 0.2 dur 2 id hi1 } }
-  ab suivi fua 4 { hit foes $1 atk }
+  ab suivi fua 4 { lance = 0; hit foes $1 atk }
   t1 { on attack { dot one brulhim 0.3 atk dur 2 chance 0.5 } }
   t2 { pass dmg.skill 0.15 }
   t3 { pass cr 0.15 }
@@ -2045,6 +2047,7 @@ char 1215 { role support      # Hanya
   basic { hit one $1 atk }
   skill { hit one $1 atk; burden = $2; half = 0; if e(2) { buff self spd% 0.2 dur 1 id hn2 } }
   ult { buff carry spd $3 * self.spd, atk% $1 dur $2 + (e(4) ? 1 : 0) id hanya }
+  e1 { on kill if has(src, hanya) { adv self 0.15 } }
   on allycast if burden > 0 && is(basic+skill+ult) { buff src dmg $1 + (e(6) ? 0.1 : 0) dur $2 id sentence; half += 1
     if half >= 2 { half = 0; burden -= 1; sp 1; if tr(1) { buff src atk% 0.1 dur 1 id hn1 } if tr(3) { energy self 2 } } }
 }
