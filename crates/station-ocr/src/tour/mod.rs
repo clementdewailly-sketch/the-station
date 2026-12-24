@@ -372,7 +372,20 @@ impl Tour {
         Some(action)
     }
 
+    /// Prochain geste. Une étape finie enchaîne sur la suivante sans attendre
+    /// l'image d'après.
     pub fn step(&mut self, view: &View, now: f64) -> Action {
+        for _ in 0..4 {
+            let step = self.step;
+            let action = self.advance(view, now);
+            if action != Action::Wait || self.step == step {
+                return action;
+            }
+        }
+        Action::Wait
+    }
+
+    fn advance(&mut self, view: &View, now: f64) -> Action {
         // Onglets, emplacements et portraits n'existent que sur la fiche : aucun
         // clic tant qu'elle n'est pas visible.
         let on_sheet = matches!(self.step, Step::Tab(_) | Step::RelicsTab | Step::Pick | Step::Avatar(_) | Step::Dragged)

@@ -432,6 +432,7 @@ impl Worker {
                             status.samples_left = self.samples;
                         }
                         if let Some(w) = &mut watcher {
+                            w.hurry(tour.is_some());
                             w.seek_menu(tour.as_ref().is_some_and(Tour::seeks_menu));
                             let events = w.step(&img, start.elapsed().as_secs_f64()).map_err(|e| e.to_string())?;
                             self.handle(state, w, &mut recorder, &settings, events, &mut status)?;

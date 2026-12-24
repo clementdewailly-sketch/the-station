@@ -12,6 +12,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use station_core::catalogue::Catalogue;
+use station_core::screen::Viewport;
+use station_ocr::portraits::portraits;
 use station_ocr::tour::{pages::is_tile, Action, End, Tour};
 use station_ocr::{Event, Image, Ocr, Rect, Watcher};
 
@@ -19,7 +21,7 @@ use station_ocr::{Event, Image, Ocr, Rect, Watcher};
 const LATENCY: f64 = 0.2;
 const FADE: f64 = 0.25;
 /// Louve d'argent, puis les personnages dont l'en-tête est remplacé.
-const ROSTER: [u32; 5] = [1506, 1501, 1502, 1505, 1503];
+const ROSTER: [u32; 3] = [1506, 1501, 1502];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Place {
@@ -98,8 +100,11 @@ fn centre(c: usize, chosen: usize) -> f32 {
     500.0 + 108.0 * c as f32 + if c == chosen { 6.0 } else { 0.0 }
 }
 
-fn blend(a: &Image, b: &Image) -> Image {
-    Image { rgb: a.rgb.iter().zip(&b.rgb).map(|(a, b)| ((*a as u16 + *b as u16) / 2) as u8).collect(), ..*a }
+/// Fondu d'une image à l'autre ; `t` va de 0 à 1.
+fn blend(a: &Image, b: &Image, t: f64) -> Image {
+    let t = (t * 256.0) as i32;
+    let mix = |(a, b): (&u8, &u8)| (*a as i32 + (*b as i32 - *a as i32) * t / 256) as u8;
+    Image { rgb: a.rgb.iter().zip(&b.rgb).map(mix).collect(), ..*a }
 }
 
 #[derive(Default)]
@@ -123,7 +128,7 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
         sheet: ["details", "cone", "traces", "reliques", "eidolons"].map(load).into(),
         relics: ["tete", "mains", "torse", "pieds", "sphere", "corde"].map(load).into(),
         portraits: load("portraits"),
-        names: ["nom1", "nom2", "nom3", "nom4"].map(load).into(),
+        names: ["nom1", "nom2"].map(load).into(),
         world: load("exploration"),
         phone: load("telephone"),
         teams: ["equipe1", "equipe2", "equipe3"].map(load).into(),
@@ -132,6 +137,7 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
     };
     let mut before = Screen { place: from, character: 0, tab: 0, relic: None };
     let (mut screen, mut changed) = (before, -9.0);
+    watcher.hurry(true);
     // La page des équipes s'ouvre sur l'équipe active.
     watcher.set_player(&["Nova".into()], true);
     let mut played = Played::default();
@@ -140,7 +146,7 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
         assert!(now < 900.0, "le parcours ne se termine pas : {:?}", tour.place());
         let img = match now - changed {
             t if t < LATENCY => game.image(before),
-            t if t < LATENCY + FADE => blend(&game.image(before), &game.image(screen)),
+            t if t < LATENCY + FADE => blend(&game.image(before), &game.image(screen), (t - LATENCY) / FADE),
             _ => game.image(screen),
         };
         let clock = Instant::now();
@@ -157,6 +163,9 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
         }
         watcher.seek_menu(tour.seeks_menu());
         let action = tour.step(&watcher.view(), now);
+        if std::env::var("DETAIL").is_ok() {
+            println!("{now:6.2} {:4} ms {:?} {:?} {action:?}", clock.elapsed().as_millis(), tour.place(), watcher.view().shown);
+        }
         now += clock.elapsed().as_secs_f64().max(0.15);
         let mut next = screen;
         match action {
@@ -259,5 +268,26 @@ fn only_the_teams_are_read() {
         let (played, tour) = play(1, from, tour);
         println!("équipes depuis {from:?} : {:.0} s", played.time);
         assert_eq!((tour.teams(), played.teams.len(), tour.visited()), ((3, vec![]), 3, 0));
+    }
+}
+
+/// Les huit portraits sont trouvés à leur place, puis reconnus après un
+/// défilement qui ne tombe pas juste.
+#[test]
+fn portraits_are_recognized_after_a_scroll() {
+    let faces = png_util::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/captures/portraits.png"));
+    let row = |first: usize, x0: usize| {
+        let mut img = Image { width: 1920, height: 1080, rgb: [22, 20, 48].repeat(1920 * 1080) };
+        for c in first..8 {
+            paste(&mut img, &faces, c * 92, 92, (x0 + 108 * (c - first) - 46, 20));
+        }
+        portraits(&img, &Viewport::new(1920, 1080), 0.0)
+    };
+    let (all, scrolled) = (row(0, 500), row(5, 517));
+    assert_eq!((all.len(), scrolled.len()), (8, 3));
+    for (i, p) in all.iter().enumerate() {
+        assert!((p.x - (500 + 108 * i) as f32).abs() < 6.0, "portrait {i} en {}", p.x);
+        let found: Vec<usize> = (0..scrolled.len()).filter(|j| scrolled[*j].same(p)).collect();
+        assert_eq!(found, if i < 5 { vec![] } else { vec![i - 5] });
     }
 }

@@ -36,6 +36,7 @@ fn a_character_sheet_ends_up_in_the_database() {
                     Event::Uid(uid) => recorder.set_uid(uid),
                     Event::Endgame { result, teams } => recorder.push_run(result, teams),
                     Event::Lineup(team) => recorder.push_lineup(team),
+                    Event::GameTeam { slot, .. } => panic!("équipe du jeu inattendue : {slot}"),
                     Event::Achievements(ids) => panic!("succès inattendus : {ids:?}"),
                     Event::BagRelic(r) => panic!("relique du Sac inattendue : {r:?}"),
                     Event::UnknownName { name, .. } => panic!("nom non reconnu : {name}"),
@@ -59,6 +60,16 @@ fn a_character_sheet_ends_up_in_the_database() {
     assert_eq!((runs.len(), runs[0].result.mode, runs[0].result.score), (1, EndgameMode::PureFiction, Some(38452)));
 }
 
+/// Pose un portrait en haut de la fiche : ces captures n'en montrent plus.
+fn with_portrait(root: &Path, mut img: Image) -> Image {
+    let portraits = png_util::load(&root.join("tests/captures/portraits.png"));
+    for y in 0..92 {
+        let (from, to) = (y * portraits.width * 3, ((20 + y) * img.width + 460) * 3);
+        img.rgb[to..to + 92 * 3].copy_from_slice(&portraits.rgb[from..from + 92 * 3]);
+    }
+    img
+}
+
 /// Onglet touché par un clic à cette hauteur, comme dans le jeu.
 fn tab_at(y: f32) -> usize {
     [155.0f32, 248.0, 342.0, 434.0, 528.0].iter().position(|t| (t - y).abs() < 30.0).expect("clic entre deux onglets")
@@ -74,8 +85,9 @@ fn the_automatic_tour_follows_what_is_read() {
     let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
     let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat, &extra);
     let screen = |name: &str| png_util::load(&root.join(format!("tests/ecrans/{name}.png")));
+    let sheet = |name: &str| with_portrait(root, screen(name));
     let (details, cone, relics, relic, traces) =
-        (screen("details"), screen("cone"), screen("reliques"), screen("relic"), screen("traces"));
+        (sheet("details"), sheet("cone"), sheet("reliques"), screen("relic"), sheet("traces"));
 
     // Dans le jeu, le titre de la fiche reste affiché au-dessus de la liste des
     // reliques, sans les onglets.
@@ -181,7 +193,7 @@ fn real_screens_are_read_by_the_automatic_tour() {
     let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
     let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat, &extra);
     let screen = |name: &str| png_util::load(&root.join(format!("tests/captures/{name}.png")));
-    let sheet = ["details", "cone", "traces", "reliques", "eidolons"].map(screen);
+    let sheet = ["details", "cone", "traces", "reliques", "eidolons"].map(|n| with_portrait(root, screen(n)));
     let relics = ["tete", "mains", "torse", "pieds", "sphere", "corde"].map(screen);
 
     let (mut tab, mut relic) = (0, None);

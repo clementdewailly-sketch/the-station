@@ -6,6 +6,7 @@
 
 mod badges;
 mod pages;
+mod speed;
 mod teams;
 
 use std::cell::RefCell;
@@ -95,6 +96,8 @@ impl Motion {
 const CHANGED: f32 = 0.003;
 /// Au-delà, le panneau est en pleine transition : on attend.
 const MOVING: f32 = 0.04;
+/// Écart de couleur en dessous duquel un point n'a pas changé.
+const SAME_POINT: u8 = 24;
 /// Une transition ne dure pas : au bout d'autant d'images, on lit quand même.
 /// Deux lectures égales restent exigées, une image de passage ne compte donc pas.
 const MAX_MOVING: u32 = 2;
@@ -165,10 +168,17 @@ pub struct Watcher {
     tabs: bool,
     tabs_missed: bool,
     tabs_sig: Signature,
+    /// Onglets à l'image précédente, et images de suite où ils ont bougé.
+    tabs_last: Signature,
+    tabs_moving: u32,
     header: Option<Header>,
     /// En-tête illisible sur la dernière image : à confirmer.
     header_missed: bool,
     panel_sig: Signature,
+    /// Partie lue une seule fois, et l'image exacte où elle a été lue.
+    single: Option<(Reading, Vec<u8>)>,
+    /// Un import automatique est en cours : lire au plus vite.
+    hurry: bool,
     motion: Motion,
     moving: u32,
     recheck: f64,
@@ -227,9 +237,13 @@ impl Watcher {
             tabs: false,
             tabs_missed: false,
             tabs_sig: Signature::default(),
+            tabs_last: Signature::default(),
+            tabs_moving: 0,
             header: None,
             header_missed: false,
             panel_sig: Signature::default(),
+            single: None,
+            hurry: false,
             motion: Motion::default(),
             moving: 0,
             recheck: RECHECK,
@@ -431,6 +445,15 @@ impl Watcher {
         }
         if self.context.is_some() || self.header.is_some() || self.tabs {
             let sig = Signature::of(img, Self::rect(&view, SIDEBAR));
+            // Pendant un import, une page en train d'apparaître n'est pas lue pour
+            // rien : on attend qu'elle s'arrête.
+            let still = sig.difference(&self.tabs_last) <= CHANGED;
+            self.tabs_last = sig.clone();
+            if self.hurry && self.tabs && !still && self.tabs_moving < MAX_MOVING {
+                self.tabs_moving += 1;
+                return Ok(events);
+            }
+            self.tabs_moving = 0;
             if sig.difference(&self.tabs_sig) > CHANGED {
                 self.tabs_sig = sig;
                 let found = sidebar_tabs(&self.read(img, &view, SIDEBAR, 0.7)?);
@@ -442,6 +465,10 @@ impl Watcher {
                     // À confirmer : une lueur du décor peut gêner une lecture.
                     self.tabs_missed = true;
                     self.tabs_sig = Signature::default();
+                    if self.hurry {
+                        // Fiche ou liste ? Inutile de lire avant de le savoir.
+                        return Ok(events);
+                    }
                 } else if tabs != self.tabs {
                     self.tabs_missed = false;
                     // Entre la fiche et une liste d'objets : tout est à relire.
@@ -539,6 +566,7 @@ impl Watcher {
             Some(Context { id, path })
         });
         // Nouvel onglet ou nouveau personnage : tout est à relire.
+        self.single = None;
         self.panel_sig = Signature::default();
         self.motion = Motion::default();
         self.moving = 0;
@@ -552,7 +580,8 @@ impl Watcher {
         if now - self.changed_at < NEW_CHARACTER {
             return Ok(());
         }
-        let popup_title = self.read(img, view, POPUP_TITLE, 0.7)?;
+        // Pendant un import, personne n'ouvre cette fenêtre.
+        let popup_title = if self.hurry { Vec::new() } else { self.read(img, view, POPUP_TITLE, 0.7)? };
         if popup_title.iter().any(|l| is_popup_title(&l.text)) {
             let lines = self.read(img, view, POPUP, 0.8)?;
             if let Some(stats) = parse_popup(&lines) {
@@ -574,11 +603,11 @@ impl Watcher {
             self.settled_at = None;
             self.tries = 0;
         }
-        if change > MOVING + 2.0 * floor && self.moving < MAX_MOVING {
+        if change > CHANGED + 2.0 * floor && self.moving < MAX_MOVING {
             self.moving += 1;
             return Ok(());
         }
-        if change <= MOVING + 2.0 * floor {
+        if change <= CHANGED + 2.0 * floor {
             self.moving = 0;
         }
         if self.tries >= MAX_TRIES || self.settled_at.is_some_and(|t| now - t < self.recheck) {
@@ -592,6 +621,20 @@ impl Watcher {
         self.tries += 1;
 
         self.read_uid(img, view, events)?;
+
+        // La même image, au point près, se lirait de la même façon : elle confirme
+        // la première lecture sans la refaire.
+        let exact = self.exact(img, view);
+        if let Some((reading, before)) = self.single.take() {
+            if before.iter().zip(&exact).all(|(a, b)| a.abs_diff(*b) < SAME_POINT) {
+                let part = reading.part();
+                if self.push(reading, events) {
+                    self.view.shown = Shown::Read(part);
+                    (self.settled_at, self.tries) = (Some(now), 0);
+                }
+                return Ok(());
+            }
+        }
 
         self.zones.borrow_mut().clear();
         let outcome = self.read_page(img, view)?;
@@ -611,10 +654,12 @@ impl Watcher {
                 if let Reading::Summary { level, .. } = &reading {
                     self.view.level = Some(*level);
                 }
-                if self.push(reading, events) {
+                if self.push(reading.clone(), events) {
                     self.view.shown = Shown::Read(part);
                     self.settled_at = Some(now);
                     self.tries = 0;
+                } else {
+                    self.single = Some((reading, exact));
                 }
             }
             Seen::Nothing if self.header.is_none() => {

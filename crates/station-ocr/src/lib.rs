@@ -121,6 +121,11 @@ impl Ocr {
         model.run_one(input.view().into(), Some(opts)).map_err(err)
     }
 
+    /// Change le nombre de cœurs employés.
+    pub fn set_threads(&mut self, threads: usize) {
+        self.threads = std::sync::Arc::new(ThreadPool::with_num_threads(threads.max(1)));
+    }
+
     /// Trouve les lignes de texte d'une zone. `scale` agrandit (ou réduit)
     /// la zone avant l'analyse : un texte d'environ 25 pixels de haut convient.
     pub fn detect(&self, img: &Image, zone: Rect, scale: f32) -> Result<Vec<Rect>> {
