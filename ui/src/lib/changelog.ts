@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.7",
+    date: "24 décembre 2026",
+    notes: [
+      "La dernière forme du Crâne divin a ses vrais PV (2,35 fois plus), et la deuxième phase du Conducteur martyr aussi. Leurs combats durent donc plus longtemps qu'annoncé avant, et les PV affichés sont corrigés.",
+      "Simulation : deux équipiers qui portent le même cône d'arc ou le même ensemble de reliques voient leurs effets se cumuler, comme en jeu.",
+      "Simulation : dégâts de Louve d'argent Niv. 999 corrigés (critiques, et bonus du Score caché sur toute son attaque renforcée).",
+    ],
+  },
+  {
     version: "0.5.6",
     date: "24 décembre 2026",
     notes: [
