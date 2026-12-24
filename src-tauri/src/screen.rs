@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use station_capture::{Capture, Key, Refused, Unavailable};
 use station_core::catalogue::Catalogue;
-use station_core::screen::{ExtraNames, Recorder, Target, Viewport, Zone};
+use station_core::screen::{ExtraNames, Recorder, Target, Tile, Viewport, Zone};
+use station_ocr::tour::pages::{is_tile, NEXT_TEAM};
 use station_ocr::tour::{is_safe, Action, End, Point, Tour, Visit};
 use station_ocr::{Event, Image, Ocr, Page, Rect, Watcher};
 use tauri::{AppHandle, Emitter, Manager};
@@ -71,7 +72,7 @@ pub struct UnknownName {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TourStatus {
     running: bool,
-    /// Faux tant qu'aucune fiche n'est ouverte dans le jeu.
+    /// Faux tant que le joueur n'est pas revenu dans le jeu.
     started: bool,
     characters: usize,
     /// Parmi eux, passés parce que déjà lus en entier récemment.
@@ -80,6 +81,11 @@ pub struct TourStatus {
     complete: usize,
     /// Personnages dont une partie n'a pas pu être lue.
     missed: Vec<Missed>,
+    /// Équipes lues, et emplacements qui n'ont pas pu l'être.
+    teams: usize,
+    teams_missed: Vec<u32>,
+    /// Page en cours, ou au moment de l'arrêt : « characters » ou « teams ».
+    page: Option<&'static str>,
     /// Personnage et partie en cours, ou au moment de l'arrêt.
     at: Option<(u32, &'static str)>,
     /// « finished », « no_sheet », « no_response », « lost », « user »,
@@ -96,6 +102,7 @@ pub struct Missed {
 impl TourStatus {
     fn new(tour: &Tour, end: Option<&'static str>) -> Self {
         let visits = tour.visits();
+        let (teams, teams_missed) = tour.teams();
         Self {
             running: end.is_none(),
             started: tour.started(),
@@ -107,6 +114,12 @@ impl TourStatus {
                 .filter(|v| !v.missed.is_empty())
                 .map(|v| Missed { character_id: v.character, parts: v.missed.clone() })
                 .collect(),
+            teams,
+            teams_missed,
+            page: tour.goal().map(|g| match g {
+                Tile::Characters => "characters",
+                Tile::Teams => "teams",
+            }),
             at: tour.place(),
             end,
         }
@@ -171,7 +184,7 @@ pub enum Command {
     Samples,
     /// Lance l'import automatique ; niveau minimal pour lire tout l'équipement,
     /// et faut-il passer les personnages lus en entier récemment.
-    StartTour { min_level: u32, resume: bool },
+    StartTour { min_level: u32, resume: bool, characters: bool, teams: bool },
     StopTour,
     /// De nouveaux noms anglais sont arrivés.
     Names,
@@ -419,6 +432,7 @@ impl Worker {
                             status.samples_left = self.samples;
                         }
                         if let Some(w) = &mut watcher {
+                            w.seek_menu(tour.as_ref().is_some_and(Tour::seeks_menu));
                             let events = w.step(&img, start.elapsed().as_secs_f64()).map_err(|e| e.to_string())?;
                             self.handle(state, w, &mut recorder, &settings, events, &mut status)?;
                             *self.notes.lock().unwrap_or_else(|p| p.into_inner()) = w.diagnostic();
@@ -477,9 +491,10 @@ impl Worker {
                     status.samples_left = SAMPLES;
                     sampler = Sampler::default();
                 }
-                Ok(Command::StartTour { min_level, resume }) => {
+                Ok(Command::StartTour { min_level, resume, characters, teams }) => {
                     capture.release_pointer();
-                    let t = Tour::new(min_level, start.elapsed().as_secs_f64());
+                    let mut t = Tour::new(min_level, start.elapsed().as_secs_f64());
+                    t.read_only(characters, teams);
                     progress = Progress { resume, ..Progress::default() };
                     status.tour = Some(TourStatus::new(&t, None));
                     tour = Some(t);
@@ -543,6 +558,7 @@ impl Worker {
                 }
                 Event::Uid(uid) => recorder.set_uid(uid),
                 Event::Endgame { result, teams } => recorder.push_run(result, teams),
+                Event::GameTeam { slot, name, team } => recorder.push_game_team(slot, name, team),
                 Event::Lineup(team) => recorder.push_lineup(team),
             }
         }
@@ -646,12 +662,17 @@ fn play(tour: &mut Tour, watcher: &Watcher, capture: &mut Capture, view: &Viewpo
         Refused::Denied => "denied",
         Refused::Failed => "failed",
     };
+    if tour.moves_pointer(now) {
+        // Le jeu replace lui-même le curseur quand un menu s'ouvre ou se ferme.
+        capture.follow_pointer();
+    }
     if tour.started() {
         if let Err(r) = capture.check_user() {
             return Some(refused(r));
         }
     } else if capture.check_user().is_err() {
         // L'utilisateur n'est pas encore passé dans le jeu.
+        tour.hold();
         return None;
     }
     let pixels = |p: Point| {
@@ -664,6 +685,15 @@ fn play(tour: &mut Tour, watcher: &Watcher, capture: &mut Capture, view: &Viewpo
         Action::Click(p) | Action::Drag(p, _) | Action::Drag(_, p) if !is_safe(p) => Err(Refused::Failed),
         Action::Click(p) => {
             let (x, y) = pixels(p);
+            capture.click(x, y)
+        }
+        Action::Open(p) if !is_tile(p) => Err(Refused::Failed),
+        Action::Open(p) => {
+            let (x, y) = pixels(p);
+            capture.click(x, y)
+        }
+        Action::NextTeam => {
+            let (x, y) = pixels(NEXT_TEAM);
             capture.click(x, y)
         }
         Action::NextRelic => capture.press(Key::Next),

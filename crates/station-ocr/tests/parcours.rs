@@ -1,6 +1,7 @@
 //! L'import automatique sur plusieurs personnages, avec l'horloge : un faux jeu
 //! réunit de vraies captures (fiche, reliques, portraits) et répond aux clics
-//! avec un petit retard et un fondu, comme le vrai.
+//! avec un petit retard et un fondu, comme le vrai. L'exploration, le téléphone
+//! et les équipes viennent du jeu ; l'UID et le pseudo y sont remplacés.
 
 #[path = "../examples/png_util.rs"]
 mod png_util;
@@ -11,7 +12,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use station_core::catalogue::Catalogue;
-use station_ocr::tour::{Action, End, Tour};
+use station_ocr::tour::{pages::is_tile, Action, End, Tour};
 use station_ocr::{Event, Image, Ocr, Rect, Watcher};
 
 /// Retard du jeu avant qu'un geste se voie, puis durée du fondu (secondes).
@@ -20,8 +21,18 @@ const FADE: f64 = 0.25;
 /// Louve d'argent, puis les personnages dont l'en-tête est remplacé.
 const ROSTER: [u32; 5] = [1506, 1501, 1502, 1505, 1503];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Place {
+    World,
+    Phone,
+    /// Emplacement d'équipe, à partir de 0 ; le dernier est vide.
+    Team(usize),
+    Sheet,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 struct Screen {
+    place: Place,
     character: usize,
     tab: usize,
     relic: Option<usize>,
@@ -32,8 +43,11 @@ struct Game {
     relics: Vec<Image>,
     portraits: Image,
     names: Vec<Image>,
+    world: Image,
+    phone: Image,
+    teams: Vec<Image>,
     big: usize,
-    cache: BTreeMap<(usize, usize, usize), Image>,
+    cache: BTreeMap<(Place, usize, usize, usize), Image>,
 }
 
 fn paste(img: &mut Image, from: &Image, x0: usize, w: usize, at: (usize, usize)) {
@@ -45,14 +59,20 @@ fn paste(img: &mut Image, from: &Image, x0: usize, w: usize, at: (usize, usize))
 
 impl Game {
     fn image(&mut self, s: Screen) -> Image {
-        let key = (s.character, s.tab, s.relic.map_or(0, |r| r + 1));
+        let key = (s.place, s.character, s.tab, s.relic.map_or(0, |r| r + 1));
         if !self.cache.contains_key(&key) {
-            let mut img = s.relic.map_or(&self.sheet[s.tab], |r| &self.relics[r]).clone();
-            if s.character > 0 {
+            let mut img = match s.place {
+                Place::World => &self.world,
+                Place::Phone => &self.phone,
+                Place::Team(slot) => &self.teams[slot],
+                Place::Sheet => s.relic.map_or(&self.sheet[s.tab], |r| &self.relics[r]),
+            }
+            .clone();
+            if s.place == Place::Sheet && s.character > 0 {
                 let n = &self.names[s.character - 1];
                 paste(&mut img, n, 0, n.width, (96, 60));
             }
-            if s.relic.is_none() {
+            if s.place == Place::Sheet && s.relic.is_none() {
                 for y in 14..112 {
                     for x in 440..1500 {
                         let i = (y * img.width + x) * 3;
@@ -82,8 +102,17 @@ fn blend(a: &Image, b: &Image) -> Image {
     Image { rgb: a.rgb.iter().zip(&b.rgb).map(|(a, b)| ((*a as u16 + *b as u16) / 2) as u8).collect(), ..*a }
 }
 
-/// Joue l'import ; renvoie sa durée et ce qui a été lu par personnage.
-fn play(big: usize) -> (f64, BTreeMap<u32, BTreeSet<String>>, Tour) {
+#[derive(Default)]
+struct Played {
+    time: f64,
+    /// Parties lues par personnage.
+    read: BTreeMap<u32, BTreeSet<String>>,
+    /// Équipes lues par emplacement.
+    teams: BTreeMap<u32, (Option<String>, Vec<Vec<u32>>)>,
+}
+
+/// Joue l'import depuis un écran du jeu.
+fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let data = root.join("../../src-tauri/catalogue");
     let cat = Arc::new(Catalogue::from_json(&std::fs::read(data.join("fr.json")).unwrap()).unwrap());
@@ -95,14 +124,18 @@ fn play(big: usize) -> (f64, BTreeMap<u32, BTreeSet<String>>, Tour) {
         relics: ["tete", "mains", "torse", "pieds", "sphere", "corde"].map(load).into(),
         portraits: load("portraits"),
         names: ["nom1", "nom2", "nom3", "nom4"].map(load).into(),
+        world: load("exploration"),
+        phone: load("telephone"),
+        teams: ["equipe1", "equipe2", "equipe3"].map(load).into(),
         big,
         cache: BTreeMap::new(),
     };
-    let mut before = Screen { character: 0, tab: 0, relic: None };
+    let mut before = Screen { place: from, character: 0, tab: 0, relic: None };
     let (mut screen, mut changed) = (before, -9.0);
-    let mut tour = Tour::new(60, 0.0);
+    // La page des équipes s'ouvre sur l'équipe active.
+    watcher.set_player(&["Nova".into()], true);
+    let mut played = Played::default();
     let mut now = 0.0;
-    let mut read: BTreeMap<u32, BTreeSet<String>> = BTreeMap::new();
     loop {
         assert!(now < 900.0, "le parcours ne se termine pas : {:?}", tour.place());
         let img = match now - changed {
@@ -112,19 +145,57 @@ fn play(big: usize) -> (f64, BTreeMap<u32, BTreeSet<String>>, Tour) {
         };
         let clock = Instant::now();
         for event in watcher.step(&img, now).unwrap() {
-            if let Event::Reading { character_id, reading } = event {
-                read.entry(character_id).or_default().insert(reading.part());
+            match event {
+                Event::Reading { character_id, reading } => {
+                    played.read.entry(character_id).or_default().insert(reading.part());
+                }
+                Event::GameTeam { slot, name, team } => {
+                    assert_eq!(played.teams.insert(slot, (name, team)), None, "équipe {slot} envoyée deux fois");
+                }
+                _ => {}
             }
         }
+        watcher.seek_menu(tour.seeks_menu());
         let action = tour.step(&watcher.view(), now);
         now += clock.elapsed().as_secs_f64().max(0.15);
         let mut next = screen;
         match action {
             Action::Done(end) => {
                 assert_eq!(end, End::Finished);
-                return (now, read, tour);
+                played.time = now;
+                return (played, tour);
             }
             Action::Wait => continue,
+            Action::Open(p) => {
+                assert!(is_tile(p) && screen.place == Place::Phone, "icône cliquée hors du téléphone : {p:?}");
+                next.place = match (p.x as u32, p.y as u32) {
+                    (1674..=1786, 576..=686) => Place::Sheet,
+                    (1286..=1397, 706..=945) => Place::Team(1),
+                    at => panic!("mauvaise icône : {at:?}"),
+                };
+                now += 0.12;
+            }
+            Action::NextTeam => {
+                let Place::Team(slot) = screen.place else { panic!("équipe suivante hors de la page") };
+                next.place = Place::Team((slot + 1).min(2));
+                now += 0.12;
+            }
+            Action::Click(p) if matches!(screen.place, Place::Team(_)) => {
+                assert_eq!(p.y, 68.0, "clic imprévu sur la page des équipes");
+                let slot = ((p.x - 570.0) / 120.0).round() as usize;
+                next.place = if slot < 3 { Place::Team(slot) } else { screen.place };
+                now += 0.12;
+            }
+            Action::Click(p) | Action::Drag(p, _) if screen.place != Place::Sheet => panic!("clic imprévu : {p:?}"),
+            Action::Back if screen.relic.is_none() => {
+                next.place = match screen.place {
+                    Place::World => Place::Phone,
+                    Place::Phone => Place::World,
+                    // Selon la façon dont la page a été ouverte.
+                    Place::Team(_) | Place::Sheet => if from == Place::World { Place::Phone } else { Place::World },
+                };
+                now += 0.06;
+            }
             Action::Click(p) if p.x == 243.0 => {
                 assert_eq!(screen.relic, None, "onglet cliqué au milieu de la liste des reliques");
                 next.tab = [155.0f32, 248.0, 342.0, 434.0, 528.0].iter().position(|y| (y - p.y).abs() < 30.0).unwrap();
@@ -148,14 +219,45 @@ fn play(big: usize) -> (f64, BTreeMap<u32, BTreeSet<String>>, Tour) {
     }
 }
 
+fn whole(played: &Played, tour: &Tour) {
+    assert_eq!(tour.visited(), ROSTER.len());
+    for id in ROSTER {
+        assert_eq!(played.read[&id].len(), 10, "{id} : {:?}", played.read[&id]);
+    }
+    assert!(tour.visits().iter().all(|v| v.missed.is_empty()), "{:?}", tour.visits());
+}
+
 #[test]
 fn several_characters_are_read_without_groping() {
     let big = if std::env::var("GRAND").is_ok() { 2 } else { 1 };
-    let (time, read, tour) = play(big);
-    println!("{} personnages en {time:.0} s, soit {:.1} s chacun", tour.visited(), time / tour.visited() as f64);
-    assert_eq!(tour.visited(), ROSTER.len());
-    for id in ROSTER {
-        assert_eq!(read[&id].len(), 10, "{id} : {:?}", read[&id]);
+    let (played, tour) = play(big, Place::Sheet, Tour::new(60, 0.0));
+    println!("{} personnages en {:.0} s, soit {:.1} s chacun", tour.visited(), played.time, played.time / tour.visited() as f64);
+    whole(&played, &tour);
+}
+
+/// Depuis l'exploration : le téléphone, les équipes, puis les personnages.
+#[test]
+fn teams_then_characters_are_read_from_the_world() {
+    let mut tour = Tour::new(60, 0.0);
+    tour.read_only(true, true);
+    let (played, tour) = play(1, Place::World, tour);
+    whole(&played, &tour);
+    assert_eq!(tour.teams(), (3, vec![]));
+    let evernight = vec![vec![1415], vec![1413], vec![1409], vec![8008]];
+    let firefly = vec![vec![1225], vec![1310], vec![1303], vec![1321]];
+    assert_eq!(played.teams[&1], (Some("Team Evernight".into()), evernight));
+    assert_eq!(played.teams[&2], (Some("Team Firefly".into()), firefly));
+    assert!(played.teams[&3].1.is_empty());
+}
+
+/// Les équipes seules, en partant d'une fiche puis du téléphone.
+#[test]
+fn only_the_teams_are_read() {
+    for from in [Place::Sheet, Place::Phone, Place::Team(2)] {
+        let mut tour = Tour::new(60, 0.0);
+        tour.read_only(false, true);
+        let (played, tour) = play(1, from, tour);
+        println!("équipes depuis {from:?} : {:.0} s", played.time);
+        assert_eq!((tour.teams(), played.teams.len(), tour.visited()), ((3, vec![]), 3, 0));
     }
-    assert!(tour.visits().iter().all(|v| v.missed.is_empty()), "{:?}", tour.visits());
 }

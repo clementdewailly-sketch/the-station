@@ -84,7 +84,7 @@
   Les équipes que tu gardes, et celles que tu as jouées.
   {#snippet actions()}
     {#if app.account}
-      {#if app.screen?.supported}<button onclick={() => app.go("account")}><Icon name="scan" size={16} />Lire dans le jeu</button>{/if}
+      {#if app.screen?.supported}<button onclick={() => app.go("account", { read: "teams" })}><Icon name="scan" size={16} />Lire dans le jeu</button>{/if}
       <button class="primary" onclick={() => (editing = blank())}><Icon name="plus" />Nouvelle équipe</button>
     {/if}
   {/snippet}

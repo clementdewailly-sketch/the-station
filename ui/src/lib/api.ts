@@ -198,10 +198,25 @@ export interface ScreenStatus {
     /** Lus en entier pendant cet import. */
     complete: number;
     missed: { character_id: number; parts: string[] }[];
+    /** Équipes lues, et emplacements qui n'ont pas pu l'être. */
+    teams: number;
+    teams_missed: number[];
+    /** Page en cours, ou au moment de l'arrêt. */
+    page: "characters" | "teams" | null;
     /** Personnage et partie en cours, ou au moment de l'arrêt. */
     at: [number, string] | null;
     end: "finished" | "no_sheet" | "no_response" | "lost" | "user" | "not_in_front" | "denied" | "failed" | null;
   } | null;
+}
+
+/** Ce que l'import automatique doit lire dans le jeu. */
+export interface TourChoice {
+  characters: boolean;
+  teams: boolean;
+  /** Équipement complet à partir de ce niveau. */
+  minLevel: number;
+  /** Passer les personnages lus en entier récemment. */
+  resume: boolean;
 }
 
 export interface CharacterInput {
@@ -728,7 +743,7 @@ export const api = {
 
   screenStatus: () => call<ScreenStatus>("screen_status"),
   screenSamples: () => call<void>("screen_samples"),
-  screenTourStart: (minLevel: number, resume: boolean) => call<void>("screen_tour_start", { minLevel, resume }),
+  screenTourStart: (what: TourChoice) => call<void>("screen_tour_start", { ...what }),
   screenTourStop: () => call<void>("screen_tour_stop"),
   screenSamplesDir: () => call<string>("screen_samples_dir"),
   screenDiagnostic: () => call<string>("screen_diagnostic"),

@@ -105,6 +105,7 @@ impl Game {
                 let n = ((a.x - b.x).abs() / 108.0).round() as usize + self.slide;
                 self.scroll = if a.x < b.x { self.scroll.saturating_sub(n) } else { (self.scroll + n).min(last) };
             }
+            Action::Open(_) | Action::NextTeam => panic!("page imprévue"),
             Action::Wait | Action::Done(_) => {}
         }
     }
@@ -219,9 +220,30 @@ fn stops_when_the_game_ignores_clicks() {
     assert_eq!(play(true).0, End::NoResponse);
 }
 
+/// Rien de connu à l'écran : « retour » quelques fois, puis l'import renonce.
 #[test]
-fn gives_up_without_a_character_sheet() {
+fn gives_up_without_a_known_page() {
     let mut tour = Tour::new(0, 0.0);
-    assert_eq!(tour.step(&View::default(), 1.0), Action::Wait);
-    assert_eq!(tour.step(&View::default(), START_WAIT + 1.0), Action::Done(End::NoSheet));
+    let mut backs = 0;
+    for i in 0..1000 {
+        match tour.step(&View::default(), i as f64 * 0.2) {
+            Action::Wait => {}
+            Action::Back => backs += 1,
+            a => {
+                assert_eq!((a, backs), (Action::Done(End::NoSheet), 6));
+                return;
+            }
+        }
+    }
+    panic!("l'import ne renonce pas");
+}
+
+/// Seules les icônes du téléphone sont ouvertes, jamais ce qui l'entoure.
+#[test]
+fn phone_tiles_are_the_only_things_opened() {
+    let at = |x, y| Point { x, y, anchor: Anchor::Right };
+    assert!(pages::is_tile(at(1730.0, 627.0)) && pages::is_tile(at(1341.0, 885.0)));
+    for (x, y) in [(1868.0, 978.0), (1868.0, 475.0), (1674.0, 984.0), (1314.0, 984.0)] {
+        assert!(!pages::is_tile(at(x, y)));
+    }
 }

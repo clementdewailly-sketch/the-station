@@ -1,15 +1,20 @@
 //! Import automatique : parcourt les fiches des personnages comme le ferait le
 //! joueur, pendant que [`Watcher`](crate::Watcher) les lit.
 //!
+//! Il part de n'importe où : de la fiche, de la page des équipes, ou de
+//! l'exploration en passant par le téléphone du jeu (voir [`pages`]).
+//!
 //! Ce module décide seulement du prochain geste ; il ne touche à rien. Les
 //! gestes possibles sont limités à ceux ci-dessous : onglets, emplacements de
 //! reliques, portraits du haut, « relique suivante » et « retour ». Les boutons
 //! qui changent quelque chose (Améliorer, Retirer, Changer…) ne sont jamais
 //! visés.
 
-use std::collections::HashSet;
+pub mod pages;
 
-use station_core::screen::{Anchor, Tab};
+use std::collections::{BTreeMap, HashSet};
+
+use station_core::screen::{Anchor, Tab, Tile};
 
 use crate::portraits::Portrait;
 
@@ -25,6 +30,10 @@ pub struct Point {
 pub enum Action {
     Wait,
     Click(Point),
+    /// Icône du téléphone.
+    Open(Point),
+    /// Flèche « équipe suivante ».
+    NextTeam,
     /// Touche E : emplacement de relique suivant.
     NextRelic,
     /// Touche Échap : retour à la fiche.
@@ -38,7 +47,7 @@ pub enum Action {
 pub enum End {
     /// Tous les personnages accessibles ont été vus.
     Finished,
-    /// Aucune fiche de personnage à l'écran.
+    /// Ni la fiche, ni la page des équipes, ni le téléphone n'a pu être ouvert.
     NoSheet,
     /// Le jeu ne réagit pas aux clics.
     NoResponse,
@@ -66,6 +75,19 @@ pub struct View {
     pub tabs: Vec<(Tab, f32)>,
     /// Décalage vertical de l'en-tête quand l'écran n'est pas en 16:9.
     pub top: f32,
+    /// Page de composition d'équipe, si elle est ouverte.
+    pub team: Option<TeamView>,
+    /// Icônes du téléphone, s'il est ouvert.
+    pub menu: Vec<(Tile, f32, f32)>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TeamView {
+    /// Numéro de l'emplacement choisi, et sa place dans la barre du haut.
+    pub slot: Option<u32>,
+    pub x: f32,
+    /// L'équipe de cet emplacement est lue avec certitude.
+    pub read: bool,
 }
 
 /// Ce que l'import a obtenu d'un personnage.
@@ -124,7 +146,6 @@ const UNKNOWN_WAIT: f64 = 0.8;
 /// Avant de juger une rangée immobile après un glissement.
 const DRAG_WAIT: f64 = 0.3;
 const START_DELAY: f64 = 2.0;
-const START_WAIT: f64 = 120.0;
 
 const TABS: [(Tab, f32, &str); 4] = [
     (Tab::Details, 155.0, "summary"),
@@ -149,6 +170,13 @@ fn still(before: &[Portrait], after: &[Portrait]) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Step {
     Start,
+    /// En route vers la page de cette icône.
+    Reach(Tile),
+    /// Retour au premier emplacement d'équipe.
+    FirstTeam,
+    /// Lecture de l'équipe affichée.
+    Team,
+    NextTeam,
     /// Onglet de `TABS`.
     Tab(usize),
     RelicsTab,
@@ -205,6 +233,16 @@ pub struct Tour {
     slot: usize,
     /// Pages de suite où rien n'a été reconnu.
     blind: u32,
+    /// Ce qu'il reste à lire, dans l'ordre.
+    goals: Vec<Tile>,
+    /// Dernière fois que l'écran a montré une page connue ou reçu une touche.
+    lost: f64,
+    /// Appuis sur « retour » depuis la dernière page connue.
+    backs: u32,
+    /// Emplacement d'équipe affiché avant le dernier geste.
+    slot_before: Option<u32>,
+    /// Emplacements d'équipe parcourus, et vrai pour ceux qui ont été lus.
+    teams: BTreeMap<u32, bool>,
 }
 
 /// Onglet à cliquer : là où son nom a été lu, à défaut à sa place habituelle.
@@ -242,12 +280,22 @@ impl Tour {
             slots: [SlotState::Missing; 6],
             slot: 0,
             blind: 0,
+            goals: vec![Tile::Characters],
+            lost: now,
+            backs: 0,
+            slot_before: None,
+            teams: BTreeMap::new(),
         }
     }
 
     /// Personnages à passer : déjà lus en entier récemment.
     pub fn skip(&mut self, done: HashSet<u32>) {
         self.skip = done;
+    }
+
+    /// Ce que le joueur a choisi de lire.
+    pub fn read_only(&mut self, characters: bool, teams: bool) {
+        self.goals = [(Tile::Teams, teams), (Tile::Characters, characters)].iter().filter(|g| g.1).map(|g| g.0).collect();
     }
 
     /// Personnages déjà parcourus.
@@ -337,22 +385,11 @@ impl Tour {
         let read = |part: &str| matches!(&view.shown, Shown::Read(p) if p == part);
         let waited = now - self.since;
         match self.step {
-            Step::Start => {
-                if let Some(id) = view.character.filter(|_| view.sheet) {
-                    // Le temps de lâcher la souris.
-                    if now - *self.acted.get_or_insert(now) < START_DELAY {
-                        return Action::Wait;
-                    }
-                    self.visited.insert(id);
-                    if self.skip.contains(&id) {
-                        self.skipped += 1;
-                        return self.go(Step::Pick, view, now);
-                    }
-                    self.begin(id);
-                    return self.go(Step::Tab(0), view, now);
-                }
-                if waited > START_WAIT { Action::Done(End::NoSheet) } else { Action::Wait }
-            }
+            Step::Start => self.start(view, now),
+            Step::Reach(page) => self.reach(page, view, now),
+            Step::FirstTeam => self.first_team(view, now),
+            Step::Team => self.team(view, now),
+            Step::NextTeam => self.next_team(view, now),
 
             Step::Tab(i) => {
                 let (tab, y, part) = TABS[i];
@@ -488,7 +525,7 @@ impl Tour {
                 if still(&self.dragged, &view.portraits) {
                     // Bout de la rangée.
                     if self.leftward {
-                        return Action::Done(End::Finished);
+                        return self.next_goal(view, now);
                     }
                     self.leftward = true;
                 } else if !view.portraits.iter().any(|p| self.opened.iter().any(|o| o.same(p))) {
@@ -517,7 +554,7 @@ impl Tour {
             return Action::Click(avatar(view, p.x));
         }
         if self.drags >= MAX_DRAGS {
-            return Action::Done(End::Finished);
+            return self.next_goal(view, now);
         }
         self.drag(view, now, self.leftward, 1.0)
     }
