@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.1",
+    date: "24 décembre 2026",
+    notes: [
+      "« Qui tirer » : le classement est nettement plus rapide et se remplit au fur et à mesure.",
+      "L'analyse d'une équipe contre un boss est environ un quart plus rapide, avec les mêmes conseils.",
+    ],
+  },
+  {
     version: "0.5.0",
     date: "24 décembre 2026",
     notes: [
