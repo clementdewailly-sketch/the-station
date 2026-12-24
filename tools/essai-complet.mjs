@@ -55,7 +55,7 @@ export async function tour({ page, send, wait, until, port }) {
   const real = await page("'__TAURI_INTERNALS__' in window");
   if (real) {
     await page(`(async () => {
-      const call = window.__TAURI_INTERNALS__.invoke;
+      const call = (command, args) => window.__TAURI_INTERNALS__.invoke("core_call", { command, args });
       const { id } = await call("account_add", { uid: "700000000" });
       for (const character_id of ${js(roster)}) await call("character_save", { accountId: id, input: { character_id, level: 80, eidolon: 0, light_cone: null } });
     })()`);
@@ -242,7 +242,7 @@ export async function tour({ page, send, wait, until, port }) {
     await new Promise((ok, ko) => ((ws.onopen = ok), (ws.onerror = () => ko(new Error("page HoYoLAB injoignable")))));
     const answer = new Promise((ok) => (ws.onmessage = ({ data }) => ok(JSON.parse(data).result?.result?.value)));
     ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { awaitPromise: true, returnByValue: true, expression:
-      "(async () => { const i = window.__TAURI_INTERNALS__; if (!i) return 'refusé'; return Promise.race([i.invoke('accounts_list').then(() => 'ouvert', () => 'refusé'), new Promise((r) => setTimeout(() => r('refusé'), 3000))]); })()" } }));
+      "(async () => { const i = window.__TAURI_INTERNALS__; if (!i) return 'refusé'; return Promise.race([i.invoke('core_call', { command: 'accounts_list', args: {} }).then(() => 'ouvert', () => 'refusé'), new Promise((r) => setTimeout(() => r('refusé'), 3000))]); })()" } }));
     const access = await answer;
     ws.close();
     if (access !== "refusé") defects.push(`HoYoLAB : la page extérieure atteint les commandes de l'app (${access})`);

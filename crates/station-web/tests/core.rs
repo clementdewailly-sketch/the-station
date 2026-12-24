@@ -24,32 +24,44 @@ fn ask(c: &mut Core, command: &str, args: Value) -> Value {
     serde_json::from_str(&c.call(command, &args.to_string()).unwrap_or_else(|e| panic!("{command} : {e}"))).unwrap()
 }
 
-/// Commandes de l'interface que la page web traite elle-même ou n'offre pas.
+/// Actions propres au PC que la page web traite elle-même ou n'offre pas.
 const ELSEWHERE: &[&str] = &[
-    "kits_pack", "actus_pack", "suivi_pack", "suivi_update", "modes_pack", "modes_update", "catalogue_update", "kits_update", "combat_update", "account_import_showcase",
-    "screen_status", "screen_samples", "screen_tour_start", "screen_tour_stop", "screen_samples_dir", "screen_diagnostic",
-    "hoyolab_status", "hoyolab_note", "hoyolab_open", "hoyolab_read", "hoyolab_auto", "hoyolab_disconnect", "hoyolab_diagnostic",
-    "restart_as_admin", "warps_import", "backup_save", "text_file_write", "text_file_read", "image_write",
+    "kits_pack", "actus_pack", "kits_update", "suivi_pack", "suivi_update", "modes_pack", "modes_update", "catalogue_update", "combat_update",
+    "core_call", "core_work", "account_import_showcase", "warps_import", "restart_as_admin", "backup_save", "text_file_write", "text_file_read",
 ];
 
-/// Une commande ajoutée à l'app de bureau doit exister ici, ou être listée au-dessus.
+/// Noms passés à une fonction de api.ts : `call<T>("nom"`.
+fn asked(function: &str) -> Vec<&'static str> {
+    let api = include_str!("../../../ui/src/lib/api.ts");
+    let calls = api.match_indices(function).filter_map(|(i, _)| {
+        let rest = &api[i + function.len()..];
+        let open = rest.find("(\"")?;
+        let joined = rest.starts_with(['<', '(']) && !rest[..open].contains(['\n', ';']);
+        joined.then(|| rest[open + 2..].split('"').next().unwrap())
+    });
+    calls.collect()
+}
+
+/// Chaque action demandée par l'interface existe : dans le cœur commun, ou dans
+/// l'app de bureau et ici (sauf celles listées au-dessus).
 #[test]
 fn every_command_of_the_interface_is_known() {
-    let api = include_str!("../../../ui/src/lib/api.ts");
     let mut c = core(&[]).unwrap();
-    let mut missing = Vec::new();
-    for part in api.split("call").skip(1) {
-        // call<T>("nom" ou callPack<T>("nom"
-        let Some(open) = part.find("(\"") else { continue };
-        if !part.starts_with(['<', 'P', '(']) || part[..open].contains(['\n', ';']) {
-            continue;
-        }
-        let name = part[open + 2..].split('"').next().unwrap();
-        if !ELSEWHERE.contains(&name) && c.call(name, "{}").is_err_and(|e| e.contains("que dans l'app pour Windows")) {
-            missing.push(name.to_string());
-        }
+    let mut unknown = |name: &str| c.call(name, "{}").is_err_and(|e| e.contains("que dans l'app pour Windows"));
+    let shared: Vec<_> = asked("core").into_iter().chain(asked("work")).collect();
+    assert!(shared.len() > 30, "api.ts mal lu : {shared:?}");
+    let missing: Vec<_> = shared.into_iter().filter(|n| unknown(n)).collect();
+    assert!(missing.is_empty(), "actions absentes de station-core : {missing:?}");
+
+    let desktop = include_str!("../../../src-tauri/src/lib.rs");
+    let device: Vec<_> = asked("call").into_iter().chain(asked("callPack")).collect();
+    assert!(device.len() > 25, "api.ts mal lu : {device:?}");
+    for name in device {
+        let registered = desktop.contains(&format!(" {name},")) || desktop.contains(&format!("::{name},"));
+        assert!(registered, "{name} absente de src-tauri");
+        let here = ELSEWHERE.contains(&name) || name.starts_with("screen_") || name.starts_with("hoyolab_");
+        assert!(here || !unknown(name), "{name} absente de station-web");
     }
-    assert!(missing.is_empty(), "commandes absentes de station-web : {missing:?}");
 }
 
 #[test]

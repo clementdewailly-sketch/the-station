@@ -43,11 +43,11 @@ char 1015 { role dps
 - Événements de survie : `hurting` juste avant un coup (`n` = dégâts, `src` = la cible) et `fatal` quand une unité va tomber : la soigner la sauve.
 - Ascension de l'Allégresse : `has(self, faces)` ; ses valeurs sont celles de la compétence 29 (`$29.x`), et `$929.x` donne les mêmes renforcées par l'eidolon 2 d'Aha (marque `faces2`).
 - `pass debt x to foes` (Dette d'Allégresse) : l'ennemi commence chaque nouvelle phase avec une part `x` de ses PV en moins.
-- La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang.rs`.
+- La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang/tree.rs`.
 
 ## Le comportement des ennemis
 
-Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les attaques et les effets (`Config/ConfigAbility`) de chaque ennemi en place, et de ceux qu'il peut invoquer, puis `foes.rs` les exécute. Un nouvel ennemi marche donc sans travail, tant qu'il n'emploie que des instructions connues.
+Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les attaques et les effets (`Config/ConfigAbility`) de chaque ennemi en place, et de ceux qu'il peut invoquer, puis `combat/engine/foes` les exécute. Un nouvel ennemi marche donc sans travail, tant qu'il n'emploie que des instructions connues.
 
 - Une instruction inconnue est notée dans `gaps` : l'app affiche, ennemi par ennemi, combien de détails manquent. `cargo test --release -p station-core --test combat -- --ignored --nocapture gaps` donne le détail.
 - Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
@@ -58,9 +58,23 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 
 ## Comment les conseils sont trouvés
 
-`advice.rs` change une seule chose à la fois dans l'équipe, rejoue le combat avec les trois meilleures façons de jouer et neuf variantes (arrivée des ennemis, PV à plus ou moins 10 %), et mesure le temps gagné. Un conseil est gardé si le gain atteint 1,5 % et se retrouve dans au moins trois variantes sur quatre. Le classement divise le gain par l'effort : ce que le joueur possède déjà passe avant les matériaux, puis les reliques, puis les cônes à obtenir.
+`combat/advice` change une seule chose à la fois dans l'équipe, rejoue le combat avec les trois meilleures façons de jouer et neuf variantes (arrivée des ennemis, PV à plus ou moins 10 %), et mesure le temps gagné. Un conseil est gardé si le gain atteint 1,5 % et se retrouve dans au moins trois variantes sur quatre. Le classement divise le gain par l'effort : ce que le joueur possède déjà passe avant les matériaux, puis les reliques, puis les cônes à obtenir.
 
 Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi gagner plus souvent : chaque changement est rejoué avec les mêmes tirages que l'équipe actuelle, 16 combats pour trier puis 96 pour confirmer. Tout voir pour une équipe : `EQUIPES="1015,1306,1508,1217" cargo test --release -p station-core --test combat -- --ignored --nocapture secours`.
+
+## Où est quoi
+
+Dans `crates/station-core/src/combat`, un dossier par sujet et moins de 800 lignes par fichier.
+
+| Dossier | Rôle |
+| --- | --- |
+| `lang` | Lit `combat.txt` : `tree` décrit un kit, `parse` le lit. |
+| `book` | Traduit les scripts des ennemis en instructions (`types`), sujet par sujet (`reader`). |
+| `engine` | Joue le combat : `values` (statistiques), `damage`, `stmts` et `effects` (kits), `actions`, `turns`, `defence`, `waves`, `flow` (déroulé). |
+| `engine/foes` | Joue les ennemis : `conditions`, `aim`, `states`, `life`, `field`, `turns`… |
+| `advice` | Conseils : `search` (un changement à la fois), `odds` (gagner plus souvent), `teams` (répartition). |
+
+Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et `engine/stmts` ; une instruction d'ennemi, dans `book/types`, `book/reader/ops` et le fichier de `engine/foes` qui traite son sujet.
 
 ## Combats témoins
 

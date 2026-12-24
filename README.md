@@ -52,11 +52,11 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 
 | Dossier | Rôle |
 | --- | --- |
-| `crates/station-core` | Cœur en Rust : catalogue, base SQLite, vitrine Enka, vœux, calculs à venir. Testé seul (`cargo test -p station-core`). |
+| `crates/station-core` | Cœur en Rust : catalogue, base SQLite, vitrine Enka, vœux, simulation. Testé seul (`cargo test -p station-core`). Les actions de l'interface sont dans `src/commands`, écrites une fois pour le PC et l'iPhone. |
 | `crates/station-capture` | Copie de l'image de la fenêtre du jeu (Windows). |
 | `crates/station-ocr` | Lecture du texte (modèles PP-OCRv6 dans `modeles`) et suivi des écrans. `cargo run --release -p station-ocr --example suivre -- dossier/*.png` rejoue des captures. |
-| `crates/station-web` | Le même cœur en WebAssembly, pour la version web. Une commande ajoutée à `src-tauri` doit l'être ici aussi : son test dit laquelle manque. |
-| `src-tauri` | Coquille de bureau Tauri 2 : expose le cœur à l'interface. Contient le paquet de catalogue embarqué (`catalogue/fr.json`) et les fiches détaillées (`catalogue/fiches.json`) ; garde les images du jeu sur l'ordinateur. |
+| `crates/station-web` | Le même cœur en WebAssembly, pour la version web. Son test vérifie que chaque action demandée par l'interface existe des deux côtés. |
+| `src-tauri` | Coquille de bureau Tauri 2 : ce qui dépend du PC (fenêtre, fichiers, réseau, lecture à l'écran). Contient le paquet de catalogue embarqué (`catalogue/fr.json`) et les fiches détaillées (`catalogue/fiches.json`) ; garde les images du jeu sur l'ordinateur. |
 | `ui` | Interface Svelte 5 + TypeScript. `npm run dev` l'ouvre dans un navigateur avec un faux cœur. |
 | `tools/complement` | Construit `catalogue/complement.json` depuis TurnBasedGameData : les personnages, cônes, reliques et succès sortis que StarRailRes n'a pas encore. Fusionné au chargement, sans jamais remplacer StarRailRes. `--verifier 1512,1513` compare le script à des fiches connues. |
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |

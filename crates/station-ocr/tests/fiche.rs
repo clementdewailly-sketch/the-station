@@ -49,7 +49,7 @@ fn a_character_sheet_ends_up_in_the_database() {
     }
 
     let c = db.characters(&account.id).unwrap().pop().expect("personnage enregistré");
-    assert_eq!((c.character_id, c.level, c.source.as_str()), (1310, 80, "ecran"));
+    assert_eq!((c.character_id, c.level, c.stamp.source.as_str()), (1310, 80, "ecran"));
     assert_eq!(c.stats.as_ref().unwrap()["Speed"], 134.0);
     assert_eq!(c.light_cone.as_ref().map(|l| (l.id, l.level, l.superimposition)), Some((23025, 80, 1)));
     assert_eq!((c.relics.len(), c.relics[0].piece_id, c.relics[0].level), (1, 61191, 15));
