@@ -20,7 +20,8 @@ pub enum Target {
 }
 
 /// Au-delà, les lectures en attente les plus anciennes sont oubliées.
-const MAX_PENDING: usize = 200;
+/// Assez pour tous les personnages du jeu, si le compte est ajouté après coup.
+const MAX_PENDING: usize = 2000;
 
 #[derive(Default)]
 pub struct Recorder {
