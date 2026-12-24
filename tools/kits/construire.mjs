@@ -473,7 +473,7 @@ async function main() {
       .filter((t) => {
         const cle = t.map((m) => memeQue(m.id)).sort().join();
         return !vues.has(cle) && vues.add(cle);
-      }).slice(0, 4);
+      }).slice(0, 6);
     const review = analyse(id);
     if (!review) sansAnalyse.push(id);
     characters.push({ id, enhanced: !!f?.renforce, kits, teams, review });

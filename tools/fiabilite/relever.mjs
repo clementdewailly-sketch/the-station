@@ -1,6 +1,6 @@
 // Relève ce que jouent vraiment les joueurs, pour contrôler les conseils de l'app.
 //
-// Usage : node tools/fiabilite/relever.mjs [--edition 4.7.1] [--cache dossier]
+// Usage : node tools/fiabilite/relever.mjs [--edition 4.7.1] [--cache dossier] [--forcer]
 //
 // Source : LvlUrArti/MocData (Hugging Face, licence MIT), builds et résultats de
 // fin de jeu de plusieurs milliers de comptes publics. Seuls des totaux sont gardés
@@ -192,6 +192,10 @@ const MODES = [
 
 async function main() {
   const edition = option("--edition") ?? (await derniere());
+  if (!process.argv.includes("--forcer") && existsSync(SORTIE) && JSON.parse(readFileSync(SORTIE, "utf8")).info.edition === edition) {
+    console.log(`Relevé ${edition} déjà à jour.`);
+    return;
+  }
   const config = JSON.parse(await telecharger("https://huggingface.co/datasets/LvlUrArti/MocDataProcessed/resolve/main/config.json"))[edition];
   const [builds, ...combats] = await Promise.all([tableau(`${edition}_build.csv`), ...MODES.map((m) => tableau(`${edition}${m.suffixe}.csv`))]);
 

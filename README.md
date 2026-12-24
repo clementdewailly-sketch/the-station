@@ -58,6 +58,7 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/modes` | Relève la saison des Guerres des monnaies et de l'Univers parallèle (`catalogue/modes.json`), avec les essais des calculs. Entretien : son `LISEZMOI.md`. |
 | `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`) et traduit les règles de leurs ennemis (`catalogue/comportements.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
+| `tools/fiabilite` | Contrôle interne des conseils : les compare aux joueurs relevés en fin de jeu et au simulateur, garde les désaccords tranchés. Rien n'apparaît dans l'app. Entretien : son `LISEZMOI.md`. |
 | `tools/web` | Version web : `construire.mjs` la construit dans `dist-web`, `essai.mjs` la parcourt au format iPhone dans un vrai navigateur. |
 | `tools/suivi` | Construit `catalogue/suivi.json` : bannières et succès. Les dates, prises dans les annonces officielles, se tiennent à la main dans `calendrier.json` ; voir son `LISEZMOI.md`. |
 | `tools/farm` | Relève les noms des lieux où dépenser son énergie (`lieux.mjs`, à relancer quand le jeu ajoute un lieu) et contrôle le planning. |
@@ -70,6 +71,7 @@ Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les
 
 - Données du jeu : [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Mar-7th, AGPL-3.0), et TurnBasedGameData (DimbreathBot) pour les nouveautés. Images et noms : © HoYoverse.
 - Kits expert (reliques, stats visées, priorités) : repères factuels relevés à la main dans les guides de [Prydwen](https://www.prydwen.gg/star-rail/) (© Prydwen.gg), sans reprise de texte ; chaque fiche renvoie vers son guide. Fichier `tools/kits/expert.json`.
+- Équipes les plus jouées et contrôle des conseils : [MocData](https://huggingface.co/datasets/LvlUrArti/MocData) de LvlUrArti (MIT) ; seuls des totaux sont gardés, aucun joueur.
 - Poids des sous-stats, équipes, probabilités des reliques et formules de dégâts (relues puis réécrites) : [Fribbels hsr-optimizer](https://github.com/fribbels/hsr-optimizer) (MIT, © 2024 Fribbels).
 - Boss, effets et conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Images des ennemis : [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures). © HoYoverse.

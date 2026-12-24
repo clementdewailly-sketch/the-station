@@ -34,8 +34,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Construction et contrôles
         run: |
+          cp src-tauri/catalogue/kits.json "$RUNNER_TEMP/kits-avant.json"
+          # Relevé de joueurs indisponible : on garde le précédent.
+          node tools/fiabilite/relever.mjs || echo "::warning::relevé de joueurs non mis à jour"
           node tools/complement/construire.mjs
           node tools/kits/construire.mjs
+      - name: Contrôle des conseils face aux joueurs
+        run: node tools/fiabilite/comparer.mjs --avant "$RUNNER_TEMP/kits-avant.json"
       - name: Tests du cœur avec les nouveaux kits
         run: cargo test -p station-core --test kits --test complement
       - uses: actions/upload-artifact@v4
@@ -44,6 +49,8 @@ jobs:
           path: |
             src-tauri/catalogue/kits.json
             src-tauri/catalogue/complement.json
+            tools/fiabilite/references.json
+            tools/fiabilite/bilan.json
           if-no-files-found: error
           retention-days: 7
 
@@ -58,15 +65,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: kits
-          path: src-tauri/catalogue
+          path: .
       - name: Enregistrer si les kits ont changé
         run: |
-          if git diff --quiet -- src-tauri/catalogue/kits.json src-tauri/catalogue/complement.json; then
+          if git diff --quiet -- src-tauri/catalogue tools/fiabilite; then
             echo "Kits inchangés."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src-tauri/catalogue/kits.json src-tauri/catalogue/complement.json
+          git add src-tauri/catalogue/kits.json src-tauri/catalogue/complement.json tools/fiabilite/references.json tools/fiabilite/bilan.json
           git commit -m "Kits recommandés : mise à jour automatique"
           git push
