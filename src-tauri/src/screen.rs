@@ -133,6 +133,8 @@ pub struct Status {
     unknown_name: Option<UnknownName>,
     /// Captures de test encore à prendre.
     samples_left: u32,
+    /// Succès lus dans la liste du jeu depuis son ouverture.
+    achievements: usize,
     /// Largeur et hauteur de l'image du jeu.
     image: Option<(usize, usize)>,
     tour: Option<TourStatus>,
@@ -153,6 +155,7 @@ impl Status {
             unknown_uid: None,
             unknown_name: None,
             samples_left: 0,
+            achievements: 0,
             image: None,
             tour: None,
         }
@@ -492,6 +495,10 @@ impl Worker {
                 Event::UnknownName { name, path } => status.unknown_name = Some(UnknownName { name, path }),
                 // Les reliques libres n'ont pas encore de place dans la base.
                 Event::BagRelic(_) => {}
+                Event::Achievements(ids) => {
+                    status.achievements += ids.len();
+                    recorder.push_achievements(ids);
+                }
                 Event::Uid(uid) => recorder.set_uid(uid),
                 Event::Endgame { result, teams } => recorder.push_run(result, teams),
                 Event::Lineup(team) => recorder.push_lineup(team),

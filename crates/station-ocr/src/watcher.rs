@@ -37,6 +37,8 @@ pub enum Event {
     Lineup(Lineup),
     /// Relique du Sac que personne ne porte.
     BagRelic(Relic),
+    /// Succès accomplis, vus dans la liste du jeu.
+    Achievements(Vec<u32>),
 }
 
 /// Image réduite en niveaux de gris, pour savoir si une zone a changé.
@@ -128,6 +130,17 @@ enum Seen {
     Nothing,
 }
 
+#[derive(Default)]
+struct AchievementPage {
+    open: bool,
+    sig: Signature,
+    moving: u32,
+    /// Lectures de l'image affichée.
+    reads: u32,
+    /// Nombre de fois où chaque succès a été lu comme accompli.
+    seen: BTreeMap<u32, u32>,
+}
+
 struct Context {
     id: u32,
     path: String,
@@ -164,6 +177,7 @@ pub struct Watcher {
     bag_seen: Option<Relic>,
     bag_sent: Vec<Relic>,
     bag_tries: u32,
+    achievements: AchievementPage,
     tries: u32,
     settled_at: Option<f64>,
     /// Lectures vides de suite sans en-tête : la fiche a été quittée.
@@ -219,6 +233,7 @@ impl Watcher {
             bag_seen: None,
             bag_sent: Vec::new(),
             bag_tries: 0,
+            achievements: AchievementPage::default(),
             tries: 0,
             settled_at: None,
             blanks: 0,
@@ -252,6 +267,7 @@ impl Watcher {
     pub fn reset(&mut self) {
         self.session.clear();
         self.bag_sent.clear();
+        self.achievements = AchievementPage { open: self.achievements.open, ..AchievementPage::default() };
         self.bag_sig = Signature::default();
         self.panel_sig = Signature::default();
         self.settled_at = None;
@@ -389,6 +405,9 @@ impl Watcher {
         if self.bag {
             self.read_bag(img, &view, &mut events)?;
         }
+        if self.achievements.open {
+            self.read_achievements(img, &view, &mut events)?;
+        }
 
         if self.tabs {
             let bar = Zone { y: AVATAR_BAR.y + self.view.top, ..AVATAR_BAR };
@@ -445,6 +464,11 @@ impl Watcher {
         let bag = header.is_none() && is_bag(&lines);
         if bag != self.bag {
             (self.bag, self.bag_sig, self.bag_seen) = (bag, Signature::default(), None);
+        }
+        let open = header.is_none() && is_achievements(&lines);
+        if open != self.achievements.open {
+            self.achievements.open = open;
+            self.achievements.sig = Signature::default();
         }
         if let Some(mode) = mode_on_screen(&lines) {
             // Nouveau défi : les équipes vues avant n'en font pas partie.
@@ -697,7 +721,8 @@ impl Watcher {
     /// Relique choisie dans le Sac. Seules celles que personne ne porte sont
     /// transmises, après deux lectures égales.
     fn read_bag(&mut self, img: &Image, view: &Viewport, events: &mut Vec<Event>) -> Result<(), OcrError> {
-        let sig = Signature::of(img, Self::rect(view, BAG_PANEL));
+        let mut sig = Signature::of(img, Self::rect(view, BAG_PANEL));
+        sig.0.extend(Signature::of(img, Self::rect(view, BAG_OWNER)).0);
         if sig.difference(&self.bag_sig) > CHANGED {
             self.bag_sig = sig;
             self.bag_tries = 0;
@@ -728,6 +753,46 @@ impl Watcher {
             }));
         } else {
             self.bag_seen = relic;
+        }
+        Ok(())
+    }
+
+    /// Liste des succès, que le joueur fait défiler. Un succès compte après
+    /// avoir été lu deux fois, sur deux images différentes ou non.
+    fn read_achievements(&mut self, img: &Image, view: &Viewport, events: &mut Vec<Event>) -> Result<(), OcrError> {
+        let sig = Signature::of(img, Self::rect(view, FULL));
+        let change = sig.difference(&self.achievements.sig);
+        if change > CHANGED {
+            self.achievements.sig = sig;
+            self.achievements.reads = 0;
+        }
+        // La liste défile : le texte serait flou, et la lecture inutile.
+        if change > MOVING && self.achievements.moving < MAX_MOVING {
+            self.achievements.moving += 1;
+            return Ok(());
+        }
+        self.achievements.moving = 0;
+        if self.achievements.reads >= 2 {
+            return Ok(());
+        }
+        self.achievements.reads += 1;
+        self.zones.borrow_mut().clear();
+        let lines = self.read(img, view, FULL, 0.9)?;
+        let done = parse_achievements(&self.names, &lines);
+        let text: Vec<String> = lines.iter().map(|l| format!("{} [{:.0},{:.0}]", l.text, l.x, l.y)).collect();
+        // L'UID est écrit en bas de l'écran.
+        let text = text.into_iter().filter(|t| find_uid(t).is_none()).collect::<Vec<_>>().join(" | ");
+        self.pages.insert("Succès".into(), format!("  image : {} × {}\n  {text}\n  résultat : {} accomplis", img.width, img.height, done.len()));
+        let mut sure = Vec::new();
+        for id in done {
+            let seen = self.achievements.seen.entry(id).or_insert(0u32);
+            *seen += 1;
+            if *seen == 2 {
+                sure.push(id);
+            }
+        }
+        if !sure.is_empty() {
+            events.push(Event::Achievements(sure));
         }
         Ok(())
     }

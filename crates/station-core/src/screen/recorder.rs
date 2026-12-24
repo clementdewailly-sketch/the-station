@@ -29,6 +29,7 @@ pub struct Recorder {
     pending: Vec<(u32, Reading)>,
     lineups: Vec<Lineup>,
     runs: Vec<(EndgameResult, Vec<Lineup>)>,
+    achievements: Vec<u32>,
     /// Vrai s'il y a quelque chose de nouveau à essayer d'écrire.
     dirty: bool,
     last_target: Option<Target>,
@@ -42,6 +43,7 @@ impl Recorder {
             self.pending.clear();
             self.lineups.clear();
             self.runs.clear();
+            self.achievements.clear();
         }
         self.uid = Some(uid);
         self.dirty = true;
@@ -65,6 +67,12 @@ impl Recorder {
     /// `teams` : équipes vues pendant le défi, dans l'ordre des nœuds.
     pub fn push_run(&mut self, run: EndgameResult, teams: Vec<Lineup>) {
         self.runs.push((run, teams));
+        self.dirty = true;
+    }
+
+    /// Succès vus comme accomplis dans la liste du jeu.
+    pub fn push_achievements(&mut self, ids: Vec<u32>) {
+        self.achievements.extend(ids);
         self.dirty = true;
     }
 
@@ -106,6 +114,11 @@ impl Recorder {
         for (run, teams) in std::mem::take(&mut self.runs) {
             let teams = teams.iter().map(|t| db.resolve_lineup(account, t)).collect::<Result<_>>()?;
             changed |= db.add_endgame_run(account, &run, teams)?.is_some();
+        }
+        let ids = std::mem::take(&mut self.achievements);
+        if !ids.is_empty() {
+            db.set_achievements(account, &ids, true)?;
+            changed = true;
         }
         // Le résumé d'abord : c'est lui qui crée un personnage inconnu.
         let mut queue = std::mem::take(&mut self.pending);
