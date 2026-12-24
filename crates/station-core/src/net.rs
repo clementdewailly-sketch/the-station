@@ -153,15 +153,18 @@ impl Images {
             404 => {}
             _ => return Err(Error::Network(format!("image refusée (code {status})"))),
         }
+        // Un hébergeur de secours en panne ne bloque pas les autres, mais son
+        // refus passager ne prouve pas que l'image n'existe pas.
+        let mut refused = None;
         for url in others {
-            // Un hébergeur de secours en panne ne bloque ni les autres ni la suite.
-            if let Ok((200, body)) = get(&self.agent, url, None) {
-                if image_type(&body).is_some() {
-                    return Ok(Some(body));
-                }
+            match get(&self.agent, url, None) {
+                Ok((200, body)) if image_type(&body).is_some() => return Ok(Some(body)),
+                Ok((429 | 500.., _)) => refused = Some(Error::Network("image refusée par l'hébergeur de secours".into())),
+                Ok(_) => {}
+                Err(e) => refused = Some(e),
             }
         }
-        Ok(None)
+        refused.map_or(Ok(None), Err)
     }
 }
 
