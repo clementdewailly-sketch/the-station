@@ -56,11 +56,28 @@ pub struct EndgameResult {
     pub nodes: Vec<u32>,
 }
 
+/// Meilleurs résultats passés, affichés à côté de celui du défi.
+const RECORDS: &[&str] = &["meilleur", "record", "best", "highest"];
+
+/// « Niveau 12 », « Stage 12 », « Difficulté IV » : le numéro seul après le mot.
+fn level(text: &str) -> Option<u32> {
+    let (word, n) = text.trim().trim_end_matches([')', ':']).rsplit_once(' ')?;
+    let word = normalize(word);
+    if !["niveau", "stage", "difficulte", "difficulty", "etage", "floor"].iter().any(|w| word.ends_with(w)) {
+        return None;
+    }
+    const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
+    integer(n).or_else(|| ROMAN.iter().position(|r| *r == n).map(|i| i as u32 + 1))
+}
+
 /// Bandeau de fin de défi : réussi (`true`) ou non.
 pub fn result_title(lines: &[Line]) -> Option<bool> {
     const TITLES: &[(&str, bool)] = &[
         ("defireussi", true),
         ("defitermine", true),
+        // Titre neutre du jeu : un échec s'y dit « Challenge Failed ».
+        ("challengeended", true),
+        ("findudefi", true),
         ("combatgagne", true),
         ("challengecompleted", true),
         ("challengecomplete", true),
@@ -84,7 +101,9 @@ pub fn parse_result(lines: &[Line], last_mode: Option<EndgameMode>) -> Option<En
     let mode = mode_on_screen(lines);
 
     let after = |words: &[&str]| -> Option<u32> {
-        let label = sure.iter().find(|l| words.iter().any(|w| contains(&l.text, w)))?;
+        let label = sure
+            .iter()
+            .find(|l| words.iter().any(|w| contains(&l.text, w)) && !RECORDS.iter().any(|r| contains(&l.text, r)))?;
         trailing_integer(&label.text).or_else(|| {
             // Valeur à droite du libellé, ou juste en dessous.
             sure.iter()
@@ -100,7 +119,8 @@ pub fn parse_result(lines: &[Line], last_mode: Option<EndgameMode>) -> Option<En
         })
     };
     let cycles = after(&["cycles utilises", "cycles used"]).filter(|c| *c <= 60);
-    let score = after(&["score total", "total score", "score final", "final score"]);
+    let score = after(&["score total", "total score", "score final", "final score"])
+        .or_else(|| after(&["score actuel", "current score"]));
     // « Nœud 1 », avec ou sans sa valeur sur la même ligne. Le numéro, petit,
     // n'est pas toujours lu : c'est l'ordre à l'écran qui compte.
     let mut labels: Vec<&Line> = sure
@@ -134,7 +154,7 @@ pub fn parse_result(lines: &[Line], last_mode: Option<EndgameMode>) -> Option<En
     let stage = sure.iter().find_map(|l| {
         let t = &l.text;
         let named = MODE_WORDS.iter().any(|(w, _)| contains(t, w));
-        named.then(|| trailing_integer(t)).flatten().filter(|n| (1..=12).contains(n))
+        named.then(|| trailing_integer(t)).flatten().or_else(|| level(t)).filter(|n| (1..=12).contains(n))
     });
     Some(EndgameResult { mode, success, stage, cycles, score, nodes })
 }

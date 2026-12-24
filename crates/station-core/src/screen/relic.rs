@@ -40,6 +40,7 @@ const STAT_LABELS: &[(&str, &str, &str)] = &[
     ("atk", "AttackDelta", "AttackAddedRatio"),
     ("def", "DefenceDelta", "DefenceAddedRatio"),
     ("vit", "SpeedDelta", ""),
+    ("vitesse", "SpeedDelta", ""),
     ("spd", "SpeedDelta", ""),
     ("chancesdecoupcritique", "", "CriticalChanceBase"),
     ("tauxcrit", "", "CriticalChanceBase"),
@@ -49,6 +50,8 @@ const STAT_LABELS: &[(&str, &str, &str)] = &[
     ("effetderupture", "", "BreakDamageAddedRatioBase"),
     ("breakeffect", "", "BreakDamageAddedRatioBase"),
     ("augmdessoinsprodigues", "", "HealRatioBase"),
+    ("augmentationdessoinsprodigues", "", "HealRatioBase"),
+    ("soinsprodigues", "", "HealRatioBase"),
     ("outgoinghealingboost", "", "HealRatioBase"),
     ("tauxderegenerationdenergie", "", "SPRatioBase"),
     ("energyregenerationrate", "", "SPRatioBase"),
@@ -174,6 +177,22 @@ pub fn parse_relic(cat: &Catalogue, names: &Names, lines: &[Line]) -> Result<Rel
         return Err(unsure);
     }
     Ok(Relic { piece_id: piece.id, set_id: set, slot, rarity: piece.rarity, level, main, subs })
+}
+
+/// L'en-tête est celui du Sac, onglet Reliques.
+pub fn is_bag(header: &[Line]) -> bool {
+    let any = |words: &[&str]| {
+        header.iter().any(|l| l.confidence >= 0.8 && words.iter().any(|w| normalize(&l.text) == *w))
+    };
+    any(&["inventaire", "inventory"]) && any(&["reliques", "relics"])
+}
+
+/// La ligne sous la relique du Sac dit qu'un personnage la porte.
+pub fn is_equipped(lines: &[Line]) -> bool {
+    lines.iter().filter(|l| l.confidence >= MIN_CONFIDENCE).any(|l| {
+        // Le portrait peut être lu comme une lettre avant le mot.
+        l.text.split_whitespace().any(|w| best(w, [("equipe", ()), ("equipee", ()), ("equipped", ())].into_iter(), 0.75).is_some())
+    })
 }
 
 /// Les sous-stats se suivent à intervalle régulier : un trou veut dire qu'une

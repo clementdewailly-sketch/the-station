@@ -114,7 +114,7 @@ export interface ScreenStatus {
   supported: boolean;
   /** The Station a été lancée en administrateur. */
   elevated: boolean;
-  phase: "off" | "loading" | "no_game" | "hidden" | "black" | "watching" | "error";
+  phase: "off" | "loading" | "no_game" | "hidden" | "black" | "too_small" | "watching" | "error";
   message: string | null;
   character_id: number | null;
   last_character: number | null;
@@ -124,11 +124,20 @@ export interface ScreenStatus {
   unknown_uid: string | null;
   unknown_name: { name: string; path: string } | null;
   samples_left: number;
+  /** Largeur et hauteur de l'image du jeu. */
+  image: [number, number] | null;
   tour: {
     running: boolean;
     started: boolean;
     characters: number;
-    end: "finished" | "no_sheet" | "no_response" | "lost" | "user" | "not_in_front" | "failed" | null;
+    /** Passés, car déjà lus en entier récemment. */
+    skipped: number;
+    /** Lus en entier pendant cet import. */
+    complete: number;
+    missed: { character_id: number; parts: string[] }[];
+    /** Personnage et partie en cours, ou au moment de l'arrêt. */
+    at: [number, string] | null;
+    end: "finished" | "no_sheet" | "no_response" | "lost" | "user" | "not_in_front" | "denied" | "failed" | null;
   } | null;
 }
 
@@ -489,7 +498,7 @@ export const api = {
 
   screenStatus: () => call<ScreenStatus>("screen_status"),
   screenSamples: () => call<void>("screen_samples"),
-  screenTourStart: (minLevel: number) => call<void>("screen_tour_start", { minLevel }),
+  screenTourStart: (minLevel: number, resume: boolean) => call<void>("screen_tour_start", { minLevel, resume }),
   screenTourStop: () => call<void>("screen_tour_stop"),
   screenSamplesDir: () => call<string>("screen_samples_dir"),
   screenDiagnostic: () => call<string>("screen_diagnostic"),

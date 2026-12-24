@@ -479,8 +479,8 @@ fn screen_samples(reader: State<Screen>) {
 /// Import automatique : l'app parcourt les fiches des personnages en cliquant.
 /// Lancé seulement par l'utilisateur, averti du risque pour son compte.
 #[tauri::command]
-fn screen_tour_start(reader: State<Screen>, min_level: u32) {
-    reader.send(Command::StartTour { min_level });
+fn screen_tour_start(reader: State<Screen>, min_level: u32, resume: bool) {
+    reader.send(Command::StartTour { min_level, resume });
 }
 
 #[tauri::command]
