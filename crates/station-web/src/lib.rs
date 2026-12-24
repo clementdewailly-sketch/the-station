@@ -21,7 +21,7 @@ use station_core::combat::rotations::{server_offset, Node, Rotations};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view};
 use station_core::complement::Complement;
-use station_core::db::{CharacterInput, Db, EndgameRun, OwnedRelic};
+use station_core::db::{CharacterInput, Db, EndgameRun, ModeEntry, OwnedRelic};
 use station_core::kits::{self, Kits};
 use station_core::odds::{self, Goal};
 use station_core::relics::{from_input, judge_one, notes, report, Account, Piece, RelicInput, SLOTS};
@@ -263,6 +263,10 @@ impl Core {
                 }
                 reply(db.wear_relics(&a.account()?, a.get("characterId")?, &ids).map_err(text)?)
             }
+
+            "mode_entries" => reply(db.mode_entries(&a.account()?, &a.get::<String>("mode")?).map_err(text)?),
+            "mode_entry_save" => reply(db.save_mode_entry(&a.account()?, &a.get::<ModeEntry>("entry")?).map_err(text)?),
+            "mode_entry_delete" => reply(db.delete_mode_entry(&a.account()?, &a.get::<String>("id")?).map_err(text)?),
 
             "achievements_get" => reply(db.achievements(&a.account()?).map_err(text)?),
             "achievements_set" => {

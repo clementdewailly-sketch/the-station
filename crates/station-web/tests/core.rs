@@ -26,7 +26,7 @@ fn ask(c: &mut Core, command: &str, args: Value) -> Value {
 
 /// Commandes de l'interface que la page web traite elle-même ou n'offre pas.
 const ELSEWHERE: &[&str] = &[
-    "kits_pack", "suivi_pack", "suivi_update", "catalogue_update", "kits_update", "combat_update", "account_import_showcase",
+    "kits_pack", "suivi_pack", "suivi_update", "modes_pack", "modes_update", "catalogue_update", "kits_update", "combat_update", "account_import_showcase",
     "screen_status", "screen_samples", "screen_tour_start", "screen_tour_stop", "screen_samples_dir", "screen_diagnostic",
     "restart_as_admin", "warps_import", "backup_save", "text_file_write", "text_file_read", "image_write",
 ];

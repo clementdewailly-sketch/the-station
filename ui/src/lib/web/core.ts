@@ -99,10 +99,12 @@ const noScreen: ScreenStatus = {
 const here: Record<string, (a: Record<string, string>) => Promise<unknown>> = {
   kits_pack: () => pack("kits.json"),
   suivi_pack: () => pack("suivi.json"),
+  modes_pack: () => pack("modes.json"),
   // Les données arrivent avec la page, mise à jour d'un bloc (voir update.ts).
   catalogue_update: async () => ({ status: "up_to_date" }),
   kits_update: async () => ({ status: "up_to_date" }),
   combat_update: async () => ({ status: "up_to_date" }),
+  modes_update: async () => ({ status: "up_to_date" }),
   suivi_update: async () => ({ status: "up_to_date" }),
   screen_status: async () => noScreen,
   account_import_showcase: async () => {
