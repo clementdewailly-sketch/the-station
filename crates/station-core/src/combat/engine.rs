@@ -2594,6 +2594,12 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                 }
+                // Le tour attendu ne viendra pas si l'autre est tombé.
+                if let Some(c) = self.style.cue.get(i).copied().flatten().map(usize::from) {
+                    if self.current != c && self.units[c].active {
+                        continue;
+                    }
+                }
                 let support = !matches!(self.fighters[i].role, Role::Dps | Role::Sub);
                 if support && self.style.hold && i != self.carry {
                     // Garder l'ultime de soutien pour juste avant le tour de l'attaquant.

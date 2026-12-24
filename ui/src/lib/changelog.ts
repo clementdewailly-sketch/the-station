@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.6",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulation : les ultimes sont lancés au bon moment. Quand c'est meilleur, un personnage attend son tour, ou celui d'un équipier, au lieu de lancer le sien dès que l'énergie est pleine.",
+      "Beaucoup d'équipes gagnent ainsi plus vite ou plus souvent. En échange, chaque simulation demande une à deux secondes de calcul de plus.",
+    ],
+  },
+  {
     version: "0.5.5",
     date: "24 décembre 2026",
     notes: [
