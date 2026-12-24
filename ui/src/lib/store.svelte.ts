@@ -7,7 +7,7 @@ import { inEnglish } from "./names";
 import { route, routes, type Page } from "./routes";
 import { applyScale, type Scale } from "./scale";
 import { applyTheme, defaultTheme, sanitizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
-import type { Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack, SuiviPack } from "./types";
+import type { ConeSheet, Achievement, Character, CharacterKits, Element, KitPack, LightCone, Pack, PathInfo, Property, GameItem, RelicPiece, RelicSet, Sheet, SheetPack, SuiviPack } from "./types";
 
 export type { Page };
 export type Params = Record<string, string>;
@@ -72,6 +72,7 @@ class Catalogue {
   /** Fiches détaillées : lourdes, donc lues à la première page de personnage. */
   sheetPack = $state.raw<SheetPack | null>(null);
   sheets = new Map<number, Sheet>();
+  coneSheets = new Map<number, ConeSheet>();
   items = new Map<number, GameItem>();
   private reading: Promise<void> | null = null;
 
@@ -79,6 +80,7 @@ class Catalogue {
     this.reading ??= api.sheetsPack().then(
       (p) => {
         this.sheets = new Map(p.characters.map((x) => [x.id, x]));
+        this.coneSheets = new Map(p.cones.map((x) => [x.id, x]));
         this.items = new Map(p.items.map((x) => [x.id, x]));
         this.sheetPack = p;
       },

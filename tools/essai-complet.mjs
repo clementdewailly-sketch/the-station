@@ -213,6 +213,31 @@ export async function tour({ page, send, wait, until }) {
     await look("Vœux, historique");
   });
 
+  await step("Planning de farm", async () => {
+    await open("Planning de farm");
+    await until("calcul", () => page("!!document.querySelector('main .panel h2, main .panel h3')"));
+    if (await page("[...document.querySelectorAll('main button')].some((b) => b.innerText.includes('Partir de cette proposition'))")) await click("main button", "Partir de cette proposition");
+    else {
+      await click("main button", "Choisir un personnage");
+      await until("choix", () => page("document.querySelectorAll('dialog .item').length"));
+      await look("Planning, choix");
+      for (let i = 0; i < 2; i++) await page(`document.querySelectorAll('dialog .item')[${i}].click()`);
+      await click("dialog button", "Terminé");
+    }
+    const goals = await until("objectifs", () => page("document.querySelectorAll('main .goal').length"));
+    await look("Planning");
+    await page("document.querySelector('main [aria-label^=\"Fait :\"]').click()");
+    await until("journée cochée", () => page("!!document.querySelector('main [aria-label^=\"Annuler :\"]')"));
+    await page("document.querySelector('main [aria-label^=\"Annuler :\"]').click()");
+    await page("document.querySelector('main [aria-label^=\"Régler\"]').click()");
+    await wait(300);
+    await look("Planning, objectif");
+    await click("dialog button", "Terminé");
+    await click("main [role=tab]", "Matériaux");
+    await look("Planning, matériaux");
+    facts.push(`Planning de farm : ${goals} personnages planifiés`);
+  });
+
   await step("Succès", async () => {
     await open("Succès");
     const count = await until("liste", () => page("document.querySelectorAll('.ach').length"));
