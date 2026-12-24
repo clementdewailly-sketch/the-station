@@ -2594,6 +2594,9 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                 }
+                if self.style.own >> i & 1 == 1 && self.current != i {
+                    continue;
+                }
                 let support = !matches!(self.fighters[i].role, Role::Dps | Role::Sub);
                 if support && self.style.hold && i != self.carry {
                     // Garder l'ultime de soutien pour juste avant le tour de l'attaquant.

@@ -204,7 +204,18 @@ fn recit() {
     let r = &b.rot.rotations[var("RANG", 0usize)];
     let n = &r.nodes[var("COMBAT", 0usize)];
     let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
-    let style = team::Bench::new(&fight, &b.lib).play(&b.team).unwrap().style;
+    // Par défaut la façon de jouer de l'app ; RAPIDE=1 : celle des combats moyens.
+    let duel = Duel { fight: &fight, lib: &b.lib, team: &b.team };
+    let style = if var("RAPIDE", 0) == 1 { team::Bench::new(&fight, &b.lib).play(&b.team).unwrap().style } else { duel.style().0 };
+    // COMBATS=n : seulement le bilan de n combats.
+    if var("COMBATS", 0u64) > 0 {
+        let l = duel.many(style, 1000..=999 + var("COMBATS", 0u64));
+        let mut t: Vec<f64> = l.iter().filter(|b| b.won).map(|b| b.time).collect();
+        t.sort_by(f64::total_cmp);
+        let q = |p: f64| t.get(((t.len() as f64 - 1.0) * p) as usize).copied().unwrap_or(0.0);
+        println!("gagnés {}/{} ; {:.0} / {:.0} / {:.0} / {:.0} (min, 10 %, médiane, 90 %) ; {style:?}", t.len(), l.len(), q(0.0), q(0.1), q(0.5), q(0.9));
+        return;
+    }
     let mut sim = Sim::new(&fight, &b.team, &b.lib.names, style, true);
     if var("GRAINE", 0) > 0 {
         sim = sim.with_dice(var("GRAINE", 0));

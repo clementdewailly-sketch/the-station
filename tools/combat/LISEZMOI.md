@@ -51,7 +51,7 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 - Une instruction inconnue est notée dans `gaps` : l'app affiche, ennemi par ennemi, combien de détails manquent. `cargo test --release -p station-core --test combat -- --ignored --nocapture gaps` donne le détail.
 - Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
 - Dans un effet, une variable sans cible appartient au porteur de l'effet, puis à celui qui l'a posé.
-- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique.
+- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Deux personnages n'en ont pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat, et March 7th (Préservation), dont le gel n'agit pas sur les boss (le gel posé par l'équipe n'est pas simulé).
 
 `live.rs` joue 400 combats avec de vrais tirages, choisit la façon de jouer qui gagne le plus, puis rend une victoire typique (ou une défaite typique) image par image pour l'écran « Regarder le combat ».
 
@@ -82,6 +82,7 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 ## Comparer à un vrai combat
 
 - Rejouer une équipe avec son vrai équipement : `BUILDS=equipe.json` (hors du dépôt : ce sont des données de joueur), `CHOIX=n` pour l'effet de mode choisi, `STATS=1` pour afficher les stats à comparer à la fiche en jeu, `TRACE=1` pour le déroulé (`P` : Panache, `E[…]` : énergies) avec le test `joute`.
+- `recit` cherche la façon de jouer sur de vrais tirages, comme l'app. `COMBATS=300` ne donne que le bilan (victoires, temps minimal, médian, lent) ; `RAPIDE=1` reprend la façon de jouer des combats moyens, moins bonne : ne pas s'en servir pour juger la vitesse d'une équipe.
 - Relever dans la vidéo, action par action : valeur d'action, énergies, Panache, puis les dégâts. Tant que l'ordre et les ressources diffèrent, les dégâts ne veulent rien dire.
 - Ce qu'une vidéo du 24 décembre 2026 a tranché : +1 Panache par personnage d'Allégresse au début du combat et après chaque Liesse ; aucun Panache pour un point de compétence dépensé ; comicompétences jouées dans l'ordre croissant de leur priorité ; le premier tir de la roulette du Crâne divin est sans risque ; `ahastart` se déclenche avant que le Panache de la Liesse soit compté.
 - La deuxième phase de la même vidéo a tranché : `FinalFormulaType: ByBaseDamage` livre les dégâts de base tels quels (un tir de roulette retire exactement 2,5 %, puis 5 %, puis 10 % des PV max du boss, sans défense, vulnérabilité ni résistance) ; une perte de PV avec `ConsumeShield` passe par les blocages et les boucliers (la Répulsion de Perle en prend 60 %) et ne dépasse jamais 100 % des PV max ; un vol d'énergie n'atteint pas les jauges propres à un personnage (`special`). Le joueur filmé tire encore à 62 % et 78 % de risque ; le simulateur, lui, s'arrête quand l'éclatement viderait un allié.
