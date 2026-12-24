@@ -399,7 +399,8 @@ pub enum Stmt {
     Els { sel: Sel, filter: Option<Expr>, n: Expr },
     /// Fait lancer son ultime à une unité, sans condition.
     FreeUlt { sel: Sel },
-    Tough { sel: Sel, n: Expr },
+    /// `fixed` : robustesse retirée telle quelle, sans bonus ni super faille.
+    Tough { sel: Sel, filter: Option<Expr>, n: Expr, fixed: bool },
     /// Inflige des dégâts de faille comme si l'ennemi venait d'être brisé.
     Shatter { sel: Sel, mult: Expr },
 }
@@ -435,6 +436,8 @@ pub enum Event {
     /// Après une de ses propres attaques.
     Attack,
     AllyAttack,
+    /// Un allié vient de poser une faiblesse sur un ennemi.
+    Implant,
     /// Touché par un ennemi.
     Struck,
     AllyStruck,
@@ -466,9 +469,9 @@ pub enum Event {
     Shielded,
 }
 
-pub const N_EVENTS: usize = 36;
+pub const N_EVENTS: usize = 37;
 
-const EVENTS: [(&str, Event); 36] = [
+const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -483,6 +486,7 @@ const EVENTS: [(&str, Event); 36] = [
     ("allycast", Event::AllyCast),
     ("attack", Event::Attack),
     ("allyattack", Event::AllyAttack),
+    ("implant", Event::Implant),
     ("struck", Event::Struck),
     ("allystruck", Event::AllyStruck),
     ("break", Event::Break),
@@ -1342,7 +1346,7 @@ impl Parser {
             "ahaadv" => Stmt::AhaAdv(self.expr()?),
             "useels" => Stmt::Els { sel: self.sel()?, filter: self.filter()?, n: self.expr()? },
             "freeult" => Stmt::FreeUlt { sel: self.sel()? },
-            "tough" => Stmt::Tough { sel: self.sel()?, n: self.expr()? },
+            "tough" => Stmt::Tough { sel: self.sel()?, filter: self.filter()?, n: self.expr()?, fixed: self.word("fixed") },
             "shatter" => Stmt::Shatter { sel: self.sel()?, mult: self.expr()? },
             v => {
                 let Some(var) = self.vars.iter().position(|x| x.0 == v) else {

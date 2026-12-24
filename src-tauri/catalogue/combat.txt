@@ -825,15 +825,22 @@ char 1321 { role support      # La Dahlia
   skill { zone = $2 + 1; hit one $1 atk; hit adj $1 atk }
   on turn { zone -= 1 }
   pass wbe $02.3, sbany 1 to allies if zone > 0
-  pass sbreak $04.5 to carry
-  pass sbreak e(1) ? 0.6 : 0 to allies
+  pass sbreak $04.5 to carry; pass sbreak $04.5
+  pass sbreak e(1) && !same(u, carry) && !same(u, self) ? 0.6 : 0 to allies
   ult { debuff foes defdown $3 dur $2 id fane; do graft; hit split $1 atk t 20 }
   ab graft { if el(carry, Physical) { implant foes el Physical dur $03.2 } if el(carry, Ice) { implant foes el Ice dur $03.2 }
     if el(carry, Imaginary) { implant foes el Imaginary dur $03.2 } if el(carry, Quantum) { implant foes el Quantum dur $03.2 }
-    if el(carry, Wind) { implant foes el Wind dur $03.2 } if el(carry, Thunder) { implant foes el Thunder dur $03.2 }
-    if tr(3) { buff self spd% 0.3 dur 2 id dal3 } }
+    if el(carry, Wind) { implant foes el Wind dur $03.2 } if el(carry, Thunder) { implant foes el Thunder dur $03.2 } }
   on start { energy self $4 raw; if tr(1) { buff mates be 0.24 * self.be + 0.5 dur 1 id bal } if e(2) { debuff foes defdown $03.3 dur 3 id fane } }
   on allyturn { cool = 0 }
+  # Qui pose une faiblesse accélère ; s'il est de feu, il retire aussi 20 de robustesse après
+  # son attaque et reprend un dixième de son énergie, jusqu'à la moitié.
+  t3 { on implant if src.isally {
+      buff src spd% 0.3 dur 2 id dal3
+      if el(src, Fire) && !src.ismemo { debuff tgt mark dur 1 id dalmarque; buff src mark dur 1 id dalpose } }
+    on allyattack if has(src, dalpose) { drop src dalpose
+      tough foes where has(u, dalmarque) 20 fixed; drop foes dalmarque
+      energy src max(0, min(0.1 * src.maxenergy, 0.5 * src.maxenergy - src.energy)) raw } }
   on allyattack if same(src, carry) && cool == 0 { cool = 1; do valse }
   ab valse fua 4 { hit rnd $1 atk x $2 + (e(4) ? 5 : 0) t 3; hits += 1; if tr(2) && hits >= 2 { hits = 0; sp 1 }
     if e(4) { debuff foes vuln 0.12 dur 2 id dal4 } if e(6) { adv carry 0.2; adv self 0.2 } }
