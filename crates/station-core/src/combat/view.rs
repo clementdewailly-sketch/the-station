@@ -13,7 +13,9 @@ pub struct FoeView {
     pub name: String,
     pub icon: String,
     pub rank: u8,
+    /// PV de la première phase, puis de toutes.
     pub hp: f64,
+    pub life: f64,
     pub phases: u32,
     pub speed: f64,
     /// Robustesse telle qu'affichée en jeu ; 0 si l'ennemi a une barre spéciale.
@@ -109,6 +111,7 @@ pub fn view(rotations: &Rotations, library: &Library, now: i64, offset: i64) -> 
                             icon: m.icon.clone(),
                             rank: m.rank,
                             hp: f.1,
+                            life: rotations.life(f),
                             phases: m.phases.max(1),
                             speed: f.3,
                             toughness: f.4 / 3.0,
@@ -129,7 +132,7 @@ pub fn view(rotations: &Rotations, library: &Library, now: i64, offset: i64) -> 
             first: n.first,
             effects: n.effects.iter().filter_map(effect).collect(),
             choices: n.choices.iter().filter_map(effect).collect(),
-            hp: waves.iter().flatten().map(|f| f.hp * f.phases as f64).sum(),
+            hp: waves.iter().flatten().map(|f| f.life).sum(),
             waves,
         }
     };

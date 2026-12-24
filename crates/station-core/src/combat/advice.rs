@@ -1010,7 +1010,7 @@ impl Lab<'_> {
         let mut hard = 0.0;
         for f in node.waves.iter().flat_map(|w| &w.foes) {
             if let Some(m) = self.ctx.rotations.monsters.get(&f.0) {
-                let hp = f.1 * m.phases.max(1) as f64;
+                let hp = self.ctx.rotations.life(f);
                 total += hp;
                 if !m.weak.contains(&(el as u8)) && m.res[el] > 0.0 {
                     hard += hp;

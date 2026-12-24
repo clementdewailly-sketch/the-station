@@ -208,6 +208,8 @@ pub enum Func {
     Spd,
     BaseSpd,
     Cr,
+    /// Sans les passifs qui complètent ce taux en le lisant (Score caché).
+    CrBare,
     Cd,
     Be,
     Ehr,
@@ -341,6 +343,8 @@ pub enum Stmt {
         max: Option<Expr>,
         add: Option<Expr>,
         chance: Option<Expr>,
+        /// Un exemplaire par lanceur : deux porteurs du même cône se cumulent.
+        own: bool,
         debuff: bool,
     },
     Dot {
@@ -1211,9 +1215,12 @@ impl Parser {
                 let mods = self.mods()?;
                 let (mut dur, mut tick, mut id, mut max, mut add, mut chance) =
                     (None, Tick::Holder, None, None, None, None);
+                let mut own = false;
                 loop {
                     if self.word("dur") {
                         dur = Some(self.expr()?);
+                    } else if self.word("own") {
+                        own = true;
                     } else if self.word("srctick") {
                         tick = Tick::Source;
                     } else if self.word("id") {
@@ -1232,7 +1239,7 @@ impl Parser {
                     Some(i) => i,
                     None => self.names.id(&format!("_{line}_{}", self.pos)),
                 };
-                Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, debuff: w == "debuff" }
+                Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff: w == "debuff" }
             }
             "dot" => {
                 let sel = self.sel()?;
@@ -1514,6 +1521,7 @@ impl Parser {
             "spd" => Func::Spd,
             "basespd" => Func::BaseSpd,
             "cr" => Func::Cr,
+            "crbare" => Func::CrBare,
             "cd" => Func::Cd,
             "be" => Func::Be,
             "ehr" => Func::Ehr,
