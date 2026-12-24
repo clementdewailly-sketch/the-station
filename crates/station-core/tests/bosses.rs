@@ -76,6 +76,13 @@ fn show(b: &Bench, o: &Outcome) {
         let marks: Vec<_> = f.marks.iter().map(|(k, u, v)| format!("{k} {} {v:.0}", name(f, *u))).collect();
         let life: Vec<_> = f.state.iter().filter(|s| s.foe == 0).map(|s| format!("{:.0}", 100.0 * s.hp / s.max_hp)).collect();
         println!("{:6.1} {:<6} {} « {} » SP{:.1} [{}] {} | {}", f.at, f.kind, name(f, f.who), f.label, f.sp, life.join(" "), hits.join(", "), marks.join(", "));
+        // COUPS=1 : base, multiplicateur, bonus, critique, défense, résistance, fragilité, robustesse, divers.
+        if var("COUPS", 0) == 1 {
+            for h in &f.blows {
+                let p: Vec<_> = h.parts.iter().map(|p| format!("{p:.2}")).collect();
+                println!("      » {} sur {} {:.0} {} [{}]", name(f, h.from), name(f, h.to), h.dmg, h.scale, p.join(" "));
+            }
+        }
         for s in &f.state {
             let fx: std::collections::BTreeSet<String> = s.effects.iter().map(|e| format!("{}:{}", e.0, e.1)).collect();
             let line = format!(

@@ -272,7 +272,7 @@ char 1407 { role dps          # Castorice
   use basic
   basic { hit one $1 hp }
   skill { lose allies $1 * u.curhp; hit one $2 hp; hit adj $3 hp }
-  ab joint skill 9 { lose allies $1 * (u.ismemo ? 0 : u.curhp); hit foes $2 hp; hit foes $3 hp by mem as memo }
+  ab joint skill 9 { lose allies $1 * (u.ismemo ? 0 : u.curhp); hit foes $2 hp; hit foes $3 hp as memo }
   ult { summon dragon; stay = 3; breath = 0; fini = 0; trop = exces * (nfoes <= 2 ? 0.72 : 0.24); exces = 0; buff allies dmg $105.1 dur $105.2 id dragonb; adv mem 1 }
   on hploss if src.isally { if !mem.active { energy self n raw } else if !same(src, mem) { heal mem n } buff pair dmg $04.2 dur $04.4 id nectar max $04.3 }
   t1 { on healed if tgt.isally && !same(tgt, mem) { if mem.active { heal mem min(n, 0.12 * 34000) } else { energy self min(n, 0.12 * 34000) raw } } }
