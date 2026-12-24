@@ -137,7 +137,7 @@ impl<'a> Bench<'a> {
     pub fn glance(&self, team: &[Fighter]) -> Option<(f64, Style)> {
         carries(team)
             .into_iter()
-            .flat_map(|carry| [1.0, 0.0].map(|reserve| Style { carry, reserve, hold: false, own: 0, foe_delay: 0.8, foe_hp: 1.0, finish: false }))
+            .flat_map(|carry| [1.0, 0.0].map(|reserve| Style { carry, reserve, hold: false, cue: [None; 4], foe_delay: 0.8, foe_hp: 1.0, finish: false }))
             .map(|s| (self.one(team, s).clear_time, s))
             .min_by(|a, b| a.0.total_cmp(&b.0))
     }
@@ -165,7 +165,7 @@ pub fn styles(team: &[Fighter]) -> Vec<Style> {
     for carry in carries(team) {
         for reserve in [0.0, 1.0, 2.0] {
             for hold in [false, true] {
-                out.push(Style { carry, reserve, hold, own: 0, foe_delay: VARIANTS[0].0, foe_hp: 1.0, finish: false });
+                out.push(Style { carry, reserve, hold, cue: [None; 4], foe_delay: VARIANTS[0].0, foe_hp: 1.0, finish: false });
             }
         }
     }

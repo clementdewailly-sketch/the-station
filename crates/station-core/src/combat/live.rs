@@ -18,6 +18,8 @@ use super::team::carries;
 const HEATS: [u64; 3] = [4, 12, 32];
 /// Même chose pour le réglage fin des ultimes ; même nombre final, pour comparer.
 const FINE: [u64; 2] = [8, 32];
+/// Réglages d'ultimes ajoutés au plus, et combats neufs pour les confirmer.
+const ROUNDS: usize = 3;
 const PROOF: u64 = 96;
 /// Combats rejoués pour le résultat.
 pub const FIGHTS: u64 = 400;
@@ -87,10 +89,21 @@ impl Duel<'_> {
             }
         }
         let (best, cost) = self.race(left, &HEATS);
-        // Puis qui garde son ultime pour son propre tour, la base comprise.
-        let alone = 1u8 << best.carry;
-        let own = (0..1u8 << self.team.len().min(4)).filter(|m| m & alone == 0);
-        let (tuned, better) = self.race(own.map(|own| Style { own, ..best }).collect(), &FINE);
+        // Puis le moment de chaque ultime : un réglage à la fois, tant que ça aide.
+        let n = self.team.len().min(4);
+        let (mut tuned, mut better) = (best, cost);
+        for _ in 0..ROUNDS {
+            let next = (0..n * n).map(|k| {
+                let mut s = tuned;
+                s.cue[k / n] = Some((k % n) as u8);
+                s
+            });
+            let (s, c) = self.race(next.collect(), &FINE);
+            if c >= better {
+                break;
+            }
+            (tuned, better) = (s, c);
+        }
         if better >= cost {
             return (best, cost);
         }

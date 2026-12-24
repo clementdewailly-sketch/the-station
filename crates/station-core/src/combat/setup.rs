@@ -199,8 +199,9 @@ pub struct Style {
     pub reserve: f64,
     /// Garder les ultimes de soutien pour le tour de l'attaquant.
     pub hold: bool,
-    /// Équipiers (un bit chacun) qui gardent leur ultime pour leur propre tour.
-    pub own: u8,
+    /// Pour chaque équipier, celui dont il attend le tour pour lancer son
+    /// ultime (lui-même compris).
+    pub cue: [Option<u8>; 4],
     /// Part de la jauge à parcourir par les ennemis à leur arrivée.
     pub foe_delay: f64,
     /// PV des ennemis par rapport à la normale : 1 pour un vrai combat. De
@@ -212,7 +213,7 @@ pub struct Style {
 
 impl Default for Style {
     fn default() -> Self {
-        Self { carry: 0, reserve: 1.0, hold: false, own: 0, foe_delay: 1.0, foe_hp: 1.0, finish: false }
+        Self { carry: 0, reserve: 1.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false }
     }
 }
 
