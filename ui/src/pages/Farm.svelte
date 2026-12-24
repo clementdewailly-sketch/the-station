@@ -15,6 +15,7 @@
   import GoalPicker from "../components/farm/GoalPicker.svelte";
   import Goals from "../components/farm/Goals.svelte";
   import Items from "../components/farm/Items.svelte";
+  import LiveNote from "../components/LiveNote.svelte";
   import Today from "../components/farm/Today.svelte";
   import Upcoming from "../components/farm/Upcoming.svelte";
 
@@ -82,6 +83,7 @@
         <section class="panel stack">
           <div class="row"><h2 class="grow">Aujourd'hui</h2><span class="num"><strong><AnimatedNumber value={spent} /></strong> <span class="dim">/ {saved.energy} d'énergie</span></span></div>
           <Meter value={saved.energy ? (spent / saved.energy) * 100 : 0} label="Énergie du jour dépensée" />
+          <LiveNote />
           <Today />
         </section>
         {#if !saved.stockAt}

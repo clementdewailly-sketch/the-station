@@ -7,6 +7,7 @@
 static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 mod combat;
+mod hoyolab;
 mod images;
 mod modes;
 mod relics;
@@ -91,6 +92,7 @@ struct AppState {
     combat: combat::Combat,
     modes: modes::Modes,
     suivi: suivi::Store,
+    hoyolab: hoyolab::Store,
     data_dir: PathBuf,
 }
 
@@ -729,6 +731,7 @@ pub fn run() {
             // La fenêtre se rouvre là où elle était, à la même taille.
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .with_denylist(&[hoyolab::WINDOW])
                 .build(),
         )
         .setup(|app| {
@@ -751,6 +754,7 @@ pub fn run() {
                 combat: combat::Combat::new(&data_dir),
                 modes: modes::Modes::new(&data_dir),
                 suivi: suivi::Store::new(&data_dir),
+                hoyolab: hoyolab::Store::new(&data_dir),
                 data_dir,
             });
             // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
@@ -789,6 +793,13 @@ pub fn run() {
             relics::relics_add,
             relics::relics_forget,
             relics::relics_wear,
+            hoyolab::hoyolab_status,
+            hoyolab::hoyolab_note,
+            hoyolab::hoyolab_open,
+            hoyolab::hoyolab_read,
+            hoyolab::hoyolab_auto,
+            hoyolab::hoyolab_disconnect,
+            hoyolab::hoyolab_diagnostic,
             setting_get,
             setting_set,
             accounts_list,

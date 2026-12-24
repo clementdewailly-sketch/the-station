@@ -4,6 +4,7 @@
   import { ago, pageTitle } from "../lib/format";
   import { ask } from "../lib/dialogs";
   import AccountOverview from "../components/AccountOverview.svelte";
+  import HoyolabPanel from "../components/HoyolabPanel.svelte";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import ReceivedLinks from "../components/share/ReceivedLinks.svelte";
@@ -79,7 +80,7 @@
   const wait = $derived(app.account?.showcase_next_at ? Math.max(0, app.account.showcase_next_at - now) : 0);
 </script>
 
-<PageHeader title={pageTitle("account")}>{#if inWeb}Ton compte, et de quoi y mettre les données de ton PC.{:else}Ton compte, et les deux façons d'y ajouter tes personnages : ta <Term word="Vitrine" /> ou la lecture à l'écran.{/if}</PageHeader>
+<PageHeader title={pageTitle("account")}>{#if inWeb}Ton compte, et de quoi y mettre les données de ton PC.{:else}Ton compte, et les façons d'y ajouter tes personnages : ta <Term word="Vitrine" />, HoYoLAB ou la lecture à l'écran.{/if}</PageHeader>
 
 <section class="panel stack accounts">
   {#if app.account}
@@ -112,7 +113,7 @@
     </div>
     {#if !inWeb}<p class="small dim">
       {#if acc.showcase_at}Vitrine lue {ago(acc.showcase_at)}.{:else}Vitrine jamais lue.{/if}
-      Seuls les personnages affichés dans ton profil en jeu sont lisibles ; pour les autres, active la lecture à l'écran ou ajoute-les à la main.
+      Seuls les personnages affichés dans ton profil en jeu sont lisibles ; pour les autres, connecte HoYoLAB, active la lecture à l'écran ou ajoute-les à la main.
     </p>{/if}
   {/if}
   <form class="row" onsubmit={addAccount}>
@@ -124,7 +125,7 @@
   </form>
 </section>
 
-{#if inWeb}{#await import("../components/WebAccount.svelte") then { default: WebAccount }}<WebAccount />{/await}{:else}<ScreenReader />{/if}
+{#if inWeb}{#await import("../components/WebAccount.svelte") then { default: WebAccount }}<WebAccount />{/await}{:else}<HoyolabPanel /><ScreenReader />{/if}
 
 <AccountOverview />
 <div class="received"><ReceivedLinks /></div>
