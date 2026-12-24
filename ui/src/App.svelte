@@ -48,13 +48,14 @@
   }
 
   onMount(async () => {
+    // Avant la première page, pour ne pas demander des images que la source n'a pas.
+    if (inWeb) catalogue.images = await import("./lib/web/core").then((m) => m.newImages()).catch(() => new Map());
     await app.init();
     if (!app.ready || !app.info) return;
     const linked = inWeb && (await openLink());
     if (inWeb) {
       addEventListener("hashchange", () => void openLink());
       void import("./lib/web/update").then((m) => m.keepUpToDate());
-      void import("./lib/web/core").then(async (m) => void (catalogue.images = await m.newImages())).catch(() => {});
     }
     // Après une mise à jour (ou à la première ouverture), on montre les nouveautés.
     const seen = await api.settingGet("seen_version");
