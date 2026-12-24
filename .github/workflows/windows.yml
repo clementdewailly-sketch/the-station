@@ -109,6 +109,9 @@ jobs:
       - name: Vérification de l'interface
         run: npm run check
 
+      - name: Liens de partage
+        run: node tools/partage/liens.test.mjs
+
       - name: Activer la signature des mises à jour (si la clé est configurée)
         shell: bash
         run: |

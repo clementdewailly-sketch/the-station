@@ -28,6 +28,7 @@ export const routes = define({
   endgame: { plain: "Fin de jeu", station: "Quai Fin de jeu", icon: "endgame", group: "endgame", load: () => import("../pages/Endgame.svelte") },
   warps: { plain: "Vœux", station: "Registre des vœux", icon: "warps", group: "collection", load: () => import("../pages/Warps.svelte") },
   achievements: { plain: "Succès", station: "Archives des succès", icon: "achievements", group: "collection", load: () => import("../pages/Achievements.svelte") },
+  shared: { plain: "Partage reçu", station: "Correspondance", icon: "link", parent: "account", load: () => import("../pages/Shared.svelte") },
   settings: { plain: "Réglages", station: "Salle des machines", icon: "settings", group: "system", load: () => import("../pages/Settings.svelte") },
 });
 
