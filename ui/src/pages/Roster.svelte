@@ -17,6 +17,8 @@
   import GameImage from "../components/GameImage.svelte";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
+  import ShareButton from "../components/share/ShareButton.svelte";
+  import { fromRoster } from "../lib/share/make";
   import Segmented from "../components/Segmented.svelte";
 
   let characters = $state.raw<OwnedCharacter[]>([]);
@@ -65,6 +67,7 @@
 <PageHeader title={pageTitle("roster")}>
   {scope === "mine" ? "Tes personnages et leur progression vers le kit choisi." : "Tous les personnages du jeu. Ouvre-en un pour voir sa page."}
   {#snippet actions()}
+    {#if app.account && characters.length}<ShareButton make={async () => fromRoster(characters, await api.endgame(app.account!.id))} />{/if}
     {#if app.account}<button onclick={() => (adding = true)}><Icon name="plus" />Ajouter</button>{/if}
   {/snippet}
 </PageHeader>

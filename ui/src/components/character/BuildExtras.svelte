@@ -8,7 +8,7 @@
   import Icon from "../Icon.svelte";
   import Term from "../Term.svelte";
 
-  let { owned }: { owned: OwnedCharacter } = $props();
+  let { owned, foreign = false }: { owned: OwnedCharacter; foreign?: boolean } = $props();
   let history = $state.raw<BuildEntry[]>([]);
 
   const traces = $derived(owned.traces.filter(([id]) => traceNames[id % 1000]).sort((a, b) => a[0] - b[0]));
@@ -18,7 +18,7 @@
   async function load() {
     const acc = app.account;
     const id = owned.character_id;
-    if (!acc) return;
+    if (!acc || foreign) return;
     history = await api.builds(acc.id, id);
   }
   $effect(() => {

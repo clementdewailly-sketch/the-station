@@ -10,6 +10,8 @@
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
+  import ShareButton from "../components/share/ShareButton.svelte";
+  import { fromSimulation, fromTeam } from "../lib/share/make";
   import Segmented from "../components/Segmented.svelte";
   import Tabs from "../components/Tabs.svelte";
   import Team from "../components/Team.svelte";
@@ -130,6 +132,9 @@
         <section class="panel stack">
           <div class="row">
             <h2 class="grow">Équipe</h2>
+            {#if team.length}
+              <ShareButton label={report ? "Partager le résultat" : "Partager"} make={() => (report && view && node ? fromSimulation(view, index, node, report) : fromTeam(team))} />
+            {/if}
             <button class={team.length ? "" : "primary"} onclick={() => (picking = true)}><Icon name={team.length ? "edit" : "plus"} size={16} />{team.length ? "Changer" : "Composer une équipe"}</button>
           </div>
           {#if team.length}<div class="fill"><Team ids={team} size={48} names /></div>{/if}
