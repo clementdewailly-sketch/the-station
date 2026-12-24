@@ -1,6 +1,7 @@
 // Mises à jour automatiques : catalogue du jeu (paquets de données) et app.
 
 import { api, inTauri } from "./api";
+import { actus } from "./actus.svelte";
 import { modes } from "./modes.svelte";
 import { simulation } from "./simulation.svelte";
 import { app, catalogue } from "./store.svelte";
@@ -21,6 +22,7 @@ export async function checkData(force = false) {
   await checkCombat(force);
   await checkModes(force);
   await checkSuivi(force);
+  await checkActus(force);
   app.data.checking = false;
   if (!app.data.error) app.data.checkedAt = Math.floor(Date.now() / 1000);
 }
@@ -101,6 +103,15 @@ export async function checkSuivi(force = false) {
     }
   } catch (e) {
     failed("Mise à jour des bannières impossible", e, force);
+  }
+}
+
+/** Relit les actualités et les équipes de joueurs, sans message : la page les montre. */
+export async function checkActus(force = false) {
+  try {
+    await actus.load(force);
+  } catch (e) {
+    failed("Actualités indisponibles", e, force);
   }
 }
 

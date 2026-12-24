@@ -6,6 +6,7 @@
 #[global_allocator]
 static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+mod actus;
 mod combat;
 mod hoyolab;
 mod images;
@@ -92,6 +93,7 @@ struct AppState {
     combat: combat::Combat,
     modes: modes::Modes,
     suivi: suivi::Store,
+    actus: actus::Store,
     hoyolab: hoyolab::Store,
     data_dir: PathBuf,
 }
@@ -754,6 +756,7 @@ pub fn run() {
                 combat: combat::Combat::new(&data_dir),
                 modes: modes::Modes::new(&data_dir),
                 suivi: suivi::Store::new(&data_dir),
+                actus: actus::Store::new(&data_dir),
                 hoyolab: hoyolab::Store::new(&data_dir),
                 data_dir,
             });
@@ -776,6 +779,7 @@ pub fn run() {
             combat::combat_analyse,
             combat::combat_live,
             combat::combat_assign,
+            actus::actus_pack,
             modes::modes_pack,
             modes::modes_update,
             modes::mode_entries,

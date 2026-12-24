@@ -34,6 +34,7 @@ import List from "@lucide/svelte/icons/list";
 import Star from "@lucide/svelte/icons/star";
 import Target from "@lucide/svelte/icons/target";
 import BookOpen from "@lucide/svelte/icons/book-open";
+import Newspaper from "@lucide/svelte/icons/newspaper";
 import ExternalLink from "@lucide/svelte/icons/external-link";
 import Database from "@lucide/svelte/icons/database";
 import Lock from "@lucide/svelte/icons/lock";
@@ -115,6 +116,7 @@ export const icons = {
   target: Target,
   guide: BookOpen,
   external: ExternalLink,
+  news: Newspaper,
   data: Database,
   lock: Lock,
   customize: SlidersHorizontal,

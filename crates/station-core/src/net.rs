@@ -209,6 +209,11 @@ pub fn download_suivi() -> Result<Vec<u8>> {
     download_data("suivi.json")
 }
 
+/// Actualités officielles et équipes de joueurs.
+pub fn download_actus() -> Result<Vec<u8>> {
+    download_data("actus.json")
+}
+
 /// Noms anglais du jeu, pour lire un jeu réglé dans cette langue.
 pub fn download_names() -> Result<Vec<u8>> {
     download_data("noms-en.json")

@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { ActusPack } from "./actus.svelte";
 import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
@@ -570,8 +571,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 /** Paquet envoyé en JSON brut par le cœur (déjà un objet avec le faux cœur). */
-async function callPack<T>(cmd: string): Promise<T> {
-  const raw = await call<ArrayBuffer | T>(cmd);
+async function callPack<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const raw = await call<ArrayBuffer | T>(cmd, args);
   return raw instanceof ArrayBuffer ? (JSON.parse(new TextDecoder().decode(raw)) as T) : raw;
 }
 
@@ -646,6 +647,7 @@ export interface RelicInput { set_id: number; slot: SlotId; rarity: number; leve
 export const api = {
   modesPack: () => callPack<ModesPack>("modes_pack"),
   modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
+  actusPack: (force: boolean) => callPack<ActusPack>("actus_pack", { force }),
   /** Parties, compositions et objectifs notés pour un mode. */
   modeEntries: <T>(accountId: string, mode: ModeId) => call<ModeEntry<T>[]>("mode_entries", { accountId, mode }),
   modeEntrySave: (accountId: string, entry: ModeEntry<object>) => call<string>("mode_entry_save", { accountId, entry }),
