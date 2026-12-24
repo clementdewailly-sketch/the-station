@@ -383,7 +383,8 @@ char 1413 { role dps          # Evernight
   on allycast if mem0 >= $6 && mem.active && !same(src, mem) { adv mem 1 }
   pass dmg $103.1 to pair if mem.active
   t1 { pass cr 0.35 to pair
-    on cast { lose self 0.05 * self.curhp; buff pair cd 0.15 dur 2 id nuit } }
+    on cast { lose self 0.05 * self.curhp; buff pair cd 0.15 dur 2 id nuit }
+    on allycast if same(src, mem) && mem.active { lose mem 0.05 * mem.curhp; buff pair cd 0.15 dur 2 id nuit } }
   t2 { on start { energy self 70 raw; got = 1; mem0 += got + (e(2) ? 2 : 0) }
     on allycast if same(src, self) || src.ismemo { energy self 5; got = 1; mem0 += got + (e(2) ? 2 : 0) } }
   e1 { pass mult nfoes >= 4 ? 0.2 : nfoes == 3 ? 0.25 : nfoes == 2 ? 0.3 : 0.5 to memos }
