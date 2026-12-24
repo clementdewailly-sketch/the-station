@@ -19,7 +19,9 @@ export const releases: Release[] = [
     notes: [
       "Simulation : Robin Estivaria lance son ultime pendant la Liesse. Ses équipes sont nettement plus rapides, et plus proches du jeu.",
       "Simulation : la Turbulence de la Mémoire du chaos inflige ses dégâts au début de chaque cycle, et l'attaque conjointe de Saber et Gilgamesh compte les deux attaquants.",
+      "Arbitre de l'instable : le Crâne divin de l'indulgence suit ses vraies règles, des équipes peuvent enfin le battre.",
       "Simulation : Himeko Nova et les odes de Cyrène suivent les règles lues dans les données du jeu. Certaines équipes restent trop lentes, comme Luciole sans soigneur.",
+      "Une image qui ne se charge pas est redemandée, au lieu de rester vide.",
     ],
   },
   {
