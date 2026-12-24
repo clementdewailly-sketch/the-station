@@ -2,10 +2,12 @@
   import { api, inWeb } from "../lib/api";
   import { phone } from "../lib/screen.svelte";
   import { app, catalogue } from "../lib/store.svelte";
-  import { ago, date, pageTitle } from "../lib/format";
+  import { ago, characterName, date, pageTitle } from "../lib/format";
   import { defaultTheme, elementColors, fonts, palettes, sanitizeTheme, type BaseTheme, type Font, type ThemeSettings } from "../lib/theme";
   import { menu, route, type Page } from "../lib/routes";
   import { checkApp, checkData } from "../lib/updates";
+  import { scales } from "../lib/scale";
+  import { settingsTabs } from "../lib/settings";
   import { openFile, saveFile } from "../lib/dialogs";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -13,13 +15,7 @@
   import Switch from "../components/Switch.svelte";
   import Tabs from "../components/Tabs.svelte";
 
-  const tabs = [
-    { id: "look", label: "Apparence", icon: "palette" },
-    { id: "layout", label: "Menu et textes", icon: "customize" },
-    { id: "updates", label: "Mises à jour", icon: "refresh" },
-    { id: "data", label: "Mes données", icon: "data" },
-  ] as const;
-  const tab = $derived(tabs.find((t) => t.id === app.params.tab)?.id ?? "look");
+  const tab = $derived(settingsTabs.find((t) => t.id === app.params.tab)?.id ?? "look");
   const t = $derived(app.theme);
 
   // Toute modification est appliquée et enregistrée immédiatement.
@@ -34,6 +30,7 @@
     { name: "Minimal", hint: "Contours fins, fond uni", theme: { base: "express", surface: "outline", background: "plain", corners: "round", nav: "compact" } },
     { name: "Rêve de Penacony", hint: "Rose et doux", theme: { base: "penacony", buttons: "accent", font: "sora" } },
     { name: "Plein jour", hint: "Clair, menu en haut", theme: { base: "clair", background: "gradient", nav: "top" } },
+    { name: "Illustration", hint: "Un personnage en fond", theme: { base: "herta", background: "character", surface: "glass", imageOpacity: 45 } },
     { name: "Tableau de bord", hint: "Dense, toute la largeur", theme: { base: "jarilo", density: "compact", cards: "compact", wide: true, corners: "round", nav: "compact" } },
   ];
   const usePreset = (p: Partial<ThemeSettings>) => void app.saveTheme({ ...defaultTheme, textSize: t.textSize, motion: t.motion, image: t.image, ...p });
@@ -93,6 +90,7 @@
   }
 
   const elementNames = $derived(new Map((catalogue.pack?.elements ?? []).map((e) => [e.id, e.name])));
+  const artworks = $derived((catalogue.pack?.characters ?? []).filter((c) => c.id < 8000).sort((a, b) => characterName(a).localeCompare(characterName(b), "fr")));
   const info = $derived(app.info);
   const pagesInMenu = (["account", "endgame", "collection"] as const).flatMap((g) => menu(g));
   const togglePage = (p: Page, on: boolean) =>
@@ -107,7 +105,7 @@
 {/snippet}
 
 <PageHeader title={pageTitle("settings")}>Chaque changement s'applique et s'enregistre tout de suite.</PageHeader>
-<Tabs label="Réglages" {tabs} value={tab} onchange={(id) => app.setParams({ tab: id })} />
+<Tabs label="Réglages" tabs={settingsTabs} value={tab} onchange={(id) => app.setParams({ tab: id })} />
 
 {#key tab}
 <div class="page rise">
@@ -186,7 +184,9 @@
     <section class="panel stack">
       <h2>Texte</h2>
       {#snippet size()}<Segmented label="Taille du texte" value={t.textSize} options={([1, 2, 3, 4, 5] as const).map((n) => ({ id: n, label: ["Très petite", "Petite", "Normale", "Grande", "Très grande"][n - 1] }))} onchange={(v) => set("textSize", v)} />{/snippet}
-      {@render option("Taille", "", size)}
+      {@render option("Taille du texte", "", size)}
+      {#snippet scale()}<Segmented label="Taille de l'interface" value={app.prefs.scale} options={scales.map((n) => ({ id: n, label: n === "auto" ? "Auto" : `${n} %` }))} onchange={(v) => app.setScale(v)} />{/snippet}
+      {@render option("Taille de l'interface", "Auto : grandit avec la fenêtre", scale)}
       <div class="fonts" role="group" aria-label="Police">
         {#each Object.entries(fonts) as [id, f] (id)}
           <button aria-pressed={t.font === id} onclick={() => set("font", id as Font)}><span class="sample" style:font-family={f.display}>Express 47</span><span class="small dim">{f.label}</span></button>
@@ -196,11 +196,18 @@
 
     <section class="panel stack">
       <h2>Fond et mouvement</h2>
-      {#snippet back()}<Segmented label="Fond" value={t.background} options={[{ id: "stars", label: "Étoiles" }, { id: "gradient", label: "Dégradé" }, { id: "plain", label: "Uni" }, ...(t.image ? [{ id: "image" as const, label: "Image" }] : [])]} onchange={(v) => set("background", v)} />{/snippet}
+      {#snippet back()}<Segmented label="Fond" value={t.background} options={[{ id: "stars", label: "Étoiles" }, { id: "gradient", label: "Dégradé" }, { id: "plain", label: "Uni" }, { id: "character", label: "Personnage" }, ...(t.image ? [{ id: "image" as const, label: "Image" }] : [])]} onchange={(v) => set("background", v)} />{/snippet}
       {@render option("Fond", "", back)}
       {#if t.background === "stars"}
         <label class="field"><span>Quantité d'étoiles</span><input type="range" min="10" max="100" value={t.stars} onchange={(e) => set("stars", +e.currentTarget.value)} /></label>
         <Switch label="Ciel en mouvement" checked={t.starsMove} onchange={(v) => set("starsMove", v)} />
+      {:else if t.background === "character"}
+        <label class="option"><span>Personnage du fond</span>
+          <select value={t.artwork} onchange={(e) => set("artwork", +e.currentTarget.value)}>
+            {#each artworks as c (c.id)}<option value={c.id}>{characterName(c)}</option>{/each}
+          </select>
+        </label>
+        <label class="field"><span>Opacité : {t.imageOpacity} %</span><input type="range" min="5" max="100" value={t.imageOpacity} oninput={(e) => set("imageOpacity", +e.currentTarget.value)} /></label>
       {:else if t.background === "image"}
         <label class="field"><span>Flou : {t.imageBlur} px</span><input type="range" min="0" max="30" value={t.imageBlur} oninput={(e) => set("imageBlur", +e.currentTarget.value)} /></label>
         <label class="field"><span>Opacité : {t.imageOpacity} %</span><input type="range" min="5" max="100" value={t.imageOpacity} oninput={(e) => set("imageOpacity", +e.currentTarget.value)} /></label>
@@ -237,6 +244,15 @@
         <h2>Textes du jeu</h2>
         {#snippet hero()}<Segmented label="Personnage principal" value={app.prefs.trailblazer} options={[{ id: "M", label: "Pionnier" }, { id: "F", label: "Pionnière" }]} onchange={(v) => app.savePrefs({ trailblazer: v })} />{/snippet}
         {@render option("Personnage principal", "", hero)}
+        {#snippet names()}<Segmented label="Noms du jeu" value={app.prefs.names} options={[{ id: "fr", label: "Français" }, { id: "en", label: "Anglais" }]} onchange={(v) => app.setNames(v)} />{/snippet}
+        {@render option("Noms du jeu", "Personnages, cônes et reliques ; les textes restent en français", names)}
+      </section>
+      <section class="panel stack">
+        <h2>Raccourcis</h2>
+        <dl class="keys">
+          <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Recherche rapide : un personnage, une page, un réglage</dd>
+          <dt><kbd>Alt</kbd> <kbd>←</kbd></dt><dd>Page précédente, comme le bouton de côté de la souris</dd>
+        </dl>
       </section>
     </div>
   </div>
@@ -275,7 +291,7 @@
       <p>The Station {info?.version} · base de données v{info?.schema_version}</p>
       <p class="small dim">
         Projet de fan non officiel, sans lien avec HoYoverse. Honkai: Star Rail et ses images appartiennent à HoYoverse.
-        Données du jeu : StarRailRes (Mar-7th, licence AGPL-3.0). Vitrine des joueurs : Enka.Network.
+        Données du jeu : StarRailRes (Mar-7th, licence AGPL-3.0), TurnBasedGameData (DimbreathBot) pour les nouveautés. Vitrine des joueurs : Enka.Network.
         Lecture du texte à l'écran : PaddleOCR (licence Apache 2.0), exécuté sur cet ordinateur.
         The Station ne lit jamais la mémoire du jeu et n'intercepte rien. Elle ne clique dans le jeu que si tu lances l'import automatique.
       </p>
@@ -289,6 +305,8 @@
   .page { margin-top: var(--s4); display: flex; flex-direction: column; gap: var(--s4); }
   .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
   .cols > .panel { height: 100%; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s4); margin: 0; }
+  .keys dd { margin: 0; }
   .side { gap: var(--s4); }
   .panel { gap: var(--s4); }
   h3 { margin-top: var(--s1); }

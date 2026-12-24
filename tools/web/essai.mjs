@@ -42,6 +42,9 @@ const debug = await new Promise((ok, no) => {
   browser.on("exit", () => no(new Error(`le navigateur ne démarre pas : ${seen.slice(-400)}`)));
 });
 
+/** Sous-stats d'une relique +15 : deux jets chacune, aux valeurs du jeu. */
+const subs = [["CriticalChanceBase", 0.058], ["CriticalDamageBase", 0.116], ["SpeedDelta", 4], ["AttackAddedRatio", 0.077], ["HPAddedRatio", 0.077]];
+
 const defects = [];
 /** Mise en page : signalé, sans bloquer le travail des autres pages. */
 const layout = [];
@@ -145,6 +148,13 @@ try {
     for (const character_id of ${js(roster)}) await call("character_save", { accountId: id, input: { character_id, level: 80, eidolon: character_id % 3, light_cone: null } });
     const run = { at: ${Math.floor(Date.now() / 1000)}, source: "manual", checked: true, success: true, score: null, stars: 3 };
     await call("endgame_save", { accountId: id, run: { ...run, id: "essai-1", mode: "memory_of_chaos", stage: 12, cycles: 6, nodes: [1, 2], teams: [[1308, 1208, 1106, 1303], [1218, 1005, 1307, 1217]] } });
+    // Un personnage équipé et quelques pièces dans le sac, pour la page Reliques.
+    const relic = (set_id, slot, main) => call("relics_add", { accountId: id, input: { set_id, slot, rarity: 5, level: 15, main, subs: ${js(subs)}.filter(([p]) => p !== main).slice(0, 4) } });
+    for (const [slot, main] of [["head", "HPDelta"], ["hands", "AttackDelta"], ["body", "CriticalChanceBase"], ["feet", "AttackAddedRatio"]]) await relic(117, slot, main);
+    for (const [slot, main] of [["sphere", "ThunderAddedRatio"], ["rope", "AttackAddedRatio"]]) await relic(306, slot, main);
+    const { relics } = await call("relics_report", { accountId: id });
+    await call("relics_wear", { accountId: id, characterId: 1308, ids: relics.map((r) => r.id) });
+    for (const [slot, main] of [["head", "HPDelta"], ["body", "CriticalDamageBase"]]) await relic(118, slot, main);
     await call("achievements_set", { accountId: id, ids: [4010101], done: true });
     const item = (i) => ({ uid: "700000000", id: String(1700000000000000000n + BigInt(i)), gacha_id: "2003", gacha_type: "11", item_id: i % 45 === 44 ? "1308" : "20000", name: i % 45 === 44 ? "Acheron" : "Flèches", item_type: i % 45 === 44 ? "Personnage" : "Cône de lumière", rank_type: i % 45 === 44 ? "5" : "3", count: "1", time: "2025-01-" + String(1 + (i % 28)).padStart(2, "0") + " 12:00:00" });
     await ask({ kind: "warps", bytes: new TextEncoder().encode(JSON.stringify({ info: { uid: "700000000", lang: "fr-fr", srgf_version: "v1.0", region_time_zone: 1 }, list: [...Array(100).keys()].map(item) })) });

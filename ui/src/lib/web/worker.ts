@@ -13,7 +13,7 @@ interface Station {
 }
 interface Module {
   default(options: { module_or_path: string }): Promise<unknown>;
-  Station: new (base: Uint8Array, catalogue: Uint8Array, kits: Uint8Array, sheets: Uint8Array, rotations: Uint8Array, scripts: Uint8Array, library: string) => Station;
+  Station: new (base: Uint8Array, catalogue: Uint8Array, kits: Uint8Array, sheets: Uint8Array, rotations: Uint8Array, scripts: Uint8Array, library: string, complement: Uint8Array, suivi: Uint8Array) => Station;
 }
 
 export type Request =
@@ -96,13 +96,13 @@ async function start(root: string, base?: Uint8Array) {
     if (!r.ok) throw new Error(`Téléchargement incomplet (${file}). Vérifie ta connexion, puis recharge la page.`);
     return new Uint8Array(await r.arrayBuffer());
   };
-  const [module, catalogue, kits, sheets, rotations, scripts, library, known] = await Promise.all([
+  const [module, catalogue, kits, sheets, rotations, scripts, library, complement, suivi, known] = await Promise.all([
     import(/* @vite-ignore */ `${root}coeur/station_web.js`) as Promise<Module>,
-    bytes("donnees/fr.json"), bytes("donnees/kits.json"), bytes("donnees/fiches.json"), bytes("donnees/rotations.json"), bytes("donnees/comportements.json"), bytes("donnees/combat.txt"),
+    bytes("donnees/fr.json"), bytes("donnees/kits.json"), bytes("donnees/fiches.json"), bytes("donnees/rotations.json"), bytes("donnees/comportements.json"), bytes("donnees/combat.txt"), bytes("donnees/complement.json"), bytes("donnees/suivi.json"),
     keep ? alone().then(load) : base,
   ]);
   await module.default({ module_or_path: `${root}coeur/station_web_bg.wasm` });
-  station = new module.Station(known ?? new Uint8Array(), catalogue, kits, sheets, rotations, scripts, new TextDecoder().decode(library));
+  station = new module.Station(known ?? new Uint8Array(), catalogue, kits, sheets, rotations, scripts, new TextDecoder().decode(library), complement, suivi);
   saved = station.changes();
 }
 

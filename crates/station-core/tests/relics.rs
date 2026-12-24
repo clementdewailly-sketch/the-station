@@ -398,3 +398,37 @@ fn gros_compte() {
         println!("{:?} {:?} {:?}", j.verdict, j.to.map(name), j.best.iter().map(|b| format!("{} {:.0}/{:.0} {:.2}", name(b.id), b.note, b.full, b.chance)).collect::<Vec<_>>());
     }
 }
+
+/// Données d'exemple pour travailler l'interface sans l'app (ui/src/lib/mock.ts).
+#[test]
+#[ignore]
+fn exemple_reliques() {
+    let f = fixtures();
+    let d = f.data();
+    let (mut a, relics) = account(&f, &TEAM, 110);
+    a.builds.push(Build { character: 1307, level: 80, promotion: 6, ..Default::default() });
+    let known: Vec<_> = relics
+        .iter()
+        .enumerate()
+        .map(|(i, (owner, r))| {
+            let mut v = serde_json::to_value(r).unwrap();
+            v["id"] = format!("r{i}").into();
+            v["owner"] = (*owner).into();
+            v["source"] = if owner.is_some() { "enka" } else { "manuel" }.into();
+            v
+        })
+        .collect();
+    let new = RelicInput {
+        set_id: 126,
+        slot: Slot::Head,
+        rarity: 5,
+        level: 15,
+        main: "HPDelta".into(),
+        subs: vec![("CriticalDamageBase".into(), 0.207), ("CriticalChanceBase".into(), 0.087), ("SpeedDelta".into(), 2.3), ("AttackAddedRatio".into(), 0.038)],
+    };
+    let judged = judge_one(&d, &f.kits, &a, &Piece::of("saisie".into(), None, &from_input(&f.cat, &new).unwrap()));
+    let r = report(&d, &f.kits, &a);
+    let all = serde_json::json!({ "overview": { "relics": known, "report": r }, "judged": judged });
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/lib/mock-relics.json");
+    std::fs::write(path, serde_json::to_string(&all).unwrap()).unwrap();
+}

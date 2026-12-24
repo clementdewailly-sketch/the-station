@@ -6,20 +6,27 @@
 //! après chaque changement (voir ui/src/lib/web). Ce qui touche à l'écran, aux
 //! fichiers ou au réseau n'existe pas ici : la page s'en charge, ou le dit.
 
+use std::collections::HashMap;
+
 use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use station_core::catalogue::Catalogue;
 use station_core::combat::advice::{stand_in, Context};
 use station_core::combat::builds::owned;
 use station_core::combat::lang::{self, Library};
 use station_core::combat::live::live;
+use station_core::combat::recruit::Recruit;
 use station_core::combat::rotations::{server_offset, Node, Rotations};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view};
-use station_core::db::{CharacterInput, Db, EndgameRun};
+use station_core::complement::Complement;
+use station_core::db::{CharacterInput, Db, EndgameRun, OwnedRelic};
 use station_core::kits::{self, Kits};
+use station_core::odds::{self, Goal};
+use station_core::relics::{from_input, judge_one, notes, report, Account, Piece, RelicInput, SLOTS};
 use station_core::sheets::Sheets;
+use station_core::suivi::Suivi;
 use station_core::{gacha, now_secs};
 
 type Res<T> = Result<T, String>;
@@ -37,6 +44,10 @@ pub struct Packs<'a> {
     /// Comportement des ennemis.
     pub scripts: &'a [u8],
     pub library: &'a str,
+    /// Nouveautés du jeu que le catalogue n'a pas encore.
+    pub complement: &'a [u8],
+    /// Bannières et succès.
+    pub suivi: &'a [u8],
 }
 
 pub struct Core {
@@ -46,6 +57,37 @@ pub struct Core {
     sheets: Sheets,
     rotations: Rotations,
     library: Library,
+    suivi: Suivi,
+}
+
+/// Relique connue, avec son porteur ; sans porteur, elle est dans le sac.
+#[derive(Serialize)]
+struct Known {
+    owner: Option<u32>,
+    #[serde(flatten)]
+    relic: OwnedRelic,
+}
+
+impl Known {
+    fn piece(&self) -> Option<Piece> {
+        let r = &self.relic;
+        Some(Piece {
+            id: r.id.clone(),
+            owner: self.owner,
+            set_id: r.set_id,
+            slot: SLOTS.into_iter().find(|s| s.as_str() == r.slot)?,
+            rarity: r.rarity,
+            level: r.level,
+            main: r.main.property.clone(),
+            subs: r.subs.iter().map(|s| (s.property.clone(), s.value)).collect(),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct Candidate {
+    character: u32,
+    cone: Option<u32>,
 }
 
 struct Args(Value);
@@ -66,13 +108,19 @@ fn reply(v: impl Serialize) -> Res<String> {
 impl Core {
     /// `base` vide : première visite.
     pub fn new(base: &[u8], packs: Packs) -> Res<Self> {
+        let extra = Complement::from_json(packs.complement).map_err(text)?;
+        let mut catalogue = Catalogue::from_json(packs.catalogue).map_err(text)?.pack;
+        let mut sheets = Sheets::from_json(packs.sheets).map_err(text)?.pack;
+        extra.fill_pack(&mut catalogue);
+        extra.fill_sheets(&mut sheets);
         Ok(Self {
             db: if base.is_empty() { Db::open_in_memory() } else { Db::from_bytes(base) }.map_err(text)?,
-            catalogue: Catalogue::from_json(packs.catalogue).map_err(text)?,
+            catalogue: Catalogue::new(catalogue),
             kits: Kits::from_json(packs.kits).map_err(text)?,
-            sheets: Sheets::from_json(packs.sheets).map_err(text)?,
+            sheets: Sheets::new(sheets),
             rotations: Rotations::with_scripts(packs.rotations, packs.scripts).map_err(text)?,
             library: lang::parse(packs.library).map_err(text)?,
+            suivi: Suivi::from_json(packs.suivi).map_err(text)?,
         })
     }
 
@@ -93,7 +141,8 @@ impl Core {
     /// Fichier d'historique de vœux (SRGF ou UIGF).
     pub fn import_warps(&mut self, bytes: &[u8]) -> Res<String> {
         let mut out = Vec::new();
-        for f in gacha::parse_file(bytes).map_err(text)? {
+        for mut f in gacha::parse_file(bytes).map_err(text)? {
+            gacha::complete(&mut f.pulls, &self.catalogue).map_err(text)?;
             let account = self.db.ensure_account(&f.uid).map_err(text)?;
             let report = self.db.import_pulls(&account.id, &f.pulls).map_err(text)?;
             let account = self.db.account(&account.id).map_err(text)?;
@@ -113,6 +162,8 @@ impl Core {
                 "catalogue": self.catalogue.info(),
                 "catalogue_from_disk": false,
             })),
+            "catalogue_pack" => reply(&self.catalogue.pack),
+            "sheets_pack" => reply(&self.sheets.pack),
             "setting_get" => reply(db.setting(&a.get::<String>("key")?).map_err(text)?),
             "setting_set" => reply(db.set_setting(&a.get::<String>("key")?, &a.get::<String>("value")?).map_err(text)?),
 
@@ -156,8 +207,63 @@ impl Core {
 
             "warps_get" => {
                 let pulls = db.pulls(&a.account()?).map_err(text)?;
-                reply(json!({ "stats": gacha::stats(&pulls), "pulls": pulls }))
+                reply(json!({ "stats": gacha::stats(&pulls, &self.suivi.featured), "pulls": pulls }))
             }
+            "warps_banners" => {
+                let off = self.offset(a.get::<Option<String>>("accountId")?.as_deref())?;
+                reply(self.suivi.banners(now_secs() as i64, off))
+            }
+            "warps_plan" => {
+                let goals: Vec<Goal> = a.get("goals")?;
+                if goals.len() > 20 || goals.iter().any(|g| !(1..=7).contains(&g.copies) || g.budget > 20_000) {
+                    return Err("plan de tirages hors limites".into());
+                }
+                reply(odds::plan(a.get("start")?, &goals))
+            }
+            // Le contenu du fichier : la page l'enregistre elle-même.
+            "warps_export" => {
+                let (account, pulls) = (db.account(&a.account()?).map_err(text)?, db.pulls(&a.account()?).map_err(text)?);
+                reply(json!({ "count": pulls.len(), "file": gacha::to_uigf(&account.uid, &pulls, now_secs()) }))
+            }
+
+            "relics_report" => {
+                let (account, relics) = self.relics(&a.account()?)?;
+                self.work(&a.account()?, |ctx, roster, _, played| {
+                    let full = Account { builds: roster.to_vec(), played: played.concat().into_iter().collect(), ..account };
+                    reply(json!({ "report": report(ctx.data, ctx.kits, &full), "relics": relics }))
+                })
+            }
+            "relics_notes" => {
+                let id: u32 = a.get("characterId")?;
+                let (account, _) = self.relics(&a.account()?)?;
+                let pieces: Vec<Piece> = account.pieces.into_iter().filter(|p| p.owner == Some(id)).collect();
+                self.work(&a.account()?, |ctx, roster, _, _| {
+                    let build = roster.iter().find(|b| b.character == id);
+                    reply(build.map(|b| notes(ctx.data, ctx.kits, b, &pieces)).unwrap_or_default())
+                })
+            }
+            "relics_judge" => {
+                let input: RelicInput = a.get("input")?;
+                let new = Piece::of("saisie".into(), None, &from_input(&self.catalogue, &input).map_err(text)?);
+                let (account, _) = self.relics(&a.account()?)?;
+                self.work(&a.account()?, |ctx, roster, _, played| {
+                    let full = Account { builds: roster.to_vec(), played: played.concat().into_iter().collect(), ..account };
+                    reply(judge_one(ctx.data, ctx.kits, &full, &new))
+                })
+            }
+            "relics_add" => {
+                let relic = from_input(&self.catalogue, &a.get::<RelicInput>("input")?).map_err(text)?;
+                reply(db.save_bag_relic(&a.account()?, &relic, "manuel").map_err(text)?)
+            }
+            "relics_forget" => reply(db.delete_bag_relics(&a.account()?, &a.get::<Vec<String>>("ids")?).map_err(text)?),
+            "relics_wear" => {
+                let ids: Vec<String> = a.get("ids")?;
+                if ids.is_empty() {
+                    return Err("aucune relique à équiper".into());
+                }
+                reply(db.wear_relics(&a.account()?, a.get("characterId")?, &ids).map_err(text)?)
+            }
+
             "achievements_get" => reply(db.achievements(&a.account()?).map_err(text)?),
             "achievements_set" => {
                 reply(db.set_achievements(&a.account()?, &a.get::<Vec<u32>>("ids")?, a.get("done")?).map_err(text)?)
@@ -189,6 +295,18 @@ impl Core {
                     reply(ctx.assign(&r.nodes, &ready, played, distinct(&mode, r.nodes.len())))
                 })
             }
+            "combat_gains" => {
+                let (mode, candidates): (String, Vec<Candidate>) = (a.get("mode")?, a.get("candidates")?);
+                self.work(&a.account()?, |ctx, roster, off, played| {
+                    let r = ctx.rotations.current(&mode, now_secs() as i64, off).ok_or("aucune rotation en cours")?;
+                    let ready: Vec<Build> = roster.iter().filter(|b| b.level >= 60).cloned().collect();
+                    let plain = Rotations { book: None, ..ctx.rotations.clone() };
+                    let ctx = &Context { data: ctx.data, kits: ctx.kits, rotations: &plain };
+                    let base = ctx.baseline(&r.nodes, &ready, played, distinct(&mode, r.nodes.len()));
+                    let one = |c: &Candidate| ctx.gain(&base, &r.nodes, &ready, played, Recruit { character: c.character, cone: c.cone });
+                    reply(candidates.iter().filter_map(one).collect::<Vec<_>>())
+                })
+            }
             _ => Err("Cette fonction n'est disponible que dans l'app pour Windows.".into()),
         }
     }
@@ -197,6 +315,19 @@ impl Core {
         let Some(id) = account else { return Ok(server_offset("")) };
         let uid = self.db.accounts().map_err(text)?.into_iter().find(|a| a.id == id).map(|a| a.uid);
         Ok(server_offset(uid.as_deref().unwrap_or("")))
+    }
+
+    /// Reliques du compte et priorités du joueur (même préparation que src-tauri/src/relics.rs).
+    fn relics(&self, account: &str) -> Res<(Account, Vec<Known>)> {
+        let mut all = Vec::new();
+        for c in self.db.characters(account).map_err(text)? {
+            all.extend(c.relics.into_iter().map(|relic| Known { owner: Some(c.character_id), relic }));
+        }
+        all.extend(self.db.bag(account).map_err(text)?.into_iter().map(|b| Known { owner: None, relic: b.relic }));
+        let saved = self.db.setting(&format!("relics.ranks.{account}")).map_err(text)?;
+        let ranks: HashMap<_, _> = saved.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
+        let pieces = all.iter().filter_map(Known::piece).collect();
+        Ok((Account { builds: Vec::new(), pieces, ranks, played: Default::default() }, all))
     }
 
     /// Simulation avec les personnages du compte (même préparation que src-tauri/src/combat.rs).
@@ -251,10 +382,11 @@ mod page {
 
     #[wasm_bindgen]
     impl Station {
+        #[allow(clippy::too_many_arguments)]
         #[wasm_bindgen(constructor)]
-        pub fn new(base: &[u8], catalogue: &[u8], kits: &[u8], sheets: &[u8], rotations: &[u8], scripts: &[u8], library: &str) -> Result<Station, JsValue> {
+        pub fn new(base: &[u8], catalogue: &[u8], kits: &[u8], sheets: &[u8], rotations: &[u8], scripts: &[u8], library: &str, complement: &[u8], suivi: &[u8]) -> Result<Station, JsValue> {
             console_error_panic_hook::set_once();
-            super::Core::new(base, super::Packs { catalogue, kits, sheets, rotations, scripts, library }).map(Station).map_err(js)
+            super::Core::new(base, super::Packs { catalogue, kits, sheets, rotations, scripts, library, complement, suivi }).map(Station).map_err(js)
         }
         pub fn call(&mut self, command: &str, args: &str) -> Result<String, JsValue> {
             self.0.call(command, args).map_err(js)

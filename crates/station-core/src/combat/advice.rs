@@ -952,13 +952,23 @@ impl Context<'_> {
     /// Classe les équipes sur chaque combat d'une rotation, puis les répartit.
     /// `distinct` : nombre de combats, au début, qui se partagent les personnages.
     pub fn assign(&self, nodes: &[Node], roster: &[Build], played: &[Vec<u32>], distinct: usize) -> Vec<NodePlan> {
+        let mut plans = self.rank(nodes, roster, &self.candidates(roster, played));
+        settle(&mut plans, distinct);
+        for p in &mut plans {
+            let keep = p.pick.map_or(5, |i| (i + 1).max(5));
+            p.ranked.truncate(keep);
+        }
+        plans
+    }
+
+    /// Joue ces équipes sur chaque combat et les classe, sans les répartir.
+    pub fn rank(&self, nodes: &[Node], roster: &[Build], teams: &[Vec<u32>]) -> Vec<NodePlan> {
         let by_id: HashMap<u32, &Build> = roster.iter().map(|b| (b.character, b)).collect();
-        let teams = self.candidates(roster, played);
         let build = |t: &[u32]| -> Option<Vec<Build>> { t.iter().map(|i| by_id.get(i).map(|b| (*b).clone())).collect() };
         // Premier tri rapide de toutes les équipes, réparti sur les cœurs.
         // Les attaques simplifiées des ennemis suffisent à ce stade.
         let plain = Rotations { book: None, ..self.rotations.clone() };
-        let quick: Vec<Vec<f64>> = parallel(&teams, |t| {
+        let quick: Vec<Vec<f64>> = parallel(teams, |t| {
             let f = build(t).and_then(|b| self.team(&b));
             nodes
                 .iter()
@@ -1006,7 +1016,10 @@ impl Context<'_> {
         let mut finals: Vec<(usize, usize)> = Vec::new();
         for (n, l) in found.iter_mut().enumerate() {
             l.sort_by(|a, b| a.0.clear.total_cmp(&b.0.clear));
-            finals.extend((0..l.len().min(FINALISTS)).map(|i| (n, i)));
+            // Sans le comportement des ennemis, un tirage n'apprendrait rien de plus.
+            if self.rotations.book.is_some() {
+                finals.extend((0..l.len().min(FINALISTS)).map(|i| (n, i)));
+            }
         }
         let tried = parallel(&finals, |&(n, i)| {
             let (r, style) = &found[n][i];
@@ -1019,7 +1032,7 @@ impl Context<'_> {
                 (found[n][i].0.wins, found[n][i].0.cost) = (Some(wins), cost);
             }
         }
-        let mut plans: Vec<NodePlan> = found
+        found
             .into_iter()
             .map(|l| {
                 let (mut a, b): (Vec<_>, Vec<_>) = l.into_iter().map(|(r, _)| r).partition(|r| r.wins.is_some());
@@ -1029,16 +1042,15 @@ impl Context<'_> {
                 a.extend(b.into_iter().map(|r| TeamResult { cost: r.cost.max(worst), ..r }));
                 NodePlan { ranked: a, pick: None }
             })
-            .collect();
-        pick(&mut plans[..distinct]);
-        for p in &mut plans[distinct..] {
-            p.pick = (!p.ranked.is_empty()).then_some(0);
-        }
-        for p in &mut plans {
-            let keep = p.pick.map_or(5, |i| (i + 1).max(5));
-            p.ranked.truncate(keep);
-        }
-        plans
+            .collect()
+    }
+}
+
+/// Retient une équipe par combat ; les `distinct` premiers se partagent les personnages.
+pub fn settle(plans: &mut [NodePlan], distinct: usize) {
+    pick(&mut plans[..distinct]);
+    for p in &mut plans[distinct..] {
+        p.pick = (!p.ranked.is_empty()).then_some(0);
     }
 }
 

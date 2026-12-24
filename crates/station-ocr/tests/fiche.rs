@@ -36,6 +36,7 @@ fn a_character_sheet_ends_up_in_the_database() {
                     Event::Uid(uid) => recorder.set_uid(uid),
                     Event::Endgame { result, teams } => recorder.push_run(result, teams),
                     Event::Lineup(team) => recorder.push_lineup(team),
+                    Event::Achievements(ids) => panic!("succès inattendus : {ids:?}"),
                     Event::BagRelic(r) => panic!("relique du Sac inattendue : {r:?}"),
                     Event::UnknownName { name, .. } => panic!("nom non reconnu : {name}"),
                 }
@@ -281,4 +282,41 @@ fn other_screen_shapes_are_read() {
         }
         assert_eq!(read, ["summary", "light_cone", "traces", "relic:head"], "{name}");
     }
+}
+
+/// Le Sac et la liste des succès, dessinés d'après l'interface anglaise.
+#[test]
+fn the_bag_and_the_achievements_are_read() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data = root.join("../../src-tauri/catalogue");
+    let cat = Arc::new(Catalogue::from_json(&std::fs::read(data.join("fr.json")).unwrap()).unwrap());
+    let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
+    let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat, &extra);
+    let mut now = 0.0;
+    let mut seen = |name: &str| {
+        let img = png_util::load(&root.join(format!("tests/ecrans/{name}.png")));
+        let mut events = Vec::new();
+        for _ in 0..6 {
+            now += 0.5;
+            events.extend(watcher.step(&img, now).unwrap());
+        }
+        events
+    };
+    // Portée par quelqu'un : la fiche de ce personnage dira qui.
+    assert_eq!(seen("sac-porte"), []);
+    let events = seen("sac");
+    let [Event::BagRelic(r)] = events.as_slice() else { panic!("{events:?}") };
+    assert_eq!((r.piece_id, r.level, r.subs.len()), (61292, 15, 4));
+    let mut recorder = Recorder::default();
+    recorder.push_bag(r.clone());
+    recorder.push_bag(r.clone());
+    // « 3/4 » n'est pas accompli ; « Claim » l'est, sa récompense attend.
+    assert_eq!(seen("succes"), [Event::Achievements(vec![4010101, 4010103])]);
+
+    recorder.push_achievements(vec![4010101, 4010103]);
+    let mut db = Db::open_in_memory().unwrap();
+    let account = db.ensure_account("700123456").unwrap();
+    let target = recorder.target(&db.accounts().unwrap(), "");
+    assert!(recorder.flush(&mut db, &target).unwrap());
+    assert_eq!((db.bag(&account.id).unwrap().len(), db.achievements(&account.id).unwrap().len()), (1, 2));
 }

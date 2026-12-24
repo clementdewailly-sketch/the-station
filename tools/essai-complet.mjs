@@ -80,6 +80,9 @@ export async function tour({ page, send, wait, until }) {
     const out = await page(`(async () => {
       const out = [];
       for (const t of document.querySelectorAll("main .term")) {
+        // Comme un joueur : on ne survole que ce qui est à l'écran.
+        t.scrollIntoView({ block: "nearest", behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 60));
         t.dispatchEvent(new PointerEvent("pointerenter"));
         await new Promise((r) => setTimeout(r, 60));
         const r = t.querySelector("[popover]").getBoundingClientRect(), at = t.getBoundingClientRect();
@@ -89,6 +92,19 @@ export async function tour({ page, send, wait, until }) {
       return out;
     })()`);
     for (const t of out) defects.push(`Bulle d'aide mal placée : ${t}`);
+  });
+
+  await step("Recherche rapide", async () => {
+    await open("Accueil");
+    // Le nom anglais doit mener à la fiche française : le jeu peut être en anglais.
+    await page("dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))");
+    await until("Champ de recherche", () => page("!!document.querySelector('dialog[open] input')"));
+    await page("(() => { const i = document.querySelector('dialog[open] input'); i.value = 'firefly'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await until("Résultat", () => page("document.querySelector('dialog[open] [role=option]')?.innerText.includes('Luciole')"));
+    await look("Recherche rapide");
+    await click("dialog[open] [role=option]");
+    await until("Fiche de Luciole", () => page("document.querySelector('main h1')?.innerText.includes('Luciole')"));
+    facts.push("Recherche rapide : « firefly » ouvre la fiche de Luciole");
   });
 
   await step("Fiche", async () => {
@@ -171,6 +187,43 @@ export async function tour({ page, send, wait, until }) {
     facts.push(`Partage : liens relus, ${seen.join(", ")}`);
   });
 
+  // --- Vœux et succès --------------------------------------------------------
+  await step("Vœux", async () => {
+    await open("Vœux");
+    await click("main [role=tab]", "Qui tirer");
+    await until("bannières du moment", () => page("document.querySelectorAll('.banner').length"));
+    await look("Vœux, bannières");
+    const start = Date.now();
+    await click("main button", "Lancer le classement");
+    const ranked = await until("classement", () => page("document.querySelectorAll('main table tbody tr').length"), 180);
+    facts.push(`Qui tirer : ${ranked} personnages classés en ${Date.now() - start} ms`);
+    await look("Vœux, classement");
+
+    await click("main [role=tab]", "Mon plan");
+    await click("main button", "Choisir un objectif");
+    await until("choix", () => page("document.querySelectorAll('dialog .item').length"));
+    await look("Vœux, choix d'un objectif");
+    for (let i = 0; i < 3; i++) await page(`document.querySelectorAll('dialog .item')[${i}].click()`);
+    await click("dialog button", "Terminé");
+    await page("(() => { const i = document.querySelector('main aside input'); i.value = '14400'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    const odds = await until("chances", () => page("[...document.querySelectorAll('main .goal .big-num')].map((n) => n.innerText).join(' ; ')"), 30);
+    await look("Vœux, plan");
+    facts.push(`Plan de vœux : ${odds}`);
+    await click("main [role=tab]", "Historique");
+    await look("Vœux, historique");
+  });
+
+  await step("Succès", async () => {
+    await open("Succès");
+    const count = await until("liste", () => page("document.querySelectorAll('.ach').length"));
+    await page("(() => { const i = document.querySelector('main input[type=search]'); i.value = 'my universities'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await until("recherche en anglais", () => page("document.querySelectorAll('.ach').length === 1"));
+    await page("document.querySelector('.ach input').click()");
+    await look("Succès, recherche");
+    await page("(() => { const i = document.querySelector('main input[type=search]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    facts.push(`Succès : ${count} lignes affichées, recherche en anglais juste`);
+  });
+
   // --- Réglages : chaque choix doit s'appliquer ------------------------------
   await step("Réglages", async () => {
     await open("Réglages");
@@ -194,6 +247,17 @@ export async function tour({ page, send, wait, until }) {
       }
     }
     facts.push(`Réglages : ${tried} choix essayés`);
+
+    if (!real) return;
+    // L'agrandissement passe par la fenêtre elle-même : on mesure son effet.
+    const scale = async (name) => { await click('[role=group][aria-label="Taille de l\'interface"] button', name); await wait(500); return page("innerWidth"); };
+    const [small, large] = [await scale("100"), await scale("150")];
+    // L'agrandissement s'arrête quand il ne resterait plus 960 px de large.
+    const expected = Math.max(small / 1.5, Math.min(small, 960));
+    if (Math.abs(large / expected - 1) > 0.03) defects.push(`Taille de l'interface sans effet (${small} puis ${large} px)`);
+    await look("Interface à 150 %");
+    await scale("Auto");
+    facts.push(`Taille de l'interface : ${small} px à 100 %, ${large} px à 150 %`);
   });
 
   // --- Petite et grande fenêtre ----------------------------------------------

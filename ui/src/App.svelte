@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { app } from "./lib/store.svelte";
+  import { app, catalogue } from "./lib/store.svelte";
   import { api, inWeb } from "./lib/api";
   import { phone } from "./lib/screen.svelte";
   import { newSince, type Release } from "./lib/changelog";
@@ -9,6 +9,7 @@
   import Nav from "./components/Nav.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Backdrop from "./components/Backdrop.svelte";
+  import QuickSearch from "./components/QuickSearch.svelte";
   import Modal from "./components/Modal.svelte";
 
   let news = $state.raw<Release[]>([]);
@@ -18,6 +19,9 @@
     if (e.altKey && e.key === "ArrowLeft") {
       e.preventDefault();
       void app.back();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && app.ready) {
+      e.preventDefault();
+      app.searching = !app.searching;
     }
   }
   function onmouseup(e: MouseEvent) {
@@ -50,6 +54,7 @@
     if (inWeb) {
       addEventListener("hashchange", () => void openLink());
       void import("./lib/web/update").then((m) => m.keepUpToDate());
+      void import("./lib/web/core").then(async (m) => void (catalogue.images = await m.newImages())).catch(() => {});
     }
     // Après une mise à jour (ou à la première ouverture), on montre les nouveautés.
     const seen = await api.settingGet("seen_version");
@@ -105,13 +110,15 @@
   </Modal>
 {/if}
 
+{#if app.searching}<QuickSearch onclose={() => (app.searching = false)} />{/if}
+
 <Toasts />
 
 <style>
   .layout { display: flex; height: 100vh; }
   .layout.top { flex-direction: column; }
   .content { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--s5) var(--s6) var(--s6); scrollbar-gutter: stable; }
-  .content > div { max-width: 1240px; margin: 0 auto; }
+  .content > div { max-width: clamp(1240px, 84%, 1760px); margin: 0 auto; }
   :global([data-wide="true"]) .content > div { max-width: none; }
   @media (max-width: 1100px) { .content { padding-inline: var(--s5); } }
   .layout.phone { flex-direction: column-reverse; height: 100dvh; }

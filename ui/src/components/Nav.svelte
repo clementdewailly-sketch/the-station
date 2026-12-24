@@ -25,6 +25,10 @@
     {#if !iconsOnly}<span>The Station</span>{/if}
   </button>
 
+  <button class="find" aria-label="Recherche rapide" title={layout === "full" ? undefined : "Recherche rapide (Ctrl + K)"} onclick={() => (app.searching = true)}>
+    <Icon name="search" size={18} />{#if layout === "full"}<span class="grow">Rechercher</span><kbd>Ctrl K</kbd>{/if}
+  </button>
+
   <div class="line" {@attach glide([current, layout, app.prefs.hiddenPages, app.prefs.plainNames, app.theme.textSize, app.theme.density])}>
     {#each shown as pages, g}
       {#each pages as p, i (p)}
@@ -62,6 +66,11 @@
   .brand { justify-content: flex-start; gap: var(--s3); padding: var(--s1) var(--s2); background: none; border-color: transparent !important; font-family: var(--font-display); font-weight: 600; font-size: 1.12rem; white-space: nowrap; }
   .brand:hover:not(:disabled) { background: none; }
   .brand img { border-radius: 9px; }
+
+  .find { flex: none; justify-content: flex-start; gap: var(--s3); padding: var(--s1) var(--s2) var(--s1) var(--s3); color: var(--text-dim); font-weight: 400; text-align: left; border-radius: var(--radius-s); }
+  .compact .find, .top .find { width: 40px; justify-content: center; padding: 0; background: none; }
+  .top .find { order: 1; }
+  .top .account { order: 2; }
 
   .line { position: relative; display: flex; flex: 1; }
   .full .line, .compact .line { flex-direction: column; gap: 2px; padding-left: 14px; }

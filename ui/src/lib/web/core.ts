@@ -92,33 +92,45 @@ const pack = async (file: string) => (await fetch(`${root}donnees/${file}`)).arr
 
 const noScreen: ScreenStatus = {
   supported: false, elevated: false, phase: "off", image: null, message: null, character_id: null, last_character: null, parts: [], needs_summary: false,
-  account_id: null, unknown_uid: null, unknown_name: null, samples_left: 0, tour: null,
+  account_id: null, unknown_uid: null, unknown_name: null, samples_left: 0, achievements: 0, bag: 0, tour: null,
 };
 
 /** Ce que la page fait elle-même, sans passer par le cœur. */
 const here: Record<string, (a: Record<string, string>) => Promise<unknown>> = {
-  catalogue_pack: () => pack("fr.json"),
-  sheets_pack: () => pack("fiches.json"),
   kits_pack: () => pack("kits.json"),
+  suivi_pack: () => pack("suivi.json"),
   // Les données arrivent avec la page, mise à jour d'un bloc (voir update.ts).
   catalogue_update: async () => ({ status: "up_to_date" }),
   kits_update: async () => ({ status: "up_to_date" }),
   combat_update: async () => ({ status: "up_to_date" }),
+  suivi_update: async () => ({ status: "up_to_date" }),
   screen_status: async () => noScreen,
   account_import_showcase: async () => {
     throw new Error("La vitrine ne se lit que depuis l'app pour Windows. Ici, importe la sauvegarde faite sur ton PC, ou ajoute tes personnages à la main.");
   },
   warps_import: async ({ path }) => JSON.parse(await main.ask({ kind: "warps", bytes: await readFile(path) })),
+  warps_export: async ({ accountId, path }) => {
+    const r = JSON.parse(await main.ask<string>({ kind: "call", command: "warps_export", args: JSON.stringify({ accountId }) }));
+    download(new Blob([JSON.stringify(r.file, null, 1)], { type: "application/json" }), path);
+    return r.count;
+  },
   text_file_read: async ({ path }) => new TextDecoder().decode(await readFile(path)),
   text_file_write: async ({ path, contents }) => download(new Blob([contents], { type: "application/json" }), path),
   backup_save: async ({ path }) => download(new Blob([await main.ask<Uint8Array<ArrayBuffer>>({ kind: "export" })], { type: "application/octet-stream" }), path),
 };
 
+/** Images des nouveautés du jeu, que la source habituelle n'a pas encore. */
+export async function newImages(): Promise<Map<string, string>> {
+  const { images } = await (await fetch(`${root}donnees/complement.json`)).json();
+  const found = Object.entries(images as Record<string, string[]>).map(([path, urls]) => [path, urls.find((u) => u.startsWith("https://raw.githubusercontent.com/"))]);
+  return new Map(found.filter((x): x is [string, string] => !!x[1]));
+}
+
 export async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   await ready;
   if (command in here) return (await here[command](args as Record<string, string>)) as T;
   const text = JSON.stringify(args);
-  const long = ["combat_assign", "combat_analyse", "combat_live"].includes(command);
+  const long = ["combat_assign", "combat_analyse", "combat_live", "combat_gains", "relics_report", "relics_judge"].includes(command);
   return JSON.parse(await (long ? calculate(command, text) : main.ask<string>({ kind: "call", command, args: text })));
 }
 

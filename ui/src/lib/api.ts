@@ -2,7 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
-import type { Comparison, KitPack, Pack, PackInfo, SheetPack } from "./types";
+import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
 export interface Account {
   id: string;
@@ -124,6 +124,9 @@ export interface ScreenStatus {
   unknown_uid: string | null;
   unknown_name: { name: string; path: string } | null;
   samples_left: number;
+  /** Succès et reliques libres lus depuis l'ouverture du jeu. */
+  achievements: number;
+  bag: number;
   /** Largeur et hauteur de l'image du jeu. */
   image: [number, number] | null;
   tour: {
@@ -166,7 +169,7 @@ export interface Pull {
   time: string;
 }
 
-export type Pool = "character" | "light_cone" | "standard" | "departure" | "other";
+export type Pool = "character" | "light_cone" | "collab_character" | "collab_light_cone" | "standard" | "departure" | "other";
 
 export interface FiveStar {
   item_id: number;
@@ -174,6 +177,8 @@ export interface FiveStar {
   time: string;
   pity: number;
   lost_fifty_fifty: boolean;
+  /** Obtenu grâce à la garantie. */
+  was_guaranteed: boolean;
 }
 
 export interface PoolStats {
@@ -186,6 +191,11 @@ export interface PoolStats {
   five_stars: FiveStar[];
   four_star_count: number;
   average_pity: number;
+  /** 50/50 joués, hors garantie, et gagnés. */
+  fifty_played: number;
+  fifty_won: number;
+  /** Part des joueurs moins chanceux, de 0 à 1. */
+  luck: number | null;
   first_time: string | null;
   last_time: string | null;
 }
@@ -438,6 +448,42 @@ export interface NodePlan {
 
 /** Version web (iPhone) : construite à part, par tools/web/construire.mjs. */
 export const inWeb = import.meta.env.MODE === "web";
+export interface Banner {
+  id: number;
+  kind: "character" | "light_cone";
+  item: number;
+  /** En secondes. */
+  begin: number;
+  end: number;
+  rerun: boolean;
+  fours: number[];
+}
+
+export interface Counter { pity: number; guaranteed: boolean }
+export interface Counters { character: Counter; light_cone: Counter; collab_character?: Counter; collab_light_cone?: Counter }
+
+export interface GoalOdds {
+  /** Chance en suivant le plan, puis en ne visant que cet objectif. */
+  chance: number;
+  alone: number;
+  /** Sauts qui suffisent une fois sur deux, neuf fois sur dix, et toujours. */
+  half: number;
+  most: number;
+  worst: number;
+}
+export interface PlanOdds { goals: GoalOdds[]; all: number; left: number }
+
+/** Ce qu'un personnage à obtenir ferait gagner sur un mode. */
+export interface Gain {
+  character: number;
+  cone: number | null;
+  nodes: { before: number | null; after: number | null; team: number[] }[];
+  /** Part du temps gagnée, de 0 à 1. */
+  gain: number;
+  /** Combats jouables en plus. */
+  opened: number;
+  used: boolean;
+}
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -477,7 +523,82 @@ async function callPack<T>(cmd: string): Promise<T> {
   return raw instanceof ArrayBuffer ? (JSON.parse(new TextDecoder().decode(raw)) as T) : raw;
 }
 
+// Optimisation des reliques (miroir de station-core/src/relics).
+
+/** Relique connue ; sans porteur, elle est dans le sac. */
+export interface KnownRelic extends OwnedRelic { owner: number | null }
+
+export type RelicVerdict = "give" | "keep" | "level" | "replace" | "reserve" | "salvage";
+export type RelicRank = "first" | "normal" | "locked" | "donor";
+
+/** Une relique vue par un personnage : notes sur 100. */
+export interface RelicFit {
+  id: number;
+  note: number;
+  /** Moyenne attendue une fois montée. */
+  full: number;
+  main_ok: boolean;
+  set_ok: boolean;
+  /** Chances qu'une fois montée elle batte ce qu'il porte. */
+  chance: number;
+}
+
+export interface JudgedRelic {
+  id: string;
+  owner: number | null;
+  verdict: RelicVerdict;
+  /** Personnage concerné par le conseil. */
+  to: number | null;
+  unfinished: boolean;
+  /** Personnage pas encore obtenu. */
+  later: boolean;
+  worn: RelicFit | null;
+  best: RelicFit[];
+  watch: string[];
+}
+
+export interface RelicChange { slot: SlotId; relic: string; from: number | null; old: string | null }
+
+export interface RelicPlan {
+  id: number;
+  rank: RelicRank;
+  now: number;
+  after: number;
+  changes: RelicChange[];
+  sets: number[];
+  ornament: number | null;
+}
+
+export interface FarmPlace {
+  id: number;
+  planar: boolean;
+  sets: [number, number];
+  /** Vide pour les ornements, extraits dans l'Univers divergent. */
+  name: string;
+  name_en: string;
+  worth: number;
+  chance: number;
+  days: number;
+  who: { id: number; share: number; days: number; slot: SlotId }[];
+}
+
+export interface RelicCraft { id: number; set: number; slot: SlotId; main: string; chance: number; days: number }
+
+export interface RelicOverview {
+  relics: KnownRelic[];
+  report: { characters: RelicPlan[]; unknown: number[]; relics: JudgedRelic[]; places: FarmPlace[]; crafts: RelicCraft[] };
+}
+
+export interface RelicInput { set_id: number; slot: SlotId; rarity: number; level: number; main: string; subs: [string, number][] }
+
 export const api = {
+  relicsReport: (accountId: string) => call<RelicOverview>("relics_report", { accountId }),
+  relicNotes: (accountId: string, characterId: number) => call<[string, RelicFit][]>("relics_notes", { accountId, characterId }),
+  relicJudge: (accountId: string, input: RelicInput) => call<JudgedRelic>("relics_judge", { accountId, input }),
+  relicAdd: (accountId: string, input: RelicInput) => call<"added" | "updated" | "known">("relics_add", { accountId, input }),
+  relicsForget: (accountId: string, ids: string[]) => call<void>("relics_forget", { accountId, ids }),
+  relicsWear: (accountId: string, characterId: number, ids: string[]) => call<void>("relics_wear", { accountId, characterId, ids }),
+
   /** Boss et effets des modes de fin de jeu en cours. */
   combatNow: (accountId: string | null) => call<CombatView>("combat_now", { accountId }),
   combatUpdate: (force: boolean) => call<{ status: "updated" | "up_to_date" | "skipped" }>("combat_update", { force }),
@@ -534,6 +655,14 @@ export const api = {
 
   warpsImport: (path: string) => call<WarpImport[]>("warps_import", { path }),
   warps: (accountId: string) => call<{ stats: PoolStats[]; pulls: Pull[] }>("warps_get", { accountId }),
+
+  warpsBanners: (accountId: string | null) => call<Banner[]>("warps_banners", { accountId }),
+  warpsPlan: (start: Counters, goals: { pool: Pool; copies: number; budget: number }[]) => call<PlanOdds>("warps_plan", { start, goals }),
+  warpsExport: (accountId: string, path: string) => call<number>("warps_export", { accountId, path }),
+  combatGains: (accountId: string, mode: string, candidates: { character: number; cone: number | null }[]) =>
+    call<Gain[]>("combat_gains", { accountId, mode, candidates }),
+  suiviPack: () => callPack<SuiviPack>("suivi_pack"),
+  suiviUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("suivi_update", { force }),
 
   achievements: (accountId: string) => call<[number, number][]>("achievements_get", { accountId }),
   achievementsSet: (accountId: string, ids: number[], done: boolean) =>

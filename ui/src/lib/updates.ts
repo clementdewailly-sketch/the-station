@@ -2,7 +2,7 @@
 
 import { api, inTauri } from "./api";
 import { simulation } from "./simulation.svelte";
-import { app } from "./store.svelte";
+import { app, catalogue } from "./store.svelte";
 
 const HOUR = 3600 * 1000;
 
@@ -18,6 +18,7 @@ export async function checkData(force = false) {
   await checkCatalogue(force);
   await checkKits(force);
   await checkCombat(force);
+  await checkSuivi(force);
   app.data.checking = false;
   if (!app.data.error) app.data.checkedAt = Math.floor(Date.now() / 1000);
 }
@@ -70,6 +71,20 @@ export async function checkCombat(force = false) {
     }
   } catch (e) {
     failed("Mise à jour des boss impossible", e, force);
+  }
+}
+
+/** Vérifie les bannières et les compléments des succès. */
+export async function checkSuivi(force = false) {
+  try {
+    const r = await api.suiviUpdate(force);
+    if (r.status === "updated") {
+      await catalogue.refreshSuivi();
+      app.revision++;
+      app.toast("ok", "Bannières et succès mis à jour.");
+    }
+  } catch (e) {
+    failed("Mise à jour des bannières impossible", e, force);
   }
 }
 

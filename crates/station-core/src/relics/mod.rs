@@ -168,7 +168,7 @@ fn weight(level: u32, rank: Rank, played: bool) -> f64 {
 struct Prepared {
     chars: Vec<Profile>,
     unknown: Vec<u32>,
-    /// Personnages du jeu que le joueur n'a pas.
+    /// Personnages que le joueur n'a pas, ou dont on ne connaît pas les reliques.
     absent: Vec<Profile>,
     rels: Vec<Rel>,
     start: Vec<Worn>,
@@ -197,13 +197,13 @@ fn prepare(d: &Data, kits: &Kits, a: &Account) -> Prepared {
         p.weight = weight(b.level, p.rank, a.played.contains(&b.character));
         chars.push(p);
     }
-    let owned: HashSet<u32> = a.builds.iter().map(|b| b.character).collect();
+    let known: HashSet<u32> = chars.iter().map(|c| c.id).collect();
     let absent = kits
         .pack
         .characters
         .iter()
         // Le Pionnier a deux identifiants par voie : inutile de le compter deux fois.
-        .filter(|k| !owned.contains(&k.id) && k.id < 8000)
+        .filter(|k| !known.contains(&k.id) && k.id < 8000)
         .filter_map(|k| {
             let b = Build { character: k.id, level: 80, promotion: 6, ..Default::default() };
             Profile::new(d, k, &b, &bonus, &rolls)
@@ -317,9 +317,13 @@ fn judge(p: &Prepared, aims: &[Aim], before: &[Aim], piece: &Piece, r: &Rel, aft
                     .absent
                     .iter()
                     .map(|c| fit(&Aim::new(c, [None; 6]), r))
-                    .filter(|f| good(f, GREAT))
-                    .max_by(|a, b| a.full.total_cmp(&b.full));
-                later = absent.is_some();
+                    .filter(|f| good(f, if p.unknown.contains(&f.id) { GOOD } else { GREAT }))
+                    // D'abord un personnage déjà obtenu.
+                    .max_by(|a, b| {
+                        let owned = |f: &Fit| p.unknown.contains(&f.id);
+                        owned(a).cmp(&owned(b)).then(a.full.total_cmp(&b.full))
+                    });
+                later = absent.as_ref().is_some_and(|f| !p.unknown.contains(&f.id));
                 match absent {
                     Some(f) => (Verdict::Reserve, Some(f.id)),
                     None => (Verdict::Salvage, None),

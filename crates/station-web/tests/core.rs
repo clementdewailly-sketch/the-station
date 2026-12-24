@@ -14,6 +14,8 @@ fn core(base: &[u8]) -> Result<Core, String> {
             rotations: include_bytes!("../../../src-tauri/catalogue/rotations.json"),
             scripts: include_bytes!("../../../src-tauri/catalogue/comportements.json"),
             library: include_str!("../../../src-tauri/catalogue/combat.txt"),
+            complement: include_bytes!("../../../src-tauri/catalogue/complement.json"),
+            suivi: include_bytes!("../../../src-tauri/catalogue/suivi.json"),
         },
     )
 }
@@ -24,7 +26,7 @@ fn ask(c: &mut Core, command: &str, args: Value) -> Value {
 
 /// Commandes de l'interface que la page web traite elle-même ou n'offre pas.
 const ELSEWHERE: &[&str] = &[
-    "catalogue_pack", "sheets_pack", "kits_pack", "catalogue_update", "kits_update", "combat_update", "account_import_showcase",
+    "kits_pack", "suivi_pack", "suivi_update", "catalogue_update", "kits_update", "combat_update", "account_import_showcase",
     "screen_status", "screen_samples", "screen_tour_start", "screen_tour_stop", "screen_samples_dir", "screen_diagnostic",
     "restart_as_admin", "warps_import", "backup_save", "text_file_write", "text_file_read", "image_write",
 ];

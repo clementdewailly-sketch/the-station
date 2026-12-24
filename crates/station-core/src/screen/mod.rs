@@ -9,6 +9,7 @@
 //! Toutes les positions sont exprimées dans l'interface de référence du jeu,
 //! 1920 × 1080 ; voir [`Viewport`] pour le passage aux pixels réels.
 
+mod achievements;
 mod endgame;
 mod lineup;
 mod names;
@@ -19,6 +20,7 @@ mod session;
 mod sheet;
 mod text;
 
+pub use achievements::{is_achievements, parse_achievements};
 pub use endgame::{mode_on_screen, parse_result, result_title, EndgameMode, EndgameResult};
 pub use lineup::{parse_lineup, teams_of_run, Lineup};
 pub use names::{ExtraNames, Names, Who};

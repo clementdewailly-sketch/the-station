@@ -3,10 +3,16 @@
 
 import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
 import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
-import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool } from "./api";
-import type { Comparison, KitPack, Pack } from "./types";
+import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
+import suiviRaw from "../../../src-tauri/catalogue/suivi.json?raw";
+import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
+import type { Comparison, KitPack, Pack, SuiviPack } from "./types";
 
 const pack: Pack = JSON.parse(packRaw);
+// Comme dans l'app : le complément n'ajoute que ce qui manque.
+const complement = JSON.parse(complementRaw);
+const addMissing = (list: { id: number }[], extra: { id: number }[]) => list.push(...extra.filter((x) => !list.some((y) => y.id === x.id)));
+for (const k of ["characters", "light_cones", "relic_sets", "relics", "achievements"] as const) addMissing(pack[k], complement.catalogue[k]);
 const kits: KitPack = JSON.parse(kitsRaw);
 const now = () => Math.floor(Date.now() / 1000);
 const settings = new Map<string, string>();
@@ -101,7 +107,7 @@ const screenStatus = (): ScreenStatus => ({
   supported: true, elevated: false, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
   character_id: pack.characters[0].id, last_character: pack.characters.find((c) => c.rarity === 5)!.id,
   parts: ["summary", "light_cone", "relic:head", "relic:hands"], needs_summary: false,
-  account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0, image: [3840, 2160],
+  account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0, achievements: 12, bag: 4, image: [3840, 2160],
   tour: {
     running: false, started: true, characters: 14, skipped: 3, complete: 9, end: "user", at: [pack.characters[2].id, "relics"],
     missed: [{ character_id: pack.characters[1].id, parts: ["traces", "relic:rope"] }],
@@ -122,6 +128,7 @@ function sampleBuilds(o: OwnedCharacter): BuildEntry[] {
 let runs: EndgameRun[] = [
   { id: "a", at: now() - 3600, source: "ecran", checked: false, mode: "pure_fiction", success: true, stage: 4, cycles: null, score: 38452, nodes: [20000, 18452], stars: null, teams: [[1310, 1225, 1303, 1301], [1006, 1213, 1203, 1208]] },
   { id: "b", at: now() - 9 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 7, score: null, nodes: [3, 4], stars: 3, teams: [] },
+  { id: "c", at: now() - 40 * 86400, source: "manuel", checked: true, mode: "memory_of_chaos", success: true, stage: 12, cycles: 9, score: null, nodes: [5, 4], stars: 3, teams: [] },
 ];
 
 function samplePulls(): Pull[] {
@@ -148,23 +155,37 @@ function poolOf(t: number): Pool {
   return "other";
 }
 
+const poolWithFeatured = (p: Pool) => p !== "standard" && p !== "departure" && p !== "other";
+const suivi: SuiviPack = JSON.parse(suiviRaw);
+
+/** Dates du calendrier, ramenées autour d'aujourd'hui pour que l'exemple reste vivant. */
+function sampleBanners(): Banner[] {
+  const raw = (JSON.parse(suiviRaw) as { banners: (Omit<Banner, "begin" | "end"> & { begin: [number, boolean]; end: [number, boolean] })[] }).banners;
+  const shift = now() - Math.min(...raw.map((b) => b.begin[0])) - 86400;
+  return raw.map((b) => ({ ...b, begin: b.begin[0] + shift, end: b.end[0] + shift }));
+}
+
 function stats(list: Pull[]): PoolStats[] {
   const map = new Map<Pool, PoolStats>();
   for (const p of list) {
     const pool = poolOf(p.gacha_type);
     let s = map.get(pool);
     if (!s) {
-      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, average_pity: 0, first_time: p.time, last_time: p.time };
+      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, average_pity: 0, fifty_played: 0, fifty_won: 0, luck: null, first_time: p.time, last_time: p.time };
       map.set(pool, s);
     }
     s.total++; s.pity5++; s.pity4++; s.last_time = p.time;
     if (p.rank === 5) {
       const lost = (pool === "character" || pool === "light_cone") && [1003, 1004, 1101, 1104, 1107, 1209, 1211].includes(p.item_id);
-      s.five_stars.push({ item_id: p.item_id, name: p.name, time: p.time, pity: s.pity5, lost_fifty_fifty: lost });
+      s.five_stars.push({ item_id: p.item_id, name: p.name, time: p.time, pity: s.pity5, lost_fifty_fifty: lost, was_guaranteed: s.guaranteed && !lost });
+      if (!s.guaranteed && poolWithFeatured(pool)) { s.fifty_played++; if (!lost) s.fifty_won++; }
       s.guaranteed = lost; s.pity5 = 0; s.pity4 = 0;
     } else if (p.rank === 4) { s.four_star_count++; s.pity4 = 0; }
   }
-  for (const s of map.values()) if (s.five_stars.length) s.average_pity = s.five_stars.reduce((a, f) => a + f.pity, 0) / s.five_stars.length;
+  for (const s of map.values()) if (s.five_stars.length) {
+    s.average_pity = s.five_stars.reduce((a, f) => a + f.pity, 0) / s.five_stars.length;
+    s.luck = s.pool === "departure" ? null : 0.38;
+  }
   return [...map.values()];
 }
 
@@ -177,8 +198,11 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return pack;
     case "catalogue_update":
       return { status: "up_to_date", info: pack.info };
-    case "sheets_pack":
-      return JSON.parse((await import("../../../src-tauri/catalogue/fiches.json?raw")).default);
+    case "sheets_pack": {
+      const sheets = JSON.parse((await import("../../../src-tauri/catalogue/fiches.json?raw")).default);
+      for (const k of ["characters", "cones", "items"]) addMissing(sheets[k], complement.sheets[k]);
+      return sheets;
+    }
     case "kits_pack":
       return kits;
     case "kits_update":
@@ -197,6 +221,21 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     }
     case "combat_live":
       return new Promise((r) => setTimeout(() => void import("./mock-live.json").then((m) => r(m.default)), 400));
+    case "relics_report":
+    case "relics_judge": {
+      // Vrais résultats du cœur, enregistrés par le test « exemple_reliques ».
+      const all = (await import("./mock-relics.json")).default as any;
+      await new Promise((r) => setTimeout(r, 500));
+      if (cmd === "relics_judge") return all.judged;
+      if (characters.get(a.accountId)?.length) return all.overview;
+      return { relics: [], report: { characters: [], unknown: [], relics: [], places: [], crafts: [] } };
+    }
+    case "relics_notes": {
+      const o = (characters.get(a.accountId) ?? []).find((c) => c.character_id === a.characterId);
+      return (o?.relics ?? []).map((r, i) => [r.id, { id: a.characterId, note: 34 + i * 11, full: 34 + i * 11, main_ok: i !== 2, set_ok: i !== 3, chance: 1 }]);
+    }
+    case "relics_add":
+      return "added";
     case "combat_update":
       return { status: "up_to_date" };
     case "setting_get":
@@ -274,6 +313,33 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       const list = pulls.get(a.accountId) ?? [];
       return { stats: stats(list), pulls: list };
     }
+    case "suivi_pack":
+      return suivi;
+    case "suivi_update":
+      return { status: "up_to_date" };
+    case "warps_banners":
+      return sampleBanners();
+    case "warps_export":
+      return (pulls.get(a.accountId) ?? []).length;
+    case "warps_plan": {
+      // Chiffres fictifs, seulement pour voir l'écran : le vrai calcul est dans odds.rs.
+      let before = 0;
+      const goals = a.goals.map((g: any) => {
+        const mean = (g.pool === "light_cone" ? 65 : 90) * g.copies;
+        const odds = (n: number) => Math.min(1, Math.max(0, n / (2 * mean)));
+        const r = { chance: odds(g.budget - before), alone: odds(g.budget), half: mean, most: Math.round(mean * 1.7), worst: (g.pool === "light_cone" ? 160 : 180) * g.copies };
+        before += mean;
+        return r;
+      });
+      return { goals, all: Math.min(1, ...goals.map((g: any) => g.chance)), left: Math.max(0, Math.max(...a.goals.map((g: any) => g.budget)) - before) };
+    }
+    case "combat_gains":
+      // Gains fictifs, comme ci-dessus.
+      await new Promise((r) => setTimeout(r, 500));
+      return a.candidates.filter((c: any) => c.character < 1514).map((c: any) => {
+        const x = ((c.character * 37 + a.mode.charCodeAt(0) * 11) % 40) / 100;
+        return { ...c, gain: x + (c.cone ? 0.06 : 0), opened: c.character % 9 === 0 ? 1 : 0, used: x > 0, nodes: [{ before: 900, after: 900 * (1 - x), team: [c.character, 1303, 1217, 1208] }] };
+      });
     case "achievements_get":
       return [...(achievements.get(a.accountId) ?? new Map()).entries()];
     case "achievements_set": {

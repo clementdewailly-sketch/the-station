@@ -3,6 +3,7 @@
   import { app } from "../lib/store.svelte";
   import { ago, pageTitle } from "../lib/format";
   import { ask } from "../lib/dialogs";
+  import AccountOverview from "../components/AccountOverview.svelte";
   import Icon from "../components/Icon.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import ReceivedLinks from "../components/share/ReceivedLinks.svelte";
@@ -125,6 +126,7 @@
 
 {#if inWeb}{#await import("../components/WebAccount.svelte") then { default: WebAccount }}<WebAccount />{/await}{:else}<ScreenReader />{/if}
 
+<AccountOverview />
 <div class="received"><ReceivedLinks /></div>
 
 <style>
