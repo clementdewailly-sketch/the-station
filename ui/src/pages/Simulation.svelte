@@ -1,9 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { api, type Live, type ModeView, type NodePlan, type OwnedCharacter, type Report, type SeenLineup } from "../lib/api";
+  import { api, type Live, type ModeView, type NodePlan, type OwnedCharacter, type Report } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { date, pageTitle } from "../lib/format";
   import { cyclesFor, duration, inCycles, modeNames, percent, remaining, simulation, verdict, type Mode } from "../lib/simulation.svelte";
+  import { allTeams, myTeams, type MyTeams } from "../lib/my-teams";
   import BossPanel from "../components/simulation/BossPanel.svelte";
   import Odds from "../components/simulation/Odds.svelte";
   import Replay from "../components/simulation/Replay.svelte";
@@ -19,7 +20,7 @@
   import Team from "../components/Team.svelte";
 
   let owned = $state.raw<OwnedCharacter[]>([]);
-  let lineups = $state.raw<SeenLineup[]>([]);
+  let mine = $state.raw<MyTeams>({ saved: [], seen: [] });
   let loaded = $state(false);
   let plans = $state.raw<NodePlan[] | null>(null);
   let planError = $state("");
@@ -45,7 +46,7 @@
   const cycles = $derived(view && shared.every(Boolean) ? shared.reduce((n, t, i) => n + cyclesFor(t!.clear, view.nodes[i].first), 0) : null);
   const goal = $derived(view ? view.nodes.slice(0, view.distinct).reduce((n, x) => n + cyclesFor(x.goal, x.first), 0) : 0);
   const total = $derived(view && inCycles(view.mode) && cycles !== null ? ` Total : ${cycles > 60 ? "plus de 60" : cycles} cycles, pour un repère de ${goal}.` : "");
-  const seen = $derived(lineups.filter((l) => l.characters.length === 4 && l.characters.every((c) => covered.has(c))).slice(0, 4));
+  const seen = $derived(allTeams(mine).filter((t) => t.characters.length === 4 && t.characters.every((c) => covered.has(c))).slice(0, 8));
 
   $effect(() => {
     void app.revision;
@@ -54,8 +55,8 @@
     // Les noms des traces majeures viennent des fiches.
     void catalogue.needSheets().catch(() => {});
     if (!acc) return void (loaded = true);
-    void Promise.all([api.characters(acc.id), api.lineups(acc.id)]).then(
-      ([c, l]) => { owned = c; lineups = l; loaded = true; },
+    void Promise.all([api.characters(acc.id), myTeams(acc.id)]).then(
+      ([c, m]) => { owned = c; mine = m; loaded = true; },
       () => (loaded = true),
     );
   });
@@ -173,8 +174,8 @@
           {/if}
 
           {#if seen.length}
-            <h3>Tes équipes vues en jeu</h3>
-            <ul class="seen">{#each seen as l (l.id)}<li><button class="ghost pick" aria-pressed={l.characters.join() === team.join()} onclick={() => open({ team: l.characters })}><Team ids={l.characters} size={34} /></button></li>{/each}</ul>
+            <h3>Tes équipes</h3>
+            <ul class="seen">{#each seen as t (t.key)}<li><button class="ghost pick" aria-pressed={t.characters.join() === team.join()} onclick={() => open({ team: t.characters })}><span class="col">{#if t.name}<span class="small">{t.name}</span>{/if}<Team ids={t.characters} size={34} /></span></button></li>{/each}</ul>
           {/if}
         </section>
 
@@ -255,5 +256,6 @@
   .foot { margin-top: var(--s5); max-width: 90ch; }
   strong { font-weight: 600; }
   @keyframes breathe { 50% { opacity: 0.35; } }
+  @media (max-width: 700px) { .pick { flex-wrap: wrap; } }
   @media (max-width: 1080px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 </style>

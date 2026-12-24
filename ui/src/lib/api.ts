@@ -153,6 +153,23 @@ export interface SeenLineup {
   last_at: number;
 }
 
+/** Équipe enregistrée, composée dans l'app ou relevée dans un emplacement du jeu. */
+export interface SavedTeam {
+  /** Vide pour une nouvelle équipe. */
+  id: string;
+  /** Nom choisi dans l'app ; vide s'il n'y en a pas. */
+  name: string;
+  /** Emplacement dans le jeu, à partir de 1 : les membres suivent alors le jeu. */
+  game_slot: number | null;
+  game_name: string;
+  characters: number[];
+  note: string;
+  favorite: boolean;
+  created_at: number;
+  source: string;
+  updated_at: number;
+}
+
 export interface ScreenStatus {
   supported: boolean;
   /** The Station a été lancée en administrateur. */
@@ -727,6 +744,9 @@ export const api = {
   buildDelete: (accountId: string, id: string) => core<void>("build_delete", { accountId, id }),
   lineups: (accountId: string) => core<SeenLineup[]>("lineups_list", { accountId }),
   lineupDelete: (accountId: string, id: string) => core<void>("lineup_delete", { accountId, id }),
+  teams: (accountId: string) => core<SavedTeam[]>("teams_list", { accountId }),
+  teamSave: (accountId: string, team: SavedTeam) => core<string>("team_save", { accountId, team }),
+  teamDelete: (accountId: string, id: string) => core<void>("team_delete", { accountId, id }),
   endgame: (accountId: string) => core<EndgameRun[]>("endgame_list", { accountId }),
   endgameSave: (accountId: string, run: EndgameRun) => core<string>("endgame_save", { accountId, run }),
   endgameDelete: (accountId: string, id: string) => core<void>("endgame_delete", { accountId, id }),

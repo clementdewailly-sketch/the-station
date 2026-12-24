@@ -118,8 +118,8 @@ class Farm {
     if (!acc) return;
     this.error = "";
     try {
-      const [text, characters, lineups, runs, ranks] = await Promise.all([
-        api.settingGet(`farm.${acc}`), api.characters(acc), api.lineups(acc), api.endgame(acc), api.settingGet(`relics.ranks.${acc}`), catalogue.needSheets(),
+      const [text, characters, lineups, teams, runs, ranks] = await Promise.all([
+        api.settingGet(`farm.${acc}`), api.characters(acc), api.lineups(acc), api.teams(acc), api.endgame(acc), api.settingGet(`relics.ranks.${acc}`), catalogue.needSheets(),
       ]);
       if (stamp !== this.stamp) return;
       let saved = start();
@@ -129,7 +129,7 @@ class Farm {
         // Réglage illisible : on repart d'un planning vide.
       }
       const usage = new Map<number, number>();
-      for (const team of [...lineups.map((l) => l.characters), ...runs.flatMap((r) => r.teams)]) for (const c of new Set(team)) usage.set(c, (usage.get(c) ?? 0) + 1);
+      for (const team of [...lineups.map((l) => l.characters), ...teams.map((t) => t.characters), ...runs.flatMap((r) => r.teams)]) for (const c of new Set(team)) usage.set(c, (usage.get(c) ?? 0) + 1);
       this.usage = usage;
       try {
         this.ranks = JSON.parse(ranks || "{}");
