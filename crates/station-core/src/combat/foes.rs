@@ -559,6 +559,11 @@ impl<'a> Sim<'a> {
         u != NONE && (self.units[u].active || (self.is_abstract(u) && !self.is_guest(u)))
     }
 
+    /// Placé sur l'ordre d'action : une unité du terrain ou un compte à rebours.
+    fn on_track(&self, u: usize) -> bool {
+        self.there(u) && (!self.is_abstract(u) || self.is_guest(u))
+    }
+
     fn is_dark(&self, u: usize) -> bool {
         u != NONE && (self.units[u].foe || u == self.dark() || (self.is_guest(u) && self.souls[u].beast.is_some_and(|b| b.dark)))
     }
@@ -2416,7 +2421,7 @@ impl<'a> Sim<'a> {
             Op::Delay { who, by } => {
                 let x = self.val(by, c);
                 for u in self.aim(who, c).iter() {
-                    if self.there(u) && !self.is_abstract(u) && !(self.souls[u].held && u != c.caster) {
+                    if self.on_track(u) && !(self.souls[u].held && u != c.caster) {
                         self.units[u].rem = (self.units[u].rem + x * GAUGE).max(0.0);
                     }
                 }
@@ -2424,7 +2429,7 @@ impl<'a> Sim<'a> {
             Op::RawDelay { who, by } => {
                 let x = self.val(by, c);
                 for u in self.aim(who, c).iter() {
-                    if self.there(u) && !self.is_abstract(u) {
+                    if self.on_track(u) {
                         self.units[u].rem = (self.units[u].rem + x * self.speed(u)).max(0.0);
                     }
                 }
@@ -2432,7 +2437,7 @@ impl<'a> Sim<'a> {
             Op::SetDelay { who, to, raw } => {
                 let x = self.val(to, c);
                 for u in self.aim(who, c).iter() {
-                    if self.there(u) && !self.is_abstract(u) {
+                    if self.on_track(u) {
                         self.units[u].rem = if *raw { x * self.speed(u) } else { x * GAUGE }.max(0.0);
                     }
                 }
@@ -2442,7 +2447,7 @@ impl<'a> Sim<'a> {
                 if m != NONE && self.there(m) {
                     let t = self.units[m].rem / self.speed(m);
                     for u in self.aim(who, c).iter() {
-                        if u != m && self.there(u) && !self.is_abstract(u) {
+                        if u != m && self.on_track(u) {
                             self.units[u].rem = t * self.speed(u);
                         }
                     }
@@ -3667,7 +3672,7 @@ impl<'a> Sim<'a> {
         unit.hp = 1.0;
         unit.st.base_hp = 1.0;
         unit.st.base_atk = b.base[0] * self.fight.guest_atk;
-        unit.st.base_spd = b.base[1];
+        unit.st.base_spd = b.base[1] * self.fight.guest_spd;
         unit.paused = b.base[1] <= 0.0;
         unit.rem = GAUGE;
         self.units[u] = unit;

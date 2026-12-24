@@ -424,6 +424,7 @@ fn is_dynamic(e: &Expr) -> bool {
                 | Func::Be
                 | Func::Ehr
                 | Func::Ela
+                | Func::ElaBase
                 | Func::Ohb
         ),
         Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => is_dynamic(a) || is_dynamic(b),
@@ -586,7 +587,7 @@ impl<'a> Sim<'a> {
                             self.stat(i, Stat::Cr, &c),
                             self.stat(i, Stat::Cd, &c),
                             self.stat(i, Stat::Be, &c),
-                            self.stat(i, Stat::Ela, &c),
+                            self.elation(i, &c),
                         ]
                     },
                 }
@@ -942,7 +943,8 @@ impl<'a> Sim<'a> {
             Func::Be => self.stat(u, Stat::Be, &nested),
             Func::Ehr => self.stat(u, Stat::Ehr, &nested),
             Func::Eres => self.stat(u, Stat::Eres, &nested),
-            Func::Ela => self.stat(u, Stat::Ela, &nested),
+            Func::Ela => self.elation(u, &nested),
+            Func::ElaBase => self.stat(u, Stat::Ela, &nested),
             Func::Ohb => self.stat(u, Stat::Ohb, &nested),
             Func::Energy => unit.energy,
             Func::MaxEnergy => self.caps.get(u).map_or(0.0, |c| c.0),
@@ -1032,6 +1034,11 @@ impl<'a> Sim<'a> {
             }
         }
         v
+    }
+
+    /// Toute l'Allégresse : la part convertie compte pour les dégâts, mais ne se convertit pas à son tour.
+    fn elation(&self, u: usize, c: &Ctx) -> f64 {
+        self.stat(u, Stat::Ela, c) + self.stat(u, Stat::ElaConv, c)
     }
 
     fn total(&self, u: usize, s: Scale, c: &Ctx) -> f64 {
@@ -1245,7 +1252,7 @@ impl<'a> Sim<'a> {
                     if punch <= 0.0 {
                         return;
                     }
-                    let ela = 1.0 + self.stat(a, Stat::Ela, &c);
+                    let ela = 1.0 + self.elation(a, &c);
                     let merry = 1.0 + self.stat(a, Stat::Merry, &c);
                     self.parts[0] = ELATION_BASE * level_ratio(self.units[a].level);
                     self.parts[2] = ela * merry * (1.0 + 5.0 * punch / (punch + 240.0));
@@ -3171,10 +3178,11 @@ impl<'a> Sim<'a> {
             }
             self.crowd();
         }
+        let full: Vec<f64> = (0..self.n_chars).map(|i| self.max_hp(i)).collect();
         self.fire(Event::Start, NONE, NONE, 0.0, 1.0, 0.0, 0);
-        // L'ordre de départ varie un peu d'un essai à l'autre.
+        // Un bonus de PV max reçu à l'entrée garde la part de PV : « Restes corrompus » en retire la moitié.
         for i in 0..self.n_chars {
-            self.units[i].hp = self.max_hp(i);
+            self.units[i].hp *= self.max_hp(i) / full[i].max(1.0);
         }
         self.bury(0);
         self.techniques(false);

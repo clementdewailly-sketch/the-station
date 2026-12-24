@@ -112,6 +112,9 @@ pub struct Node {
     /// Multiplicateur d'ATQ de l'étage.
     #[serde(default = "one")]
     pub power: f64,
+    /// Multiplicateur de VIT de l'étage : il vaut aussi pour les comptes à rebours.
+    #[serde(default = "one")]
+    pub pace: f64,
 }
 
 fn one() -> f64 {
@@ -261,7 +264,7 @@ impl Rotations {
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
         let minions = n.minions.iter().map(|f| self.foe(f, n.level)).collect();
-        Fight { waves, modes, limit: n.limit, first: n.first, renew: n.renew, minions, guest_atk: n.power, book: self.book.clone() }
+        Fight { waves, modes, limit: n.limit, first: n.first, renew: n.renew, minions, guest_atk: n.power, guest_spd: n.pace, book: self.book.clone() }
     }
 
     fn foe(&self, f: &FoeRow, level: u32) -> Foe {
