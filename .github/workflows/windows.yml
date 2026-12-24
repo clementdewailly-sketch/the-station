@@ -7,6 +7,12 @@
 #   changer ce numéro (même numéro dans Cargo.toml).
 # - Sur une étiquette de version posée à la main (v0.1.0…) : même publication.
 
+# Le travail est partagé pour aller plus vite :
+# - donnees : les données du jeu les plus récentes, les mêmes pour la suite ;
+# - controles : tous les tests ;
+# - programme : construction et essai au démarrage, en même temps que les tests ;
+# - publier : à la place de « programme », et seulement si les tests ont réussi.
+
 name: Windows
 
 on:
@@ -17,7 +23,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -25,17 +31,16 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  build:
-    runs-on: windows-latest
-    env:
-      CARGO_TERM_COLOR: always
-      # Clé de signature des mises à jour (secret du dépôt, facultatif).
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+  donnees:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publier: ${{ steps.version.outputs.publier }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Version à publier ?
+        id: version
         shell: bash
         run: |
           version="v$(node -p "require('./package.json').version")"
@@ -52,65 +57,60 @@ jobs:
             publier=non
           fi
           echo "Version $version, publication : $publier"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "PUBLIER=$publier" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publier=$publier" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Données du jeu les plus récentes
+        shell: bash
+        # Quatre relevés en même temps. Si l'un échoue, le paquet déjà présent
+        # dans le dépôt est gardé.
+        run: |
+          cd src-tauri/catalogue
+          mkdir -p ../../target
+          releve() {
+            local nom="$1"; shift
+            if (cd ../.. && "$@") > "../../target/$nom.log" 2>&1; then echo "$nom : à jour"
+            else echo "::warning::$nom non rafraîchi, paquet du dépôt conservé"; fi
+          }
+          catalogue() {
+            cargo run --profile essai -p station-core --bin build-pack -- target/fr.json fr \
+              && cp target/fr.json target/fiches.json src-tauri/catalogue/
+          }
+          releve catalogue catalogue &
+          releve kits node tools/kits/construire.mjs src-tauri/catalogue/kits.json &
+          releve boss node tools/combat/construire.mjs src-tauri/catalogue/rotations.json &
+          releve modes node tools/modes/construire.mjs src-tauri/catalogue/modes.json &
+          wait
+          tail -n 15 ../../target/*.log
+
+      - uses: actions/upload-artifact@v4
         with:
-          workspaces: ". -> target"
+          name: donnees-du-jeu
+          path: src-tauri/catalogue
+          retention-days: 7
 
-      - name: Dépendances de l'interface
-        run: npm ci
+  controles:
+    needs: donnees
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Vérification de la clé de signature
-        shell: bash
-        # Une version publiée doit pouvoir se mettre à jour : sans clé valide,
-        # la publication s'arrête ici.
-        run: |
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            node tools/verifier-signature.mjs
-          elif [ "$PUBLIER" = oui ]; then
-            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent : version non publiée"
-            exit 1
-          else
-            echo "Pas de clé de signature"
-          fi
-
-      - name: Catalogue du jeu le plus récent (StarRailRes)
-        shell: bash
-        # En cas d'échec réseau, le paquet déjà présent dans le dépôt est gardé.
-        run: |
-          cargo run --release -p station-core --bin build-pack -- target/fr.json fr \
-            && cp target/fr.json target/fiches.json src-tauri/catalogue/ \
-            || echo "::warning::Catalogue non rafraîchi, paquet du dépôt conservé"
-
-      - name: Kits recommandés les plus récents
-        shell: bash
-        run: |
-          node tools/kits/construire.mjs src-tauri/catalogue/kits.json \
-            || echo "::warning::Kits non rafraîchis, paquet du dépôt conservé"
-
-      - name: Boss de fin de jeu les plus récents
-        shell: bash
-        run: |
-          node tools/combat/construire.mjs src-tauri/catalogue/rotations.json \
-            || echo "::warning::Boss non rafraîchis, paquet du dépôt conservé"
-
-      - name: Univers parallèle et Guerres des monnaies les plus récents
-        shell: bash
-        run: |
-          node tools/modes/construire.mjs src-tauri/catalogue/modes.json \
-            || echo "::warning::Modes non rafraîchis, paquet du dépôt conservé"
+      - uses: ./.github/actions/preparer
+        with:
+          cache: controles
 
       - name: Tests du cœur
-        run: cargo test --release -p station-core -p station-ocr
+        run: cargo test --profile essai -p station-core -p station-ocr
 
       - name: Vérification de l'interface
         run: |
@@ -123,6 +123,31 @@ jobs:
       - name: Planning de farm
         run: node tools/farm/plan.test.mjs
 
+  programme:
+    needs: donnees
+    if: ${{ needs.donnees.outputs.publier != 'oui' }}
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+      # Clé de signature des mises à jour (secret du dépôt, facultatif).
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/preparer
+        with:
+          cache: programme
+
+      - name: Vérification de la clé de signature
+        shell: bash
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            node tools/verifier-signature.mjs
+          else
+            echo "Pas de clé de signature"
+          fi
+
       - name: Activer la signature des mises à jour (si la clé est configurée)
         shell: bash
         run: |
@@ -134,18 +159,15 @@ jobs:
           fi
 
       - name: Construction du programme Windows
-        if: ${{ env.PUBLIER != 'oui' }}
         shell: bash
         run: npx tauri build $TAURI_EXTRA
 
       - name: Essai au démarrage
-        if: ${{ env.PUBLIER != 'oui' }}
         shell: bash
         timeout-minutes: 10
         run: node tools/essai-demarrage.mjs target/release/the-station.exe
 
       - name: Programme d'installation (Artifacts)
-        if: ${{ env.PUBLIER != 'oui' }}
         uses: actions/upload-artifact@v4
         with:
           name: The-Station-Windows
@@ -153,15 +175,54 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  publier:
+    needs: [donnees, controles]
+    if: ${{ needs.donnees.outputs.publier == 'oui' }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      CARGO_TERM_COLOR: always
+      # Clé de signature des mises à jour (secret du dépôt, facultatif).
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/preparer
+        with:
+          cache: programme
+
+      - name: Vérification de la clé de signature
+        shell: bash
+        # Une version publiée doit pouvoir se mettre à jour : sans clé valide,
+        # la publication s'arrête ici.
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            node tools/verifier-signature.mjs
+          else
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent : version non publiée"
+            exit 1
+          fi
+
+      - name: Activer la signature des mises à jour (si la clé est configurée)
+        shell: bash
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo '{"bundle":{"createUpdaterArtifacts":true}}' > src-tauri/tauri.updater.json
+            echo "TAURI_EXTRA=--config src-tauri/tauri.updater.json" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Pas de clé de signature : programme construit sans mise à jour automatique de l'app"
+          fi
+
       - name: Publication de la version
-        if: ${{ env.PUBLIER == 'oui' }}
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ env.VERSION }}
+          tagName: ${{ needs.donnees.outputs.version }}
           releaseCommitish: ${{ github.sha }}
-          releaseName: "The Station ${{ env.VERSION }}"
+          releaseName: "The Station ${{ needs.donnees.outputs.version }}"
           releaseBody: "Télécharge le fichier .exe ci-dessous et lance-le. Les versions suivantes s'installeront toutes seules."
           releaseDraft: false
           prerelease: false
