@@ -1701,7 +1701,8 @@ char 1014 { role dps          # Saber
     hit one $1 + burst * res * ($4 + (e(2) ? 0.07 : 0)) atk; hit adj $2 + burst * res * ($4 + (e(2) ? 0.07 : 0)) atk
     if burst > 0 { energy self res * $04.5 raw; res = 0; if mana > 0 && tr(1) { mana = 0; sp 1; extra self } } else { res += $3; gain += $3 }
     if e(1) { res += 1; gain += 1 } }
-  ult { hit foes $1 atk; hit rnd $2 atk x $3; next = 1; if e(4) { buff self pen 0.04 id sa4 max 3 } if e(6) { ults += 1; if ults == 1 || ults >= 4 { ults = 1; energy self 300 raw } } }
+  # Après l'attaque conjointe avec Gilgamesh, l'ultime frappe deux fois plus fort.
+  ult { hit foes $1 * (has(self, conjoint) ? 2 : 1) atk; hit rnd $2 * (has(self, conjoint) ? 2 : 1) atk x $3; drop self conjoint; next = 1; if e(4) { buff self pen 0.04 id sa4 max 3 } if e(6) { ults += 1; if ults == 1 || ults >= 4 { ults = 1; energy self 300 raw } } }
   ab excalibur basic 8 { next = 0; if tr(1) { mana = 1 } res += $2; gain += $2; hit foes $1 + (nfoes == 1 ? $4 : nfoes == 2 ? $3 : 0) atk; if e(1) { res += 1; gain += 1 } }
   on start { res = $8; gain = $8; if tr(1) { mana = 1 } if tr(2) { energy self max(0, 0.6 * self.maxenergy - self.energy) raw } }
   on allycast if is(ult) { buff self dmg $3 dur $4 id coeurdragon; res += $1; gain += $1 }
@@ -1751,14 +1752,16 @@ char 1509 { role dps          # Gilgamesh
   on allycast if !same(src, self) && !src.ismemo { if !is(fua) { pts += 1; do gagne }
     if is(ult) { buff self dmg.ult $3 dur $1 id fardeau; if tr(1) { pts += 2; got += 2; energy self 0.3 * min(400, src.maxenergy) raw } golden += 1 } }
   on allyattack if !is(fua) && (same(src, self) || charid(src, 1014)) { tally += 1; if tally >= $05.5 && charid(sub, 1014) + charid(carry, 1014) > 0 { tally = 0; do joint } }
-  ab joint fua 5 { hit foes $1 atk; pts += $3; got += $3; energy sub $4 raw }
+  # Attaque de suivi conjointe : chacun frappe avec son ATQ, puis Saber se recharge.
+  ab joint fua 5 { hit foes $1 atk
+    if charid(carry, 1014) { hit foes $2 atk by carry } else { hit foes $2 atk by sub }
+    pts += $3; got += $3; energy mates where charid(u, 1014) $4 raw; buff mates where charid(u, 1014) mark id conjoint }
   pass spd% $04.4 * pts
   t2 { pass cd 0.25 * min(6, got) }
   t3 { pass atk% 0.2 + max(0, min(1, (u.maxenergy - 140) * 0.01)), cd 0.2 + max(0, min(1, (u.maxenergy - 140) * 0.01)) to allies }
   e2 { on start { pts = 5; got = 5 } }
   e4 { pass err 0.2 }
   e6 { pass pen 0.2 to allies; pass cd.ult golden }
-  note "L'attaque jointe avec Saber ne compte que les dégâts de Gilgamesh."
 }
 
 char 1510 { role dps          # Himeko • Nova
@@ -2308,15 +2311,21 @@ set 323 { 2 { pass cr 0.08; pass spd% 0.08 to allies if mem.active } }
 set 324 { 2 { var t; pass cd 0.16; on allyturn { t = 0 } on spused { t += n; if t >= 3 { buff self cd 0.32 dur 3 id r324 } } } }
 set 325 { 2 { pass elation 0.08, cd self.elation >= 0.8 ? 0.32 : self.elation >= 0.4 ? 0.2 : 0 } }
 set 326 { 2 { on before if is(fua) { buff self atk% 0.24 dur 2 id r326 } on kill { buff allies cd 0.12 id r326b } } }
-set 327 { 2 { pass cr 0.08 } note "Le bonus lié aux Compagnons de Pionnier n'est pas compté." }
+# Le porteur et un autre équipier doivent être des Compagnons pionniers.
+set 327 { 2 { pass cr 0.08; var pionniers
+  on start { pionniers = (charid(self, 1001) + charid(self, 1224) + charid(self, 1002) + charid(self, 1213) + charid(self, 1414) + charid(self, 1003) + charid(self, 1510) + charid(self, 1004) + charid(self, 1313) + charid(self, 1413) + charid(self, 8001) + charid(self, 8002) + charid(self, 8003) + charid(self, 8004) + charid(self, 8005) + charid(self, 8006) + charid(self, 8007) + charid(self, 8008) + charid(self, 8009) + charid(self, 8010)) * (present(1001) + present(1224) + present(1002) + present(1213) + present(1414) + present(1003) + present(1510) + present(1004) + present(1313) + present(1413) + present(8001) + present(8002) + present(8003) + present(8004) + present(8005) + present(8006) + present(8007) + present(8008) + present(8009) + present(8010)) }
+  pass cd 0.32 if pionniers >= 2 } }
 set 328 { 2 { pass dmg max(0, min(0.32, (self.maxenergy - 200) * 0.002)) } }
 set 329 { 2 { pass spd% 0.06; on start if self.elation >= 0.4 { adv self 0.4 } } }
 set 330 { 2 { pass spd% 0.06; pass be 0.18 to allies if self.spd >= 145 } }
 
 # ============================================================ Effets des modes de fin de jeu
 
-mode 3030150 { pass dmg.basic $1 to allies
-  note "Les dégâts bruts de la Turbulence mémorielle au début des cycles ne sont pas comptés." }
+# Chaque frappe retire une part des PV de base : 12 % à un ennemi ordinaire, 2 % à une élite, 1,2 % à un boss.
+mode 3030150 { var frappes max $3
+  pass dmg.basic $1 to allies
+  on allycast if is(basic) && src.isally && !src.ismemo { frappes += $2 }
+  on cycle { quake (u.rank >= 2 ? $6 : u.rank >= 1 ? $5 : $4) * u.hp x frappes; frappes = 0 } }
 
 # Fiction pure : la Ferveur combative est comptée pour moitié du combat.
 mode 3031222 { }
@@ -2354,8 +2363,7 @@ mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id a
 mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033051 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
-mode 3033052 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere }
-  note "Seul le personnage le plus rapide est ralenti dans la simulation, au lieu des deux plus rapides." }
+mode 3033052 { on start { buff fasttwo spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
 mode 3033056 { pass mult 0 - $1 to allies; pass dr $2 to allies }
 mode 3033060 { pass elation $1 to allies; on ahaend { punch $2 } }
 mode 3033066 { pass pen.skill+ult $1 to carry }

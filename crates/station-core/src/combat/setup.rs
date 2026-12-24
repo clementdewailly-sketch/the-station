@@ -429,6 +429,7 @@ impl Env<'_> {
             Stmt::Cleanse { sel, n } => Stmt::Cleanse { sel: *sel, n: x(n) },
             Stmt::Ward { sel, n, team } => Stmt::Ward { sel: *sel, n: x(n), team: *team },
             Stmt::Lose { sel, n } => Stmt::Lose { sel: *sel, n: x(n) },
+            Stmt::Quake { n, times } => Stmt::Quake { n: x(n), times: x(times) },
             Stmt::Punch(n) => Stmt::Punch(x(n)),
             Stmt::Banger { sel, n, dur } => Stmt::Banger { sel: *sel, n: x(n), dur: x(dur) },
             Stmt::Implant { sel, element, dur } => Stmt::Implant { sel: *sel, element: *element, dur: x(dur) },

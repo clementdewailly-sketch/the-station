@@ -150,6 +150,8 @@ pub enum Sel {
     Low,
     /// Le personnage le plus rapide, le plus lent.
     Fast,
+    /// Les deux plus rapides.
+    FastTwo,
     Slow,
     Foes,
     /// Ennemis voisins de la cible.
@@ -246,6 +248,10 @@ pub enum Func {
     Banger,
     MaxTough,
     CarryRole,
+    /// Rang d'un ennemi : 0 ordinaire, 1 élite, 2 boss.
+    Rank,
+    /// Un personnage donné est dans l'équipe.
+    Present,
     Shielded,
 }
 
@@ -371,6 +377,8 @@ pub enum Stmt {
     /// l'équipe à la fin de l'action qui en a posé un.
     Ward { sel: Sel, n: Expr, team: bool },
     Lose { sel: Sel, n: Expr },
+    /// Dégâts bruts du niveau lui-même : des frappes au hasard, qui n'appartiennent à personne.
+    Quake { n: Expr, times: Expr },
     Punch(Expr),
     Banger { sel: Sel, n: Expr, dur: Expr },
     Extra { sel: Sel },
@@ -1104,6 +1112,7 @@ impl Parser {
             "pair" => Sel::Pair,
             "low" => Sel::Low,
             "fast" => Sel::Fast,
+            "fasttwo" => Sel::FastTwo,
             "slow" => Sel::Slow,
             "foes" => Sel::Foes,
             "adj" => Sel::Adj,
@@ -1289,6 +1298,10 @@ impl Parser {
             "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },
             "cleanse" => Stmt::Cleanse { sel: self.sel()?, n: self.expr()? },
             "ward" => Stmt::Ward { sel: self.sel()?, n: self.expr()?, team: self.word("team") },
+            "quake" => {
+                let n = self.expr()?;
+                Stmt::Quake { n, times: if self.word("x") { self.expr()? } else { Expr::Num(1.0) } }
+            }
             "lose" => Stmt::Lose { sel: self.sel()?, n: self.expr()? },
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {
@@ -1503,6 +1516,7 @@ impl Parser {
             "banger" => Func::Banger,
             "maxtough" => Func::MaxTough,
             "isdps" => Func::CarryRole,
+            "rank" => Func::Rank,
             "shielded" => Func::Shielded,
             _ => return None,
         })
@@ -1549,6 +1563,11 @@ impl Parser {
             "npath" => {
                 let p = self.ident()?;
                 Expr::Call(Func::NPath, Who::Me, path_index(&p).ok_or_else(|| self.fail("voie inconnue"))?)
+            }
+            "present" => {
+                let Some(Tok::Num(v)) = self.peek().cloned() else { return Err(self.fail("numéro attendu")) };
+                self.pos += 1;
+                Expr::Call(Func::Present, Who::Me, v as u32)
             }
             "nelement" => Expr::Call(Func::NElement, Who::Me, self.element()? as u32),
             "el" | "weak" => {
