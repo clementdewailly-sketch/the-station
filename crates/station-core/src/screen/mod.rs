@@ -13,11 +13,11 @@ mod achievements;
 mod endgame;
 mod lineup;
 mod names;
-mod relic;
+pub(crate) mod relic;
 #[cfg(feature = "db")]
 mod recorder;
 mod session;
-mod sheet;
+pub(crate) mod sheet;
 mod text;
 
 pub use achievements::{is_achievements, parse_achievements};

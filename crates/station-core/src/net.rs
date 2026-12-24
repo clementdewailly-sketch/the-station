@@ -1,5 +1,6 @@
 //! Accès réseau : uniquement des sources publiques en lecture
-//! (StarRailRes sur GitHub, vitrine Enka). Jamais les serveurs du jeu.
+//! (StarRailRes sur GitHub, vitrine Enka). Jamais les serveurs du jeu. La
+//! lecture de HoYoLAB, avec la session du joueur, est à part : [`crate::hoyolab`].
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -14,7 +15,7 @@ pub fn user_agent() -> String {
     format!("TheStation/{} (private tracker app)", env!("CARGO_PKG_VERSION"))
 }
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .user_agent(user_agent())

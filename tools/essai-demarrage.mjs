@@ -103,7 +103,7 @@ try {
   console.log(`::notice title=Essai au démarrage::Accueil « ${title} », ${cards} personnages, ${shown} images locales affichées, fiche « ${name} » ouverte, boss « ${boss} », moteur ${engine}, ${errors.length} erreur(s) dans la page ${errors.slice(0, 5).join(" | ").replaceAll("\n", " ")}`);
 
   if (process.env.GITHUB_ACTIONS || process.env.ESSAI_COMPLET) {
-    const { facts, defects } = await tour({ page, send, wait, until });
+    const { facts, defects } = await tour({ page, send, wait, until, port: PORT });
     defects.push(...new Set(errors.map((e) => `erreur dans la page : ${e}`)));
     const line = (list) => list.join("%0A").replaceAll("\n", " ");
     console.log(`::notice title=Essai complet::${line(facts)}`);
