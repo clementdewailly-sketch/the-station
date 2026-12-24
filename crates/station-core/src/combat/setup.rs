@@ -69,7 +69,11 @@ impl Build {
 
     /// Niveau d'une trace, estimé selon le niveau du personnage si inconnu.
     pub fn point_level(&self, id: u32, max: u32, needs: (u32, u32)) -> u32 {
+        let open = (needs.0 <= self.promotion && needs.1 <= self.level) as u32;
         match &self.traces {
+            // La lecture à l'écran ne donne que les compétences : les bonus de
+            // stats et les capacités sont supposés pris dès qu'ils sont ouverts.
+            Some(t) if max <= 1 && !t.is_empty() && !t.keys().any(|k| (101..300).contains(&(k % 1000))) => open,
             Some(t) => t
                 .get(&id)
                 .or_else(|| t.get(&(id % 10_000_000)))
@@ -77,7 +81,7 @@ impl Build {
                 .copied()
                 .unwrap_or((max > 1) as u32)
                 .min(max),
-            None if max <= 1 => (needs.0 <= self.promotion && needs.1 <= self.level) as u32,
+            None if max <= 1 => open,
             None => {
                 let cap = [1, 2, 3, 4, 6, 8, 10][self.promotion.min(6) as usize];
                 // Attaque normale plafonnée à 6 ; compétences supposées à 8 au niveau 80.
@@ -172,6 +176,8 @@ pub struct Fight {
     pub minions: Vec<Foe>,
     /// Multiplicateur d'ATQ de l'étage, pour ce qui frappe sans être un ennemi.
     pub guest_atk: f64,
+    /// La même chose pour leur VIT.
+    pub guest_spd: f64,
     /// Scripts des ennemis. Sans eux, chacun enchaîne ses attaques dans l'ordre.
     pub book: Option<Arc<super::book::Book>>,
 }
@@ -193,6 +199,9 @@ pub struct Style {
     pub reserve: f64,
     /// Garder les ultimes de soutien pour le tour de l'attaquant.
     pub hold: bool,
+    /// Pour chaque équipier, celui dont il attend le tour pour lancer son
+    /// ultime (lui-même compris).
+    pub cue: [Option<u8>; 4],
     /// Part de la jauge à parcourir par les ennemis à leur arrivée.
     pub foe_delay: f64,
     /// PV des ennemis par rapport à la normale : 1 pour un vrai combat. De
@@ -204,7 +213,7 @@ pub struct Style {
 
 impl Default for Style {
     fn default() -> Self {
-        Self { carry: 0, reserve: 1.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false }
+        Self { carry: 0, reserve: 1.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false }
     }
 }
 
@@ -212,6 +221,7 @@ impl Default for Style {
 // Combattant
 // ---------------------------------------------------------------------------
 
+#[derive(Clone)]
 pub struct Fighter {
     pub id: u32,
     pub role: Role,
@@ -428,12 +438,16 @@ impl Env<'_> {
             Stmt::Cleanse { sel, n } => Stmt::Cleanse { sel: *sel, n: x(n) },
             Stmt::Ward { sel, n, team } => Stmt::Ward { sel: *sel, n: x(n), team: *team },
             Stmt::Lose { sel, n } => Stmt::Lose { sel: *sel, n: x(n) },
+            Stmt::Quake { n, times } => Stmt::Quake { n: x(n), times: x(times) },
             Stmt::Punch(n) => Stmt::Punch(x(n)),
-            Stmt::Banger { sel, n, dur } => Stmt::Banger { sel: *sel, n: x(n), dur: x(dur) },
+            Stmt::Banger { sel, filter, n, dur } => Stmt::Banger { sel: *sel, filter: o(filter), n: x(n), dur: x(dur) },
             Stmt::Implant { sel, element, dur } => Stmt::Implant { sel: *sel, element: *element, dur: x(dur) },
             Stmt::Aha { n, mult } => Stmt::Aha { n: x(n), mult: x(mult) },
-            Stmt::Els { sel, n } => Stmt::Els { sel: *sel, n: x(n) },
-            Stmt::Tough { sel, n } => Stmt::Tough { sel: *sel, n: x(n) },
+            Stmt::AhaAdv(n) => Stmt::AhaAdv(x(n)),
+            Stmt::Els { sel, filter, n } => Stmt::Els { sel: *sel, filter: o(filter), n: x(n) },
+            Stmt::Tough { sel, filter, n, fixed } => {
+                Stmt::Tough { sel: *sel, filter: o(filter), n: x(n), fixed: *fixed }
+            }
             Stmt::Shatter { sel, mult } => Stmt::Shatter { sel: *sel, mult: x(mult) },
             s => s.clone(),
         });
@@ -492,6 +506,7 @@ impl Env<'_> {
             cap: self.opt(&s.cap),
             overflow: self.opt(&s.overflow),
             ult_if: self.opt(&s.ult_if),
+            ult_paused: s.ult_paused,
             techs: s.techs.iter().map(|t| Tech { body: self.block(&t.body), ..t.clone() }).collect(),
             notes: s.notes.clone(),
         })
@@ -667,6 +682,8 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
     let info = d.catalogue.character(b.character)?;
     let v = sheet.latest();
     let param = |suffix: u32, i: u8| {
+        // 929 : la compétence 29 (Ascension de l'Allégresse) renforcée par l'eidolon 2 d'Aha.
+        let (suffix, boosted) = if suffix == 929 { (29, true) } else { (suffix, false) };
         let id = skill_id(sheet, suffix);
         let Some(s) = v.skills.iter().find(|s| s.id == id) else {
             // La source ne décrit le mnémesprit du Pionnier que pour une de ses deux formes.
@@ -675,7 +692,8 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
             let level = b.point_level(s.point + 1000, 6, (0, 0)).max(1) as usize;
             return s.params.get(level - 1)?.get((i as usize).checked_sub(1)?).copied();
         };
-        s.params.get(skill_level(v, b, id) - 1)?.get((i as usize).checked_sub(1)?).copied()
+        let level = if boosted { 2 } else { skill_level(v, b, id) };
+        s.params.get(level - 1)?.get((i as usize).checked_sub(1)?).copied()
     };
     let base = if sheet.enhanced.is_some() { 10_000 + sheet.id } else { sheet.id };
     let trace = |k: u32| {

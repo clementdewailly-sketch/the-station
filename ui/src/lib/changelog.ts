@@ -14,6 +14,65 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.5.6",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulation : les ultimes sont lancés au bon moment. Quand c'est meilleur, un personnage attend son tour, ou celui d'un équipier, au lieu de lancer le sien dès que l'énergie est pleine.",
+      "Beaucoup d'équipes gagnent ainsi plus vite ou plus souvent. En échange, chaque simulation demande une à deux secondes de calcul de plus.",
+    ],
+  },
+  {
+    version: "0.5.5",
+    date: "24 décembre 2026",
+    notes: [
+      "Crâne divin de l'indulgence : la survie suit deux combats filmés. L'équipe démarre à la moitié de ses PV, et « Instant d'indulgence » revient au bon rythme.",
+      "Tous les boss : leurs comptes à rebours ont la bonne vitesse et peuvent être avancés.",
+      "Yao Guang et Perle : l'Allégresse prêtée par la zone n'augmente plus les soins de Perle, comme en jeu.",
+      "À savoir : contre le Crâne divin, le simulateur reste optimiste, car il évite les tirs de roulette les plus risqués.",
+    ],
+  },
+  {
+    version: "0.5.4",
+    date: "24 décembre 2026",
+    notes: [
+      "Crâne divin de l'indulgence : la roulette retire exactement les dégâts vus en jeu (2,5 %, 5 % puis 10 % des PV max du boss), et Perle bloque sa part quand le canon éclate.",
+      "Équipes de dégâts sur la durée : la zone de Hysilens se déclenche pour chaque ennemi, jusqu'à huit fois par attaque. Kafka, Cygne noir et Hysilens étaient trop lentes ensemble.",
+      "Le Dahlia : sa troisième trace et son premier eidolon sont pris en compte, ce qui aide surtout Luciole.",
+      "Fossoyeur, Rappa, Louve d'argent Niv. 999 et Tribbie : effets remis à leur vraie portée ou à leur vraie valeur.",
+      "À savoir : comparer des variantes d'une même équipe reste plus sûr que comparer des équipes différentes.",
+    ],
+  },
+  {
+    version: "0.5.3",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulation : moteur comparé pour la première fois à un vrai combat filmé. L'ordre d'action, l'énergie et le Panache correspondent sur toute l'ouverture.",
+      "Simulation : les bonus de traces des personnages lus à l'écran sont comptés. Ils valaient zéro, ce qui sous-estimait ces personnages.",
+      "Équipes d'Allégresse : le Panache, l'ordre des comicompétences, l'Ascension et l'ultime d'Aiôn ★ Aha suivent mieux le jeu. Les équipes avec Aha restent un peu trop rapides.",
+      "Une vingtaine de cônes et d'ensembles de reliques, et neuf personnages, appliquent leur bonus avant l'attaque et non après.",
+      "Crâne divin de l'indulgence : le premier tir de la roulette est sans risque, comme en jeu.",
+    ],
+  },
+  {
+    version: "0.5.2",
+    date: "24 décembre 2026",
+    notes: [
+      "Simulation : Robin Estivaria lance son ultime pendant la Liesse. Ses équipes sont nettement plus rapides, et plus proches du jeu.",
+      "Simulation : la Turbulence de la Mémoire du chaos inflige ses dégâts au début de chaque cycle, et l'attaque conjointe de Saber et Gilgamesh compte les deux attaquants.",
+      "Arbitre de l'instable : le Crâne divin de l'indulgence suit ses vraies règles, des équipes peuvent enfin le battre.",
+      "Simulation : Himeko Nova et les odes de Cyrène suivent les règles lues dans les données du jeu. Certaines équipes restent trop lentes, comme Luciole sans soigneur.",
+      "Une image qui ne se charge pas est redemandée, au lieu de rester vide.",
+    ],
+  },
+  {
+    version: "0.5.1",
+    date: "24 décembre 2026",
+    notes: [
+      "« Qui tirer » : le classement est nettement plus rapide et se remplit au fur et à mesure.",
+      "L'analyse d'une équipe contre un boss est environ un quart plus rapide, avec les mêmes conseils.",
+    ],
+  },
+  {
     version: "0.5.0",
     date: "24 décembre 2026",
     notes: [

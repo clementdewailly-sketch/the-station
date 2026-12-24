@@ -14,6 +14,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+mimalloc = { version = "0.1", default-features = false }
 png = "0.18"
 station-capture = { path = "../crates/station-capture" }
 station-core = { path = "../crates/station-core" }

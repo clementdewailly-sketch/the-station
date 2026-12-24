@@ -25,6 +25,9 @@ pub const SCHEME: &str = "station";
 /// minutes, assez peu pour ne pas gêner le jeu.
 const WORKERS: usize = 4;
 
+/// Attentes entre deux essais d'une image demandée par l'écran.
+const RETRIES: [Duration; 3] = [Duration::from_millis(400), Duration::from_millis(1200), Duration::from_millis(3000)];
+
 /// Seuls les chemins d'images de la source sont acceptés, sans remontée de dossier.
 fn is_safe(path: &str) -> bool {
     ["icon/", "image/", "monster/icon/", "monster/figure/"].iter().any(|d| path.starts_with(d))
@@ -101,6 +104,14 @@ impl Store {
         }
         if self.known_missing(path) {
             return None;
+        }
+        // La source refuse parfois une demande quand il y en a beaucoup d'un
+        // coup : on insiste un peu avant d'afficher une image manquante.
+        for wait in RETRIES {
+            match self.download(revision, extra, path) {
+                Ok(found) => return found,
+                Err(_) => std::thread::sleep(wait),
+            }
         }
         self.download(revision, extra, path).ok().flatten()
     }

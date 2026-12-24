@@ -71,6 +71,75 @@ fn cache_les_rotations_a_venir() {
     assert!(shown(begin + 60));
 }
 
+/// La roulette russe du Crâne divin compte cinq chambres et une balle : elle
+/// s'arrête au plus tard au cinquième tir. En deuxième phase, vidé une première
+/// fois, il refait le plein : seul l'Engouffrement permet ensuite d'en finir.
+#[test]
+fn crane_divin() {
+    use station_core::combat::{builds, team};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
+    // Ce boss finira par quitter les combats publiés.
+    let Some(n) = node else { return };
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let team: Vec<_> = [1501, 1502, 1506, 1503]
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
+        .collect();
+    let fight = f.rot.fight(n, None, &f.lib);
+    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
+    let (mut played, mut called) = (0, 0);
+    for seed in 1..=12 {
+        let o = Sim::new(&fight, &team, &f.lib.names, style, true).with_dice(seed).run();
+        // Vu en vidéo : le combat s'ouvre avec un point de Panache par personnage d'Allégresse.
+        assert!(o.film[0].punch >= 4.0, "{} de Panache", o.film[0].punch);
+        // Vu en vidéo : « Restes corrompus » retire la moitié des PV à l'entrée, et rien ne les rend.
+        let open = o.film.iter().find(|x| x.at > 0.0).unwrap();
+        assert!(open.state.iter().filter(|s| s.foe == 0 && s.max_hp > 0.0).all(|s| s.hp < 0.6 * s.max_hp), "équipe entière au départ");
+        // Vu en vidéo : une barre de PV vidée ramène aussitôt « Instant d'indulgence ».
+        let full = o.film.iter().filter(|x| x.marks.iter().any(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0));
+        for x in full {
+            called += o.film.iter().any(|y| y.label == "Instant d'indulgence" && y.at == x.at) as usize;
+        }
+        for x in o.film.iter().filter(|x| x.label == "Roulette du destin") {
+            played += 1;
+            let shots = x.marks.iter().filter(|m| m.0 == "touche").count();
+            assert!(shots <= 5, "{shots} tirs");
+        }
+        let steps = || o.film.iter().flat_map(|x| &x.marks);
+        let refills = steps().filter(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0).count();
+        assert!(!o.cleared || refills >= 1, "PV jamais refaits");
+    }
+    assert!(played > 0 && called > 0, "{played} roulettes, {called} rappels");
+}
+
+/// Ascension de l'Allégresse : l'ultime du Pionnier lance sa comicompétence, puis
+/// celle d'Aha. La Dette d'Allégresse retire un dixième des PV à chaque nouvelle phase.
+#[test]
+fn ascension_de_l_allegresse() {
+    use station_core::combat::{builds, team};
+    use station_core::kits::{Kits, Tier};
+    let f = fixtures();
+    let d = f.data();
+    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
+    let Some(n) = node else { return };
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let team: Vec<_> = [8009, 1505, 1503, 1511]
+        .iter()
+        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, 40.0).unwrap()).unwrap())
+        .collect();
+    let fight = f.rot.fight(n, None, &f.lib);
+    let style = team::Bench::new(&fight, &f.lib).play(&team).unwrap().style;
+    let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
+    let film: Vec<_> = o.film.iter().filter(|x| x.who < 4).collect();
+    let ascended = film.windows(3).any(|w| {
+        (w[0].kind, w[0].who, w[1].kind, w[1].who, w[2].kind, w[2].who) == ("ult", 0, "ela", 0, "ela", 3)
+    });
+    assert!(ascended, "l'ultime du Pionnier ne suit pas l'Ascension");
+}
+
 /// Chaque valeur citée dans combat.txt (`$1`, `$04.2`…) existe bien dans les
 /// données : sinon elle vaudrait zéro sans prévenir.
 #[test]
@@ -157,6 +226,32 @@ fn chacun_peut_jouer_seul() {
     }
 }
 
+/// La lecture à l'écran ne donne que les compétences : les bonus de stats
+/// et les capacités ne doivent pas être comptés comme absents.
+#[test]
+fn traces_lues_a_l_ecran() {
+    let f = fixtures();
+    let d = f.data();
+    let atk = |traces: Option<std::collections::HashMap<u32, u32>>| {
+        let b = Build {
+            character: 1102,
+            level: 80,
+            promotion: 6,
+            eidolon: 0,
+            cone: None,
+            traces,
+            relics: Vec::new(),
+            shown: None,
+            assumed: false,
+        };
+        format!("{:?}", fighter(&d, &b).unwrap().statics)
+    };
+    let screen = atk(Some([(1102001, 6), (1102002, 10), (1102003, 10), (1102004, 10)].into()));
+    let empty = atk(Some([(1102001, 6), (1102101, 0)].into()));
+    assert_eq!(screen, atk(None));
+    assert_ne!(screen, empty);
+}
+
 /// Repères chiffrés vérifiables à la main : dégâts d'une attaque isolée.
 #[test]
 fn formule_des_degats() {
@@ -195,8 +290,8 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, book: None };
-    let style = Style { carry: 0, reserve: 9.0, hold: false, foe_delay: 1.0, foe_hp: 1.0, finish: false };
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
     let hits: Vec<_> = o.log.iter().map(|l| l.2.clone()).collect();
@@ -583,6 +678,9 @@ fn secours() {
                 );
                 for a in &rep.odds.rescues {
                     println!("   {:3.0} % {} {:?}", a.wins * 100.0, a.character, a.change);
+                }
+                for a in &rep.advices {
+                    println!("   -{:.1} % {} {:?}", a.gain * 100.0, a.character, a.change);
                 }
             }
         }

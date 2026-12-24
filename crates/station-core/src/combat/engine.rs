@@ -60,6 +60,8 @@ struct Effect {
     /// Posé pendant le tour du porteur : ce tour ne compte pas.
     fresh: bool,
     mods: Vec<(Stat, Mask, f64)>,
+    /// Stats touchées, un bit chacune.
+    stats: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -163,7 +165,8 @@ struct Ctx {
     nhit: f64,
     tags: Mask,
     /// Calcul d'une stat servant à une autre.
-    nested: bool,
+    /// Calculs de stats emboîtés : une stat qui en lit une autre.
+    depth: u8,
     /// Punchlines prises en compte par une compétence d'allégresse.
     punch: f64,
     /// Multiplicateur imposé par le tour d'Aha.
@@ -331,6 +334,8 @@ pub struct Sim<'a> {
     units: Vec<Unit>,
     insts: Vec<Inst>,
     passives: Vec<Vec<PRef>>,
+    /// Conversions de stats en cours de calcul, pour ne pas tourner en rond.
+    busy: std::cell::Cell<[u32; 3]>,
     handlers: Vec<Vec<HRef>>,
     plays: Vec<Arc<Plays>>,
     ult_if: Vec<Option<Expr>>,
@@ -361,6 +366,12 @@ pub struct Sim<'a> {
     dealt: f64,
     /// Un soigneur choisit son action : temps qui le sépare de son prochain tour.
     foresee: Option<f64>,
+    /// Moments déjà écoutés par au moins une unité du combat.
+    ears: u128,
+    /// Vitesses relevées au dernier choix du prochain à jouer.
+    paces: Vec<f64>,
+    /// Listes de réactions déjà servies, pour ne pas en réserver à chaque événement.
+    heard: Vec<Vec<(i32, u32, &'a super::book::Block)>>,
     /// Dégâts subis par chaque personnage depuis le début du combat.
     toll: Vec<f64>,
     /// Dégâts subis pendant le tour ennemi en cours, et le pire tour jusqu'ici.
@@ -413,6 +424,7 @@ fn is_dynamic(e: &Expr) -> bool {
                 | Func::Be
                 | Func::Ehr
                 | Func::Ela
+                | Func::ElaBase
                 | Func::Ohb
         ),
         Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => is_dynamic(a) || is_dynamic(b),
@@ -453,6 +465,7 @@ impl<'a> Sim<'a> {
             names,
             units: Vec::new(),
             insts: Vec::new(),
+            busy: std::cell::Cell::new([0; 3]),
             passives: (0..N_STATS).map(|_| Vec::new()).collect(),
             handlers: (0..N_EVENTS).map(|_| Vec::new()).collect(),
             plays: Vec::new(),
@@ -482,6 +495,9 @@ impl<'a> Sim<'a> {
             over: false,
             hp_scale: style.foe_hp,
             foresee: None,
+            ears: 0,
+            paces: Vec::new(),
+            heard: Vec::new(),
             toll: vec![0.0; fighters.len()],
             burst: vec![(0.0, 0.0); fighters.len()],
             blame: None,
@@ -571,7 +587,7 @@ impl<'a> Sim<'a> {
                             self.stat(i, Stat::Cr, &c),
                             self.stat(i, Stat::Cd, &c),
                             self.stat(i, Stat::Be, &c),
-                            self.stat(i, Stat::Ela, &c),
+                            self.elation(i, &c),
                         ]
                     },
                 }
@@ -778,7 +794,7 @@ impl<'a> Sim<'a> {
             w: 1.0,
             nhit: 0.0,
             tags: 0,
-            nested: false,
+            depth: 0,
             punch: 0.0,
             mult: 1.0,
         }
@@ -894,6 +910,7 @@ impl<'a> Sim<'a> {
                     .fold(1.0, f64::min)
             }
             Func::NPath => return self.fighters.iter().filter(|f| f.path == arg).count() as f64,
+            Func::Present => return self.fighters.iter().any(|f| f.id == arg) as u8 as f64,
             Func::NElement => return self.fighters.iter().filter(|f| f.element as u32 == arg).count() as f64,
             Func::Same => {
                 let b = self.who(Who::ALL[arg as usize], c);
@@ -906,7 +923,7 @@ impl<'a> Sim<'a> {
             return 0.0;
         }
         let unit = &self.units[u];
-        let nested = Ctx { nested: true, tags: 0, ..*c };
+        let nested = Ctx { depth: c.depth + 1, tags: 0, ..*c };
         match f {
             Func::Hpp => {
                 if unit.foe {
@@ -926,7 +943,8 @@ impl<'a> Sim<'a> {
             Func::Be => self.stat(u, Stat::Be, &nested),
             Func::Ehr => self.stat(u, Stat::Ehr, &nested),
             Func::Eres => self.stat(u, Stat::Eres, &nested),
-            Func::Ela => self.stat(u, Stat::Ela, &nested),
+            Func::Ela => self.elation(u, &nested),
+            Func::ElaBase => self.stat(u, Stat::Ela, &nested),
             Func::Ohb => self.stat(u, Stat::Ohb, &nested),
             Func::Energy => unit.energy,
             Func::MaxEnergy => self.caps.get(u).map_or(0.0, |c| c.0),
@@ -951,6 +969,7 @@ impl<'a> Sim<'a> {
             Func::IsAlly => (!unit.foe) as u8 as f64,
             Func::Banger => unit.bangers.iter().map(|b| b.0).sum(),
             Func::MaxTough => unit.max_tough,
+            Func::Rank => unit.boss as u8 as f64 + (unit.elite || unit.boss) as u8 as f64,
             Func::CarryRole => (u < self.n_chars && self.fighters[u].role == Role::Dps) as u8 as f64,
             Func::Shielded => (!unit.shield.is_empty()) as u8 as f64,
             _ => 0.0,
@@ -984,29 +1003,42 @@ impl<'a> Sim<'a> {
     fn stat(&self, u: usize, s: Stat, c: &Ctx) -> f64 {
         let unit = &self.units[u];
         let mut v = unit.st.add[s as usize] + self.souls[u].stats[s as usize];
-        for e in &unit.effects {
+        for e in unit.effects.iter().filter(|e| e.stats & 1 << s as u32 != 0) {
             for m in &e.mods {
                 if m.0 == s && Self::matches(m.1, c.tags) {
                     v += m.2 * e.stacks;
                 }
             }
         }
-        for p in &self.passives[s as usize] {
-            if (c.nested && p.dynamic) || !Self::matches(p.mask, c.tags) || !self.covers(p.sel, p.me, u, c) {
+        for (k, p) in self.passives[s as usize].iter().enumerate() {
+            // Une conversion lit la stat complète, sauf ce qu'elle apporte elle-même.
+            let id = ((s as u32) << 16) | (k as u32 + 1);
+            let busy = self.busy.get();
+            if (c.depth > 0 && p.dynamic && (c.depth as usize > busy.len() || busy.contains(&id))) || !Self::matches(p.mask, c.tags) || !self.covers(p.sel, p.me, u, c) {
                 continue;
             }
             if !self.units[p.me].active {
                 continue;
             }
             let pc = Ctx { inst: p.inst, me: p.me, u, ..*c };
-            if let Some(cond) = &p.cond {
-                if self.eval(cond, &pc) == 0.0 {
-                    continue;
-                }
+            if p.dynamic {
+                let mut now = busy;
+                now[(c.depth as usize).min(busy.len() - 1)] = id;
+                self.busy.set(now);
             }
-            v += self.eval(&p.value, &pc);
+            if p.cond.as_ref().is_none_or(|cond| self.eval(cond, &pc) != 0.0) {
+                v += self.eval(&p.value, &pc);
+            }
+            if p.dynamic {
+                self.busy.set(busy);
+            }
         }
         v
+    }
+
+    /// Toute l'Allégresse : la part convertie compte pour les dégâts, mais ne se convertit pas à son tour.
+    fn elation(&self, u: usize, c: &Ctx) -> f64 {
+        self.stat(u, Stat::Ela, c) + self.stat(u, Stat::ElaConv, c)
     }
 
     fn total(&self, u: usize, s: Scale, c: &Ctx) -> f64 {
@@ -1097,6 +1129,11 @@ impl<'a> Sim<'a> {
                     })
                     .unwrap_or(0);
                 out.push(low);
+            }
+            Sel::FastTwo => {
+                let mut order: Vec<usize> = (0..self.n_chars).collect();
+                order.sort_by(|a, b| self.speed(*b).total_cmp(&self.speed(*a)));
+                order.into_iter().take(2).for_each(|u| out.push(u));
             }
             Sel::Fast | Sel::Slow => {
                 let by = |a: &usize, b: &usize| self.speed(*a).total_cmp(&self.speed(*b));
@@ -1215,7 +1252,7 @@ impl<'a> Sim<'a> {
                     if punch <= 0.0 {
                         return;
                     }
-                    let ela = 1.0 + self.stat(a, Stat::Ela, &c);
+                    let ela = 1.0 + self.elation(a, &c);
                     let merry = 1.0 + self.stat(a, Stat::Merry, &c);
                     self.parts[0] = ELATION_BASE * level_ratio(self.units[a].level);
                     self.parts[2] = ela * merry * (1.0 + 5.0 * punch / (punch + 240.0));
@@ -1279,9 +1316,9 @@ impl<'a> Sim<'a> {
     }
 
     /// Retire les PV d'un ennemi et tient les comptes.
-    fn wound(&mut self, a: usize, f: usize, dmg: f64, tags: Mask, scale: Scale) {
+    fn hurt_foe(&mut self, f: usize, dmg: f64) -> bool {
         if !(dmg.is_finite()) || dmg <= 0.0 {
-            return;
+            return false;
         }
         self.out.damage += dmg;
         let lost = self.drain_foe(f, dmg);
@@ -1291,6 +1328,21 @@ impl<'a> Sim<'a> {
         }
         self.slot.dealt += dmg;
         self.slot.useful += lost;
+        true
+    }
+
+    /// Dégâts infligés par un allié : retirés à l'ennemi et portés à son compte.
+    fn wound(&mut self, a: usize, f: usize, dmg: f64, tags: Mask, scale: Scale) {
+        if let Some(d) = &mut self.den {
+            d.striker = (a, d.hit_of(tags, scale));
+        }
+        let hit = self.hurt_foe(f, dmg);
+        if let Some(d) = &mut self.den {
+            d.striker = (NONE, 0);
+        }
+        if !hit {
+            return;
+        }
         let owner = self.units[a].owner;
         if owner < self.n_chars {
             let t = &mut self.out.allies[owner];
@@ -1322,6 +1374,10 @@ impl<'a> Sim<'a> {
 
     /// Réduit la robustesse ; déclenche la faille ou la super faille.
     fn reduce(&mut self, a: usize, f: usize, raw: f64, el: u8, c: &Ctx) {
+        self.erode(a, f, raw, el, c, false);
+    }
+
+    fn erode(&mut self, a: usize, f: usize, raw: f64, el: u8, c: &Ctx, fixed: bool) {
         if raw <= 0.0 || self.units[f].max_tough <= 0.0 || !self.units[f].active || self.units[f].guard {
             return;
         }
@@ -1329,11 +1385,11 @@ impl<'a> Sim<'a> {
             return;
         }
         let hc = Ctx { tgt: f, u: a, src: a, tags: c.tags | tag::element(el), ..*c };
-        let amount = raw * (1.0 + self.stat(a, Stat::Wbe, &hc));
+        let amount = if fixed { raw } else { raw * (1.0 + self.stat(a, Stat::Wbe, &hc)) };
         let any = self.stat(a, Stat::NoWeak, &hc);
         let factor = if self.is_weak(f, el) { 1.0 } else { any.min(1.0) };
         if self.units[f].broken {
-            let sb = self.stat(a, Stat::SBreak, &hc);
+            let sb = if fixed { 0.0 } else { self.stat(a, Stat::SBreak, &hc) };
             if sb > 0.0 {
                 let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
                 self.strike(a, f, sb * amount / 30.0, Scale::Super, el, &sc, None, 0.0);
@@ -1346,7 +1402,7 @@ impl<'a> Sim<'a> {
                 }
             }
         } else if factor > 0.0 {
-            if self.stat(a, Stat::SbAny, &hc) > 0.0 {
+            if !fixed && self.stat(a, Stat::SbAny, &hc) > 0.0 {
                 let sb = self.stat(a, Stat::SBreak, &hc);
                 let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
                 self.strike(a, f, sb * amount * factor / 30.0, Scale::Super, el, &sc, None, 0.0);
@@ -1454,7 +1510,7 @@ impl<'a> Sim<'a> {
                 w,
                 nhit,
                 tags,
-                nested: false,
+                depth: 0,
                 punch: 0.0,
                 mult: 1.0,
             };
@@ -1655,6 +1711,9 @@ impl<'a> Sim<'a> {
                 let share = if *sel == Sel::Rnd { 1.0 / targets.n.max(1) as f64 } else { 1.0 };
                 for u in targets.iter() {
                     let k = self.eval(frac, &Ctx { u, ..c }) * share;
+                    if k <= 0.0 {
+                        continue;
+                    }
                     let dots = self.units[u].dots.clone();
                     for d in dots.iter().filter(|d| id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
@@ -1762,6 +1821,7 @@ impl<'a> Sim<'a> {
                         }
                         None => sh.push((*id, n, dur + fresh)),
                     }
+                    self.fire(Event::Shielded, c.me, u, n, 1.0, 0.0, 0);
                 }
             }
             Stmt::Absorb(n) => self.guard += self.eval(n, c).max(0.0),
@@ -1786,6 +1846,25 @@ impl<'a> Sim<'a> {
                     *if *team { &mut soul.shared_ward } else { &mut soul.ward } = n;
                 }
             }
+            Stmt::Quake { n, times } => {
+                let times = self.eval(times, c).round() as u32;
+                for _ in 0..times {
+                    let up: Vec<usize> = self.foes().filter(|&f| self.units[f].hp > 0.0).collect();
+                    if up.is_empty() {
+                        return;
+                    }
+                    if self.dice != 0 {
+                        let f = up[((self.roll() * up.len() as f64) as usize).min(up.len() - 1)];
+                        let n = self.eval(n, &Ctx { u: f, ..*c });
+                        self.hurt_foe(f, n);
+                    } else {
+                        for &f in &up {
+                            let n = self.eval(n, &Ctx { u: f, ..*c }) / up.len() as f64;
+                            self.hurt_foe(f, n);
+                        }
+                    }
+                }
+            }
             Stmt::Lose { sel, n } => {
                 for u in self.select(*sel, c).iter() {
                     if self.units[u].timer {
@@ -1802,9 +1881,12 @@ impl<'a> Sim<'a> {
                 let n = self.eval(n, c);
                 self.add_punch(n, c.me);
             }
-            Stmt::Banger { sel, n, dur } => {
+            Stmt::Banger { sel, filter, n, dur } => {
                 let dur = self.eval(dur, c) as i32;
                 for u in self.select(*sel, c).iter() {
+                    if !self.passes(filter, u, c) {
+                        continue;
+                    }
                     let n = self.eval(n, &Ctx { u, ..*c });
                     self.add_banger(u, n, dur);
                 }
@@ -1861,15 +1943,26 @@ impl<'a> Sim<'a> {
                         Some(i) => i.1 = i.1.max(dur),
                         None => imp.push((el, dur)),
                     }
+                    self.fire(Event::Implant, c.me, u, 1.0, 1.0, 0.0, tag::element(el));
                 }
             }
             Stmt::Aha { n, mult } => {
                 let (n, mult) = (self.eval(n, c), self.eval(mult, c));
                 self.aha_instant(Some(n), mult);
             }
-            Stmt::Els { sel, n } => {
+            Stmt::AhaAdv(n) => {
+                let n = self.eval(n, c);
+                if self.aha != NONE {
+                    let u = &mut self.units[self.aha];
+                    u.rem = (u.rem - n * GAUGE).max(0.0);
+                }
+            }
+            Stmt::Els { sel, filter, n } => {
                 let n = self.eval(n, c);
                 for u in self.select(*sel, c).iter() {
+                    if !self.passes(filter, u, c) {
+                        continue;
+                    }
                     let tgt = self.main_foe();
                     self.perform_named(u, ELS, tgt, n.max(0.01), 1.0);
                 }
@@ -1881,15 +1974,20 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            Stmt::Tough { sel, n } => {
+            Stmt::Tough { sel, filter, n, fixed } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe();
                 }
                 let el = self.units[c.me].el;
                 for u in self.select(*sel, &c).iter() {
+                    if !self.passes(filter, u, &c) {
+                        continue;
+                    }
                     let n = self.eval(n, &Ctx { u, ..c }) * 3.0;
-                    self.reduce(c.me, u, n, el, &c);
+                    let a = if *fixed && c.src != NONE && !self.units[c.src].foe { c.src } else { c.me };
+                    let el = if *fixed { self.units[a].el } else { el };
+                    self.erode(a, u, n, el, &c, *fixed);
                 }
             }
             Stmt::Shatter { sel, mult } => {
@@ -1912,6 +2010,9 @@ impl<'a> Sim<'a> {
         let first = !std::mem::replace(&mut self.action.is_attack, true);
         if self.action.hit_mask & bit == 0 {
             self.action.hit_mask |= bit;
+            if !self.units[a].foe {
+                self.fire(Event::Touch, a, f, 1.0, 1.0, 1.0, 0);
+            }
             self.before_attack(a, f, first);
         }
     }
@@ -1963,10 +2064,14 @@ impl<'a> Sim<'a> {
                 e.src = src;
                 // Un effet refait garde la valeur la plus forte.
                 if mods.iter().map(|m| m.2.abs()).sum::<f64>() >= e.mods.iter().map(|m| m.2.abs()).sum::<f64>() * 0.999 || max <= 1.0 {
+                    e.stats = mods.iter().fold(0, |a, m| a | 1 << m.0 as u32);
                     e.mods = mods;
                 }
             }
-            None => effects.push(Effect { id, src, dur, tick, stacks: add.min(max), debuff, fresh, mods }),
+            None => {
+                let stats = mods.iter().fold(0, |a, m| a | 1 << m.0 as u32);
+                effects.push(Effect { id, src, dur, tick, stacks: add.min(max), debuff, fresh, mods, stats })
+            }
         }
         if let Some(before) = hp_before {
             // L'augmentation des PV max augmente d'autant les PV actuels.
@@ -1989,7 +2094,7 @@ impl<'a> Sim<'a> {
             return;
         }
         let ent = &self.fighters[owner].kit.memos[self.units[u].entity - 1];
-        let oc = Ctx { me: u, inst: self.first_inst(owner), nested: false, ..*c };
+        let oc = Ctx { me: u, inst: self.first_inst(owner), depth: 0, ..*c };
         let hp = ent.hp.as_ref().map_or(0.0, |e| self.eval(e, &oc));
         let spd = ent.spd.as_ref().map_or(0.0, |e| self.eval(e, &oc));
         let mut st = self.units[owner].st.clone();
@@ -2043,11 +2148,6 @@ impl<'a> Sim<'a> {
         if n < 0.0 {
             self.sp = v.max(0.0);
             self.out.sp_used -= n;
-            // Chaque point dépensé par un personnage d'Allégresse donne une punchline.
-            let o = self.units[who].owner;
-            if o < self.n_chars && self.fighters[o].path == ELATION {
-                self.add_punch(-n, who);
-            }
             self.fire(Event::SpUsed, who, NONE, -n, 1.0, 0.0, 0);
         } else {
             if v > self.sp_max {
@@ -2070,6 +2170,13 @@ impl<'a> Sim<'a> {
         }
         self.units[self.aha].active = true;
         self.fire(Event::PunchGain, who, NONE, n, 1.0, 0.0, 0);
+    }
+
+    /// Au début du combat et après chaque Moment d'Aha, chaque personnage
+    /// d'Allégresse apporte un point de Panache.
+    fn crowd(&mut self) {
+        let n = self.fighters.iter().filter(|f| f.path == ELATION).count();
+        self.add_punch(n as f64, 0);
     }
 
     fn add_banger(&mut self, u: usize, n: f64, dur: i32) {
@@ -2281,7 +2388,7 @@ impl<'a> Sim<'a> {
     fn bury(&mut self, by: usize) {
         if self.scripted() {
             for f in self.foe0..self.foe0 + FIELD {
-                self.finish_off(f);
+                self.claim(f);
             }
             self.reap(by);
             self.refill();
@@ -2292,7 +2399,7 @@ impl<'a> Sim<'a> {
             if !self.units[f].active {
                 continue;
             }
-            self.finish_off(f);
+            self.claim(f);
             if self.units[f].hp > 0.0 {
                 continue;
             }
@@ -2303,6 +2410,8 @@ impl<'a> Sim<'a> {
                 u.tough = u.max_tough;
                 u.broken = false;
                 u.rem = GAUGE;
+                self.souls[f].phase += 1;
+                self.claim(f);
                 continue;
             }
             self.units[f].active = false;
@@ -2316,15 +2425,24 @@ impl<'a> Sim<'a> {
         self.refill();
     }
 
-    /// Dette d'allégresse : achève un ennemi à qui il reste peu de PV.
-    fn finish_off(&mut self, f: usize) {
-        if !self.units[f].active || self.units[f].hp <= 0.0 || self.units[f].phases > 1 {
+    /// Dette d'allégresse : une part des PV max est réclamée, et les PV actuels qui s'y
+    /// trouvent sont perdus. Elle grandit avec les PV perdus : elle ne prend donc rien
+    /// dans la phase en cours, seulement au début de la suivante. À partir de 20 %
+    /// (eidolon 6), elle vaut dès le départ.
+    fn claim(&mut self, f: usize) {
+        if !self.units[f].active || self.units[f].hp <= 0.0 {
             return;
         }
         let debt = self.stat(f, Stat::Debt, &self.ctx(0, f));
-        if debt > 0.0 && self.units[f].hp <= debt * self.units[f].st.base_hp {
-            let left = self.units[f].hp;
-            self.drain_foe(f, left);
+        if debt <= 0.0 {
+            return;
+        }
+        if self.souls[f].phase <= 1 && debt < 0.2 {
+            return;
+        }
+        let extra = self.units[f].hp - (1.0 - debt) * self.top(f);
+        if extra > 1e-6 {
+            self.drain_foe(f, extra);
         }
     }
 
@@ -2446,6 +2564,7 @@ impl<'a> Sim<'a> {
         // Les ennemis n'arrivent pas tous prêts à jouer en même temps.
         u.rem = GAUGE * f.delay.unwrap_or(self.style.foe_delay);
         self.units[slot] = u;
+        self.souls[slot].phase = 1;
     }
 
     /// Ultimes disponibles : les soutiens d'abord, l'attaquant principal ensuite.
@@ -2460,7 +2579,10 @@ impl<'a> Sim<'a> {
                 if self.souls[i].no[0] || self.dazed(i) {
                     continue;
                 }
-                if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap || self.units[i].paused {
+                if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap {
+                    continue;
+                }
+                if self.units[i].paused && !self.fighters[i].kit.ult_paused {
                     continue;
                 }
                 if let Some(e) = &self.ult_if[i] {
@@ -2469,6 +2591,12 @@ impl<'a> Sim<'a> {
                     let ok = self.eval(e, &c) != 0.0;
                     self.foresee = None;
                     if !ok {
+                        continue;
+                    }
+                }
+                // Le tour attendu ne viendra pas si l'autre est tombé.
+                if let Some(c) = self.style.cue.get(i).copied().flatten().map(usize::from) {
+                    if self.current != c && self.units[c].active {
                         continue;
                     }
                 }
@@ -2670,6 +2798,7 @@ impl<'a> Sim<'a> {
         if self.aha == NONE {
             return;
         }
+        self.fire(Event::AhaStart, 0, NONE, 0.0, 0.0, 0.0, 0);
         let p = match fixed {
             Some(n) => n,
             None => {
@@ -2682,7 +2811,7 @@ impl<'a> Sim<'a> {
         self.tell(super::book::On::ListenElationTimeStart, Ev::NOTHING);
         self.film("aha", self.aha, String::new(), p as usize);
         let mut order: Vec<usize> = (0..self.n_chars).filter(|&i| self.fighters[i].path == ELATION).collect();
-        order.sort_by_key(|&i| (self.fighters[i].id == AHA, std::cmp::Reverse(self.fighters[i].els_priority)));
+        order.sort_by_key(|&i| (self.fighters[i].id == AHA, self.fighters[i].els_priority));
         for i in order.iter().copied() {
             let saved = self.comic_begins(i);
             let tgt = self.main_foe();
@@ -2699,6 +2828,7 @@ impl<'a> Sim<'a> {
         for i in order {
             self.add_banger(i, p, 2);
         }
+        self.crowd();
         self.tell(super::book::On::ListenElationTimeEnd, Ev::NOTHING);
         self.fire(Event::AhaEnd, 0, NONE, p, fixed.is_none() as u8 as f64, 0.0, 0);
         self.cut();
@@ -2933,6 +3063,20 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Ce qui reste d'une perte de PV une fois passés les blocages et les boucliers.
+    pub(super) fn parry(&mut self, u: usize, n: f64) -> f64 {
+        let saved = std::mem::replace(&mut self.guard, 0.0);
+        self.fire(Event::Hurting, u, NONE, n, 1.0, 0.0, 0);
+        let n = (n - self.guard).max(0.0);
+        self.guard = saved;
+        let best = self.units[u].shield.iter().map(|s| s.1).fold(0.0, f64::max);
+        for s in &mut self.units[u].shield {
+            s.1 -= n;
+        }
+        self.units[u].shield.retain(|s| s.1 > 0.0);
+        (n - best).max(0.0)
+    }
+
     /// Un coup fatal : un allié soigné à temps ne tombe pas.
     fn rescued(&mut self, u: usize, w: f64) -> bool {
         self.units[u].hp = 0.0;
@@ -3033,10 +3177,18 @@ impl<'a> Sim<'a> {
         self.out.total_hp = total;
         self.film("start", NONE, String::new(), 0);
         self.load_wave();
+        // Mesuré sur un combat filmé : 20 points de Banger absolu dès l'entrée.
+        if self.aha != NONE {
+            for i in (0..self.n_chars).filter(|&i| self.fighters[i].path == ELATION) {
+                self.add_banger(i, 20.0, 2);
+            }
+            self.crowd();
+        }
+        let full: Vec<f64> = (0..self.n_chars).map(|i| self.max_hp(i)).collect();
         self.fire(Event::Start, NONE, NONE, 0.0, 1.0, 0.0, 0);
-        // L'ordre de départ varie un peu d'un essai à l'autre.
+        // Un bonus de PV max reçu à l'entrée garde la part de PV : « Restes corrompus » en retire la moitié.
         for i in 0..self.n_chars {
-            self.units[i].hp = self.max_hp(i);
+            self.units[i].hp *= self.max_hp(i) / full[i].max(1.0);
         }
         self.bury(0);
         self.techniques(false);
@@ -3060,17 +3212,26 @@ impl<'a> Sim<'a> {
             self.seal();
             let mut next = NONE;
             let mut dt = f64::MAX;
+            let mut paces = std::mem::take(&mut self.paces);
+            paces.clear();
             for u in 0..self.units.len() {
                 let unit = &self.units[u];
-                if !unit.active || unit.paused || (self.souls[u].leader != NONE && unit.foe) {
+                if !unit.active || unit.paused {
+                    paces.push(0.0);
                     continue;
                 }
-                let t = unit.rem / self.speed(u);
+                let pace = self.speed(u);
+                paces.push(pace);
+                if self.souls[u].leader != NONE && unit.foe {
+                    continue;
+                }
+                let t = unit.rem / pace;
                 if t < dt - 1e-9 {
                     dt = t;
                     next = u;
                 }
             }
+            self.paces = paces;
             if next == NONE {
                 self.out.snags.push("plus personne ne joue".into());
                 break;
@@ -3119,14 +3280,15 @@ impl<'a> Sim<'a> {
         o
     }
 
+    /// Fait passer `dt` pour tout le monde, aux vitesses de `paces` : rien ne
+    /// bouge entre le choix du prochain à jouer et cet instant.
     fn advance(&mut self, dt: f64) {
         if self.foes().any(|f| self.units[f].broken && (self.units[f].boss || self.units[f].elite)) {
             self.broken_time += dt;
         }
         for u in 0..self.units.len() {
             if self.units[u].active && !self.units[u].paused {
-                let s = self.speed(u);
-                self.units[u].rem = (self.units[u].rem - s * dt).max(0.0);
+                self.units[u].rem = (self.units[u].rem - self.paces[u] * dt).max(0.0);
             }
         }
     }
@@ -3191,6 +3353,7 @@ impl Ready {
 }
 
 /// Compétences d'une unité, prêtes pour le moteur.
+#[derive(Clone)]
 pub struct Prepared(Arc<Plays>);
 
 impl Prepared {

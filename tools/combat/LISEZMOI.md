@@ -36,10 +36,12 @@ char 1015 { role dps
 
 - `$1` : paramètre de la compétence en cours, au bon niveau. `$04.2` : 2e paramètre de la compétence dont l'identifiant finit par 04. Pour un cône ou un mode : paramètres de l'effet.
 - Cibles : `one`, `adj`, `foes`, `rest`, `rnd`, `self`, `allies`, `chars`, `mates`, `memos`, `pair`, `low`, `fast`, `slow`, `carry` (l'attaquant mis en avant), `src`, `tgt`.
-- Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `summon`, `dismiss`, `do`, `if … else …`.
+- Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `aha` (Moment d'Aha entier), `ahaadv x` (avance seulement l'action d'Aha), `summon`, `dismiss`, `do`, `if … else …`.
 - Survie : `absorb X` (protège X PV du coup en cours), `suffer sel X` (une autre cible subit X à la place), `cleanse sel n` (retire n malus), `ward sel n` (bloque les n prochains contrôles), `shield … dur d cap X` (boucliers qui s'additionnent jusqu'à X), stat `steady` (chances de résister à un contrôle).
 - Retrait : `retire sel` met des alliés hors du terrain (ni actions ni coups reçus), `rejoin sel` les fait revenir ; `pause` et `resume` arrêtent seulement leurs tours. `foeturnend` suit le tour d'un ennemi, `nready` compte ceux qui vont agir aussitôt.
 - Événements de survie : `hurting` juste avant un coup (`n` = dégâts, `src` = la cible) et `fatal` quand une unité va tomber : la soigner la sauve.
+- Ascension de l'Allégresse : `has(self, faces)` ; ses valeurs sont celles de la compétence 29 (`$29.x`), et `$929.x` donne les mêmes renforcées par l'eidolon 2 d'Aha (marque `faces2`).
+- `pass debt x to foes` (Dette d'Allégresse) : l'ennemi commence chaque nouvelle phase avec une part `x` de ses PV en moins.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang.rs`.
 
 ## Le comportement des ennemis
@@ -49,7 +51,7 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 - Une instruction inconnue est notée dans `gaps` : l'app affiche, ennemi par ennemi, combien de détails manquent. `cargo test --release -p station-core --test combat -- --ignored --nocapture gaps` donne le détail.
 - Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
 - Dans un effet, une variable sans cible appartient au porteur de l'effet, puis à celui qui l'a posé.
-- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique.
+- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Deux personnages n'en ont pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat, et March 7th (Préservation), dont le gel n'agit pas sur les boss (le gel posé par l'équipe n'est pas simulé).
 
 `live.rs` joue 400 combats avec de vrais tirages, choisit la façon de jouer qui gagne le plus, puis rend une victoire typique (ou une défaite typique) image par image pour l'écran « Regarder le combat ».
 
@@ -65,3 +67,28 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
 - Les barres de robustesse spéciales (certains boss) ne se vident pas.
 - Le temps exact est indicatif. Les écarts entre deux réglages d'une même équipe sont nettement plus sûrs.
+
+## Comparer aux résultats publics
+
+- Moyennes par équipe : https://astravoy.net/hsr/team-rankings (cycles et scores) et les statistiques de Prydwen. Faits cités seulement, rien n'est copié. Ces moyennes mélangent des joueurs avec et sans eidolons.
+- `CONES=5 QUALITE=5 EQUIPES=id,id,id,id COMBATS=16 cargo test --release -p station-core --test bosses -- --ignored --nocapture joute` joue des builds de joueurs avancés : cône signature, très bonnes reliques, traces au niveau 10.
+- Un joueur place son équipe sur le niveau qui lui convient : comparer le **meilleur** des trois niveaux, jamais leur moyenne. En Mémoire du chaos, la moyenne publique additionne trois équipes différentes : elle ne dit presque rien d'une seule.
+- Un personnage dont toutes les équipes sont lentes a sans doute un kit incomplet. C'est ainsi qu'on a vu que Robin Estivaria ne lançait pas son ultime pendant la Liesse (`ultpaused`).
+- Les effets de mode ont aussi un script : `_CreateBattleEvent` dans `StageConfig`, puis `BattleEventData`, puis `Config/ConfigAbility/BattleEventAbility_2.json`. La Turbulence mémorielle (3030150) en vient : `quake n x fois` frappe au hasard sans appartenir à personne.
+- Relevé du 24 décembre 2026, Arbitrage, sans eidolon : 18 équipes sur 22 à moins de 40 % d'écart (en échelle logarithmique, moyenne 0,27). Restent trop lentes : Luciole sans soigneur (×1,9), Himeko Nova avec Welt (×1,5 et ×1,6).
+- Avant de chercher une erreur dans une équipe trop lente, la rejouer avec des eidolons : `BUILDS=fichier.json` contenant `{"1310":{"eidolon":2}}`. Avec l'eidolon 2 des attaquants, Luciole passe à ×1,3 et les équipes de Himeko Nova avec Welt tombent entre ×1,0 et ×1,1 ; avec l'eidolon 1 pour tous, 18 équipes sur 22 deviennent plus rapides que la moyenne publique. L'écart restant tient donc en bonne partie à la composition des joueurs relevés.
+- Aiôn ★ Aha reste trop rapide (×0,6 et ×0,8). Son kit suit les scripts du jeu, et la moyenne publique la place derrière le Pionnier de l'Allégresse, ce qui laisse penser à un échantillon peu représentatif : à vérifier sur un vrai combat.
+
+## Comparer à un vrai combat
+
+- Rejouer une équipe avec son vrai équipement : `BUILDS=equipe.json` (hors du dépôt : ce sont des données de joueur), `CHOIX=n` pour l'effet de mode choisi, `STATS=1` pour afficher les stats à comparer à la fiche en jeu, `TRACE=1` pour le déroulé (`P` : Panache, `E[…]` : énergies) avec le test `joute`.
+- `recit` cherche la façon de jouer sur de vrais tirages, comme l'app. `COMBATS=300` ne donne que le bilan (victoires, temps minimal, médian, lent) ; `RAPIDE=1` reprend la façon de jouer des combats moyens, moins bonne : ne pas s'en servir pour juger la vitesse d'une équipe.
+- Le moment des ultimes compte autant que l'équipement : `Duel::style` essaie, pour chacun, d'attendre le tour d'un équipier (`Style.cue`). Attendre aussi la fin de ce tour a été essayé : même gain, moitié plus de calcul. Le premier ultime d'Aiôn ★ Aha en dépend : 7 Souhaissences sur 8 à 32 VA si Louve d'argent Niv. 999 lance le sien juste après celui de Yao Guang.
+- Relever dans la vidéo, action par action : valeur d'action, énergies, Panache, puis les dégâts. Tant que l'ordre et les ressources diffèrent, les dégâts ne veulent rien dire.
+- Ce qu'une vidéo du 24 décembre 2026 a tranché : +1 Panache par personnage d'Allégresse au début du combat et après chaque Liesse ; aucun Panache pour un point de compétence dépensé ; comicompétences jouées dans l'ordre croissant de leur priorité ; le premier tir de la roulette du Crâne divin est sans risque ; `ahastart` se déclenche avant que le Panache de la Liesse soit compté.
+- La deuxième phase de la même vidéo a tranché : `FinalFormulaType: ByBaseDamage` livre les dégâts de base tels quels (un tir de roulette retire exactement 2,5 %, puis 5 %, puis 10 % des PV max du boss, sans défense, vulnérabilité ni résistance) ; une perte de PV avec `ConsumeShield` passe par les blocages et les boucliers (la Répulsion de Perle en prend 60 %) et ne dépasse jamais 100 % des PV max ; un vol d'énergie n'atteint pas les jauges propres à un personnage (`special`). Le joueur filmé tire encore à 62 % et 78 % de risque ; le simulateur, lui, s'arrête quand l'éclatement viderait un allié.
+- Les PV des deux tentatives, relevés coup par coup, ont tranché : une perte de PV à l'entrée (« Restes corrompus ») reste perdue ; les comptes à rebours du boss prennent le multiplicateur de VIT de l'étage (`pace`, ×1,32 au niveau 100, soit 76 VA et non 100) et obéissent aux avances d'action (« Instant d'indulgence » revient dès qu'une barre de PV est vidée). Coups reçus et soins tombent alors au point près. Les deux tentatives filmées ont pourtant fini en défaite, là où le simulateur gagne encore presque toujours, mais de justesse : le joueur a laissé éclater la roulette, ce que le simulateur évite.
+- Le moment d'un effet compte : un bonus écrit « lorsque le porteur utilise… » s'applique presque toujours avant l'action (`on before`), rarement après (`on cast`). Les scripts du jeu tranchent : `Config/ConfigAbility/Equip` pour les cônes et les reliques, `Config/ConfigAbility/Avatar` pour les personnages ; `OnBeforeSkillUse` et `OnBeforeAttack` valent `on before`, `OnAfterSkillUse` et `OnAfterAttack` valent `on cast` ou `on attack`. Dans une compétence, regarder si `AddModifier` précède `DamageByAttackProperty`.
+- `on touch` se déclenche la première fois qu'une attaque alliée touche un ennemi (`tgt`), avant ses dégâts ; `on dottick` à chaque dégât sur la durée reçu, y compris ceux que `proc` provoque (`n` vaut 1 au début du tour de l'ennemi, 0 sinon).
+- `on implant` se déclenche quand quelqu'un pose une faiblesse (`src` la pose, `tgt` la reçoit) ; `tough … n fixed` retire `n` points de robustesse sans bonus d'efficacité ni rupture extrême. « Subit plus de dégâts de la part de X » s'écrit `pass vuln … to foes if … && same(src, self)`, sinon toute l'équipe en profite.
+- Une conversion de stats (« gagne X % de son Allégresse ») lit la stat complète, conversions des autres comprises : `stat()` écarte seulement celle qui est déjà en cours de calcul. Exception : ce que les scripts versent dans `…Convert` ne se convertit pas à son tour. Pour l'Allégresse, l'écrire `elaconv`, et lire `elabase` pour convertir (zone de Yao Guang, soins de Perle).

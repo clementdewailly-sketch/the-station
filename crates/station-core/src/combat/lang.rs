@@ -98,7 +98,7 @@ stats! {
     Err "err", Ehr "ehr", Eres "eres", Ohb "ohb", InHeal "inheal", ShieldB "shieldb",
     // Chances de résister à un effet de contrôle.
     Steady "steady",
-    True "true", Ela "elation", Merry "merry", Mult "mult",
+    True "true", Ela "elation", ElaConv "elaconv", Merry "merry", Mult "mult",
     Dr "dr", Aggro "aggro", AhaSpd "ahaspd", Exo "exo", Debt "debt",
     // La robustesse retirée compte aussi en super faille avant la rupture.
     SbAny "sbany",
@@ -150,6 +150,8 @@ pub enum Sel {
     Low,
     /// Le personnage le plus rapide, le plus lent.
     Fast,
+    /// Les deux plus rapides.
+    FastTwo,
     Slow,
     Foes,
     /// Ennemis voisins de la cible.
@@ -211,6 +213,8 @@ pub enum Func {
     Ehr,
     Eres,
     Ela,
+    /// Sans la part convertie.
+    ElaBase,
     Ohb,
     Energy,
     MaxEnergy,
@@ -246,6 +250,10 @@ pub enum Func {
     Banger,
     MaxTough,
     CarryRole,
+    /// Rang d'un ennemi : 0 ordinaire, 1 élite, 2 boss.
+    Rank,
+    /// Un personnage donné est dans l'équipe.
+    Present,
     Shielded,
 }
 
@@ -371,8 +379,10 @@ pub enum Stmt {
     /// l'équipe à la fin de l'action qui en a posé un.
     Ward { sel: Sel, n: Expr, team: bool },
     Lose { sel: Sel, n: Expr },
+    /// Dégâts bruts du niveau lui-même : des frappes au hasard, qui n'appartiennent à personne.
+    Quake { n: Expr, times: Expr },
     Punch(Expr),
-    Banger { sel: Sel, n: Expr, dur: Expr },
+    Banger { sel: Sel, filter: Option<Expr>, n: Expr, dur: Expr },
     Extra { sel: Sel },
     Summon { memo: u16 },
     Dismiss { memo: u16 },
@@ -385,11 +395,14 @@ pub enum Stmt {
     Implant { sel: Sel, element: Option<u8>, dur: Expr },
     /// Aha joue aussitôt, avec un nombre fixe de punchlines.
     Aha { n: Expr, mult: Expr },
+    /// Avance l'action d'Aha, sans déclencher de Moment d'Aha.
+    AhaAdv(Expr),
     /// Fait lancer sa compétence d'allégresse à une unité.
-    Els { sel: Sel, n: Expr },
+    Els { sel: Sel, filter: Option<Expr>, n: Expr },
     /// Fait lancer son ultime à une unité, sans condition.
     FreeUlt { sel: Sel },
-    Tough { sel: Sel, n: Expr },
+    /// `fixed` : robustesse retirée telle quelle, sans bonus ni super faille.
+    Tough { sel: Sel, filter: Option<Expr>, n: Expr, fixed: bool },
     /// Inflige des dégâts de faille comme si l'ennemi venait d'être brisé.
     Shatter { sel: Sel, mult: Expr },
 }
@@ -425,6 +438,10 @@ pub enum Event {
     /// Après une de ses propres attaques.
     Attack,
     AllyAttack,
+    /// Un allié vient de poser une faiblesse sur un ennemi.
+    Implant,
+    /// Une attaque touche un ennemi pour la première fois, avant ses dégâts.
+    Touch,
     /// Touché par un ennemi.
     Struck,
     AllyStruck,
@@ -441,6 +458,7 @@ pub enum Event {
     PunchGain,
     BangerGain,
     EnergyGain,
+    AhaStart,
     AhaEnd,
     MemoGone,
     MemoCome,
@@ -451,11 +469,13 @@ pub enum Event {
     Hurting,
     /// Un allié subit un coup fatal : le soigner ici le sauve.
     Fatal,
+    /// Un allié reçoit un bouclier.
+    Shielded,
 }
 
-pub const N_EVENTS: usize = 35;
+pub const N_EVENTS: usize = 38;
 
-const EVENTS: [(&str, Event); 34] = [
+const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -470,6 +490,8 @@ const EVENTS: [(&str, Event); 34] = [
     ("allycast", Event::AllyCast),
     ("attack", Event::Attack),
     ("allyattack", Event::AllyAttack),
+    ("implant", Event::Implant),
+    ("touch", Event::Touch),
     ("struck", Event::Struck),
     ("allystruck", Event::AllyStruck),
     ("break", Event::Break),
@@ -482,6 +504,7 @@ const EVENTS: [(&str, Event); 34] = [
     ("punchgain", Event::PunchGain),
     ("bangergain", Event::BangerGain),
     ("energygain", Event::EnergyGain),
+    ("ahastart", Event::AhaStart),
     ("ahaend", Event::AhaEnd),
     ("memogone", Event::MemoGone),
     ("memocome", Event::MemoCome),
@@ -490,6 +513,7 @@ const EVENTS: [(&str, Event); 34] = [
     ("dottick", Event::DotTick),
     ("hurting", Event::Hurting),
     ("fatal", Event::Fatal),
+    ("shielded", Event::Shielded),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -595,6 +619,8 @@ pub struct Script {
     pub cap: Option<Expr>,
     pub overflow: Option<Expr>,
     pub ult_if: Option<Expr>,
+    /// L'ultime reste utilisable pendant un état qui suspend ses tours.
+    pub ult_paused: bool,
     pub techs: Vec<Tech>,
     /// Ce que le script ne reproduit pas : montré dans l'app.
     pub notes: Vec<String>,
@@ -980,6 +1006,7 @@ impl Parser {
                         "special" => s.special = true,
                         "cap" => s.cap = Some(self.expr()?),
                         "over" => s.overflow = Some(self.expr()?),
+                        "ultpaused" => s.ult_paused = true,
                         "ultif" => s.ult_if = Some(self.expr()?),
                         "tech" => {
                             let kind = if self.word("zone") {
@@ -1098,6 +1125,7 @@ impl Parser {
             "pair" => Sel::Pair,
             "low" => Sel::Low,
             "fast" => Sel::Fast,
+            "fasttwo" => Sel::FastTwo,
             "slow" => Sel::Slow,
             "foes" => Sel::Foes,
             "adj" => Sel::Adj,
@@ -1283,13 +1311,18 @@ impl Parser {
             "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },
             "cleanse" => Stmt::Cleanse { sel: self.sel()?, n: self.expr()? },
             "ward" => Stmt::Ward { sel: self.sel()?, n: self.expr()?, team: self.word("team") },
+            "quake" => {
+                let n = self.expr()?;
+                Stmt::Quake { n, times: if self.word("x") { self.expr()? } else { Expr::Num(1.0) } }
+            }
             "lose" => Stmt::Lose { sel: self.sel()?, n: self.expr()? },
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {
                 let sel = self.sel()?;
+                let filter = self.filter()?;
                 let n = self.expr()?;
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
-                Stmt::Banger { sel, n, dur }
+                Stmt::Banger { sel, filter, n, dur }
             }
             "extra" => Stmt::Extra { sel: self.sel()? },
             "summon" => Stmt::Summon { memo: self.name()? },
@@ -1315,9 +1348,10 @@ impl Parser {
                 let mult = if self.word("mult") { self.expr()? } else { Expr::Num(1.0) };
                 Stmt::Aha { n, mult }
             }
-            "useels" => Stmt::Els { sel: self.sel()?, n: self.expr()? },
+            "ahaadv" => Stmt::AhaAdv(self.expr()?),
+            "useels" => Stmt::Els { sel: self.sel()?, filter: self.filter()?, n: self.expr()? },
             "freeult" => Stmt::FreeUlt { sel: self.sel()? },
-            "tough" => Stmt::Tough { sel: self.sel()?, n: self.expr()? },
+            "tough" => Stmt::Tough { sel: self.sel()?, filter: self.filter()?, n: self.expr()?, fixed: self.word("fixed") },
             "shatter" => Stmt::Shatter { sel: self.sel()?, mult: self.expr()? },
             v => {
                 let Some(var) = self.vars.iter().position(|x| x.0 == v) else {
@@ -1485,6 +1519,7 @@ impl Parser {
             "ehr" => Func::Ehr,
             "eres" => Func::Eres,
             "elation" => Func::Ela,
+            "elabase" => Func::ElaBase,
             "ohb" => Func::Ohb,
             "energy" => Func::Energy,
             "maxenergy" => Func::MaxEnergy,
@@ -1497,6 +1532,7 @@ impl Parser {
             "banger" => Func::Banger,
             "maxtough" => Func::MaxTough,
             "isdps" => Func::CarryRole,
+            "rank" => Func::Rank,
             "shielded" => Func::Shielded,
             _ => return None,
         })
@@ -1543,6 +1579,11 @@ impl Parser {
             "npath" => {
                 let p = self.ident()?;
                 Expr::Call(Func::NPath, Who::Me, path_index(&p).ok_or_else(|| self.fail("voie inconnue"))?)
+            }
+            "present" => {
+                let Some(Tok::Num(v)) = self.peek().cloned() else { return Err(self.fail("numéro attendu")) };
+                self.pos += 1;
+                Expr::Call(Func::Present, Who::Me, v as u32)
             }
             "nelement" => Expr::Call(Func::NElement, Who::Me, self.element()? as u32),
             "el" | "weak" => {

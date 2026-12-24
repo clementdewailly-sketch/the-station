@@ -2137,6 +2137,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "libmimalloc-sys"
+version = "0.1.49"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a45a52f43e1c16f667ccfe4dd8c85b7f7c204fd5e3bf46c5b0db9a5c3c0b8e9"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "libredox"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2213,6 +2222,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "mimalloc"
+version = "0.1.52"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d4139bb28d14ad1facf21d5eb8825051b326e172d216b39f6d31df53cc97862"
+dependencies = [
+ "libmimalloc-sys",
 ]
 
 [[package]]
@@ -3734,14 +3752,14 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "station-capture"
-version = "0.5.0"
+version = "0.5.6"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "station-core"
-version = "0.5.0"
+version = "0.5.6"
 dependencies = [
  "js-sys",
  "rusqlite",
@@ -3754,7 +3772,7 @@ dependencies = [
 
 [[package]]
 name = "station-ocr"
-version = "0.5.0"
+version = "0.5.6"
 dependencies = [
  "png",
  "rten",
@@ -3765,7 +3783,7 @@ dependencies = [
 
 [[package]]
 name = "station-web"
-version = "0.5.0"
+version = "0.5.6"
 dependencies = [
  "console_error_panic_hook",
  "serde",
@@ -4351,8 +4369,9 @@ dependencies = [
 
 [[package]]
 name = "the-station"
-version = "0.5.0"
+version = "0.5.6"
 dependencies = [
+ "mimalloc",
  "png",
  "serde",
  "serde_json",
