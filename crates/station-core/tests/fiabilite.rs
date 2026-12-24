@@ -205,8 +205,8 @@ fn juge() {
             .map(|c| {
                 let fight = w.rot.fight(node, c, &w.lib);
                 let bench = Bench::new(&fight, &w.lib);
-                let styles = bench.styles(team, 3);
-                (bench.best(team, &styles).map_or(f64::MAX, |p| p.clear), fight, styles)
+                let (clear, styles) = bench.study(team).map_or((f64::MAX, Vec::new()), |(p, styles)| (p.clear, styles));
+                (clear, fight, styles)
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .unwrap()
