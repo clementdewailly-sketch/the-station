@@ -120,6 +120,9 @@ jobs:
       - name: Liens de partage
         run: node tools/partage/liens.test.mjs
 
+      - name: Planning de farm
+        run: node tools/farm/plan.test.mjs
+
       - name: Activer la signature des mises à jour (si la clé est configurée)
         shell: bash
         run: |

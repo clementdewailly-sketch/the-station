@@ -95,5 +95,11 @@
   .top .last { margin-left: auto; }
   .compact .stop { width: 46px; justify-content: center; padding: 0; }
   .top .account { max-width: 180px; }
+  /* Fenêtre basse : tout le menu tient sans défiler. */
+  @media (max-height: 760px) {
+    .full, .compact { gap: var(--s2); padding-block: var(--s2); }
+    .full .stop, .compact .stop { min-height: 2.2rem; padding-block: 0; }
+    .full .gap, .compact .gap { margin-top: var(--s2); }
+  }
   @media (max-width: 1340px) { .top .stop:not([data-active="true"]) span, .top .brand span { display: none; } }
 </style>
