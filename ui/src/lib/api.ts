@@ -298,11 +298,14 @@ export type Advice = Change & {
   agree: number;
 };
 
+/** Conseil pour gagner plus souvent, mesuré avec de vrais tirages. */
+export type Rescue = Change & { character: number; effort: Advice["effort"]; /** Part de victoires après le changement. */ wins: number };
+
 export type Finding =
   | { kind: "element"; character: number; resisted: number }
   | { kind: "starved"; character: number; turns: number; of: number }
   | { kind: "wasted"; points: number }
-  | { kind: "fragile"; characters: number[]; sustain: boolean }
+  | { kind: "unprotected" }
   | { kind: "broken"; share: number; breaks: number }
   | { kind: "hold_ultimates"; character: number; gain: number }
   | { kind: "save_points"; character: number; points: number; gain: number };
@@ -338,6 +341,8 @@ export interface Report {
   allies: AllyReport[];
   findings: Finding[];
   advices: Advice[];
+  /** Chances de victoire, part moyenne des PV ennemis retirés, et ce qui fait gagner plus souvent. */
+  odds: { wins: number; done: number; rescues: Rescue[] };
   /** Résultat en suivant plusieurs conseils à la fois. */
   plan: { steps: number[]; clear: number } | null;
   /** Combats joués pour cette analyse. */

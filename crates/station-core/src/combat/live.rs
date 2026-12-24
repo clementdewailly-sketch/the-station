@@ -40,7 +40,7 @@ pub struct Bout {
 }
 
 impl Bout {
-    fn new(seed: u64, o: Outcome) -> Self {
+    pub fn new(seed: u64, o: Outcome) -> Self {
         Self { seed, won: o.cleared, time: o.time, done: (o.useful / o.total_hp.max(1.0)).min(1.0), falls: o.falls }
     }
 

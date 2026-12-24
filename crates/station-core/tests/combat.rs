@@ -557,3 +557,34 @@ fn gaps() {
     }
     println!("{all:#?}");
 }
+
+/// Chances de victoire et conseils pour gagner, combat par combat :
+/// EQUIPES="1501,1511,1502,1503", à lancer avec --nocapture.
+#[test]
+#[ignore]
+fn secours() {
+    use station_core::combat::advice::Context;
+    use station_core::kits::Kits;
+    let f = fixtures();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let ctx = Context { data: &d, kits: &kits, rotations: &f.rot };
+    let teams = std::env::var("EQUIPES").unwrap_or("1015,1306,1508,1217".into());
+    for ids in teams.split(' ') {
+        let ids: Vec<u32> = ids.split(',').map(|i| i.parse().unwrap()).collect();
+        let (team, roster) = faulty(&f, &kits, [ids[0], ids[1], ids[2], ids[3]]);
+        for r in &f.rot.rotations {
+            for n in &r.nodes {
+                let t0 = std::time::Instant::now();
+                let rep = ctx.analyse(n, &team, &roster).unwrap();
+                println!(
+                    "\n{} {} : {:.0} % ({:.0} % des PV), {} combats en {:?}",
+                    r.mode, n.name, rep.odds.wins * 100.0, rep.odds.done * 100.0, rep.tests, t0.elapsed()
+                );
+                for a in &rep.odds.rescues {
+                    println!("   {:3.0} % {} {:?}", a.wins * 100.0, a.character, a.change);
+                }
+            }
+        }
+    }
+}
