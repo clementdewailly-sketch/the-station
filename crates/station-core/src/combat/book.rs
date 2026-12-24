@@ -220,6 +220,8 @@ pub enum Test {
     HpRatio { who: Aim, cmp: Cmp, value: Val },
     Hp { who: Aim, cmp: Cmp, value: Val },
     Prop { who: Aim, prop: Prop, cmp: Cmp, value: Val },
+    /// Les PV baissent à cause d'un coup.
+    Wounded,
     /// Porte la valeur la plus haute (ou la plus basse) d'un groupe.
     Extreme { who: Aim, among: Aim, prop: Prop, max: bool },
     Count { who: Aim, alive: bool, filter: Option<Box<Test>>, cmp: Cmp, value: Val },
@@ -406,6 +408,10 @@ pub enum Op {
     Heal { who: Aim, ratio: Val, flat: Val, by_healer: bool },
     SetHp { who: Aim, ratio: Option<Val>, value: Option<Val> },
     LockHp { floor: Val },
+    /// Seuil posé sur une unité jusqu'à ce que quelqu'un le retire.
+    LockUnit { who: Aim, key: Sym, floor: Option<Val> },
+    /// PV perdus, portés au compte de `by`.
+    LoseFlat { who: Aim, by: Aim, value: Val },
     /// Le porteur peut continuer à agir avec des PV négatifs.
     BelowZero,
     /// `tied` : les membres tombent avec le principal.
@@ -1570,6 +1576,7 @@ impl Reader {
             "ByIsTriggeredBlockDamage" => Test::Const(true),
             // Toujours en combat ; pas d'autre invité ni de variante d'histoire.
             "ByInTurnBasedGameModeState" => Test::Const(true),
+             "ByContainsParamFlag" if a["Flag"] == "IsHPChangeByDamage" => Test::Wounded,
              "ByCheckCharacterFly" | "ByContainsParamFlag"
             | "ByCompareGridFightProperty" | "ByIsSplitDamage" | "ByCompareDamageTag" | "ByIsGenderType" | "ByIsControlSkillDisable" | "ByCheckBloodLinkDead" => Test::Const(false),
             "ByCompareSomatoType" | "ByCharacterSomatoWidthType" => Test::Const(false),
@@ -1909,6 +1916,9 @@ impl Reader {
             },
             "SetHP" => Op::SetHp { who: who(self), ratio: self.opt(&a["ModifyRatio"]), value: self.opt(&a["ModifyValue"]) },
             "EnableNegativeHP" => Op::BelowZero,
+            "LockTargetHP" => Op::LockUnit { who: who(self), key: self.sym(&text("LockKey")), floor: Some(self.val(&a["Threshold"])) },
+            "UnlockTargetHP" => Op::LockUnit { who: who(self), key: self.sym(&text("LockKey")), floor: None },
+            "LoseHP" => Op::LoseFlat { who: who(self), by: self.aim_or(&a["SourceType"], Aim::Caster), value: self.val(&a["DamageValue"]) },
             "LockHP" => Op::LockHp { floor: self.val(&a["Threshold"]) },
             "DefineHPSharedGroup" => Op::ShareHp { main: self.aim(&a["MainTarget"]), subs: self.aim(&a["SubTargets"]), tied: a["CanMakeSubDie"] != false },
             "ClearHPSharedGroup" => Op::UnshareHp(self.aim(&a["MainTarget"])),

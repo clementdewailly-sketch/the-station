@@ -72,9 +72,10 @@ fn cache_les_rotations_a_venir() {
 }
 
 /// La roulette russe du Crâne divin compte cinq chambres et une balle : elle
-/// s'arrête au plus tard au cinquième tir.
+/// s'arrête au plus tard au cinquième tir. En deuxième phase, vidé une première
+/// fois, il refait le plein : seul l'Engouffrement permet ensuite d'en finir.
 #[test]
-fn la_roulette_s_arrete() {
+fn crane_divin() {
     use station_core::combat::{builds, team};
     use station_core::kits::{Kits, Tier};
     let f = fixtures();
@@ -97,6 +98,9 @@ fn la_roulette_s_arrete() {
             let shots = x.marks.iter().filter(|m| m.0 == "touche").count();
             assert!(shots <= 5, "{shots} tirs");
         }
+        let steps = || o.film.iter().flat_map(|x| &x.marks);
+        let refills = steps().filter(|m| m.0 == "soin" && m.2 > 0.3 * o.total_hp / 3.0).count();
+        assert!(!o.cleared || refills >= 1, "PV jamais refaits");
     }
     assert!(played > 0);
 }
