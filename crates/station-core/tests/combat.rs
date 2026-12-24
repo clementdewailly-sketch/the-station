@@ -15,6 +15,13 @@ struct Fixtures {
     rot: Rotations,
 }
 
+/// Les mêmes données, figées avec les combats témoins : un boss vérifié en vidéo
+/// y reste, même quand le jeu l'a remplacé.
+fn frozen() -> Fixtures {
+    let read = |f: &str| std::fs::read(format!("{}/tests/temoins/donnees/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    Fixtures { rot: Rotations::with_scripts(&read("rotations.json"), &read("comportements.json")).unwrap(), ..fixtures() }
+}
+
 fn fixtures() -> Fixtures {
     // Avec les nouveautés que la source habituelle n'a pas encore, comme l'app.
     let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
@@ -78,11 +85,9 @@ fn cache_les_rotations_a_venir() {
 fn crane_divin() {
     use station_core::combat::{builds, team};
     use station_core::kits::{Kits, Tier};
-    let f = fixtures();
+    let f = frozen();
     let d = f.data();
-    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
-    // Ce boss finira par quitter les combats publiés.
-    let Some(n) = node else { return };
+    let n = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202))).unwrap();
     let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
     let team: Vec<_> = [1501, 1502, 1506, 1503]
         .iter()
@@ -124,10 +129,9 @@ fn crane_divin() {
 fn ascension_de_l_allegresse() {
     use station_core::combat::{builds, team};
     use station_core::kits::{Kits, Tier};
-    let f = fixtures();
+    let f = frozen();
     let d = f.data();
-    let node = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202)));
-    let Some(n) = node else { return };
+    let n = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 503501202))).unwrap();
     let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
     let team: Vec<_> = [8009, 1505, 1503, 1511]
         .iter()
