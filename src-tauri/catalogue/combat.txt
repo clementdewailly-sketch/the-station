@@ -629,7 +629,7 @@ char 1403 { role support      # Tribbie
   on allyattack if zone > 0 { hit tgt $03.3 * (e(2) ? 1.2 : 1) hp as add x nhit * (e(2) ? 2 : 1) }
   t2 { pass hp 0.09 * 4 * carry.hp if zone > 0 }
   t3 { on start { energy self 30 } on allyattack if !same(src, self) { energy self 1.5 * nhit } }
-  e1 { pass true 0.12 to allies if zone > 0 }
+  e1 { pass true 0.24 to allies if zone > 0 }
   e6 { pass dmg.fua 7.29 }
 }
 
