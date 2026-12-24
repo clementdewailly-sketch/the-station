@@ -1,10 +1,10 @@
 <script lang="ts">
   // Panneau de la lecture à l'écran : mise en route, état en direct, aide.
-  import { api, inTauri } from "../lib/api";
+  import { api, inTauri, type TourChoice } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
   import { characterName, slotNames } from "../lib/format";
   import Icon from "./Icon.svelte";
-  import Modal from "./Modal.svelte";
+  import TourDialog from "./TourDialog.svelte";
 
   const s = $derived(app.screen);
   const last = $derived(s?.last_character ? catalogue.characters.get(s.last_character) : undefined);
@@ -31,16 +31,16 @@
   const tour = $derived(s?.tour ?? null);
   let asking = $state(false);
   let accepted = $state(false);
-  let minLevel = $state(60);
-  let resume = $state(true);
+  /** Dernier choix, repris par « Reprendre ». */
+  let choice = $state.raw<TourChoice>({ characters: true, teams: true, minLevel: 60, resume: true });
 
   /** Ce qui s'est passé, puis quoi faire. */
   const ends: Record<string, [string, string?]> = {
     finished: ["Import terminé."],
-    no_sheet: ["Import annulé : aucune fiche de personnage n'a été ouverte dans le jeu.", "Relance l'import, puis ouvre la fiche d'un personnage dans les deux minutes."],
+    no_sheet: ["Import arrêté : l'app n'a pas trouvé le téléphone du jeu ni la page à lire.", "Ouvre toi-même le téléphone, la fiche d'un personnage ou la page des équipes, puis reprends."],
     no_response: ["Import arrêté : le jeu ne réagit pas aux clics."],
     denied: ["Import arrêté : Windows bloque les clics de The Station."],
-    lost: ["Import arrêté : l'écran du jeu n'est plus celui attendu.", "Ferme ce qui recouvre la fiche (message, menu), rouvre la fiche d'un personnage, puis reprends."],
+    lost: ["Import arrêté : l'écran du jeu n'est plus celui attendu.", "Ferme ce qui recouvre la page (message, menu), puis reprends."],
     user: ["Import arrêté : tu as repris la main."],
     not_in_front: ["Import arrêté : le jeu n'est plus au premier plan.", "Une autre fenêtre est passée devant. Reviens dans le jeu, puis reprends."],
     failed: ["Import arrêté : Windows a refusé un clic."],
@@ -56,21 +56,32 @@
     await app.run(async () => navigator.clipboard.writeText(await api.screenDiagnostic()), "Diagnostic copié : colle-le dans la conversation avec Claude.");
   }
 
-  async function openTour() {
+  async function openTour(only?: "characters" | "teams") {
     accepted = (await api.settingGet("screen.tour_accepted")) === "1";
+    if (only) choice = { ...choice, characters: only === "characters", teams: only === "teams" };
     asking = true;
   }
 
-  async function startTour() {
+  async function startTour(wanted: TourChoice) {
     asking = false;
+    choice = wanted;
     await app.run(async () => {
       await api.settingSet("screen.tour_accepted", "1");
-      await api.screenTourStart(minLevel, resume);
+      if (s?.phase === "off") await enable(true);
+      await api.screenTourStart(wanted);
     });
   }
 
   /** Reprise sans repasser par l'avertissement, déjà accepté au premier lancement. */
-  const resumeTour = () => app.run(() => api.screenTourStart(minLevel, true));
+  const resumeTour = () => app.run(() => api.screenTourStart({ ...choice, resume: true }));
+
+  // Une autre page demande une lecture précise (« Lire dans le jeu » des équipes).
+  $effect(() => {
+    const only = app.params.read;
+    if (!s?.supported || (only !== "teams" && only !== "characters")) return;
+    app.setParams({ read: "" });
+    void openTour(only);
+  });
 
   const phase = $derived.by(() => {
     switch (s?.phase) {
@@ -175,15 +186,16 @@
         {#if tour?.running}
           <div class="row notice" role="status">
             <span class="grow">
-              {#if tour.started}Import automatique en cours : {count(tour.characters, "personnage parcouru", "personnages parcourus")}{tour.skipped ? `, dont ${tour.skipped} déjà à jour` : ""}{tour.at ? `. En ce moment : ${nameOf(tour.at[0])}, ${partName(tour.at[1]).toLowerCase()}` : ""}. Bouge la souris pour l'arrêter.
-              {:else}Import prêt : passe dans le jeu et ouvre la fiche d'un personnage, puis lâche la souris.{/if}
+              {#if tour.started && tour.page === "teams"}Lecture de tes équipes : {count(tour.teams, "équipe lue", "équipes lues")}. Bouge la souris pour l'arrêter.
+              {:else if tour.started}Lecture de tes personnages : {count(tour.characters, "personnage parcouru", "personnages parcourus")}{tour.skipped ? `, dont ${tour.skipped} déjà à jour` : ""}{tour.at ? `. En ce moment : ${nameOf(tour.at[0])}, ${partName(tour.at[1]).toLowerCase()}` : ""}. Bouge la souris pour l'arrêter.
+              {:else}Prêt : passe dans le jeu, puis lâche la souris. L'app ouvre les pages elle-même.{/if}
             </span>
             <button class="danger" onclick={() => app.run(() => api.screenTourStop())}>Arrêter l'import</button>
           </div>
         {:else}
           <div class="row">
-            <button onclick={openTour}>Importer mes personnages…</button>
-            <span class="small dim grow">L'app ouvre elle-même chaque fiche, ou tu navigues à ton rythme.</span>
+            <button onclick={() => openTour()}>Lire dans le jeu…</button>
+            <span class="small dim grow">Personnages, équipes ou les deux : l'app ouvre les pages elle-même, ou tu navigues à ton rythme.</span>
           </div>
           {#if tour?.end}
             <div class="notice stack" role="status" style="gap: var(--s2)">
@@ -192,13 +204,18 @@
                 {#if tour.end !== "finished" && tour.at}C'était sur {nameOf(tour.at[0])}, partie « {partName(tour.at[1])} ».{/if}
                 {ends[tour.end][1] ?? ""}
               </p>
+              {#if tour.teams || tour.teams_missed.length}
+                <p>
+                  {count(tour.teams, "emplacement d'équipe lu", "emplacements d'équipe lus")}{tour.teams_missed.length ? `. Pas pu être lu : ${tour.teams_missed.map((n) => `équipe ${n}`).join(", ")}` : ""}.
+                </p>
+              {/if}
               {#if tour.characters}
                 <p>
                   {count(tour.characters, "personnage parcouru", "personnages parcourus")} : {count(tour.complete, "lu", "lus")} sans rien manquer{tour.skipped ? `, ${tour.skipped} déjà à jour` : ""}{tour.missed.length ? `, ${count(tour.missed.length, "incomplet", "incomplets")}` : ""}.
                 </p>
               {/if}
               {#if tour.missed.length}<p>Pas pu être lu : {tour.missed.map(missing).join(" ; ")}. Ce qui était déjà dans l'app n'a pas changé.</p>{/if}
-              {#if tour.characters && (tour.end !== "finished" || tour.missed.length)}
+              {#if tour.started && (tour.end !== "finished" || tour.missed.length || tour.teams_missed.length)}
                 <div class="row">
                   <button class="primary" onclick={resumeTour}>{tour.end === "finished" ? "Relire ce qui manque" : "Reprendre l'import"}</button>
                   <span class="small dim grow">Les personnages déjà lus en entier depuis moins de 24 heures sont passés.</span>
@@ -226,6 +243,7 @@
           <li>Commence par l'onglet Détails du personnage, puis le cône, les reliques, les traces et les eidolons.</li>
           <li>Laisse chaque écran affiché une à deux secondes, sans le recouvrir. Pour les reliques, clique sur chacune.</li>
           <li>Ton équipe est lue pendant l'exploration, grâce aux quatre noms affichés à droite. Pour la relier à un résultat de fin de jeu, attends deux secondes avant d'engager chaque combat.</li>
+          <li>Sur la page de composition d'équipe, chaque équipe affichée est notée avec son numéro et son nom.</li>
           <li>Sur la fiche d'un personnage, seul ce qu'il porte est retenu : regarder d'autres reliques ne change rien à son build.</li>
           <li>Dans ton Sac, onglet Reliques, clique sur une relique que personne ne porte : elle est ajoutée à tes reliques libres.</li>
           <li>Ouvre la liste de tes succès et fais-la défiler, une seconde ou deux par écran : ceux qui sont accomplis sont cochés dans l'app. Quelques-uns portent le même titre et restent à cocher à la main.</li>
@@ -253,33 +271,7 @@
 {/if}
 
 {#if asking}
-  <Modal title="Importer mes personnages" onclose={() => (asking = false)}>
-    <p>
-      L'app déplace ta souris et clique dans le jeu pour ouvrir chaque fiche : détails, cône, reliques, traces, eidolons. Elle utilise aussi les touches E
-      (relique suivante) et Échap (retour). Elle ne vise jamais les boutons qui améliorent, changent ou retirent un objet.
-    </p>
-    <div class="notice">
-      <strong>Risque pour ton compte</strong>
-      <p>
-        HoYoverse interdit les outils externes qui nuisent à l'équité du jeu et peut geler un compte. Cet import ne donne aucun avantage en jeu, mais il reste un
-        programme qui clique à ta place : le risque n'est pas nul, et personne ne peut garantir le contraire. Sans clics automatiques, tu peux ouvrir les fiches toi-même et l'app lit tout pareil.
-      </p>
-    </div>
-    <label class="field">
-      <span>Lire l'équipement complet à partir du niveau</span>
-      <select bind:value={minLevel}>
-        {#each [1, 40, 60, 70, 80] as n}<option value={n}>{n === 1 ? "Tous les niveaux" : `Niveau ${n}`}</option>{/each}
-      </select>
-    </label>
-    <label><input type="checkbox" bind:checked={resume} /> Passer les personnages déjà lus en entier depuis moins de 24 heures</label>
-    <p class="small dim">Compte environ 20 à 30 secondes par personnage. Pour arrêter à tout moment, bouge la souris ou quitte le jeu avec Alt+Tab.</p>
-    <label><input type="checkbox" bind:checked={accepted} /> J'ai compris le risque et je veux que l'app clique à ma place</label>
-    <div class="row">
-      <span class="grow"></span>
-      <button onclick={() => (asking = false)}>Je préfère naviguer moi-même</button>
-      <button class="primary" disabled={!accepted} onclick={startTour}>Lancer l'import</button>
-    </div>
-  </Modal>
+  <TourDialog {choice} {accepted} onclose={() => (asking = false)} onstart={startTour} />
 {/if}
 
 <style>

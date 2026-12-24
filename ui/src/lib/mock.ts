@@ -130,7 +130,7 @@ const screenStatus = (): ScreenStatus => ({
   parts: ["summary", "light_cone", "relic:head", "relic:hands"], needs_summary: false,
   account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0, achievements: 12, bag: 4, image: [3840, 2160],
   tour: {
-    running: false, started: true, characters: 14, skipped: 3, complete: 9, end: "user", at: [pack.characters[2].id, "relics"],
+    running: false, started: true, characters: 14, skipped: 3, complete: 9, teams: 6, teams_missed: [], page: "characters", end: "user", at: [pack.characters[2].id, "relics"],
     missed: [{ character_id: pack.characters[1].id, parts: ["traces", "relic:rope"] }],
   },
 });

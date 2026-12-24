@@ -18,6 +18,7 @@ pub(crate) mod relic;
 mod recorder;
 mod session;
 pub(crate) mod sheet;
+mod teams;
 mod text;
 
 pub use achievements::{is_achievements, parse_achievements};
@@ -28,6 +29,7 @@ pub use relic::{is_bag, is_equipped, parse_relic, RelicError};
 #[cfg(feature = "db")]
 pub use recorder::{Recorder, Target};
 pub use session::{Pending, Session};
+pub use teams::{is_team_page, menu_tiles, parse_game_team, team_name, Tile, MENU, TEAM_MEMBERS};
 pub use text::normalize;
 pub use sheet::{
     eidolon_rings, eidolons, is_character_page, is_worn, parse_header, parse_light_cone, parse_popup, parse_summary,

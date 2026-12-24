@@ -7,6 +7,7 @@
 //! ce qui permet de se passer des boîtes inclinées.
 
 mod image;
+pub mod portraits;
 pub mod tour;
 mod watcher;
 
@@ -118,6 +119,11 @@ impl Ocr {
     fn run(&self, model: &Model, input: NdTensor<f32, 4>) -> Result<rten::Value> {
         let opts = RunOptions::default().with_thread_pool(Some(self.threads.clone()));
         model.run_one(input.view().into(), Some(opts)).map_err(err)
+    }
+
+    /// Change le nombre de cœurs employés.
+    pub fn set_threads(&mut self, threads: usize) {
+        self.threads = std::sync::Arc::new(ThreadPool::with_num_threads(threads.max(1)));
     }
 
     /// Trouve les lignes de texte d'une zone. `scale` agrandit (ou réduit)

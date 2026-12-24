@@ -107,11 +107,12 @@ fn screen_samples(reader: State<Screen>) {
     reader.send(Command::Samples);
 }
 
-/// Import automatique : l'app parcourt les fiches des personnages en cliquant.
+/// Import automatique : l'app parcourt les fiches des personnages ou les équipes
+/// enregistrées dans le jeu, en cliquant.
 /// Lancé seulement par l'utilisateur, averti du risque pour son compte.
 #[tauri::command]
-fn screen_tour_start(reader: State<Screen>, min_level: u32, resume: bool) {
-    reader.send(Command::StartTour { min_level, resume });
+fn screen_tour_start(reader: State<Screen>, min_level: u32, resume: bool, characters: bool, teams: bool) {
+    reader.send(Command::StartTour { min_level, resume, characters, teams });
 }
 
 #[tauri::command]
