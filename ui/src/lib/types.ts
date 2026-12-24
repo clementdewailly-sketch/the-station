@@ -142,6 +142,14 @@ export interface Review {
   cons: string[];
   play: string[];
   team: string;
+  /** Rotation conseillée, dans l'ordre des tours. */
+  rotation?: string[];
+  tips?: string[];
+  synergies?: { ids: number[]; why: string }[];
+  /** Eidolons qui changent vraiment quelque chose, du plus au moins intéressant. */
+  eidolons?: { rank: number; why: string }[];
+  /** Équipes proposées par l'app ; « accessible » : aucun autre 5★ limité. */
+  teams?: { kind: "accessible" | "proposed"; ids: number[] }[];
 }
 
 export interface KitPack {
