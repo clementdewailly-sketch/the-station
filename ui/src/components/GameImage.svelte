@@ -13,14 +13,25 @@
       .map((w) => w[0]?.toUpperCase() ?? "")
       .join(""),
   );
+  // Une image refusée est redemandée une fois : la connexion a pu revenir.
+  let again = $state(false);
   $effect(() => {
     void src;
     failed = false;
+    again = false;
+  });
+  $effect(() => {
+    if (!failed || again) return;
+    const t = setTimeout(() => {
+      again = true;
+      failed = false;
+    }, 15_000);
+    return () => clearTimeout(t);
   });
 </script>
 
 {#if src && !failed}
-  <img {src} {alt} width={size} height={size} class:round class:bare loading="lazy" decoding="async" onerror={() => (failed = true)} />
+  <img src={again ? `${src}?2` : src} {alt} width={size} height={size} class:round class:bare loading="lazy" decoding="async" onerror={() => (failed = true)} />
 {:else}
   <span class="fallback" class:round class:bare style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.36}px" role="img" aria-label={alt} aria-hidden={!alt}>{initials}</span>
 {/if}

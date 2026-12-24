@@ -340,7 +340,7 @@ char 1408 { role dps          # Phainon
 
 char 1409 { role sustain      # Hyacine
   tech { buff chars hp% 0.2 dur 2 id tech; heal chars 0.3 * self.hp + 600 }
-  var tally; var rain
+  var tally; var rain; var ciel
   use skill if spare >= 1 && (!mem.active || lowhp < 0.8)
   use basic
   basic { hit one $1 hp }
@@ -348,7 +348,7 @@ char 1409 { role sustain      # Hyacine
   ult { summon ica; if tr(2) { cleanse allies 1 } rain = $5; buff allies hp% $3 + (e(1) ? 0.5 : 0), hp $4 id pluie dur $5 srctick; heal chars $1 * self.hp + $2; heal mem $6 * self.hp + $7; do sortie }
   on cast if is(basic) && rain > 0 { do sortie }
   on turn { rain -= 1 }
-  on healed if same(src, self) || same(src, mem) { tally += n; buff mem dmg $3 id averse max $5 }
+  on healed if same(src, self) || same(src, mem) { tally += n * (ciel > 0 ? 1.72 : 1); buff mem dmg $3 id averse max $5 }
   ab sortie { hit foes $101.1 * tally flat by mem as memo t 10; tally = tally * (e(6) ? 0.88 : 1 - $101.2); energy self 5 }
   on allycast if lowhp < 0.999 && src.isally && !same(src, mem) { heal chars $103.2 * self.hp + $103.3; if rain > 0 { heal chars $103.4 * self.hp + $103.5 } }
   on memocome if same(src, self) { energy self $105.1 + (deja == 0 ? $105.2 : 0); deja = 1 }
@@ -361,6 +361,9 @@ char 1409 { role sustain      # Hyacine
   e4 { pass cd min(200, owner.spd - 200) * 0.02 to pair if owner.spd > 200 }
   e6 { pass pen 0.2 to allies if mem.active }
   t2 { pass eres 0.5 }
+  # Ode au Ciel de Cyrène : deux cumuls à chaque compétence du Démiurge.
+  on allycast if charid(src, 1415) && is(ult) { ciel = 2 }
+  on allycast if same(src, self) && is(skill+ult) { ciel = max(0, ciel - 1) }
   on memogone if same(src, self) { adv self 0.3 }
 }
 
@@ -370,7 +373,7 @@ char 1413 { role dps          # Evernight
   use skill
   skill { lose self $6 * self.curhp; summon evey; heal mem $4 * mem.hp; zone = $2; got = $3 + (riddle > 0 ? $5 : 0); mem0 += got + (e(2) ? 2 : 0) }
   basic { hit one $1 hp }
-  pass cd ($02.1 + 0) * self.cd + (tr(3) ? (npath(Remembrance) >= 4 ? 0.65 : npath(Remembrance) == 3 ? 0.5 : npath(Remembrance) == 2 ? 0.15 : 0.05) : 0) to memos if zone > 0
+  pass cd ($02.1 + (has(self, odetemps) ? 0.12 : 0)) * self.cd + (tr(3) ? (npath(Remembrance) >= 4 ? 0.65 : npath(Remembrance) == 3 ? 0.5 : npath(Remembrance) == 2 ? 0.15 : 0.05) : 0) to memos if zone > 0
   on turn { zone -= 1; if riddle <= 0 && dark > 0 { dark = 0 } drop self envol }
   var dark
   ult { summon evey; hit foes $1 hp by mem as memo; riddle = $2 + (e(2) ? 2 : 0); dark = 1 }
@@ -382,7 +385,7 @@ char 1413 { role dps          # Evernight
     use dream if mem0 >= $107.3
     use dusk
     ab dusk memo 101 { hit one $1 + $2 * floor(mem0 / $3) hp; got = $4; mem0 += got + (e(2) ? 2 : 0) }
-    ab dream memo 107 { hit one $1 * mem0 hp; hit rest $2 * mem0 hp; used = mem0; mem0 = e(6) ? 0.3 * mem0 : 0; riddle -= 1
+    ab dream memo 107 { hit one $1 * mem0 * (has(owner, odetemps) ? 1.18 : 1) hp; hit rest $2 * mem0 * (has(owner, odetemps) ? 1.18 : 1) hp; used = mem0; mem0 = e(6) ? 0.3 * mem0 : 0; riddle -= 1
       buff owner spd% $106.1 + min($106.3, used) * $106.2 dur 1 id envol; if tr(1) { sp 1 } dismiss evey }
   }
   var used
@@ -398,6 +401,8 @@ char 1413 { role dps          # Evernight
   e2 { pass cd 0.4 to pair }
   e4 { pass wbe 0.25 to memos; pass wbe 0.25 to mem }
   e6 { pass pen 0.2 to allies }
+  # Ode au Temps de Cyrène : un Vestige de plus par compétence ou ultime.
+  on cast if has(self, odetemps) && is(skill+ult) { mem0 += 1 + (e(2) ? 2 : 0) }
   pass steady 1 to pair if dark > 0
   pass steady 1 if mem0 >= $04.6
 }
@@ -407,7 +412,7 @@ char 1415 { role support      # Cyrene
   special
   cap $4
   over $3
-  var zone; var ripple; var futur; var marks; var story
+  var zone; var ripple; var futur; var marks; var story; var ode
   use love if ripple > 0
   use skill if zone <= 1 && spare >= 1
   use basic
@@ -417,7 +422,7 @@ char 1415 { role support      # Cyrene
   on turn { zone -= 1 }
   on cast { futur = 1; buff mates mark id futur; if tr(1) { buff memos where !same(u, mem) mark id futur } }
   on start { buff mates mark id futur }
-  on allycast if has(src, futur) && !same(src, self) { energy self $1 raw; if !src.ismemo { drop src futur } else { drop src futur } }
+  on allycast if has(src, futur) && !same(src, self) { energy self $1 raw; if !src.ismemo { drop src futur } }
   pass true $02.1 + (e(2) ? 0.18 : 0) to allies if zone > 0 || ripple > 0
   pass dmg $2 to allies
   pass cr $03.3 to pair if ripple > 0
@@ -430,11 +435,14 @@ char 1415 { role support      # Cyrene
     hit foes $101.1 hp by mem as memo t 10
     hit rnd $126.1 hp by mem as memo x npath(Remembrance) + 2 + (e(1) ? 12 : 0)
     if e(1) { energy self 6 raw }
+    # Une ode permanente ne se donne qu'une fois : les suivantes vont aux autres Héritiers.
+    ode += 1
     if charid(carry, 1408) { energy carry $121.8 raw; buff carry cr $121.1, cd $121.7 id ode }
     else if charid(carry, 1402) { energy carry $114.1; buff carry dmg $114.2, defign $114.3 dur 3 id ode; buff memos dmg $114.2, defign $114.3 dur 3 id ode }
     else if charid(carry, 1404) { adv carry 1; buff carry cd $116.1 dur 1 id ode }
-    else if charid(carry, 1407) { buff carry mark id odecas }
-    else if charid(carry, 1413) { buff memos dmg $124.1 * 3 dur 3 id ode }
+    else if charid(carry, 1407) {
+      if ode == 1 { buff carry mark id odecas } else if ode == 2 { buff mates where charid(u, 1413) mark id odetemps } else { energy mates where charid(u, 1409) $119.2 } }
+    else if charid(carry, 1413) { if ode == 1 { buff carry mark id odetemps } else { energy mates where charid(u, 1409) $119.2 } }
     else if charid(carry, 1410) { energy carry $122.4; buff carry dmg $122.1 id ode }
     else if charid(carry, 1405) { sp 1; adv carry 1; buff carry atk% $118.3, dmg.skill $118.2 + 0.6 dur 1 id ode }
     else if charid(carry, 1406) { buff carry dmg $120.1 id ode; debuff foes defdown $120.3 id odec }
@@ -1545,7 +1553,7 @@ char 1208 { role sustain      # Fu Xuan
 
 char 1414 { role sustain      # Dan Heng • Permansor Terrae
   tech { do skill }
-  var linked; var enh
+  var linked; var enh; var terre
   use skill if linked == 0
   use skill if spare >= 2 && lowhp < 0.5
   use basic
@@ -1554,9 +1562,12 @@ char 1414 { role sustain      # Dan Heng • Permansor Terrae
   ult { hit foes $1 atk; shield chars $4 * self.atk + $5 dur $6 cap 3 * ($02.1 * self.atk + $02.2); enh += $3 + (e(2) ? 2 : 0); if e(1) { sp 1; buff carry pen 0.18 dur 3 id dht1 }
     if e(2) { adv mem 1 } if e(6) { hit foes 3.3 atk as add by carry } }
   timer dragon spd $04.5 { on turn { do agit } }
-  ab agit fua 4 en 0 { cleanse chars 1; shield chars ($1 * self.atk + $2) * (e(2) && enh > 0 ? 2 : 1) dur $3 cap 3 * ($02.1 * self.atk + $02.2); if tr(3) { shield low 0.05 * self.atk + 100 dur $3 cap 3 * ($02.1 * self.atk + $02.2) } if enh > 0 { enh -= 1; hit foes $03.2 atk t 20; hit foes $03.8 * (e(2) ? 2 : 1) atk as add by carry; if tr(3) { hit one 0.4 * (e(2) ? 2 : 1) atk as add by carry } } }
+  ab agit fua 4 en 0 { cleanse chars 1; shield chars ($1 * self.atk + $2) * (e(2) && enh > 0 ? 2 : 1) dur $3 cap 3 * ($02.1 * self.atk + $02.2); if tr(3) { shield low 0.05 * self.atk + 100 dur $3 cap 3 * ($02.1 * self.atk + $02.2) } if enh > 0 { enh -= 1; if terre > 0 { terre -= 1; hit foes 0.8 * 2 * ($02.1 * self.atk + $02.2) flat as add by carry } hit foes $03.2 atk t 20; hit foes $03.8 * (e(2) ? 2 : 1) atk as add by carry; if tr(3) { hit one 0.4 * (e(2) ? 2 : 1) atk as add by carry } } }
   on allyattack if same(src, carry) && linked > 0 && tr(2) { energy self 6; adv mem 0.15 }
   t2 { on start { adv self 0.4 } }
+  # Ode à la Terre de Cyrène ; le bouclier de l'Alter ego est compté aux deux tiers de sa limite.
+  on allycast if charid(src, 1415) && is(ult) { terre = 3 }
+  pass dmg 0.24 to carry if terre > 0
   e4 { pass dr 0.2 to carry }
   e6 { pass vuln 0.2 to foes; pass defign 0.12 to carry }
 }
@@ -1690,7 +1701,8 @@ char 1014 { role dps          # Saber
     hit one $1 + burst * res * ($4 + (e(2) ? 0.07 : 0)) atk; hit adj $2 + burst * res * ($4 + (e(2) ? 0.07 : 0)) atk
     if burst > 0 { energy self res * $04.5 raw; res = 0; if mana > 0 && tr(1) { mana = 0; sp 1; extra self } } else { res += $3; gain += $3 }
     if e(1) { res += 1; gain += 1 } }
-  ult { hit foes $1 atk; hit rnd $2 atk x $3; next = 1; if e(4) { buff self pen 0.04 id sa4 max 3 } if e(6) { ults += 1; if ults == 1 || ults >= 4 { ults = 1; energy self 300 raw } } }
+  # Après l'attaque conjointe avec Gilgamesh, l'ultime frappe deux fois plus fort.
+  ult { hit foes $1 * (has(self, conjoint) ? 2 : 1) atk; hit rnd $2 * (has(self, conjoint) ? 2 : 1) atk x $3; drop self conjoint; next = 1; if e(4) { buff self pen 0.04 id sa4 max 3 } if e(6) { ults += 1; if ults == 1 || ults >= 4 { ults = 1; energy self 300 raw } } }
   ab excalibur basic 8 { next = 0; if tr(1) { mana = 1 } res += $2; gain += $2; hit foes $1 + (nfoes == 1 ? $4 : nfoes == 2 ? $3 : 0) atk; if e(1) { res += 1; gain += 1 } }
   on start { res = $8; gain = $8; if tr(1) { mana = 1 } if tr(2) { energy self max(0, 0.6 * self.maxenergy - self.energy) raw } }
   on allycast if is(ult) { buff self dmg $3 dur $4 id coeurdragon; res += $1; gain += $1 }
@@ -1740,53 +1752,77 @@ char 1509 { role dps          # Gilgamesh
   on allycast if !same(src, self) && !src.ismemo { if !is(fua) { pts += 1; do gagne }
     if is(ult) { buff self dmg.ult $3 dur $1 id fardeau; if tr(1) { pts += 2; got += 2; energy self 0.3 * min(400, src.maxenergy) raw } golden += 1 } }
   on allyattack if !is(fua) && (same(src, self) || charid(src, 1014)) { tally += 1; if tally >= $05.5 && charid(sub, 1014) + charid(carry, 1014) > 0 { tally = 0; do joint } }
-  ab joint fua 5 { hit foes $1 atk; pts += $3; got += $3; energy sub $4 raw }
+  # Attaque de suivi conjointe : chacun frappe avec son ATQ, puis Saber se recharge.
+  ab joint fua 5 { hit foes $1 atk
+    if charid(carry, 1014) { hit foes $2 atk by carry } else { hit foes $2 atk by sub }
+    pts += $3; got += $3; energy mates where charid(u, 1014) $4 raw; buff mates where charid(u, 1014) mark id conjoint }
   pass spd% $04.4 * pts
   t2 { pass cd 0.25 * min(6, got) }
   t3 { pass atk% 0.2 + max(0, min(1, (u.maxenergy - 140) * 0.01)), cd 0.2 + max(0, min(1, (u.maxenergy - 140) * 0.01)) to allies }
   e2 { on start { pts = 5; got = 5 } }
   e4 { pass err 0.2 }
   e6 { pass pen 0.2 to allies; pass cd.ult golden }
-  note "L'attaque jointe avec Saber ne compte que les dégâts de Gilgamesh."
 }
 
 char 1510 { role dps          # Himeko • Nova
   tech hit each { do skill }
-  var sem; var src1; var cools; var charge; var ulti
-  use skill if sem <= 1 && sp >= 1
+  var sem; var uses max e(2) ? 2 : 1; var etat; var ulti; var charge; var libre max $22.8; var gratuit
+  use skill if sem <= 0 && sp >= 1
   use assist
   basic { hit one $1 atk }
-  skill { sem = $2 + 1; do assist0 }
-  ab assist skill 22 { do assist0 }
-  ab assist0 skill 22 sp 0 { hit foes ($4) * (e(2) ? 1.3 : 1) atk; hit rnd $6 * (e(2) ? 1.3 : 1) atk x $5 + (e(1) ? 1 : 0) t 5; if e(6) { src1 += 1 } }
-  on turn { sem -= 1; if tr(1) { energy self 5 } }
+  # La compétence n'inflige rien : elle rend les assistances et ouvre le Sémaphore.
+  skill { sem = $2; uses = 2 }
+  on start { uses = 1; libre = $22.8 }
+  on turn { if tr(1) && uses >= (e(2) ? 2 : 1) { energy self 5 } sem -= 1; if sem > 0 { uses += e(2) ? 2 : 1 } }
+  ab assist skill 22 { hit foes $4 * (e(2) ? 1.3 : 1) atk; hit rnd $6 * (e(2) ? 1.3 : 1) atk x $5 + (e(1) ? 1 : 0) t 5 }
+  ab offerte skill 22 sp 0 { hit foes $4 * (e(2) ? 1.3 : 1) atk; hit rnd $6 * (e(2) ? 1.3 : 1) atk x $5 + (e(1) ? 1 : 0) t 5 }
+  ab aide skill 22 sp 0 { hit foes $1 * (e(2) ? 1.3 : 1) atk; hit rnd $3 * (e(2) ? 1.3 : 1) atk x $2 t 5 }
   pass dmg $02.1 to allies if sem > 0
   pass pen $04.2, cd $04.1, noweak 1
-  ult { src1 = min(e(6) ? 6 : 3, src1 + (tr(3) ? 3 : 0)); repeat 3 { hit foes $08.1 * 2 * (e(2) ? 1.3 : 1) atk t 4
-      hit foes $09.1 * (e(2) ? 1.3 : 1) atk t 2; hit rnd $09.3 * (tr(3) ? 1.3 : 1) * (e(2) ? 1.3 : 1) atk x 2 t 1 }
+  # Six rayons et trois impulsions : trois points d'énergie au départ, puis un par rayon.
+  ult { libre = $22.8; repeat 3 { hit foes $09.1 * (e(2) ? 1.3 : 1) atk t 2
+      hit rnd ($09.3 + (tr(3) ? 0.3 : 0)) * (e(2) ? 1.3 : 1) atk x (e(6) ? 6 : 3) t 1
+      if e(6) { hit foes 1.6 * (e(2) ? 1.3 : 1) atk t 0 }
+      hit foes $08.1 * 2 * (e(2) ? 1.3 : 1) atk t 4 }
     hit rnd $7 * (e(2) ? 1.3 : 1) atk x $6 t 4 }
-  # Assistance des autres membres : une par tour d'allié, à la place de leur attaque ordinaire.
-  on allyturn if !same(src, self) && src.isally && !src.ismemo && cools <= 0 { cools = 2; do aide; energy src $04.3 }
-  on turnend { cools -= 1 }
-  ab aide skill 22 sp 0 en 0 { hit foes $1 * (e(2) ? 1.3 : 1) atk; hit rnd $3 * (e(2) ? 1.3 : 1) atk x $2 t 5 }
-  # Un membre « Pionnier » par défaut : Verdict si l'équipe a des ultimes, le cas le plus courant.
-  on allycast if is(ult) && !same(src, self) { ulti += 1; if ulti >= $25.9 - (e(1) ? 1 : 0) { ulti = 0; do aide } }
+  # Un compagnon pionnier assiste au début de son tour, sans le perdre, et choisit l'état :
+  # 1, Verdict (Pionnier, Dan Heng, Sunday) ; 2, Anéantissement (March 7th, Welt, Himeko, Nocterna).
+  on allyturn if uses >= 1 && src.isally && !src.ismemo {
+    if charid(src, 1313) || charid(src, 1414) || charid(src, 1213) || charid(src, 1002) || charid(src, 8001) || charid(src, 8002) || charid(src, 8003) || charid(src, 8004) || charid(src, 8005) || charid(src, 8006) || charid(src, 8007) || charid(src, 8008) || charid(src, 8009) || charid(src, 8010) { uses -= 1; etat = 1; do aide; energy src $04.3 }
+    else if charid(src, 1004) || charid(src, 1001) || charid(src, 1224) || charid(src, 1003) || charid(src, 1413) { uses -= 1; etat = 2; do aide; energy src $04.3 } }
+  pass dmg $25.8, dmg.ult $25.10 if etat == 1
+  pass cd $26.8 to allies if etat == 2
+  pass cd.skill $26.10 if etat == 2
+  on allycast if is(ult) && !same(src, self) && etat == 1 { ulti += 1 }
+  on allyattack if etat == 2 && gratuit == 0 { charge += nhit }
+  on allycast if etat == 1 && libre >= 1 && gratuit == 0 && ulti >= $25.9 - (e(1) ? 1 : 0) { ulti -= $25.9 - (e(1) ? 1 : 0); libre -= 1; gratuit = 1; do offerte; gratuit = 0 }
+  on allycast if etat == 2 && libre >= 1 && gratuit == 0 && charge >= $26.9 - (e(1) ? 3 : 0) { charge = 0; libre -= 1; gratuit = 1; do offerte; gratuit = 0 }
+  e4 { pass pen $04.2 to mates; pass pen 0.1 }
   e6 { pass pen.Fire 0.2, dmg.skill 0.75 }
-  note "Les compétences d'assistance sont approchées : leur choix dépend des équipiers et de la main du joueur."
+  note "Seuls les compagnons pionniers utilisent l'assistance : un autre équipier y perdrait son action."
 }
 
 char 1512 { role support      # Robin • Summeretto
   tech { adv self 0.2; vibes += 6; buff allies dmg 0.3 dur 2 id tech }
-  var vibes max $04.5 + (e(2) ? 20 : 0); var fever; var groove; var vb
+  var vibes max $04.5 + (e(2) ? 20 : 0); var fever; var groove; var vb; var note1; var note2
+  # Pendant la Liesse elle ne joue plus, mais son ultime reste disponible.
+  ultpaused
   use skill
   basic { hit one $1 hp }
   skill { summon oiseaux; vibes += $2; if e(6) || fever == 0 { do fievre } }
   ult { if fever == 0 { extrau = 0 } adv carry $1; energy carry $3 * carry.maxenergy raw; buff carry mark id invite dur 2 }
   var extrau
   ab fievre { fever = 1; pause self; summon rebours; if e(4) { vibes += 12 } energy self $105.1 }
-  on allyattack { vibes += 1 + (has(src, invite) ? $03.2 : 0) + (e(2) ? 1 : 0); if tr(2) && groove > 0 { groove -= 1; energy self 3 raw }
+  on allyattack { vibes += 1 + (has(src, invite) ? $03.2 : 0) + (e(2) ? 1 : 0); do rythme
     if tr(1) { if src.atk > self.atk { buff src atk (0.16 + 0.004 * vibes) * self.hp dur 2 id rose } else { buff src cd 0.4 + 0.015 * vibes dur 2 id rose2 } } }
-  on healed if same(tgt, self) && tr(2) { groove = 12 }
+  on healed if tr(2) && (same(tgt, self) || same(tgt, mem)) && !same(src, self) { groove = 12 }
+  on shielded if tr(2) && (same(tgt, self) || same(tgt, mem)) && !same(src, self) { groove = 12 }
+  # Un point par tour, quel que soit le joueur, pour le premier soin ou bouclier.
+  on healed if src.isally && !same(src, self) && note1 == 0 { note1 = 1; vibes += 1; do rythme }
+  on shielded if src.isally && !same(src, self) && note1 == 0 { note1 = 1; vibes += 1; do rythme }
+  ab rythme { if tr(2) && groove > 0 && note2 == 0 { note2 = 1; groove -= 1; energy self 3 raw } }
+  on allyturn { note1 = 0; note2 = 0 }
+  on foeturn { note1 = 0; note2 = 0 }
   timer rebours spd $103.9 { on turn { vibes -= max($103.6, $103.10 * vibes); if vibes <= 0 { fever = 0; dismiss oiseaux; dismiss rebours; resume owner; adv owner $106.1 } } }
   memo oiseaux hp $04.1 * owner.hp spd $04.2 * owner.spd { use chant; ab chant memo skill 101 { hit foes $2 * (e(6) ? 2 : 1) hp } }
   pass defign $04.8 + vibes * $04.9, pen e(2) ? 0.18 : 0 to allies if fever > 0
@@ -2275,15 +2311,21 @@ set 323 { 2 { pass cr 0.08; pass spd% 0.08 to allies if mem.active } }
 set 324 { 2 { var t; pass cd 0.16; on allyturn { t = 0 } on spused { t += n; if t >= 3 { buff self cd 0.32 dur 3 id r324 } } } }
 set 325 { 2 { pass elation 0.08, cd self.elation >= 0.8 ? 0.32 : self.elation >= 0.4 ? 0.2 : 0 } }
 set 326 { 2 { on before if is(fua) { buff self atk% 0.24 dur 2 id r326 } on kill { buff allies cd 0.12 id r326b } } }
-set 327 { 2 { pass cr 0.08 } note "Le bonus lié aux Compagnons de Pionnier n'est pas compté." }
+# Le porteur et un autre équipier doivent être des Compagnons pionniers.
+set 327 { 2 { pass cr 0.08; var pionniers
+  on start { pionniers = (charid(self, 1001) + charid(self, 1224) + charid(self, 1002) + charid(self, 1213) + charid(self, 1414) + charid(self, 1003) + charid(self, 1510) + charid(self, 1004) + charid(self, 1313) + charid(self, 1413) + charid(self, 8001) + charid(self, 8002) + charid(self, 8003) + charid(self, 8004) + charid(self, 8005) + charid(self, 8006) + charid(self, 8007) + charid(self, 8008) + charid(self, 8009) + charid(self, 8010)) * (present(1001) + present(1224) + present(1002) + present(1213) + present(1414) + present(1003) + present(1510) + present(1004) + present(1313) + present(1413) + present(8001) + present(8002) + present(8003) + present(8004) + present(8005) + present(8006) + present(8007) + present(8008) + present(8009) + present(8010)) }
+  pass cd 0.32 if pionniers >= 2 } }
 set 328 { 2 { pass dmg max(0, min(0.32, (self.maxenergy - 200) * 0.002)) } }
 set 329 { 2 { pass spd% 0.06; on start if self.elation >= 0.4 { adv self 0.4 } } }
 set 330 { 2 { pass spd% 0.06; pass be 0.18 to allies if self.spd >= 145 } }
 
 # ============================================================ Effets des modes de fin de jeu
 
-mode 3030150 { pass dmg.basic $1 to allies
-  note "Les dégâts bruts de la Turbulence mémorielle au début des cycles ne sont pas comptés." }
+# Chaque frappe retire une part des PV de base : 12 % à un ennemi ordinaire, 2 % à une élite, 1,2 % à un boss.
+mode 3030150 { var frappes max $3
+  pass dmg.basic $1 to allies
+  on allycast if is(basic) && src.isally && !src.ismemo { frappes += $2 }
+  on cycle { quake (u.rank >= 2 ? $6 : u.rank >= 1 ? $5 : $4) * u.hp x frappes; frappes = 0 } }
 
 # Fiction pure : la Ferveur combative est comptée pour moitié du combat.
 mode 3031222 { }
@@ -2321,8 +2363,7 @@ mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id a
 mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033051 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
-mode 3033052 { on start { buff fast spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere }
-  note "Seul le personnage le plus rapide est ralenti dans la simulation, au lieu des deux plus rapides." }
+mode 3033052 { on start { buff fasttwo spd% 0 - $2 id ralenti; buff slow spd% $4 id accelere } }
 mode 3033056 { pass mult 0 - $1 to allies; pass dr $2 to allies }
 mode 3033060 { pass elation $1 to allies; on ahaend { punch $2 } }
 mode 3033066 { pass pen.skill+ult $1 to carry }

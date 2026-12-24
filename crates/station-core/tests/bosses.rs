@@ -44,7 +44,18 @@ fn bench(ids: &str) -> Bench {
     let q = var("QUALITE", 4.0);
     let team = ids
         .iter()
-        .map(|i| fighter(&d, &builds::model(&d, kits.character(*i).unwrap(), Tier::Expert, None, q).unwrap()).unwrap())
+        .map(|i| {
+            let k = kits.character(*i).unwrap();
+            // CONES=5 : le premier cône conseillé, souvent la signature, comme les joueurs relevés.
+            let cone = k.kits.iter().find(|k| k.tier == Tier::Expert).or(k.kits.last()).and_then(|k| k.cones.first());
+            let cone = cone.copied().filter(|_| var("CONES", 4) == 5);
+            let mut m = builds::model(&d, k, Tier::Expert, cone, q).unwrap();
+            if var("CONES", 4) == 5 {
+                let v = sheets.character(*i).unwrap().latest();
+                m.traces = Some(v.points.iter().map(|p| (p.id, p.max_level.min(if p.max_level > 6 { 10 } else { 6 }))).collect());
+            }
+            fighter(&d, &m).unwrap()
+        })
         .collect();
     let names = ids.iter().map(|i| cat.character(*i).unwrap().name.clone()).collect();
     Bench { lib, rot, team, names }
@@ -212,5 +223,22 @@ fn direct() {
     println!("film de {} étapes, {} Ko", l.film.len(), json.len() / 1024);
     if let Ok(p) = std::env::var("SORTIE") {
         std::fs::write(p, json).unwrap();
+    }
+}
+
+/// Stats hors combat des builds types : EQUIPE, QUALITE, CONES.
+#[test]
+#[ignore]
+fn fiche() {
+    let b = bench(&var("EQUIPE", "1407,1409,1413,1415".to_string()));
+    for (f, n) in b.team.iter().zip(&b.names) {
+        let s = &f.statics;
+        let a = |x: station_core::combat::lang::Stat| s.add[x as usize];
+        use station_core::combat::lang::Stat::*;
+        println!(
+            "{n} : PV {:.0} ATQ {:.0} DÉF {:.0} VIT {:.0} CRIT {:.0}/{:.0} RUPT {:.0} dégâts {:.0}",
+            s.base_hp * (1.0 + a(HpP)) + a(Hp), s.base_atk * (1.0 + a(AtkP)) + a(Atk), s.base_def * (1.0 + a(DefP)) + a(Def),
+            s.base_spd * (1.0 + a(SpdP)) + a(Spd), 100.0 * a(Cr), 100.0 * a(Cd), 100.0 * a(Be), 100.0 * a(Dmg)
+        );
     }
 }

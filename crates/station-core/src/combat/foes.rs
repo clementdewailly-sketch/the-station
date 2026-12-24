@@ -218,6 +218,8 @@ pub(super) struct Soul<'a> {
     pub ward: f64,
     pub shared_ward: f64,
     lock: Option<f64>,
+    /// Seuils posés de l'extérieur, jusqu'à ce qu'on les retire.
+    locks: Vec<(Sym, f64)>,
     pub no: [bool; 3],
     /// Compétence imposée quand elle a la main (0 : à elle de choisir).
     next: Sym,
@@ -273,6 +275,7 @@ impl Soul<'_> {
             ward: 0.0,
             shared_ward: 0.0,
             lock: None,
+            locks: Vec::new(),
             no: [false; 3],
             next: 0,
             beast: None,
@@ -389,6 +392,8 @@ pub(super) struct Den<'a> {
     senses: bool,
     /// Un effet de contrôle vient d'être ignoré au nom de l'équipe.
     warded: bool,
+    /// Auteur et nature du coup qui retire des PV en ce moment.
+    pub striker: (usize, Sym),
 }
 
 const FUEL: u32 = 60_000;
@@ -443,6 +448,7 @@ impl<'a> Den<'a> {
             who_broke: NONE,
             senses: false,
             warded: false,
+            striker: (NONE, 0),
         }
     }
 
@@ -653,6 +659,16 @@ impl<'a> Sim<'a> {
                 let v = &mut self.den().scopes[c.scope].vars;
                 if read(v, key).is_some() {
                     write(v, key, x);
+                    return;
+                }
+            }
+            // Une variable que personne n'a déclarée appartient à l'altération qui l'écrit :
+            // elle disparaît avec elle, et se lit chez elle depuis une compétence.
+            if c.uid != 0 && who == c.owner && read(&self.souls[who].vars, key).is_none() {
+                if let Some(m) = self.souls[who].marks.iter_mut().find(|m| m.uid == c.uid) {
+                    write(&mut m.vars, key, x);
+                    let def = m.def;
+                    self.watch(def, who, c.uid, key, false, 0.0, x);
                     return;
                 }
             }
@@ -1201,6 +1217,20 @@ impl<'a> Sim<'a> {
                 let u = first(self, who);
                 u != NONE && cmp.test(self.prop(u, *prop), self.val(value, c))
             }
+            Test::Wounded => c.ev.kind != 0,
+            Test::Extreme { who, among, prop, max } => {
+                let u = first(self, who);
+                if u == NONE {
+                    return false;
+                }
+                let mine = self.prop(u, *prop);
+                let g = self.aim(among, c);
+                let best = g.iter().all(|o| {
+                    let v = self.prop(o, *prop);
+                    !self.there(o) || if *max { v <= mine } else { v >= mine }
+                });
+                best
+            }
             Test::Count { who, alive, filter, cmp, value } => {
                 let g = self.aim(who, c);
                 let mut n = 0;
@@ -1494,6 +1524,9 @@ impl<'a> Sim<'a> {
                 Hold::Lock(x) => s.lock = Some(s.lock.map_or(*x, |y| y.max(*x))),
                 Hold::No(n) => (0..3).for_each(|i| s.no[i] |= n[i]),
             }
+        }
+        for (_, x) in &s.locks {
+            s.lock = Some(s.lock.map_or(*x, |y| y.max(*x)));
         }
         s.dirty = s.dirty.clamp(0.0, 0.95);
         if from {
@@ -2278,6 +2311,28 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
+            Op::LoseFlat { who, by, value } => {
+                let by = self.aim(by, c).get(0);
+                let n = self.val(value, c);
+                for u in self.aim(who, c).iter() {
+                    if n <= 0.0 || !self.units[u].foe || !self.there(u) {
+                        continue;
+                    }
+                    let old = std::mem::replace(&mut self.den().striker, (by, 0));
+                    self.drain_foe(u, n);
+                    self.den().striker = old;
+                }
+            }
+            Op::LockUnit { who, key, floor } => {
+                let x = floor.as_ref().map(|v| self.val(v, c));
+                for u in self.aim(who, c).iter() {
+                    let l = &mut self.souls[u].locks;
+                    l.retain(|k| k.0 != *key);
+                    // Un seuil nul garde tout de même l'unité debout.
+                    l.extend(x.map(|x| (*key, x.max(1e-12))));
+                    self.refresh(u);
+                }
+            }
             Op::Heal { who, ratio, flat, by_healer } => {
                 let (r, x) = (self.val(ratio, c), self.val(flat, c));
                 for u in self.aim(who, c).iter() {
@@ -2287,7 +2342,7 @@ impl<'a> Sim<'a> {
                     let base = if *by_healer { self.top(c.caster) } else { self.top(u) };
                     let n = r * base + x;
                     if self.units[u].foe {
-                        let max = self.top(u);
+                        let max = self.top(u) * (1.0 - self.souls[u].dirty);
                         let got = n.min(max - self.units[u].hp).max(0.0);
                         self.units[u].hp += got;
                         if self.souls[u].counted {
@@ -2916,6 +2971,12 @@ impl<'a> Sim<'a> {
             left -= n;
         }
         let mut hp = old - left;
+        let (by, kind) = self.den.as_ref().map_or((NONE, 0), |d| d.striker);
+        let ev = Ev { param: if by == NONE { f } else { by }, from: by, kind, ..Ev::of(f) };
+        if hp <= 0.0 && old > 0.0 {
+            // Peut encore poser ou retirer un seuil.
+            self.emit(On::BeforeMortallyWonded, f, Ev { value: left, ..ev });
+        }
         let s = &self.souls[f];
         let mut locked = false;
         if let Some(x) = s.lock {
@@ -2934,9 +2995,9 @@ impl<'a> Sim<'a> {
             self.out.useful += lost;
         }
         if self.den.is_some() && lost > 0.0 {
-            let ev = Ev { value: -lost, ..Ev::of(f) };
-            self.emit(On::HPChange, f, ev);
-            self.tell(On::ListenHPChange, ev);
+            let value = -lost;
+            self.emit(On::HPChange, f, Ev { value, ..ev });
+            self.tell(On::ListenHPChange, Ev { value, ..Ev::of(f) });
         }
         if locked {
             self.emit(On::LockHPThresholdReached, f, Ev::of(f));

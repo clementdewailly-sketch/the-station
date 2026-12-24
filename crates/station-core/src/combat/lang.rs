@@ -150,6 +150,8 @@ pub enum Sel {
     Low,
     /// Le personnage le plus rapide, le plus lent.
     Fast,
+    /// Les deux plus rapides.
+    FastTwo,
     Slow,
     Foes,
     /// Ennemis voisins de la cible.
@@ -246,6 +248,10 @@ pub enum Func {
     Banger,
     MaxTough,
     CarryRole,
+    /// Rang d'un ennemi : 0 ordinaire, 1 élite, 2 boss.
+    Rank,
+    /// Un personnage donné est dans l'équipe.
+    Present,
     Shielded,
 }
 
@@ -371,6 +377,8 @@ pub enum Stmt {
     /// l'équipe à la fin de l'action qui en a posé un.
     Ward { sel: Sel, n: Expr, team: bool },
     Lose { sel: Sel, n: Expr },
+    /// Dégâts bruts du niveau lui-même : des frappes au hasard, qui n'appartiennent à personne.
+    Quake { n: Expr, times: Expr },
     Punch(Expr),
     Banger { sel: Sel, n: Expr, dur: Expr },
     Extra { sel: Sel },
@@ -451,11 +459,13 @@ pub enum Event {
     Hurting,
     /// Un allié subit un coup fatal : le soigner ici le sauve.
     Fatal,
+    /// Un allié reçoit un bouclier.
+    Shielded,
 }
 
-pub const N_EVENTS: usize = 35;
+pub const N_EVENTS: usize = 36;
 
-const EVENTS: [(&str, Event); 34] = [
+const EVENTS: [(&str, Event); 35] = [
     ("start", Event::Start),
     ("wave", Event::Wave),
     ("turn", Event::Turn),
@@ -490,6 +500,7 @@ const EVENTS: [(&str, Event); 34] = [
     ("dottick", Event::DotTick),
     ("hurting", Event::Hurting),
     ("fatal", Event::Fatal),
+    ("shielded", Event::Shielded),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -595,6 +606,8 @@ pub struct Script {
     pub cap: Option<Expr>,
     pub overflow: Option<Expr>,
     pub ult_if: Option<Expr>,
+    /// L'ultime reste utilisable pendant un état qui suspend ses tours.
+    pub ult_paused: bool,
     pub techs: Vec<Tech>,
     /// Ce que le script ne reproduit pas : montré dans l'app.
     pub notes: Vec<String>,
@@ -980,6 +993,7 @@ impl Parser {
                         "special" => s.special = true,
                         "cap" => s.cap = Some(self.expr()?),
                         "over" => s.overflow = Some(self.expr()?),
+                        "ultpaused" => s.ult_paused = true,
                         "ultif" => s.ult_if = Some(self.expr()?),
                         "tech" => {
                             let kind = if self.word("zone") {
@@ -1098,6 +1112,7 @@ impl Parser {
             "pair" => Sel::Pair,
             "low" => Sel::Low,
             "fast" => Sel::Fast,
+            "fasttwo" => Sel::FastTwo,
             "slow" => Sel::Slow,
             "foes" => Sel::Foes,
             "adj" => Sel::Adj,
@@ -1283,6 +1298,10 @@ impl Parser {
             "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },
             "cleanse" => Stmt::Cleanse { sel: self.sel()?, n: self.expr()? },
             "ward" => Stmt::Ward { sel: self.sel()?, n: self.expr()?, team: self.word("team") },
+            "quake" => {
+                let n = self.expr()?;
+                Stmt::Quake { n, times: if self.word("x") { self.expr()? } else { Expr::Num(1.0) } }
+            }
             "lose" => Stmt::Lose { sel: self.sel()?, n: self.expr()? },
             "punch" => Stmt::Punch(self.expr()?),
             "banger" => {
@@ -1497,6 +1516,7 @@ impl Parser {
             "banger" => Func::Banger,
             "maxtough" => Func::MaxTough,
             "isdps" => Func::CarryRole,
+            "rank" => Func::Rank,
             "shielded" => Func::Shielded,
             _ => return None,
         })
@@ -1543,6 +1563,11 @@ impl Parser {
             "npath" => {
                 let p = self.ident()?;
                 Expr::Call(Func::NPath, Who::Me, path_index(&p).ok_or_else(|| self.fail("voie inconnue"))?)
+            }
+            "present" => {
+                let Some(Tok::Num(v)) = self.peek().cloned() else { return Err(self.fail("numéro attendu")) };
+                self.pos += 1;
+                Expr::Call(Func::Present, Who::Me, v as u32)
             }
             "nelement" => Expr::Call(Func::NElement, Who::Me, self.element()? as u32),
             "el" | "weak" => {

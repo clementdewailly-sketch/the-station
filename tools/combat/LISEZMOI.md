@@ -65,3 +65,12 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
 - Les barres de robustesse spéciales (certains boss) ne se vident pas.
 - Le temps exact est indicatif. Les écarts entre deux réglages d'une même équipe sont nettement plus sûrs.
+
+## Comparer aux résultats publics
+
+- Moyennes par équipe, sans eidolon : https://astravoy.net/hsr/team-rankings (cycles et scores) et les statistiques de Prydwen. Faits cités seulement, rien n'est copié.
+- `CONES=5 QUALITE=5 EQUIPES=id,id,id,id COMBATS=16 cargo test --release -p station-core --test bosses -- --ignored --nocapture joute` joue des builds de joueurs avancés : cône signature, très bonnes reliques, traces au niveau 10.
+- Un joueur place son équipe sur le niveau qui lui convient : comparer le **meilleur** des trois niveaux, jamais leur moyenne. En Mémoire du chaos, la moyenne publique additionne trois équipes différentes : elle ne dit presque rien d'une seule.
+- Un personnage dont toutes les équipes sont lentes a sans doute un kit incomplet. C'est ainsi qu'on a vu que Robin Estivaria ne lançait pas son ultime pendant la Liesse (`ultpaused`).
+- Les effets de mode ont aussi un script : `_CreateBattleEvent` dans `StageConfig`, puis `BattleEventData`, puis `Config/ConfigAbility/BattleEventAbility_2.json`. La Turbulence mémorielle (3030150) en vient : `quake n x fois` frappe au hasard sans appartenir à personne.
+- Relevé du 24 décembre 2026, Arbitrage : 18 équipes sur 22 à moins de 40 % d'écart. Restent trop lentes : Luciole sans soigneur, Himeko Nova avec Welt. Trop rapide : Aiôn ★ Aha avec Yao Guang.

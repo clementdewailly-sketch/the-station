@@ -905,6 +905,7 @@ impl<'a> Sim<'a> {
                     .fold(1.0, f64::min)
             }
             Func::NPath => return self.fighters.iter().filter(|f| f.path == arg).count() as f64,
+            Func::Present => return self.fighters.iter().any(|f| f.id == arg) as u8 as f64,
             Func::NElement => return self.fighters.iter().filter(|f| f.element as u32 == arg).count() as f64,
             Func::Same => {
                 let b = self.who(Who::ALL[arg as usize], c);
@@ -962,6 +963,7 @@ impl<'a> Sim<'a> {
             Func::IsAlly => (!unit.foe) as u8 as f64,
             Func::Banger => unit.bangers.iter().map(|b| b.0).sum(),
             Func::MaxTough => unit.max_tough,
+            Func::Rank => unit.boss as u8 as f64 + (unit.elite || unit.boss) as u8 as f64,
             Func::CarryRole => (u < self.n_chars && self.fighters[u].role == Role::Dps) as u8 as f64,
             Func::Shielded => (!unit.shield.is_empty()) as u8 as f64,
             _ => 0.0,
@@ -1108,6 +1110,11 @@ impl<'a> Sim<'a> {
                     })
                     .unwrap_or(0);
                 out.push(low);
+            }
+            Sel::FastTwo => {
+                let mut order: Vec<usize> = (0..self.n_chars).collect();
+                order.sort_by(|a, b| self.speed(*b).total_cmp(&self.speed(*a)));
+                order.into_iter().take(2).for_each(|u| out.push(u));
             }
             Sel::Fast | Sel::Slow => {
                 let by = |a: &usize, b: &usize| self.speed(*a).total_cmp(&self.speed(*b));
@@ -1290,9 +1297,9 @@ impl<'a> Sim<'a> {
     }
 
     /// Retire les PV d'un ennemi et tient les comptes.
-    fn wound(&mut self, a: usize, f: usize, dmg: f64, tags: Mask, scale: Scale) {
+    fn hurt_foe(&mut self, f: usize, dmg: f64) -> bool {
         if !(dmg.is_finite()) || dmg <= 0.0 {
-            return;
+            return false;
         }
         self.out.damage += dmg;
         let lost = self.drain_foe(f, dmg);
@@ -1302,6 +1309,21 @@ impl<'a> Sim<'a> {
         }
         self.slot.dealt += dmg;
         self.slot.useful += lost;
+        true
+    }
+
+    /// Dégâts infligés par un allié : retirés à l'ennemi et portés à son compte.
+    fn wound(&mut self, a: usize, f: usize, dmg: f64, tags: Mask, scale: Scale) {
+        if let Some(d) = &mut self.den {
+            d.striker = (a, d.hit_of(tags, scale));
+        }
+        let hit = self.hurt_foe(f, dmg);
+        if let Some(d) = &mut self.den {
+            d.striker = (NONE, 0);
+        }
+        if !hit {
+            return;
+        }
         let owner = self.units[a].owner;
         if owner < self.n_chars {
             let t = &mut self.out.allies[owner];
@@ -1773,6 +1795,7 @@ impl<'a> Sim<'a> {
                         }
                         None => sh.push((*id, n, dur + fresh)),
                     }
+                    self.fire(Event::Shielded, c.me, u, n, 1.0, 0.0, 0);
                 }
             }
             Stmt::Absorb(n) => self.guard += self.eval(n, c).max(0.0),
@@ -1795,6 +1818,25 @@ impl<'a> Sim<'a> {
                     let n = self.eval(n, &Ctx { u, ..*c });
                     let soul = &mut self.souls[u];
                     *if *team { &mut soul.shared_ward } else { &mut soul.ward } = n;
+                }
+            }
+            Stmt::Quake { n, times } => {
+                let times = self.eval(times, c).round() as u32;
+                for _ in 0..times {
+                    let up: Vec<usize> = self.foes().filter(|&f| self.units[f].hp > 0.0).collect();
+                    if up.is_empty() {
+                        return;
+                    }
+                    if self.dice != 0 {
+                        let f = up[((self.roll() * up.len() as f64) as usize).min(up.len() - 1)];
+                        let n = self.eval(n, &Ctx { u: f, ..*c });
+                        self.hurt_foe(f, n);
+                    } else {
+                        for &f in &up {
+                            let n = self.eval(n, &Ctx { u: f, ..*c }) / up.len() as f64;
+                            self.hurt_foe(f, n);
+                        }
+                    }
                 }
             }
             Stmt::Lose { sel, n } => {
@@ -2475,7 +2517,10 @@ impl<'a> Sim<'a> {
                 if self.souls[i].no[0] || self.dazed(i) {
                     continue;
                 }
-                if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap || self.units[i].paused {
+                if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap {
+                    continue;
+                }
+                if self.units[i].paused && !self.fighters[i].kit.ult_paused {
                     continue;
                 }
                 if let Some(e) = &self.ult_if[i] {
