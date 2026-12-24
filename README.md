@@ -22,6 +22,7 @@ La page est construite et mise en ligne par `.github/workflows/web.yml`, une foi
 ## Ce que fait l'app
 
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
+- **Compte HoYoLAB** (à activer, Windows seulement) : tu te connectes toi-même sur la vraie page ; l'app lit tes personnages et leur équipement, tes résultats de fin de jeu avec les équipes jouées, et ton énergie.
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
 - **Page de chaque personnage** : analyse écrite pour l'app (rôle, points forts et faibles, comment le jouer, avec qui), compétences avec leurs valeurs à chaque niveau, eidolons, traces, stats par niveau, matériaux restants, kits, équipes et ton build. Tout est lisible sans connexion.
@@ -38,9 +39,11 @@ La page est construite et mise en ligne par `.github/workflows/web.yml`, une foi
 
 ## Sécurité du compte
 
-The Station ne lit jamais la mémoire du jeu et n'intercepte aucun échange réseau. Elle utilise uniquement des sources publiques (StarRailRes, Enka), les fichiers que tu importes, ce que tu saisis et, si tu l'actives, la lecture à l'écran.
+The Station ne lit jamais la mémoire du jeu et n'intercepte aucun échange réseau. Elle utilise uniquement des sources publiques (StarRailRes, Enka), les fichiers que tu importes, ce que tu saisis et, si tu les actives, la lecture à l'écran et ton compte HoYoLAB.
 
 La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fenêtre du jeu, comme une capture d'écran, et seulement quand cette fenêtre est visible. Le texte est reconnu sur ton ordinateur. Aucune image n'est gardée ni envoyée, sauf les captures de test que tu demandes, qui restent dans un dossier local. Tes données restent sur ton ordinateur.
+
+**Compte HoYoLAB (facultatif).** Cet accès n'est pas officiel : le risque pour le compte n'est pas nul, et l'app le dit avant la connexion. Tu te connectes dans une fenêtre qui ouvre le vrai site ; l'app ne lit pas ton mot de passe. Elle garde seulement les trois cookies utiles à la lecture, chiffrés par Windows dans un fichier à part (`hoyolab.session`), hors des sauvegardes et de la synchro, et ne les envoie qu'à HoYoLAB. Elle ne fait que lire, peu souvent, et s'arrête au premier contrôle demandé par HoYoLAB : c'est à toi de le passer. « Se déconnecter » efface tout de suite cette connexion.
 
 **Import automatique (facultatif).** Si tu le lances, l'app déplace la souris et clique dans le jeu pour ouvrir les fiches de tes personnages. HoYoverse interdit les outils externes qui nuisent à l'équité du jeu : cet import ne donne aucun avantage, mais le risque pour le compte n'est pas nul. L'app te le rappelle avant de commencer, ne masque pas ses clics, ne vise jamais un bouton qui modifie quelque chose, et s'arrête dès que tu bouges la souris ou que le jeu ne réagit pas.
 

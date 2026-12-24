@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::enka::{Relic, Showcase, Stat, SubStat};
 use crate::error::{Error, Result};
 use crate::gacha::{sort_pulls, Pull};
+use crate::hoyolab::{Characters, ReadCharacter, ReadRun, RunDetail};
 use crate::now_secs;
 use crate::screen::{EndgameResult, Reading, Stats};
 
@@ -303,7 +304,7 @@ pub struct BuildEntry {
 pub struct EndgameRun {
     pub id: String,
     pub at: u64,
-    /// « ecran » ou « manuel ».
+    /// « ecran », « manuel » ou « hoyolab ».
     pub source: String,
     /// Relu par le joueur (toujours vrai pour une saisie manuelle).
     pub checked: bool,
@@ -314,6 +315,9 @@ pub struct EndgameRun {
     /// Équipes jouées, dans l'ordre des nœuds.
     #[serde(default)]
     pub teams: Vec<Vec<u32>>,
+    /// Rotation, niveaux et bonus, quand HoYoLAB les donne.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<RunDetail>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -323,6 +327,8 @@ struct RunData {
     stars: Option<u32>,
     #[serde(default)]
     teams: Vec<Vec<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    detail: Option<RunDetail>,
 }
 
 /// Équipe vue en jeu.
@@ -714,6 +720,198 @@ impl Db {
         }
         tx.commit()?;
         Ok(report)
+    }
+
+    // -- HoYoLAB -------------------------------------------------------------
+
+    /// Enregistre les personnages lus sur HoYoLAB. Ceux qui n'y sont pas ne
+    /// sont pas touchés, et rien n'est noté pour ceux qui n'ont pas changé.
+    pub fn apply_hoyolab(&mut self, account_id: &str, read: &Characters) -> Result<ShowcaseReport> {
+        const SOURCE: &str = "hoyolab";
+        let now = now_secs();
+        let mut report = ShowcaseReport { skipped: read.skipped, ..Default::default() };
+        let tx = self.conn.transaction()?;
+        let before = load_characters(&tx, account_id, None)?;
+        for c in &read.list {
+            keep_first_build(&tx, account_id, c.state.id)?;
+        }
+
+        // Reliques : chacune est cherchée parmi celles déjà connues, dont les
+        // valeurs peuvent être plus précises (vitrine).
+        let seen: Vec<u32> = read.list.iter().map(|c| c.state.id).collect();
+        let mut known: Vec<(Option<u32>, OwnedRelic)> = before
+            .iter()
+            .flat_map(|c| c.relics.iter().map(|r| (Some(c.character_id), r.clone())))
+            .chain(load_bag(&tx, account_id, None)?.into_iter().map(|b| (None, b.relic)))
+            .collect();
+        let mut fresh = Vec::new();
+        for c in &read.list {
+            for r in &c.state.relics {
+                // De préférence celle que ce personnage porte déjà.
+                let found = known
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (_, k))| same_relic(k, r))
+                    .max_by_key(|(_, (by, _))| *by == Some(c.state.id))
+                    .map(|(i, _)| i);
+                match found {
+                    Some(i) => {
+                        let (by, k) = known.swap_remove(i);
+                        if by != Some(c.state.id) {
+                            tx.execute(
+                                "UPDATE relics SET equipped_by = ?2, updated_at = ?3 WHERE id = ?1",
+                                params![k.id, c.state.id, now],
+                            )?;
+                        }
+                    }
+                    None => fresh.push((c.state.id, r)),
+                }
+                report.relics += 1;
+            }
+        }
+        for (id, r) in fresh {
+            // La même, montée depuis, remplace l'ancienne.
+            if let Some(i) = known.iter().position(|(_, k)| grew_into(k, r)) {
+                tx.execute("DELETE FROM relics WHERE id = ?1", params![known.swap_remove(i).1.id])?;
+            }
+            insert_relic(&tx, account_id, Some(id), r, SOURCE, now)?;
+        }
+        // Ce que ces personnages ne portent plus rejoint le sac, sauf un
+        // emplacement que HoYoLAB n'a pas su donner.
+        for (by, k) in known {
+            let Some(by) = by.filter(|b| seen.contains(b)) else { continue };
+            let state = &read.list.iter().find(|c| c.state.id == by).expect("personnage lu").state;
+            if state.relics.iter().any(|r| r.slot.as_str() == k.slot) {
+                tx.execute(
+                    "UPDATE relics SET equipped_by = NULL, updated_at = ?2 WHERE id = ?1",
+                    params![k.id, now],
+                )?;
+            }
+        }
+
+        for ReadCharacter { state: c, stats } in &read.list {
+            let old = before.iter().find(|o| o.character_id == c.id);
+            // L'ascension n'est pas donnée : au palier exact, on garde celle connue.
+            let promotion = |level: u32, known: Option<(u32, u32)>| match known {
+                Some((l, p)) if l == level => p,
+                _ => promotion_for_level(level),
+            };
+            let level = promotion(c.level, old.map(|o| (o.level, o.promotion)));
+            let lc = c.light_cone.as_ref().map(|l| OwnedLightCone {
+                id: l.id,
+                level: l.level,
+                promotion: promotion(
+                    l.level,
+                    old.and_then(|o| o.light_cone.as_ref()).filter(|k| k.id == l.id).map(|k| (k.level, k.promotion)),
+                ),
+                superimposition: l.superimposition,
+            });
+            let mut traces = old.map(|o| o.traces.clone()).unwrap_or_default();
+            for (point, lv) in &c.traces {
+                match traces.iter_mut().find(|t| t.0 == *point) {
+                    Some(t) => t.1 = *lv,
+                    None => traces.push((*point, *lv)),
+                }
+            }
+            let row_id = old.map_or_else(new_id, |o| o.id.clone());
+            let same = old.is_some_and(|o| {
+                (o.level, o.promotion, o.eidolon) == (c.level, level, c.eidolon) && o.light_cone == lc && o.traces == traces
+            });
+            if !same {
+                tx.execute(
+                    "INSERT INTO characters (id, account_id, character_id, level, promotion, eidolon,
+                         lc_id, lc_level, lc_promotion, lc_superimposition, traces, source, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                     ON CONFLICT (id) DO UPDATE SET level = excluded.level, promotion = excluded.promotion,
+                         eidolon = excluded.eidolon, lc_id = excluded.lc_id, lc_level = excluded.lc_level,
+                         lc_promotion = excluded.lc_promotion, lc_superimposition = excluded.lc_superimposition,
+                         traces = excluded.traces",
+                    params![
+                        row_id,
+                        account_id,
+                        c.id,
+                        c.level,
+                        level,
+                        c.eidolon,
+                        lc.as_ref().map(|l| l.id),
+                        lc.as_ref().map(|l| l.level),
+                        lc.as_ref().map(|l| l.promotion),
+                        lc.as_ref().map(|l| l.superimposition),
+                        serde_json::to_string(&traces)?,
+                        SOURCE,
+                        now
+                    ],
+                )?;
+            }
+            // Aux arrondis près, les stats déjà vues à l'écran restent.
+            let close = |known: &Stats| {
+                stats.iter().all(|(k, v)| known.get(k).is_some_and(|o| (o - v).abs() < if *v > 20.0 { 1.0 } else { 0.0015 }))
+            };
+            match old {
+                Some(o) if stats.is_empty() => drop_stale_stats(&tx, account_id, o)?,
+                Some(o) if o.stats.as_ref().is_some_and(close) => {}
+                _ if stats.is_empty() => {}
+                _ => save_stats(&tx, &row_id, stats, now)?,
+            }
+            let after = load_characters(&tx, account_id, Some(c.id))?.pop();
+            match (old, after) {
+                (None, _) => report.added += 1,
+                (Some(o), Some(a)) if build_of(o) != build_of(&a) => report.updated += 1,
+                _ => continue,
+            }
+            tx.execute(
+                "UPDATE characters SET source = ?2, updated_at = ?3 WHERE id = ?1",
+                params![row_id, SOURCE, now],
+            )?;
+            journal(&tx, "character", &row_id, SOURCE, Some(c.id.to_string()))?;
+            record_build(&tx, account_id, c.id, SOURCE, now)?;
+        }
+        // Un personnage absent de la lecture a pu prêter une relique.
+        for o in before.iter().filter(|o| !seen.contains(&o.character_id)) {
+            drop_stale_stats(&tx, account_id, o)?;
+            record_build(&tx, account_id, o.character_id, SOURCE, now)?;
+        }
+        tx.commit()?;
+        Ok(report)
+    }
+
+    /// Enregistre les résultats lus sur HoYoLAB : un par étage et par rotation,
+    /// remplacé s'il s'est amélioré. Renvoie le nombre de résultats nouveaux.
+    pub fn apply_hoyolab_runs(&mut self, account_id: &str, read: &[ReadRun]) -> Result<u32> {
+        let known = self.endgame_runs(account_id)?;
+        let mut count = 0;
+        for r in read {
+            let mode = r.result.mode.as_str();
+            let id = format!("hoyolab:{account_id}:{mode}:{}:{}", r.detail.season, r.detail.maze);
+            let run = EndgameRun {
+                id: id.clone(),
+                at: r.at,
+                source: "hoyolab".into(),
+                checked: true,
+                result: r.result.clone(),
+                stars: Some(r.stars),
+                teams: r.detail.nodes.iter().map(|n| n.team.iter().map(|f| f.id).collect()).collect(),
+                detail: Some(r.detail.clone()),
+            };
+            // Inchangé, ou corrigé depuis par le joueur : on n'y touche pas.
+            if known.iter().any(|k| k.id == id && k.detail == run.detail) {
+                continue;
+            }
+            // Le même défi, déjà lu à l'écran quand il s'est terminé.
+            let same = known.iter().find(|k| {
+                k.source == "ecran"
+                    && k.at.abs_diff(r.at) < 1800
+                    && k.result.mode == r.result.mode
+                    && (k.result.stage.is_none() || k.result.stage == r.result.stage)
+                    && (k.result.cycles, k.result.score) == (r.result.cycles, r.result.score)
+            });
+            if let Some(k) = same {
+                self.delete_endgame_run(account_id, &k.id)?;
+            }
+            self.write_run(account_id, &run)?;
+            count += 1;
+        }
+        Ok(count)
     }
 
     // -- Personnages ---------------------------------------------------------
@@ -1127,8 +1325,8 @@ impl Db {
         })?;
         rows.map(|row| {
             let (id, at, source, checked, data) = row?;
-            let RunData { result, stars, teams } = serde_json::from_str(&data)?;
-            Ok(EndgameRun { id, at, source, checked, result, stars, teams })
+            let RunData { result, stars, teams, detail } = serde_json::from_str(&data)?;
+            Ok(EndgameRun { id, at, source, checked, result, stars, teams, detail })
         })
         .collect()
     }
@@ -1154,6 +1352,7 @@ impl Db {
             result: result.clone(),
             stars: None,
             teams,
+            detail: None,
         };
         self.write_run(account_id, &run)?;
         Ok(Some(run.id))
@@ -1182,6 +1381,7 @@ impl Db {
             result: run.result.clone(),
             stars: run.stars,
             teams: run.teams.clone(),
+            detail: run.detail.clone(),
         })?;
         let tx = self.conn.transaction()?;
         tx.execute(

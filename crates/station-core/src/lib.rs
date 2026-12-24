@@ -10,6 +10,7 @@ pub mod complement;
 pub mod enka;
 pub mod error;
 pub mod gacha;
+pub mod hoyolab;
 pub mod kits;
 pub mod modes;
 pub mod odds;

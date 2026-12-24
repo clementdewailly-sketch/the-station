@@ -11,7 +11,7 @@ default = ["db", "net"]
 # Base SQLite locale (absente de la future version WebAssembly).
 db = ["dep:rusqlite", "dep:uuid"]
 # Accès réseau (catalogue StarRailRes, vitrine Enka).
-net = ["dep:ureq"]
+net = ["dep:ureq", "dep:md5"]
 
 [dependencies]
 serde.workspace = true
@@ -21,6 +21,9 @@ rusqlite = { version = "0.43", features = ["bundled", "fallible_uint", "serializ
 uuid = { version = "1", features = ["v7"], optional = true }
 ureq = { version = "3", optional = true, features = ["platform-verifier"] }
 
+# Signature demandée par les pages de HoYoLAB.
+md5 = { version = "0.8", optional = true }
+
 [[bin]]
 name = "build-pack"
 required-features = ["net"]
@@ -29,3 +32,7 @@ required-features = ["net"]
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 uuid = { version = "1", features = ["v7", "js"], optional = true }
 js-sys = "0.3"
+
+# Chiffrement de la session HoYoLAB par Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

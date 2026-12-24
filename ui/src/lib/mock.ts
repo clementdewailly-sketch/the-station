@@ -5,7 +5,7 @@ import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
 import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
 import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
 import suiviRaw from "../../../src-tauri/catalogue/suivi.json?raw";
-import type { Account, BuildEntry, EndgameRun, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
+import type { Account, BuildEntry, EndgameRun, HoyolabStatus, LiveNote, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
 import type { ModeEntry } from "./modes";
 import type { Comparison, KitPack, Pack, SuiviPack } from "./types";
 
@@ -103,6 +103,17 @@ function sampleComparison(o: OwnedCharacter): [number, Comparison[]] | null {
     })),
   ];
 }
+
+// `?hoyolab=1` : connecté ; `?hoyolab=check` : connecté, avec ce problème.
+const asked = new URLSearchParams(location.search).get("hoyolab");
+let hoyolab: HoyolabStatus = {
+  supported: true, connected: !!asked, waiting: false, reading: false, auto: true, read_at: now() - 2 * 3600, next_at: 0,
+  problem: asked && asked !== "1" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, missing: [] },
+};
+const liveNote = (): LiveNote => ({
+  at: now() - 2 * 3600, energy: 143, energy_max: 300, full_at: now() - 2 * 3600 + 157 * 360, reserve: 420, daily: 300, daily_max: 500, echoes: 1, echoes_max: 3,
+  universe: 0, universe_max: 0, expeditions: [now() - 600, now() + 7200, now() + 7200, now() + 9000], expeditions_max: 4,
+});
 
 const screenStatus = (): ScreenStatus => ({
   supported: true, elevated: false, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
@@ -295,6 +306,15 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       characters.set(a.accountId, list.filter((c) => c.character_id !== a.characterId));
       return null;
     }
+    case "hoyolab_status":
+      return hoyolab;
+    case "hoyolab_note":
+      return liveNote();
+    case "hoyolab_disconnect":
+      hoyolab = { ...hoyolab, connected: false, problem: null, report: null };
+      return null;
+    case "hoyolab_diagnostic":
+      return "The Station (démonstration), HoYoLAB";
     case "screen_diagnostic":
       return "The Station (démonstration)\nOnglet Relics\n  panneau : …";
     case "screen_status":
