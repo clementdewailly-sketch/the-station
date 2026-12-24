@@ -31,7 +31,7 @@ impl<'a> Sim<'a> {
                 if !again {
                     self.mark("technique", i, 0.0);
                 }
-                let c = Ctx { tgt: self.main_foe(), src: i, u: i, ..self.ctx(self.first_inst(i), i) };
+                let c = Ctx { tgt: self.main_foe(i), src: i, u: i, ..self.ctx(self.first_inst(i), i) };
                 self.run_block(&t.body, &c);
                 self.bury(i);
             }

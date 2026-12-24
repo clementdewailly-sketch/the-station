@@ -51,6 +51,7 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 
 - Une instruction inconnue est notée dans `gaps` : l'app affiche, ennemi par ennemi, combien de détails manquent. `cargo test --release -p station-core --test combat -- --ignored --nocapture gaps` donne le détail.
 - Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
+- Cible principale (`main_foe`, `engine/values.rs`) : l'ennemi qui a le plus de PV. Exception : si la robustesse du boss est verrouillée, on vise d'abord ceux dont les scripts l'entament (`Beast::lever`, lu dans `DamageStance`), à condition d'avoir l'élément qui les brise.
 - Dans un effet, une variable sans cible appartient au porteur de l'effet, puis à celui qui l'a posé.
 - La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Deux personnages n'en ont pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat, et March 7th (Préservation), dont le gel n'agit pas sur les boss (le gel posé par l'équipe n'est pas simulé).
 

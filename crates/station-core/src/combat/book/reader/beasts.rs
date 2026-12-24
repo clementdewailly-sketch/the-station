@@ -207,6 +207,7 @@ impl Reader {
             sequence: r.sequence.iter().map(|s| self.sym(s)).collect(),
             gaps: Vec::new(),
             known: (0, 0),
+            lever: false,
             rename: r
                 .rename
                 .values()

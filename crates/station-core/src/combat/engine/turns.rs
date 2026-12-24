@@ -22,7 +22,7 @@ impl<'a> Sim<'a> {
                     continue;
                 }
                 if let Some(e) = &self.ult_if[i] {
-                    let c = Ctx { tgt: self.main_foe(), ..self.ctx(self.first_inst(i), i) };
+                    let c = Ctx { tgt: self.main_foe(i), ..self.ctx(self.first_inst(i), i) };
                     self.foresee = self.horizon(i);
                     let ok = self.eval(e, &c) != 0.0;
                     self.foresee = None;
@@ -58,7 +58,7 @@ impl<'a> Sim<'a> {
             self.units[pick].energy = (self.units[pick].energy - cap).max(0.0);
             let _ = used;
             let saved = self.ult_begins(pick);
-            let tgt = self.main_foe();
+            let tgt = self.main_foe(pick);
             self.perform_named(pick, ULT, tgt, 0.0, 1.0);
             self.ult_ends(pick, saved);
         }
@@ -97,7 +97,7 @@ impl<'a> Sim<'a> {
 
     pub(super) fn pick_play(&mut self, u: usize) -> Option<Ready> {
         let plays = self.plays[u].clone();
-        let c = Ctx { tgt: self.main_foe(), ..self.ctx(self.first_inst(self.units[u].owner), u) };
+        let c = Ctx { tgt: self.main_foe(u), ..self.ctx(self.first_inst(self.units[u].owner), u) };
         for (name, cond) in &plays.uses {
             let Some(a) = plays.abilities.iter().rev().find(|a| a.name == *name) else { continue };
             if let Some(e) = cond {
@@ -167,7 +167,7 @@ impl<'a> Sim<'a> {
         if self.units[u].active && !dazed && !(self.units[u].paused && u < self.n_chars) {
             self.action_begins(u);
             if let Some(a) = self.choose(u) {
-                let tgt = self.main_foe();
+                let tgt = self.main_foe(u);
                 self.perform(u, &a, tgt, 0.0, 1.0);
             }
         }
@@ -250,7 +250,7 @@ impl<'a> Sim<'a> {
         order.sort_by_key(|&i| (self.fighters[i].id == AHA, self.fighters[i].els_priority));
         for i in order.iter().copied() {
             let saved = self.comic_begins(i);
-            let tgt = self.main_foe();
+            let tgt = self.main_foe(i);
             if tgt != NONE {
                 self.perform_named(i, ELS, tgt, p.max(0.01), mult);
             }

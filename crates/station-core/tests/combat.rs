@@ -78,6 +78,30 @@ fn cache_les_rotations_a_venir() {
     assert!(shown(begin + 60));
 }
 
+/// Le Guide de la putréfaction garde sa robustesse tant que ses bras tiennent :
+/// ses scripts disent qu'un bras brisé l'entame. On vise donc les bras d'abord ;
+/// les statues du Chevalier d'argent n'ont pas cet effet et restent ignorées.
+#[test]
+fn bras_avant_le_boss() {
+    use station_core::combat::builds;
+    use station_core::kits::{Kits, Tier};
+    let f = frozen();
+    let book = f.rot.book.as_ref().unwrap();
+    let lever = |id: u32| book.beasts[&id].lever;
+    assert!(lever(401207604) && lever(401207704), "bras du Guide");
+    assert!(!lever(3021022), "statue de l'Honneur");
+    let d = f.data();
+    let n = f.rot.rotations.iter().flat_map(|r| &r.nodes).find(|n| n.waves.iter().any(|w| w.foes.iter().any(|x| x.0 == 401403604))).unwrap();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let archer = fighter(&d, &builds::model(&d, kits.character(1015).unwrap(), Tier::Expert, None, 5.0).unwrap()).unwrap();
+    let fight = f.rot.fight(n, None, &f.lib);
+    let o = Sim::new(&fight, &[archer], &f.lib.names, station_core::combat::setup::Style::default(), true).run();
+    let shot = o.film.iter().find(|x| x.label == "fleche").unwrap();
+    let foe = |u: usize| shot.state.iter().find(|s| s.unit == u).unwrap().foe;
+    let target = shot.blows.iter().find(|h| h.from == 0).unwrap().to;
+    assert!([401207604, 401207704].contains(&foe(target)), "première flèche sur {}", foe(target));
+}
+
 /// La roulette russe du Crâne divin compte cinq chambres et une balle : elle
 /// s'arrête au plus tard au cinquième tir. En deuxième phase, vidé une première
 /// fois, il refait le plein : seul l'Engouffrement permet ensuite d'en finir.
