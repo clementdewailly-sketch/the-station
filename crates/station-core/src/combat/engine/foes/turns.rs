@@ -300,6 +300,7 @@ impl<'a> Sim<'a> {
         let saved = (d.skill, d.energy);
         (d.skill, d.energy) = (name, s.energy);
         d.attack = Group::EMPTY;
+        let debuffed = std::mem::replace(&mut self.action.debuffed, false);
         self.skill_begins(f, s.kind, targets);
         self.cast(f, s.ability, Some(b), target, targets, &[]);
         let hits = self.den().attack;
@@ -308,6 +309,9 @@ impl<'a> Sim<'a> {
             self.after_attack(f, Group::EMPTY);
         }
         self.skill_ends(f, targets);
+        if std::mem::replace(&mut self.action.debuffed, debuffed) {
+            self.fire(Event::Tainted, f, f, 1.0, 1.0, 0.0, 0);
+        }
         self.blame = None;
         let d = self.den();
         (d.skill, d.energy) = saved;

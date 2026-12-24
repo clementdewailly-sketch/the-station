@@ -274,7 +274,8 @@ char 1308 { role dps          # Acheron
       if knot > 0 { hit foes min($5, $2 * (1 + min(3, knot))) atk t 5; knot -= 3 } }
     hit foes $3 atk t 5; if tr(3) { hit rnd 0.25 atk x 6 }
     knot = 0 }
-  on debuffed { energy self 1 raw; knot += 1 }
+  # Une fois par action, de n'importe qui, sauf pendant son propre ultime.
+  on tainted if !(same(src, self) && is(ult)) { energy self 1 raw; knot += 1 }
   pass noweak.ult 1, pen.ult $2
   t1 { on start { energy self 5 raw; knot = 5 } }
   t2 { pass mult.basic+skill+ult npath(Nihility) - 1 >= (e(2) ? 1 : 2) ? 0.6 : npath(Nihility) - 1 >= 1 ? 0.15 : 0 }

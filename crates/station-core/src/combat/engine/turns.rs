@@ -58,7 +58,7 @@ impl<'a> Sim<'a> {
             self.units[pick].energy = (self.units[pick].energy - cap).max(0.0);
             let _ = used;
             let saved = self.ult_begins(pick);
-            let tgt = self.main_foe(pick);
+            let tgt = self.main_foe_for(pick, tag::ULT);
             self.perform_named(pick, ULT, tgt, 0.0, 1.0);
             self.ult_ends(pick, saved);
         }
