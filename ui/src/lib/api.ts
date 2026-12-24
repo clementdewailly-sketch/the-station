@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { ActusPack } from "./actus.svelte";
 import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
@@ -539,7 +540,8 @@ export interface Gain {
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Args = Record<string, unknown>;
+type Invoke = <T>(cmd: string, args?: Args) => Promise<T>;
 
 let invokeImpl: Invoke | null = null;
 
@@ -560,7 +562,7 @@ async function getInvoke(): Promise<Invoke> {
 }
 
 /** Appelle une commande ; les erreurs du cœur arrivent sous forme de message. */
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(cmd: string, args?: Args): Promise<T> {
   const invoke = await getInvoke();
   try {
     return await invoke<T>(cmd, args);
@@ -569,9 +571,19 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
 }
 
+// Actions communes au PC et à l'iPhone, écrites une seule fois dans
+// station-core/src/commands. Sur PC, deux portes d'entrée suffisent.
+
+/** Action courte : les demandes sont traitées dans l'ordre. */
+const core = <T>(command: string, args: Args = {}) =>
+  inTauri ? call<T>("core_call", { command, args }) : call<T>(command, args);
+/** Long calcul, à part pour laisser l'app utilisable. */
+const work = <T>(command: string, args: Args = {}) =>
+  inTauri ? call<T>("core_work", { command, args }) : call<T>(command, args);
+
 /** Paquet envoyé en JSON brut par le cœur (déjà un objet avec le faux cœur). */
-async function callPack<T>(cmd: string): Promise<T> {
-  const raw = await call<ArrayBuffer | T>(cmd);
+async function callPack<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const raw = await call<ArrayBuffer | T>(cmd, args);
   return raw instanceof ArrayBuffer ? (JSON.parse(new TextDecoder().decode(raw)) as T) : raw;
 }
 
@@ -646,25 +658,26 @@ export interface RelicInput { set_id: number; slot: SlotId; rarity: number; leve
 export const api = {
   modesPack: () => callPack<ModesPack>("modes_pack"),
   modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
+  actusPack: (force: boolean) => callPack<ActusPack>("actus_pack", { force }),
   /** Parties, compositions et objectifs notés pour un mode. */
-  modeEntries: <T>(accountId: string, mode: ModeId) => call<ModeEntry<T>[]>("mode_entries", { accountId, mode }),
-  modeEntrySave: (accountId: string, entry: ModeEntry<object>) => call<string>("mode_entry_save", { accountId, entry }),
-  modeEntryDelete: (accountId: string, id: string) => call<void>("mode_entry_delete", { accountId, id }),
-  relicsReport: (accountId: string) => call<RelicOverview>("relics_report", { accountId }),
-  relicNotes: (accountId: string, characterId: number) => call<[string, RelicFit][]>("relics_notes", { accountId, characterId }),
-  relicJudge: (accountId: string, input: RelicInput) => call<JudgedRelic>("relics_judge", { accountId, input }),
-  relicAdd: (accountId: string, input: RelicInput) => call<"added" | "updated" | "known">("relics_add", { accountId, input }),
-  relicsForget: (accountId: string, ids: string[]) => call<void>("relics_forget", { accountId, ids }),
-  relicsWear: (accountId: string, characterId: number, ids: string[]) => call<void>("relics_wear", { accountId, characterId, ids }),
+  modeEntries: <T>(accountId: string, mode: ModeId) => core<ModeEntry<T>[]>("mode_entries", { accountId, mode }),
+  modeEntrySave: (accountId: string, entry: ModeEntry<object>) => core<string>("mode_entry_save", { accountId, entry }),
+  modeEntryDelete: (accountId: string, id: string) => core<void>("mode_entry_delete", { accountId, id }),
+  relicsReport: (accountId: string) => work<RelicOverview>("relics_report", { accountId }),
+  relicNotes: (accountId: string, characterId: number) => work<[string, RelicFit][]>("relics_notes", { accountId, characterId }),
+  relicJudge: (accountId: string, input: RelicInput) => work<JudgedRelic>("relics_judge", { accountId, input }),
+  relicAdd: (accountId: string, input: RelicInput) => core<"added" | "updated" | "known">("relics_add", { accountId, input }),
+  relicsForget: (accountId: string, ids: string[]) => core<void>("relics_forget", { accountId, ids }),
+  relicsWear: (accountId: string, characterId: number, ids: string[]) => core<void>("relics_wear", { accountId, characterId, ids }),
 
   /** Boss et effets des modes de fin de jeu en cours. */
-  combatNow: (accountId: string | null) => call<CombatView>("combat_now", { accountId }),
+  combatNow: (accountId: string | null) => core<CombatView>("combat_now", { accountId }),
   combatUpdate: (force: boolean) => call<{ status: "updated" | "up_to_date" | "skipped" }>("combat_update", { force }),
   combatAnalyse: (accountId: string, mode: string, index: number, members: number[]) =>
-    call<Report>("combat_analyse", { accountId, mode, index, members }),
+    work<Report>("combat_analyse", { accountId, mode, index, members }),
   combatLive: (accountId: string, mode: string, index: number, members: number[]) =>
-    call<Live>("combat_live", { accountId, mode, index, members }),
-  combatAssign: (accountId: string, mode: string) => call<NodePlan[]>("combat_assign", { accountId, mode }),
+    work<Live>("combat_live", { accountId, mode, index, members }),
+  combatAssign: (accountId: string, mode: string) => work<NodePlan[]>("combat_assign", { accountId, mode }),
 
   appInfo: () => call<AppInfo>("app_info"),
   cataloguePack: () => callPack<Pack>("catalogue_pack"),
@@ -672,29 +685,29 @@ export const api = {
 
   sheetsPack: () => callPack<SheetPack>("sheets_pack"),
   kitsPack: () => callPack<KitPack>("kits_pack"),
-  kitsUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"]; info: KitPack["info"] }>("kits_update", { force }),
+  kitsUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("kits_update", { force }),
   /** Ouvre un lien dans le navigateur par défaut. */
   openLink: async (url: string) => {
     if (inTauri) await (await import("@tauri-apps/plugin-opener")).openUrl(url);
     else window.open(url, "_blank", "noopener");
   },
-  kitsCompare: (accountId: string) => call<[number, Comparison[]][]>("kits_compare", { accountId }),
+  kitsCompare: (accountId: string) => core<[number, Comparison[]][]>("kits_compare", { accountId }),
 
-  settingGet: (key: string) => call<string | null>("setting_get", { key }),
-  settingSet: (key: string, value: string) => call<void>("setting_set", { key, value }),
+  settingGet: (key: string) => core<string | null>("setting_get", { key }),
+  settingSet: (key: string, value: string) => core<void>("setting_set", { key, value }),
 
-  accounts: () => call<Account[]>("accounts_list"),
-  accountAdd: (uid: string) => call<Account>("account_add", { uid }),
-  accountRename: (id: string, nickname: string) => call<void>("account_rename", { id, nickname }),
-  accountDelete: (id: string) => call<void>("account_delete", { id }),
+  accounts: () => core<Account[]>("accounts_list"),
+  accountAdd: (uid: string) => core<Account>("account_add", { uid }),
+  accountRename: (id: string, nickname: string) => core<void>("account_rename", { id, nickname }),
+  accountDelete: (id: string) => core<void>("account_delete", { id }),
   importShowcase: (accountId: string) =>
     call<{ account: Account; report: ShowcaseReport }>("account_import_showcase", { accountId }),
 
-  characters: (accountId: string) => call<OwnedCharacter[]>("characters_list", { accountId }),
+  characters: (accountId: string) => core<OwnedCharacter[]>("characters_list", { accountId }),
   characterSave: (accountId: string, input: CharacterInput) =>
-    call<string>("character_save", { accountId, input }),
+    core<string>("character_save", { accountId, input }),
   characterDelete: (accountId: string, characterId: number) =>
-    call<void>("character_delete", { accountId, characterId }),
+    core<void>("character_delete", { accountId, characterId }),
 
   screenStatus: () => call<ScreenStatus>("screen_status"),
   screenSamples: () => call<void>("screen_samples"),
@@ -710,19 +723,19 @@ export const api = {
   hoyolabDisconnect: () => call<void>("hoyolab_disconnect"),
   hoyolabDiagnostic: () => call<string>("hoyolab_diagnostic"),
   restartAsAdmin: () => call<void>("restart_as_admin"),
-  builds: (accountId: string, characterId: number) => call<BuildEntry[]>("builds_list", { accountId, characterId }),
-  buildDelete: (accountId: string, id: string) => call<void>("build_delete", { accountId, id }),
-  lineups: (accountId: string) => call<SeenLineup[]>("lineups_list", { accountId }),
-  lineupDelete: (accountId: string, id: string) => call<void>("lineup_delete", { accountId, id }),
-  endgame: (accountId: string) => call<EndgameRun[]>("endgame_list", { accountId }),
-  endgameSave: (accountId: string, run: EndgameRun) => call<string>("endgame_save", { accountId, run }),
-  endgameDelete: (accountId: string, id: string) => call<void>("endgame_delete", { accountId, id }),
+  builds: (accountId: string, characterId: number) => core<BuildEntry[]>("builds_list", { accountId, characterId }),
+  buildDelete: (accountId: string, id: string) => core<void>("build_delete", { accountId, id }),
+  lineups: (accountId: string) => core<SeenLineup[]>("lineups_list", { accountId }),
+  lineupDelete: (accountId: string, id: string) => core<void>("lineup_delete", { accountId, id }),
+  endgame: (accountId: string) => core<EndgameRun[]>("endgame_list", { accountId }),
+  endgameSave: (accountId: string, run: EndgameRun) => core<string>("endgame_save", { accountId, run }),
+  endgameDelete: (accountId: string, id: string) => core<void>("endgame_delete", { accountId, id }),
 
   warpsImport: (path: string) => call<WarpImport[]>("warps_import", { path }),
-  warps: (accountId: string) => call<{ stats: PoolStats[]; pulls: Pull[] }>("warps_get", { accountId }),
+  warps: (accountId: string) => core<{ stats: PoolStats[]; pulls: Pull[] }>("warps_get", { accountId }),
 
-  warpsBanners: (accountId: string | null) => call<Banner[]>("warps_banners", { accountId }),
-  warpsPlan: (start: Counters, goals: { pool: Pool; copies: number; budget: number }[]) => call<PlanOdds>("warps_plan", { start, goals }),
+  warpsBanners: (accountId: string | null) => core<Banner[]>("warps_banners", { accountId }),
+  warpsPlan: (start: Counters, goals: { pool: Pool; copies: number; budget: number }[]) => work<PlanOdds>("warps_plan", { start, goals }),
   warpsExport: (accountId: string, path: string) => call<number>("warps_export", { accountId, path }),
   /** `found` reçoit chaque résultat dès qu'il est prêt ; sans gain, le personnage n'est pas simulé. */
   combatGains: async (accountId: string, mode: string, candidates: { character: number; cone: number | null }[], found: (g: CandidateGain) => void) => {
@@ -732,14 +745,14 @@ export const api = {
       return call<void>("combat_gains", { ...args, found: new Channel<CandidateGain>(found) });
     }
     // Version web et faux cœur : tout arrive à la fin du mode.
-    (await call<CandidateGain[]>("combat_gains", args)).forEach(found);
+    (await work<CandidateGain[]>("combat_gains", args)).forEach(found);
   },
   suiviPack: () => callPack<SuiviPack>("suivi_pack"),
   suiviUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("suivi_update", { force }),
 
-  achievements: (accountId: string) => call<[number, number][]>("achievements_get", { accountId }),
+  achievements: (accountId: string) => core<[number, number][]>("achievements_get", { accountId }),
   achievementsSet: (accountId: string, ids: number[], done: boolean) =>
-    call<void>("achievements_set", { accountId, ids, done }),
+    core<void>("achievements_set", { accountId, ids, done }),
 
   /** Écrit une image PNG créée par l'app. Les octets passent bruts, sans détour par du texte. */
   imageWrite: async (path: string, png: Uint8Array) => {

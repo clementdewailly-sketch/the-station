@@ -21,6 +21,7 @@ const define = <K extends string>(r: Record<K, Route>) => r;
 
 export const routes = define({
   home: { plain: "Accueil", station: "Tableau des départs", icon: "home", group: "account", load: () => import("../pages/Home.svelte") },
+  news: { plain: "Actualités", station: "Annonces en gare", icon: "news", parent: "home", load: () => import("../pages/News.svelte") },
   roster: { plain: "Personnages", station: "Quai des voyageurs", icon: "characters", group: "account", load: () => import("../pages/Roster.svelte") },
   character: { plain: "Personnage", station: "Personnage", icon: "characters", parent: "roster", load: () => import("../pages/Character.svelte") },
   relics: { plain: "Reliques", station: "Atelier des reliques", icon: "relics", group: "account", load: () => import("../pages/Relics.svelte") },

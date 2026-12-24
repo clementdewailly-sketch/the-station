@@ -107,7 +107,7 @@ export type Tier = "casual" | "recommended" | "expert";
 export type SlotId = "head" | "hands" | "body" | "feet" | "sphere" | "rope";
 
 export type TraceName = "basic" | "skill" | "ult" | "talent" | "memo_skill" | "memo_talent" | "elation";
-export interface Target { property: string; min?: number; max?: number; also?: number[]; combat?: boolean; note?: string }
+export interface Target { property: string; min?: number; max?: number; also?: number[]; combat?: boolean; /** Un choix parmi deux, l'autre est dit dans la note. */ either?: boolean; note?: string }
 
 export interface Kit {
   tier: Tier;

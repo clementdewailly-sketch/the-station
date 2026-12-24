@@ -1,0 +1,410 @@
+{
+ "edition": "4.7.1",
+ "players": 14870,
+ "runs": 165139,
+ "agreement": {
+  "recommended.cones": 0.902,
+  "recommended.sets": 0.919,
+  "recommended.ornaments": 0.932,
+  "recommended.mains": 0.95,
+  "expert.cones": 0.902,
+  "expert.sets": 0.942,
+  "expert.ornaments": 0.952,
+  "expert.mains": 0.938,
+  "expert.targets": 0.961,
+  "expert.weights": 1,
+  "teams.proposed": 0.571,
+  "teams.top": 1
+ },
+ "open": [
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1001,1218,1308,1406"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1002,1217,1507,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1003,1222,1225,1321"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1005,1108,1217,1307"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1006,1308,1406,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1008,1403,1414,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1003,1009,1222,1225"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1014,1202,1217,1313"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1015,1306,1406,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1101,1408,1412,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1101,1212,1403,1409"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1101,1209,1309,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1102,1412,1414,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1102,1306,1309,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1102,1306,1313,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1102,1306,1414,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1103,1401,1403,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1104,1313,1408,1412"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1105,1403,1406,1407"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1106,1218,1304,1308"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1107,1306,1414,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1107,1306,1403,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1109,1414,1507,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1110,1403,1406,1407"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1111,1222,1225,1321"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1112,1217,1504,1507"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1112,1220,1403,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1112,1220,1304,1403"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1201,1306,1414,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1202,1217,1221,1306"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1203,1403,1406,1407"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1205,1306,1409,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1205,1313,1403,1409"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1205,1403,1409,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1206,1222,1225,1321"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1207,1213,1306,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1208,1213,1306,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1209,1306,1414,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1005,1210,1217,1307"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1211,1403,1406,1407"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1212,1409,1507,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1213,1306,1406,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1214,1222,1225,1321"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1015,1215,1306,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1512,1514,1515"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1218,1308,1406,8003"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1220,1409,1504,1507"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1220,1309,1403,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1220,1409,1507,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1220,1223,1414,1504"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1221,1306,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1221,1309,1403"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1221,1309,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1221,1313,1403"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1222,1225,1315,1321"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1222,1224,1225,1321"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1302,1401,1403,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1302,1401,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1303,1312,1512"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1304,1305,1309,1406"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1305,1306,1409,1507"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1309,1313,1402,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1222,1225,1310,8005"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1314,1401,1414,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1222,1313,1314,1401"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1313,1402,1414,1415"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1402,1414,1415,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1309,1313,1402"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1220,1406,1414,1504"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1220,1309,1406,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1313,1403,1408,1414"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1313,1403,1414,1504"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1403,1414,1504,8007"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1306,1412,1414,1508"
+  },
+  {
+   "field": "teams",
+   "kind": "jamais-jouee",
+   "choice": "1217,1507,1512,8001"
+  },
+  {
+   "id": 1204,
+   "field": "teams",
+   "kind": "absente",
+   "choice": "1204,1313,1403,1414",
+   "share": 0.192
+  },
+  {
+   "id": 1314,
+   "field": "teams",
+   "kind": "absente",
+   "choice": "1314,1401,1403,1409",
+   "share": 0.165
+  }
+ ]
+}

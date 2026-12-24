@@ -83,7 +83,7 @@
         </section>
       {/each}
     </div>
-    <p class="small dim">{#if data?.teams.length}Les équipes numérotées viennent de Fribbels hsr-optimizer : elles sont souvent très investies, vois-les comme un idéal.{" "}{/if}{#if data?.review?.teams?.length}{data.teams.length ? "L'équipe accessible est proposée" : "Ces équipes sont proposées"} par The Station d'après les textes du jeu.{" "}{/if}Les remplaçants ont un rôle proche et s'associent bien avec le reste de l'équipe.</p>
+    <p class="small dim">{#if data?.teams.length}Les équipes numérotées viennent des plus jouées en fin de jeu (relevés de LvlUrArti), puis de Fribbels hsr-optimizer : elles sont souvent très investies, vois-les comme un idéal.{" "}{/if}{#if data?.review?.teams?.length}{data.teams.length ? "L'équipe accessible est proposée" : "Ces équipes sont proposées"} par The Station d'après les textes du jeu.{" "}{/if}Les remplaçants ont un rôle proche et s'associent bien avec le reste de l'équipe.</p>
   {:else if !data?.review}
     <Empty icon="characters" title="Pas encore d'équipe conseillée" />
   {/if}

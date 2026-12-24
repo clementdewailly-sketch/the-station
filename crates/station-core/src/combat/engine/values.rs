@@ -1,0 +1,388 @@
+//! Valeurs : formules, statistiques et cibles.
+
+use super::*;
+
+impl<'a> Sim<'a> {
+    pub(super) fn who(&self, w: Who, c: &Ctx) -> usize {
+        match w {
+            Who::Me => c.me,
+            Who::Owner => self.units.get(c.me).map_or(NONE, |u| u.owner),
+            Who::Memo => self.memo_of(self.units.get(c.me).map_or(NONE, |u| u.owner)),
+            Who::Carry => self.carry,
+            Who::CarryMemo => self.memo_of(self.carry),
+            Who::Sub => self.sub,
+            Who::Src => c.src,
+            Who::Tgt => c.tgt,
+            Who::U => c.u,
+        }
+    }
+
+    /// Mémosprite présent d'un personnage.
+    pub(super) fn memo_of(&self, owner: usize) -> usize {
+        let find = |timer: bool| {
+            self.units[..self.foe0].iter().position(|u| u.active && u.timer == timer && u.entity > 0 && u.owner == owner)
+        };
+        find(false).or_else(|| find(true)).unwrap_or(NONE)
+    }
+
+    pub(super) fn eval(&self, e: &Expr, c: &Ctx) -> f64 {
+        match e {
+            Expr::Num(v) => *v,
+            Expr::Param(..) => 0.0,
+            Expr::Var(i) => self.insts[c.inst].vars.get(*i as usize).copied().unwrap_or(0.0),
+            Expr::N => c.n,
+            Expr::W => c.w,
+            Expr::NHit => c.nhit,
+            Expr::Sp => self.sp,
+            Expr::SpMax => self.sp_max,
+            Expr::Spare => {
+                if c.me == self.carry || self.urgent() {
+                    self.sp
+                } else {
+                    self.sp - self.style.reserve
+                }
+            }
+            Expr::Time => self.time,
+            Expr::Bin(op, a, b) => {
+                let x = self.eval(a, c);
+                match op {
+                    Op::And => return ((x != 0.0) && self.eval(b, c) != 0.0) as u8 as f64,
+                    Op::Or => return ((x != 0.0) || self.eval(b, c) != 0.0) as u8 as f64,
+                    _ => {}
+                }
+                let y = self.eval(b, c);
+                match op {
+                    Op::Add => x + y,
+                    Op::Sub => x - y,
+                    Op::Mul => x * y,
+                    Op::Div => {
+                        if y == 0.0 {
+                            0.0
+                        } else {
+                            x / y
+                        }
+                    }
+                    Op::Lt => (x < y) as u8 as f64,
+                    Op::Le => (x <= y + 1e-9) as u8 as f64,
+                    Op::Gt => (x > y) as u8 as f64,
+                    Op::Ge => (x + 1e-9 >= y) as u8 as f64,
+                    Op::Eq => ((x - y).abs() < 1e-9) as u8 as f64,
+                    Op::Ne => ((x - y).abs() >= 1e-9) as u8 as f64,
+                    Op::And | Op::Or => unreachable!(),
+                }
+            }
+            Expr::Not(a) => (self.eval(a, c) == 0.0) as u8 as f64,
+            Expr::If(a, b, d) => {
+                if self.eval(a, c) != 0.0 {
+                    self.eval(b, c)
+                } else {
+                    self.eval(d, c)
+                }
+            }
+            Expr::Fn2(f, a, b) => {
+                let x = self.eval(a, c);
+                match f {
+                    Func::Min => x.min(self.eval(b, c)),
+                    Func::Max => x.max(self.eval(b, c)),
+                    _ => (x + 1e-9).floor(),
+                }
+            }
+            Expr::Call(f, w, arg) => self.call(*f, *w, *arg, c),
+        }
+    }
+
+    pub(super) fn call(&self, f: Func, w: Who, arg: u32, c: &Ctx) -> f64 {
+        match f {
+            Func::NReady => {
+                return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
+            }
+            Func::NFoes => return self.foes().count() as f64,
+            Func::Is => return (c.tags & arg != 0) as u8 as f64,
+            Func::Punch => return self.punch,
+            Func::Taken => return c.punch,
+            Func::Dealt => return self.dealt,
+            Func::AhaDmg => return self.out.damage - self.aha_from,
+            Func::LowHp => {
+                return (0..self.n_chars)
+                    .filter(|&i| (self.units[i].active || self.units[i].paused) && !self.souls[i].away)
+                    .map(|i| self.units[i].hp / self.max_hp(i).max(1.0) - self.foresee.map_or(0.0, |h| self.menace(i, h)))
+                    .fold(1.0, f64::min)
+            }
+            Func::NPath => return self.fighters.iter().filter(|f| f.path == arg).count() as f64,
+            Func::Present => return self.fighters.iter().any(|f| f.id == arg) as u8 as f64,
+            Func::NElement => return self.fighters.iter().filter(|f| f.element as u32 == arg).count() as f64,
+            Func::Same => {
+                let b = self.who(Who::ALL[arg as usize], c);
+                return (self.who(w, c) == b && b != NONE) as u8 as f64;
+            }
+            _ => {}
+        }
+        let u = self.who(w, c);
+        if u == NONE {
+            return 0.0;
+        }
+        let unit = &self.units[u];
+        let nested = Ctx { depth: c.depth + 1, tags: 0, ..*c };
+        match f {
+            Func::Hpp => {
+                if unit.foe {
+                    unit.hp / unit.st.base_hp.max(1.0)
+                } else {
+                    unit.hp / self.max_hp(u).max(1.0)
+                }
+            }
+            Func::MaxHp => self.total(u, Scale::Hp, &nested),
+            Func::CurHp => unit.hp,
+            Func::Atk => self.total(u, Scale::Atk, &nested),
+            Func::Def => self.total(u, Scale::Def, &nested),
+            Func::Spd => self.speed_ctx(u, &nested),
+            Func::BaseSpd => unit.st.base_spd,
+            Func::Cr => self.stat(u, Stat::Cr, &nested),
+            Func::CrBare => self.stat(u, Stat::Cr, &Ctx { bare: true, ..nested }),
+            Func::Cd => self.stat(u, Stat::Cd, &nested),
+            Func::Be => self.stat(u, Stat::Be, &nested),
+            Func::Ehr => self.stat(u, Stat::Ehr, &nested),
+            Func::Eres => self.stat(u, Stat::Eres, &nested),
+            Func::Ela => self.elation(u, &nested),
+            Func::ElaBase => self.stat(u, Stat::Ela, &nested),
+            Func::Ohb => self.stat(u, Stat::Ohb, &nested),
+            Func::Energy => unit.energy,
+            Func::MaxEnergy => self.caps.get(u).map_or(0.0, |c| c.0),
+            Func::Broken => unit.broken as u8 as f64,
+            Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
+            Func::NDot => unit.dots.len() as f64,
+            Func::Stk | Func::Has => {
+                let mut n: f64 = unit.effects.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum();
+                n += unit.dots.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum::<f64>();
+                if f == Func::Has {
+                    (n > 0.0) as u8 as f64
+                } else {
+                    n
+                }
+            }
+            Func::Path => (u < self.n_chars && self.fighters[u].path == arg) as u8 as f64,
+            Func::El => (!unit.foe && !unit.timer && unit.el as u32 == arg) as u8 as f64,
+            Func::Weak => (unit.foe && self.is_weak(u, arg as u8)) as u8 as f64,
+            Func::Id => (u < self.n_chars && self.fighters[u].id == arg) as u8 as f64,
+            Func::Active => unit.active as u8 as f64,
+            Func::IsMemo => (unit.entity > 0 && !unit.timer) as u8 as f64,
+            Func::IsAlly => (!unit.foe) as u8 as f64,
+            Func::Banger => unit.bangers.iter().map(|b| b.0).sum(),
+            Func::MaxTough => unit.max_tough,
+            Func::Rank => unit.boss as u8 as f64 + (unit.elite || unit.boss) as u8 as f64,
+            Func::CarryRole => (u < self.n_chars && self.fighters[u].role == Role::Dps) as u8 as f64,
+            Func::Shielded => (!unit.shield.is_empty()) as u8 as f64,
+            _ => 0.0,
+        }
+    }
+
+    /// Un effet passif de `me` visant `sel` concerne-t-il `u` ?
+    pub(super) fn covers(&self, sel: Sel, me: usize, u: usize, c: &Ctx) -> bool {
+        let unit = &self.units[u];
+        match sel {
+            Sel::One(Who::Me) => u == me,
+            Sel::One(w) => self.who(w, &Ctx { me, ..*c }) == u,
+            Sel::Allies => !unit.foe && !unit.timer,
+            Sel::Others => !unit.foe && !unit.timer && u != me,
+            Sel::Chars => u < self.n_chars,
+            Sel::Mates => u < self.n_chars && u != me,
+            Sel::Memos => !unit.foe && !unit.timer && unit.entity > 0,
+            Sel::Pair => !unit.foe && !unit.timer && unit.owner == self.units[me].owner,
+            Sel::Foes => unit.foe,
+            _ => false,
+        }
+    }
+
+    pub(super) fn matches(mask: Mask, tags: Mask) -> bool {
+        let t = mask & tag::TAGS;
+        let e = mask & tag::ELEMENTS;
+        (t == 0 || t & tags != 0) && (e == 0 || e & tags != 0)
+    }
+
+    /// Somme d'une stat : équipement, effets temporaires et effets passifs.
+    pub(super) fn stat(&self, u: usize, s: Stat, c: &Ctx) -> f64 {
+        let unit = &self.units[u];
+        let mut v = unit.st.add[s as usize] + self.souls[u].stats[s as usize];
+        for e in unit.effects.iter().filter(|e| e.stats & 1 << s as u32 != 0) {
+            for m in &e.mods {
+                if m.0 == s && Self::matches(m.1, c.tags) {
+                    v += m.2 * e.stacks;
+                }
+            }
+        }
+        for (k, p) in self.passives[s as usize].iter().enumerate() {
+            // Une conversion lit la stat complète, sauf ce qu'elle apporte elle-même.
+            let id = ((s as u32) << 16) | (k as u32 + 1);
+            let busy = self.busy.get();
+            if c.bare && p.fills_cr {
+                continue;
+            }
+            if (c.depth > 0 && p.dynamic && (c.depth as usize > busy.len() || busy.contains(&id))) || !Self::matches(p.mask, c.tags) || !self.covers(p.sel, p.me, u, c) {
+                continue;
+            }
+            if !self.units[p.me].active {
+                continue;
+            }
+            let pc = Ctx { inst: p.inst, me: p.me, u, ..*c };
+            if p.dynamic {
+                let mut now = busy;
+                now[(c.depth as usize).min(busy.len() - 1)] = id;
+                self.busy.set(now);
+            }
+            if p.cond.as_ref().is_none_or(|cond| self.eval(cond, &pc) != 0.0) {
+                v += self.eval(&p.value, &pc);
+            }
+            if p.dynamic {
+                self.busy.set(busy);
+            }
+        }
+        v
+    }
+
+    /// Toute l'Allégresse : la part convertie compte pour les dégâts, mais ne se convertit pas à son tour.
+    pub(super) fn elation(&self, u: usize, c: &Ctx) -> f64 {
+        self.stat(u, Stat::Ela, c) + self.stat(u, Stat::ElaConv, c)
+    }
+
+    pub(super) fn total(&self, u: usize, s: Scale, c: &Ctx) -> f64 {
+        let st = &self.units[u].st;
+        let (base, p, f) = match s {
+            Scale::Atk => (st.base_atk, Stat::AtkP, Stat::Atk),
+            Scale::Hp => (st.base_hp, Stat::HpP, Stat::Hp),
+            _ => (st.base_def, Stat::DefP, Stat::Def),
+        };
+        base * (1.0 + self.stat(u, p, c)) + self.stat(u, f, c)
+    }
+
+    pub(super) fn max_hp(&self, u: usize) -> f64 {
+        self.total(u, Scale::Hp, &self.ctx(0, u))
+    }
+
+    pub(super) fn speed_ctx(&self, u: usize, c: &Ctx) -> f64 {
+        if u == self.aha {
+            return self.aha_speed();
+        }
+        let soul = &self.souls[u];
+        if let Some(v) = soul.speed_is {
+            return v.max(1.0);
+        }
+        let base = soul.base_speed.unwrap_or(self.units[u].st.base_spd);
+        let (pct, flat) = match self.units[u].quirk {
+            Quirk::Sam if self.units[u].lit => (0.5, 0.0),
+            Quirk::Warden if self.units[u].lit => (0.0, 30.0),
+            _ => (0.0, 0.0),
+        };
+        (base * (1.0 + pct + self.stat(u, Stat::SpdP, c)) + flat + self.stat(u, Stat::Spd, c)).max(1.0)
+    }
+
+    pub(super) fn speed(&self, u: usize) -> f64 {
+        self.speed_ctx(u, &self.ctx(0, u))
+    }
+
+    /// Vitesse d'Aha : une base, plus une part de celle des personnages
+    /// d'Allégresse (20 % du plus rapide, 10 % du suivant, 5 %, 2,5 %).
+    pub(super) fn aha_speed(&self) -> f64 {
+        let mut v: Vec<f64> =
+            (0..self.n_chars).filter(|&i| self.fighters[i].path == ELATION).map(|i| self.speed(i)).collect();
+        v.sort_by(|a, b| b.total_cmp(a));
+        let base = self.fighters.iter().find(|f| f.id == AHA).map_or(80.0, |f| f.statics.base_spd);
+        let c = self.ctx(0, 0);
+        base + v.iter().zip([0.2, 0.1, 0.05, 0.025]).map(|(s, k)| s * k).sum::<f64>()
+            + self.stat(0, Stat::AhaSpd, &c)
+    }
+
+    pub(super) fn foes(&self) -> impl Iterator<Item = usize> + '_ {
+        self.line.iter().copied().filter(|&i| self.units[i].active && !self.souls[i].out && !self.souls[i].hidden)
+    }
+
+    pub(super) fn is_weak(&self, u: usize, el: u8) -> bool {
+        let unit = &self.units[u];
+        (unit.weak | self.souls[u].weak) & (1 << el) != 0 || unit.implants.iter().any(|i| i.0 == el || i.0 == 255)
+    }
+
+    pub(super) fn select(&self, sel: Sel, c: &Ctx) -> Set16 {
+        let mut out = Set16::new();
+        let foe = c.tgt != NONE && self.units[c.tgt].foe;
+        match sel {
+            Sel::One(w) => {
+                let u = self.who(w, c);
+                if u != NONE && self.units[u].active {
+                    out.push(u);
+                }
+            }
+            Sel::Adj | Sel::Rest | Sel::Blast if foe => {
+                for i in self.foes() {
+                    let near = i.abs_diff(self.slot_near(c.tgt, i)) == 0;
+                    let ok = match sel {
+                        Sel::Adj => near && i != c.tgt,
+                        Sel::Rest => i != c.tgt,
+                        _ => near || i == c.tgt,
+                    };
+                    if ok {
+                        out.push(i);
+                    }
+                }
+            }
+            Sel::Foes | Sel::Rnd | Sel::Split => self.foes().for_each(|i| out.push(i)),
+            Sel::Low => {
+                let low = (0..self.n_chars)
+                    .filter(|&i| self.units[i].active)
+                    .min_by(|&a, &b| {
+                        (self.units[a].hp / self.max_hp(a)).total_cmp(&(self.units[b].hp / self.max_hp(b)))
+                    })
+                    .unwrap_or(0);
+                out.push(low);
+            }
+            Sel::FastTwo => {
+                let mut order: Vec<usize> = (0..self.n_chars).collect();
+                order.sort_by(|a, b| self.speed(*b).total_cmp(&self.speed(*a)));
+                order.into_iter().take(2).for_each(|u| out.push(u));
+            }
+            Sel::Fast | Sel::Slow => {
+                let by = |a: &usize, b: &usize| self.speed(*a).total_cmp(&self.speed(*b));
+                let who = if sel == Sel::Fast { (0..self.n_chars).max_by(by) } else { (0..self.n_chars).min_by(by) };
+                out.push(who.unwrap_or(0));
+            }
+            _ => {
+                for i in 0..self.foe0 {
+                    if self.units[i].active && self.covers(sel, c.me, i, c) {
+                        out.push(i);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Renvoie `i` s'il est voisin de `tgt` parmi les ennemis présents, sinon `tgt`.
+    pub(super) fn slot_near(&self, tgt: usize, i: usize) -> usize {
+        let (mut p, mut q) = (None, None);
+        for (k, f) in self.foes().enumerate() {
+            if f == tgt {
+                p = Some(k);
+            }
+            if f == i {
+                q = Some(k);
+            }
+        }
+        match (p, q) {
+            (Some(p), Some(q)) if p.abs_diff(q) <= 1 => i,
+            _ => tgt,
+        }
+    }
+
+    /// Cible principale : l'ennemi le plus solide, au centre en cas d'égalité.
+    pub(super) fn main_foe(&self) -> usize {
+        let mid = (self.foes().count() as f64 - 1.0) / 2.0;
+        self.foes()
+            .enumerate()
+            .max_by(|a, b| {
+                let sign = if self.style.finish { -1.0 } else { 1.0 };
+                let k = |x: &(usize, usize)| {
+                    sign * self.units[self.pool(x.1)].hp * (1.0 - sign * 1e-6 * (x.0 as f64 - mid).abs())
+                };
+                k(a).total_cmp(&k(b))
+            })
+            .map_or(NONE, |x| x.1)
+    }
+}

@@ -409,7 +409,9 @@ fn goal(t: &Target, add: impl Fn(Stat) -> f64, base_spd: f64, rolls: &[f64; 12])
             let base = base_spd * (1.0 + add(Stat::SpdP)) + add(Stat::Spd);
             // « Moins de 95 » : aller plus vite fait perdre un effet.
             let (waste, max) = if t.min.is_none() { (1.0, top) } else { (0.7, top) };
-            g(Stat::SpdP, base, 0.8, 6.0, max, waste, "SpeedDelta", base_spd)
+            // Rester à la vitesse de base vaut aussi bien : ne pas pousser à courir après le palier.
+            let short = if t.either { 0.0 } else { 0.8 };
+            g(Stat::SpdP, base, short, 6.0, max, waste, "SpeedDelta", base_spd)
         }
         // Au-delà du palier visé, le reste vient en général du combat.
         "CriticalChanceBase" => g(Stat::Cr, add(Stat::Cr), 0.0, 0.0, t.max.unwrap_or(1.0).min(1.0), 0.8, "CriticalChanceBase", 1.0),

@@ -13,10 +13,12 @@
   import Goals from "../components/modes/Goals.svelte";
   import Guide from "../components/modes/Guide.svelte";
   import Items from "../components/modes/Items.svelte";
+  import Lineups from "../components/modes/Lineups.svelte";
   import Units from "../components/modes/Units.svelte";
 
   const tabs = [
     { id: "compose", label: "Composer", icon: "suggest" },
+    { id: "teams", label: "Équipes de joueurs", icon: "characters" },
     { id: "bonds", label: "Synergies", icon: "link" },
     { id: "units", label: "Personnages", icon: "characters" },
     { id: "items", label: "Équipement", icon: "upgrade" },
@@ -48,6 +50,7 @@
   <Tabs label="Guerres des monnaies" value={tab} {tabs} onchange={(t) => app.setParams({ tab: t, q: "", bond: "", at: "" })} />
   <div class="body rise">
     {#if tab === "compose"}<Composer {target} />
+    {:else if tab === "teams"}<Lineups />
     {:else if tab === "bonds"}<Bonds query={app.params.q} />
     {:else if tab === "units"}<Units query={app.params.q} />
     {:else if tab === "items"}<Items />

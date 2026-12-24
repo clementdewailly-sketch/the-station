@@ -14,6 +14,17 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.7.0",
+    date: "24 décembre 2026",
+    notes: [
+      "Actualités : les publications officielles du jeu, en français, sur l'accueil et dans leur page.",
+      "Guerres des monnaies : un onglet « Équipes de joueurs » avec les équipes suivies sur HoYoLAB, étape par étape, l'auteur et le lien. Un bouton les place dans le composeur.",
+      "Équipes conseillées : les plus jouées en fin de jeu passent d'abord. Cônes, reliques et stats conseillés sont revus avec les résultats de vrais joueurs et le simulateur.",
+      "Compte HoYoLAB : le nombre de succès accomplis est lu aussi.",
+      "Le code de l'app a été rangé : rien ne change à l'écran, mais les prochains ajouts seront plus sûrs.",
+    ],
+  },
+  {
     version: "0.6.0",
     date: "24 décembre 2026",
     notes: [

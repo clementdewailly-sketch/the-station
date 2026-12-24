@@ -633,6 +633,8 @@ pub fn runs(mode: EndgameMode, uid: &str, data: &Value) -> Vec<ReadRun> {
 #[derive(Debug, Default)]
 pub struct Harvest {
     pub note: Option<Note>,
+    /// Nombre de succès accomplis.
+    pub achievements: Option<u32>,
     pub characters: Characters,
     pub runs: Vec<ReadRun>,
     /// Pages refusées, avec leur raison.
@@ -653,7 +655,7 @@ pub fn collect(
 ) -> Harvest {
     let mut out = Harvest::default();
     let mut pages: Vec<(&str, Vec<(&str, &str)>, Option<EndgameMode>)> =
-        vec![("note", vec![], None), ("avatar/info", vec![("need_wiki", "false")], None)];
+        vec![("note", vec![], None), ("index", vec![], None), ("avatar/info", vec![("need_wiki", "false")], None)];
     for (mode, page) in MODES {
         if mode == EndgameMode::AnomalyArbitration {
             // Une seule demande donne les trois dernières rotations.
@@ -671,6 +673,7 @@ pub fn collect(
                 match mode {
                     Some(m) => out.runs.extend(runs(m, uid, &data)),
                     None if page == "note" => out.note = Some(note(&data, now)),
+                    None if page == "index" => out.achievements = Some(num(&data["stats"], "achievement_num")).filter(|n| *n > 0),
                     None => out.characters = characters(cat, &data),
                 }
             }

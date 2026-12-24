@@ -11,6 +11,9 @@
 //   synergies, eidolons conseillés et équipes ;
 // - fiches de Fribbels hsr-optimizer (licence MIT) → poids des sous-stats, équipes,
 //   et kit « expert » des personnages qui n'ont pas encore de guide relevé ;
+// - tools/fiabilite/references.json : équipes les plus jouées en fin de jeu et leurs
+//   résultats (LvlUrArti/MocData, MIT), qui passent devant celles de Fribbels ;
+// - tools/fiabilite/decisions.json : corrections tranchées lors du contrôle interne ;
 // - tables du jeu → lieux où s'obtient chaque ensemble de reliques ;
 // - StarRailRes → liste des personnages sortis, effets des cônes.
 // Un personnage absent de StarRailRes et du complément (tools/complement) n'est pas
@@ -92,6 +95,70 @@ const unique = (l) => [...new Set(l)];
 const GUIDES = JSON.parse(readFileSync(new URL("./expert.json", import.meta.url), "utf8"));
 
 const ANALYSES = JSON.parse(readFileSync(new URL("./analyses.json", import.meta.url), "utf8"));
+/** Ce que jouent vraiment les joueurs, et ce que le contrôle interne en a conclu. */
+const JOUEURS = JSON.parse(readFileSync(new URL("../fiabilite/references.json", import.meta.url), "utf8"));
+const { decisions: DECISIONS } = JSON.parse(readFileSync(new URL("../fiabilite/decisions.json", import.meta.url), "utf8"));
+
+/** Le Pionnier a deux identifiants par voie : l'impair sert de repère. */
+const memeQue = (id) => (id > 8000 && id % 2 === 0 ? id - 1 : id);
+/** Combats relevés à partir desquels une équipe est vraiment jouée, et part minimale de ceux du personnage. */
+const EQUIPE_JOUEE = { combats: 40, part: 0.08 };
+
+/**
+ * Équipes réellement jouées dans les combats les plus durs, par personnage.
+ * Classées par nombre de combats, corrigé du résultat : à équipements comparables,
+ * une équipe qui finit nettement mieux que les autres remonte.
+ */
+function equipesJouees() {
+  const par = new Map();
+  for (const [mode, { teams }] of Object.entries(JOUEURS.teams)) {
+    const mieux = mode === "pf" || mode === "as" ? 1 : -1;
+    const combats = Map.groupBy(teams, (t) => t.node);
+    for (const l of combats.values()) {
+      const surs = l.filter((t) => t.n0 >= 15);
+      const moy = surs.reduce((s, t) => s + t.mean0, 0) / surs.length;
+      const ecart = Math.sqrt(surs.reduce((s, t) => s + (t.mean0 - moy) ** 2, 0) / surs.length);
+      for (const t of l) {
+        const e = par.get(t.ids.join()) ?? { ids: t.ids, n: 0, z: 0, poids: 0 };
+        e.n += t.n;
+        if (t.n0 >= 15 && ecart) { e.z += (t.n0 * mieux * (t.mean0 - moy)) / ecart; e.poids += t.n0; }
+        par.set(t.ids.join(), e);
+      }
+    }
+  }
+  const out = new Map();
+  for (const e of par.values()) for (const id of e.ids) out.set(id, [...(out.get(id) ?? []), e]);
+  for (const [id, l] of out) {
+    const total = l.reduce((s, e) => s + e.n, 0);
+    const force = (e) => e.n * Math.exp(0.5 * (e.poids ? e.z / e.poids : 0));
+    out.set(id, l.filter((e) => e.n >= EQUIPE_JOUEE.combats && e.n >= total * EQUIPE_JOUEE.part).sort((a, b) => force(b) - force(a)));
+  }
+  return out;
+}
+
+/**
+ * Applique les corrections tranchées par le contrôle interne aux kits d'un personnage.
+ * `add` ajoute le choix à la place `rank` (1 = premier, sinon à la fin), `weight`
+ * change l'intérêt d'une sous-stat ; `keep` ne change rien : l'écart est voulu.
+ */
+function corriger(id, kits) {
+  for (const d of DECISIONS.filter((d) => d.id === id && d.action !== "keep")) {
+    for (const k of kits.filter((k) => k.tier !== "casual" && (!d.tier || d.tier === k.tier))) {
+      if (d.action === "weight") {
+        k.weights[d.choice] = d.value;
+        continue;
+      }
+      const [champ, place] = d.field.split(".");
+      const valeur = champ === "sets" ? d.choice.split("+").map(Number) : champ === "mains" ? d.choice : Number(d.choice);
+      const liste = place ? k[champ][place] : k[champ];
+      const autres = liste.filter((x) => String(x) !== String(valeur));
+      autres.splice((d.rank ?? autres.length + 1) - 1, 0, valeur);
+      if (place) k[champ] = { ...k[champ], [place]: autres };
+      else k[champ] = autres;
+    }
+  }
+}
+
 /** 5★ de la bannière permanente. */
 const PERMANENTS = new Set([1003, 1004, 1101, 1104, 1107, 1209, 1211]);
 const ROLES = ["DPS principal", "DPS secondaire", "Amplificateur", "Affaiblisseur", "Survie"];
@@ -329,6 +396,7 @@ async function main() {
     }
   }
 
+  const jouees = equipesJouees();
   const characters = [];
   const manques = [];
   const sansGuide = [];
@@ -396,9 +464,16 @@ async function main() {
       });
     } else sansGuide.push(id);
     if (kits.length < 3) manques.push(`${id} (${kits.map((k) => k.tier).join(", ") || "aucun kit"})`);
-    const teams = (equipes.get(id) ?? [])
-      .sort((a, b) => b.propre - a.propre || b.poids - a.poids)
-      .slice(0, 4).map((e) => e.equipe);
+    corriger(id, kits);
+    // D'abord ce que jouent les joueurs, puis Fribbels : la seule source d'un personnage récent.
+    const vraies = (jouees.get(memeQue(id)) ?? []).slice(0, 3).map(({ ids }) =>
+      ids.map((x) => (x === memeQue(id) ? id : x)).map((x) => ({ id: x, cone: fribbels.get(memeQue(x))?.cone ?? 0 })));
+    const vues = new Set();
+    const teams = [...vraies, ...(equipes.get(id) ?? []).sort((a, b) => b.propre - a.propre || b.poids - a.poids).map((e) => e.equipe)]
+      .filter((t) => {
+        const cle = t.map((m) => memeQue(m.id)).sort().join();
+        return !vues.has(cle) && vues.add(cle);
+      }).slice(0, 6);
     const review = analyse(id);
     if (!review) sansAnalyse.push(id);
     characters.push({ id, enhanced: !!f?.renforce, kits, teams, review });
@@ -456,7 +531,7 @@ async function main() {
   }
   const info = {
     format: FORMAT, lang: "fr", fingerprint, built_at: Math.floor(Date.now() / 1000),
-    sources: [JEU, revision ? `${FRIBBELS}@${revision.slice(0, 7)}` : FRIBBELS, RES, `prydwen.gg (${GUIDES.checked})`],
+    sources: [JEU, revision ? `${FRIBBELS}@${revision.slice(0, 7)}` : FRIBBELS, RES, `prydwen.gg (${GUIDES.checked})`, `${JOUEURS.info.source} (${JOUEURS.info.edition})`],
   };
   writeFileSync(sortie, JSON.stringify({ info, ...contenu }));
   console.log(`Kits écrits : ${characters.length} personnages, ${complets} fiches complètes, ${characters.filter((p) => p.teams.length).length} avec équipes.`);

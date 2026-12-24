@@ -14,11 +14,14 @@ pub mod hoyolab;
 pub mod kits;
 pub mod modes;
 pub mod odds;
+pub mod provenance;
 pub mod relics;
 pub mod screen;
 pub mod sheets;
 pub mod suivi;
 
+#[cfg(feature = "db")]
+pub mod commands;
 #[cfg(feature = "db")]
 pub mod db;
 #[cfg(feature = "net")]

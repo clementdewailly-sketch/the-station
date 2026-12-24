@@ -18,7 +18,7 @@
   const wait = $derived(s ? Math.max(0, Math.ceil((s.next_at - now) / 60)) : 0);
 
   const pages: Record<string, string> = {
-    note: "énergie", "avatar/info": "personnages", challenge: "Mémoire du chaos", challenge_story: "Pure fiction",
+    note: "énergie", index: "nombre de succès", "avatar/info": "personnages", challenge: "Mémoire du chaos", challenge_story: "Pure fiction",
     challenge_boss: "Ombre de l'apocalypse", challenge_peak: "Arbitrage d'anomalie",
   };
   /** Ce qui a arrêté la lecture, puis quoi faire. */
@@ -99,7 +99,7 @@
         <button onclick={copyDiagnostic}>Copier le diagnostic</button>
       </details>
     {:else if !s.waiting}
-      <p>Tous tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, et ton énergie, sans ouvrir chaque fiche dans le jeu.</p>
+      <p>Tous tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, ton nombre de succès et ton énergie, sans ouvrir chaque fiche dans le jeu.</p>
       <p class="small dim">Accès non officiel : lis l'avertissement avant de te connecter.</p>
     {/if}
   </section>
