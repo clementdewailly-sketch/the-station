@@ -41,6 +41,14 @@ pub struct Gain {
     pub used: bool,
 }
 
+/// Résultat d'un candidat ; sans gain : la simulation ne sait pas le jouer.
+#[derive(Debug, Clone, Serialize)]
+pub struct Found {
+    pub character: u32,
+    pub cone: Option<u32>,
+    pub gain: Option<Gain>,
+}
+
 /// Résultats du joueur sans renfort, réutilisés pour chaque candidat.
 pub struct Baseline {
     plans: Vec<NodePlan>,
@@ -90,14 +98,13 @@ impl Context<'_> {
         roster: &[Build],
         played: &[Vec<u32>],
         list: &[Recruit],
-        each: impl Fn(Recruit, Option<&Gain>) + Sync,
-    ) -> Vec<Gain> {
-        let all = parallel(list, |&r| {
-            let g = self.gain(base, roster, played, r);
-            each(r, g.as_ref());
-            g
-        });
-        all.into_iter().flatten().collect()
+        each: impl Fn(&Found) + Sync,
+    ) -> Vec<Found> {
+        parallel(list, |&r| {
+            let f = Found { character: r.character, cone: r.cone, gain: self.gain(base, roster, played, r) };
+            each(&f);
+            f
+        })
     }
 
     /// Gain d'un personnage sur les combats d'un mode. `None` s'il n'est pas simulé.

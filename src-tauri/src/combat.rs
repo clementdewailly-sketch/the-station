@@ -7,7 +7,7 @@ use station_core::combat::advice::{stand_in, ChoiceReport, Context, NodePlan, Re
 use station_core::combat::builds::owned;
 use station_core::combat::lang::{self, Library};
 use station_core::combat::live::{live, Live};
-use station_core::combat::recruit::{Gain, Recruit};
+use station_core::combat::recruit::{Found, Recruit};
 use station_core::combat::rotations::{server_offset, Node, Rotations, RotationsInfo};
 use station_core::combat::setup::{Build, Data};
 use station_core::combat::view::{distinct, view, CombatView};
@@ -257,14 +257,6 @@ pub struct Candidate {
     cone: Option<u32>,
 }
 
-/// Résultat d'un candidat ; sans gain : la simulation ne sait pas le jouer.
-#[derive(Clone, Serialize)]
-pub struct CandidateGain {
-    character: u32,
-    cone: Option<u32>,
-    gain: Option<Gain>,
-}
-
 /// Ce que chaque personnage à obtenir ferait gagner sur un mode. Les résultats
 /// partent un par un, dès qu'ils sont prêts.
 #[tauri::command]
@@ -273,7 +265,7 @@ pub async fn combat_gains(
     account_id: String,
     mode: String,
     candidates: Vec<Candidate>,
-    found: tauri::ipc::Channel<CandidateGain>,
+    found: tauri::ipc::Channel<Found>,
 ) -> Res<()> {
     work(&state, account_id, move |ctx, roster, off, played| {
         let r = ctx
@@ -288,9 +280,9 @@ pub async fn combat_gains(
         let base = ctx.baseline(&r.nodes, &ready, &played, distinct(&mode, r.nodes.len()));
         let list: Vec<Recruit> =
             candidates.iter().map(|c| Recruit { character: c.character, cone: c.cone }).collect();
-        ctx.gains(&base, &ready, &played, &list, |r, g| {
+        ctx.gains(&base, &ready, &played, &list, |f| {
             // La fenêtre a pu être fermée entre-temps : rien à signaler.
-            let _ = found.send(CandidateGain { character: r.character, cone: r.cone, gain: g.cloned() });
+            let _ = found.send(f.clone());
         });
         Ok(())
     })

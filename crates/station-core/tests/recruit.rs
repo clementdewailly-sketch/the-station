@@ -91,7 +91,7 @@ fn classement() {
                 .filter(|c| !ids.contains(c))
                 .map(|&character| Recruit { character, cone: None })
                 .collect();
-            let mut all = ctx.gains(&base, &mine, &[], &list, |_, _| {});
+            let mut all: Vec<_> = ctx.gains(&base, &mine, &[], &list, |_| {}).into_iter().filter_map(|f| f.gain).collect();
             println!("  {} candidats en {:?}", all.len(), t0.elapsed());
             all.sort_by(|a, b| b.opened.cmp(&a.opened).then(b.gain.total_cmp(&a.gain)));
             for g in all.iter().take(show) {
