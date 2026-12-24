@@ -154,7 +154,8 @@ char 1506 { role dps          # Silver Wolf Nv. 999
   skill { punch $2; hit foes $1 atk; hit foes $04.3 ela }
   ult { god = $04.5; gained = self.energy; adv self 1; if tr(3) { energy self 20 raw; gained += 20 } }
   ab play basic 8 {
-    if self.banger > 0 { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) ela } else { hit rnd $1 * (1 + min($7, floor(self.energy / $6)) * $8) atk }
+    # Cent rebonds dans le jeu : vingt suffisent pour répartir les dégâts entre les ennemis.
+    if self.banger > 0 { hit rnd $1 / 20 * (1 + min($7, floor(self.energy / $6)) * $8) ela x 20 t 0.5 } else { hit rnd $1 / 20 * (1 + min($7, floor(self.energy / $6)) * $8) atk x 20 t 0.5 }
     luck2 = 1; repeat $5 { do box }
     if self.banger > 0 { hit split $4 ela t 10 } else { hit split $4 atk t 10 }
     god -= 1
