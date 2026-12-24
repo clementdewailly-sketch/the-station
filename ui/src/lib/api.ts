@@ -764,6 +764,8 @@ export const api = {
     }
   },
   backupSave: (path: string) => call<void>("backup_save", { path }),
+  /** Remplace toutes les données ; renvoie la copie gardée de celles d'avant. */
+  backupRestore: (path: string) => call<string>("backup_restore", { path }),
   textWrite: (path: string, contents: string) => call<void>("text_file_write", { path, contents }),
   textRead: (path: string) => call<string>("text_file_read", { path }),
 };
