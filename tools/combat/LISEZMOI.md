@@ -70,12 +70,14 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 
 ## Comparer aux résultats publics
 
-- Moyennes par équipe, sans eidolon : https://astravoy.net/hsr/team-rankings (cycles et scores) et les statistiques de Prydwen. Faits cités seulement, rien n'est copié.
+- Moyennes par équipe : https://astravoy.net/hsr/team-rankings (cycles et scores) et les statistiques de Prydwen. Faits cités seulement, rien n'est copié. Ces moyennes mélangent des joueurs avec et sans eidolons.
 - `CONES=5 QUALITE=5 EQUIPES=id,id,id,id COMBATS=16 cargo test --release -p station-core --test bosses -- --ignored --nocapture joute` joue des builds de joueurs avancés : cône signature, très bonnes reliques, traces au niveau 10.
 - Un joueur place son équipe sur le niveau qui lui convient : comparer le **meilleur** des trois niveaux, jamais leur moyenne. En Mémoire du chaos, la moyenne publique additionne trois équipes différentes : elle ne dit presque rien d'une seule.
 - Un personnage dont toutes les équipes sont lentes a sans doute un kit incomplet. C'est ainsi qu'on a vu que Robin Estivaria ne lançait pas son ultime pendant la Liesse (`ultpaused`).
 - Les effets de mode ont aussi un script : `_CreateBattleEvent` dans `StageConfig`, puis `BattleEventData`, puis `Config/ConfigAbility/BattleEventAbility_2.json`. La Turbulence mémorielle (3030150) en vient : `quake n x fois` frappe au hasard sans appartenir à personne.
-- Relevé du 24 décembre 2026, Arbitrage : 18 équipes sur 22 à moins de 40 % d'écart. Restent trop lentes : Luciole sans soigneur, Himeko Nova avec Welt. Trop rapide : Aiôn ★ Aha avec Yao Guang.
+- Relevé du 24 décembre 2026, Arbitrage, sans eidolon : 18 équipes sur 22 à moins de 40 % d'écart (en échelle logarithmique, moyenne 0,27). Restent trop lentes : Luciole sans soigneur (×1,9), Himeko Nova avec Welt (×1,5 et ×1,6).
+- Avant de chercher une erreur dans une équipe trop lente, la rejouer avec des eidolons : `BUILDS=fichier.json` contenant `{"1310":{"eidolon":2}}`. Avec l'eidolon 2 des attaquants, Luciole passe à ×1,3 et les équipes de Himeko Nova avec Welt tombent entre ×1,0 et ×1,1 ; avec l'eidolon 1 pour tous, 18 équipes sur 22 deviennent plus rapides que la moyenne publique. L'écart restant tient donc en bonne partie à la composition des joueurs relevés.
+- Aiôn ★ Aha reste trop rapide (×0,6 et ×0,8). Son kit suit les scripts du jeu, et la moyenne publique la place derrière le Pionnier de l'Allégresse, ce qui laisse penser à un échantillon peu représentatif : à vérifier sur un vrai combat.
 
 ## Comparer à un vrai combat
 
@@ -83,4 +85,5 @@ Quand l'équipe gagne moins de 95 % des combats, `odds()` cherche aussi de quoi 
 - Relever dans la vidéo, action par action : valeur d'action, énergies, Panache, puis les dégâts. Tant que l'ordre et les ressources diffèrent, les dégâts ne veulent rien dire.
 - Ce qu'une vidéo du 24 décembre 2026 a tranché : +1 Panache par personnage d'Allégresse au début du combat et après chaque Liesse ; aucun Panache pour un point de compétence dépensé ; comicompétences jouées dans l'ordre croissant de leur priorité ; le premier tir de la roulette du Crâne divin est sans risque ; `ahastart` se déclenche avant que le Panache de la Liesse soit compté.
 - Le moment d'un effet compte : un bonus écrit « lorsque le porteur utilise… » s'applique presque toujours avant l'action (`on before`), rarement après (`on cast`). Les scripts du jeu tranchent : `Config/ConfigAbility/Equip` pour les cônes et les reliques, `Config/ConfigAbility/Avatar` pour les personnages ; `OnBeforeSkillUse` et `OnBeforeAttack` valent `on before`, `OnAfterSkillUse` et `OnAfterAttack` valent `on cast` ou `on attack`. Dans une compétence, regarder si `AddModifier` précède `DamageByAttackProperty`.
+- `on implant` se déclenche quand quelqu'un pose une faiblesse (`src` la pose, `tgt` la reçoit) ; `tough … n fixed` retire `n` points de robustesse sans bonus d'efficacité ni rupture extrême. « Subit plus de dégâts de la part de X » s'écrit `pass vuln … to foes if … && same(src, self)`, sinon toute l'équipe en profite.
 - Une conversion de stats (« gagne X % de son Allégresse ») lit la stat complète, conversions des autres comprises : `stat()` écarte seulement celle qui est déjà en cours de calcul.
