@@ -138,6 +138,23 @@ pub(super) const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX mode_entries_by_date ON mode_entries (account_id, mode, at);
     "#,
+    // v4 : équipes enregistrées, composées dans l'app ou relevées dans le jeu.
+    r#"
+    CREATE TABLE teams (
+        id         TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        name       TEXT NOT NULL,
+        game_slot  INTEGER,
+        game_name  TEXT NOT NULL,
+        characters TEXT NOT NULL,
+        note       TEXT NOT NULL,
+        favorite   INTEGER NOT NULL,
+        source     TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        UNIQUE (account_id, game_slot)
+    );
+    "#,
 ];
 
 pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;

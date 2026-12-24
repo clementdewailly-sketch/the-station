@@ -1,17 +1,24 @@
 <script lang="ts">
   // Composition d'une équipe : quatre places, les personnages du compte d'abord.
+  import type { Snippet } from "svelte";
   import type { OwnedCharacter } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
   import { characterName } from "../../lib/format";
   import { matches } from "../../lib/names";
   import GameImage from "../GameImage.svelte";
   import Icon from "../Icon.svelte";
+  import type { IconName } from "../../lib/icons";
   import Modal from "../Modal.svelte";
 
-  let { team, owned, covered, onpick, onclose }: {
+  let { team, owned, covered, title = "Composer une équipe", action = { label: "Simuler", icon: "play" }, children, onpick, onclose }: {
     team: number[];
     owned: OwnedCharacter[];
-    covered: Set<number>;
+    /** Personnages proposés ; tous si absent. */
+    covered?: Set<number>;
+    title?: string;
+    action?: { label: string; icon: IconName };
+    /** Champs ajoutés sous les places. */
+    children?: Snippet;
     onpick: (team: number[]) => void;
     onclose: () => void;
   } = $props();
@@ -26,7 +33,7 @@
 
   const list = $derived(
     [...catalogue.characters.values()]
-      .filter((c) => covered.has(c.id) && matches(search, c.id, characterName(c)))
+      .filter((c) => (!covered || covered.has(c.id)) && matches(search, c.id, characterName(c)))
       // Le Pionnier existe en deux versions identiques : on garde celle choisie dans les réglages.
       .filter((c) => c.id < 8000 || levels.has(c.id) || (c.id % 2 === 1) === (app.prefs.trailblazer === "M"))
       .sort((a, b) => (levels.get(b.id) ?? 0) - (levels.get(a.id) ?? 0) || b.rarity - a.rarity || characterName(a).localeCompare(characterName(b))),
@@ -38,7 +45,7 @@
   }
 </script>
 
-<Modal title="Composer une équipe" wide {onclose}>
+<Modal {title} wide {onclose}>
   <div class="row">
     <div class="slots">
       {#each [0, 1, 2, 3] as i (i)}
@@ -49,8 +56,9 @@
       {/each}
     </div>
     <span class="grow"></span>
-    <button class="primary" disabled={picked.length === 0} onclick={() => onpick(picked)}><Icon name="play" size={16} />Simuler</button>
+    <button class="primary" disabled={picked.length === 0} onclick={() => onpick(picked)}><Icon name={action.icon} size={16} />{action.label}</button>
   </div>
+  {@render children?.()}
   <label class="search"><Icon name="search" size={17} /><input type="search" placeholder="Chercher un personnage" aria-label="Chercher un personnage" bind:value={search} /></label>
   <div class="grid">
     {#each list as c (c.id)}

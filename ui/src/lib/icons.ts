@@ -79,11 +79,13 @@ import StepBack from "@lucide/svelte/icons/step-back";
 import StepForward from "@lucide/svelte/icons/step-forward";
 import SkipBack from "@lucide/svelte/icons/skip-back";
 import SkipForward from "@lucide/svelte/icons/skip-forward";
+import Flag from "@lucide/svelte/icons/flag";
 import Ellipsis from "@lucide/svelte/icons/ellipsis";
 
 export const icons = {
   home: House,
   characters: Users,
+  teams: Flag,
   account: IdCard,
   endgame: Swords,
   simulation: FlaskConical,
