@@ -10,6 +10,7 @@ import type { Comparison } from "./types";
 import AchievementsBlock from "../components/home/AchievementsBlock.svelte";
 import BossBlock from "../components/home/BossBlock.svelte";
 import CharactersBlock from "../components/home/CharactersBlock.svelte";
+import FarmBlock from "../components/home/FarmBlock.svelte";
 import EndgameBlock from "../components/home/EndgameBlock.svelte";
 import RelicsBlock from "../components/home/RelicsBlock.svelte";
 import UpgradesBlock from "../components/home/UpgradesBlock.svelte";
@@ -35,6 +36,7 @@ interface BlockInfo {
 
 export const blocks: Record<string, BlockInfo> = {
   characters: { title: "Mes personnages", icon: "characters", page: "roster", size: 2, component: CharactersBlock },
+  farm: { title: "À faire aujourd'hui", icon: "calendar", page: "farm", size: 2, component: FarmBlock },
   warps: { title: "Pitié", icon: "warps", page: "warps", size: 1, component: WarpsBlock },
   bosses: { title: "Boss du moment", icon: "boss", page: "simulation", size: 2, component: BossBlock },
   endgame: { title: "Derniers résultats", icon: "endgame", page: "endgame", size: 1, component: EndgameBlock },
