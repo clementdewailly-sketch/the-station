@@ -48,7 +48,7 @@ jobs:
           key: web
 
       - name: Le cœur répond comme celui du PC
-        run: cargo test -p station-web
+        run: cargo test --profile essai -p station-web
 
       - name: Outil wasm-bindgen, à la version de Cargo.lock
         run: |

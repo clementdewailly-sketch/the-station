@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::book::Book;
 use super::lang::*;
@@ -302,7 +302,7 @@ pub struct Frame {
 }
 
 /// Un personnage tombé, et ce qui l'a achevé.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Fall {
     pub ally: usize,
     pub at: f64,
@@ -396,6 +396,8 @@ pub struct Sim<'a> {
     /// Une technique est en cours : elle ne coûte pas de point de compétence.
     gratis: bool,
     slot: Slot,
+    /// Au-delà de ce temps, le combat est abandonné.
+    stop: f64,
     /// Dernière compétence lancée par chaque personnage.
     last_skill: Vec<Option<Ready>>,
     /// Dégâts déjà infligés au début du dernier instant d'Aha.
@@ -482,6 +484,11 @@ impl Set16 {
 }
 
 impl<'a> Sim<'a> {
+    /// Abandonne le combat dès qu'il finira sûrement après `stop`.
+    pub fn until(self, stop: f64) -> Self {
+        Self { stop, ..self }
+    }
+
     pub fn new(fight: &'a Fight, fighters: &'a [Fighter], names: &'a Names, style: Style, trace: bool) -> Self {
         let n_chars = fighters.len();
         let mut s = Sim {
@@ -540,6 +547,7 @@ impl<'a> Sim<'a> {
             souls: Vec::new(),
             dealt: 0.0,
             slot: Slot::default(),
+            stop: f64::INFINITY,
             last_skill: vec![None; n_chars],
         };
         s.sub = (0..n_chars)

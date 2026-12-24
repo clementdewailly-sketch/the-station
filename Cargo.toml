@@ -19,6 +19,12 @@ codegen-units = 1
 opt-level = 3
 strip = true
 
+[profile.essai]
+# Tests : aussi rapides à l'exécution, bien moins longs à compiler.
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [profile.dev.package."*"]
 # Dépendances optimisées même en développement (SQLite, JSON).
 opt-level = 2

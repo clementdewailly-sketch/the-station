@@ -1,5 +1,7 @@
 //! Essaie un changement à la fois, et garde ceux qui font gagner du temps.
 
+use serde::Deserialize;
+
 use super::*;
 
 /// Garde les meilleurs conseils : un seul par sujet et par personnage.
@@ -186,6 +188,30 @@ pub(super) struct Lab<'a> {
     pub(super) advices: Vec<Advice>,
 }
 
+/// Temps moyen, et part des variantes qui confirment.
+type Verdict = Option<(f64, f64)>;
+
+/// Une part d'une analyse, jouée à l'avance : un téléphone la partage entre
+/// plusieurs moteurs. Chaque résultat est noté avec son rang.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Share {
+    /// Essais d'un changement de build, avec le nombre de combats comparés.
+    pub(super) tries: Vec<(usize, Verdict, u32)>,
+    /// Remplacements d'équipiers.
+    pub(super) swaps: Vec<(usize, Verdict)>,
+    /// Point de départ des chances de victoire.
+    pub(super) start: Option<Start>,
+}
+
+/// Réunit des résultats notés avec leur rang ; rien s'il en manque.
+fn gather<T: Clone>(shares: &[Share], n: usize, list: impl Fn(&Share) -> Vec<(usize, T)>) -> Option<Vec<T>> {
+    let mut all: Vec<Option<T>> = vec![None; n];
+    for (i, x) in shares.iter().flat_map(list) {
+        *all.get_mut(i)? = Some(x);
+    }
+    all.into_iter().collect()
+}
+
 /// Un essai : l'équipe, avec un seul build changé.
 pub(super) struct Job {
     pub(super) ally: usize,
@@ -194,14 +220,15 @@ pub(super) struct Job {
     pub(super) effort: Effort,
 }
 
+/// Part des variantes qui confirment un gain.
+fn agree(p: &Played, base: &Played) -> f64 {
+    let ok = p.runs.iter().zip(&base.runs).filter(|(a, b)| holds(**a, **b)).count();
+    ok as f64 / p.runs.len().max(1) as f64
+}
+
 impl Lab<'_> {
     pub(super) fn gain(&self, clear: f64) -> f64 {
         1.0 - clear / self.base.clear
-    }
-
-    pub(super) fn agree(&self, p: &Played) -> f64 {
-        let ok = p.runs.iter().zip(&self.base.runs).filter(|(a, b)| holds(**a, **b)).count();
-        ok as f64 / p.runs.len().max(1) as f64
     }
 
     pub(super) fn keep(&mut self, i: usize, change: Change, effort: Effort, r: (f64, f64)) {
@@ -230,29 +257,43 @@ impl Lab<'_> {
         }
     }
 
-    /// Tous les essais. Rend les sous-stats les plus rentables de chacun.
-    pub(super) fn run(&mut self, roster: &[Build]) -> Vec<Vec<(String, f64)>> {
+    /// Prévoit tous les essais, toujours dans le même ordre.
+    pub(super) fn prepare(&mut self, roster: &[Build]) {
         for i in 0..self.builds.len() {
             self.levels(i);
             self.cones(i, roster);
             self.relics(i, roster);
         }
-        let jobs = std::mem::take(&mut self.jobs);
-        let (ctx, builds, styles, fight, base) = (self.ctx, self.builds, &self.styles, self.bench.fight, &self.base);
-        let done = parallel(&jobs, |j| {
+    }
+
+    /// Joue les essais de rang `part`, `part + of`, `part + 2 × of`…
+    pub(super) fn tries(&self, part: usize, of: usize) -> Vec<(usize, Verdict, u32)> {
+        let (ctx, builds, jobs, styles) = (self.ctx, self.builds, &self.jobs, &self.styles);
+        let (fight, base) = (self.bench.fight, &self.base);
+        let mine: Vec<usize> = (part..jobs.len()).step_by(of).collect();
+        parallel(&mine, |&k| {
+            let j = &jobs[k];
             let mut all = builds.to_vec();
             all[j.ally] = j.build.clone();
             let bench = Bench::new(fight, ctx.data.library);
             let p = ctx.team(&all).and_then(|t| bench.rival(&t, styles, base));
-            (p, bench.count.get())
-        });
+            (k, p.map(|p| (p.clear, agree(&p, base))), bench.count.get())
+        })
+    }
+
+    /// Tire les conseils des essais. Rend les sous-stats les plus rentables de
+    /// chacun. `shares` : ce qui a déjà été joué ailleurs.
+    pub(super) fn run(&mut self, roster: &[Build], shares: &[Share]) -> Vec<Vec<(String, f64)>> {
+        self.prepare(roster);
+        let known = gather(shares, self.jobs.len(), |s| s.tries.iter().map(|t| (t.0, (t.1, t.2))).collect());
+        let done = known.unwrap_or_else(|| self.tries(0, 1).into_iter().map(|t| (t.1, t.2)).collect());
+        let (jobs, builds) = (std::mem::take(&mut self.jobs), self.builds);
         self.bench.count.set(self.bench.count.get() + done.iter().map(|d| d.1).sum::<u32>());
 
         let mut wants: Vec<Vec<(String, f64)>> = vec![Vec::new(); builds.len()];
         let mut speed: Vec<Option<(f64, Change, (f64, f64))>> = vec![None; builds.len()];
-        for (j, (p, _)) in jobs.into_iter().zip(done) {
-            let Some(p) = p else { continue };
-            let r = (p.clear, self.agree(&p));
+        for (j, (r, _)) in jobs.into_iter().zip(done) {
+            let Some(r) = r else { continue };
             let g = self.gain(r.0);
             match &j.change {
                 Change::Rolls { property, .. } => {
@@ -285,7 +326,7 @@ impl Lab<'_> {
         for w in &mut wants {
             w.sort_by(|a, b| b.1.total_cmp(&a.1));
         }
-        self.swaps(roster);
+        self.swaps(roster, shares);
         wants
     }
 
@@ -487,8 +528,9 @@ impl Lab<'_> {
         }
     }
 
-    /// Remplacements d'équipiers par d'autres personnages du joueur.
-    pub(super) fn swaps(&mut self, roster: &[Build]) {
+    /// Équipiers à essayer à la place d'un autre, les plus prometteurs d'abord.
+    /// Rend aussi le nombre de combats joués pour les trier.
+    fn rivals<'r>(&self, roster: &'r [Build]) -> (Vec<(usize, &'r Build)>, u32) {
         let (ctx, builds, fight) = (self.ctx, self.builds, self.bench.fight);
         let ids: HashSet<u32> = builds.iter().map(|b| b.character).collect();
         let role = |id: u32| ctx.data.library.scripts.get(&(crate::combat::lang::Kind::Character, id)).map(|s| s.role);
@@ -505,28 +547,46 @@ impl Lab<'_> {
                 }
             }
         }
-        let with = |&(i, b): &(usize, &Build)| {
-            let mut all = builds.to_vec();
-            all[i] = b.clone();
-            ctx.team(&all).filter(|t| t.iter().all(|f| f.covered))
-        };
         let times = parallel(&jobs, |j| {
-            with(j).map_or(f64::MAX, |t| Bench::new(fight, ctx.data.library).quick(&t))
+            ctx.with(builds, j).map_or(f64::MAX, |t| Bench::new(fight, ctx.data.library).quick(&t))
         });
         let mut order: Vec<usize> = (0..jobs.len()).filter(|&k| times[k] < f64::MAX).collect();
         order.sort_by(|a, b| times[*a].total_cmp(&times[*b]));
         order.truncate(8);
-        let played = parallel(&order, |&k| Bench::new(fight, ctx.data.library).play(&with(&jobs[k])?));
-        self.bench.count.set(self.bench.count.get() + (jobs.len() * 4 + order.len() * 50) as u32);
-        for (k, p) in order.into_iter().zip(played) {
-            let Some(p) = p else { continue };
-            let (i, b) = jobs[k];
+        (order.into_iter().map(|k| jobs[k]).collect(), jobs.len() as u32 * 4)
+    }
+
+    /// Joue à fond les remplacements de rang `part`, `part + of`…
+    pub(super) fn duos(&self, rivals: &[(usize, &Build)], part: usize, of: usize) -> Vec<(usize, Verdict)> {
+        let (ctx, builds, fight, base) = (self.ctx, self.builds, self.bench.fight, &self.base);
+        let mine: Vec<usize> = (part..rivals.len()).step_by(of).collect();
+        parallel(&mine, |&k| {
+            let p = ctx.with(builds, &rivals[k]).and_then(|t| Bench::new(fight, ctx.data.library).play(&t));
+            (k, p.map(|p| (p.clear, agree(&p, base))))
+        })
+    }
+
+    /// Remplacements d'équipiers par d'autres personnages du joueur.
+    fn swaps(&mut self, roster: &[Build], shares: &[Share]) {
+        let (rivals, sorted) = self.rivals(roster);
+        let known = gather(shares, rivals.len(), |s| s.swaps.clone());
+        let played = known.unwrap_or_else(|| self.duos(&rivals, 0, 1).into_iter().map(|x| x.1).collect());
+        self.bench.count.set(self.bench.count.get() + sorted + rivals.len() as u32 * 50);
+        for ((i, b), r) in rivals.into_iter().zip(played) {
             // Changer d'équipier demande un gain net : 5 % au moins.
-            if self.gain(p.clear) >= 0.05 {
-                let r = (p.clear, self.agree(&p));
-                self.keep(i, Change::Swap { out: builds[i].character, r#in: b.character }, Effort::Now, r);
+            if let Some(r) = r.filter(|r| self.gain(r.0) >= 0.05) {
+                self.keep(i, Change::Swap { out: self.builds[i].character, r#in: b.character }, Effort::Now, r);
             }
         }
+    }
+
+    /// Une part de l'analyse, pour la partager. La première s'occupe aussi du
+    /// point de départ des chances de victoire.
+    pub(super) fn share(&mut self, roster: &[Build], part: usize, of: usize) -> Share {
+        self.prepare(roster);
+        let start = (part == 0).then(|| Start::play(&Duel { fight: self.bench.fight, lib: self.ctx.data.library, team: &self.team }));
+        let rivals = self.rivals(roster).0;
+        Share { tries: self.tries(part, of), swaps: self.duos(&rivals, part, of), start }
     }
 
     pub(super) fn findings(&mut self, node: &Node) -> Vec<Finding> {
