@@ -167,7 +167,6 @@
         <Segmented label="Afficher" bind:value={show} options={[{ id: "todo", label: "À obtenir" }, { id: "done", label: "Obtenus" }, { id: "pinned", label: "Épinglés" }, { id: "aside", label: "De côté" }, { id: "all", label: "Tous" }]} />
       </div>
       <div class="row small">
-        <span class="grow dim">{int(list.length)} succès, {int(list.reduce((n, a) => n + a.jades, 0))} jades</span>
         <select bind:value={sort} aria-label="Trier">
           <option value="game">Ordre du jeu</option>
           <option value="jades">Le plus de jades</option>
@@ -178,6 +177,9 @@
           {#each Object.entries(difficulty) as [n, name] (n)}<option value={Number(n)}>{name}</option>{/each}
         </select>
         <Switch bind:checked={reveal} label="Dévoiler les cachés" />
+      </div>
+      <div class="row small">
+        <span class="count dim">{int(list.length)} succès, {int(list.reduce((n, a) => n + a.jades, 0))} jades</span>
         <button class="ghost" disabled={!list.length} onclick={() => markShown(true)}>Tout cocher</button>
         <button class="ghost" disabled={!list.length} onclick={() => markShown(false)}>Tout décocher</button>
       </div>
@@ -246,6 +248,7 @@
   .check input { width: 1.3rem; height: 1.3rem; }
   .ach > .grow { flex-basis: 0; min-width: 0; }
   .how { flex: none; }
+  .count { flex: 1; white-space: nowrap; }
   .mark { color: var(--text-dim); }
   .mark[aria-pressed="true"] { color: var(--accent); }
   .jades { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 2.6rem; font-weight: 600; }
@@ -263,5 +266,6 @@
     .ach > .grow { flex-basis: calc(100% - 3rem); }
     .how { margin-left: calc(1.3rem + var(--s3) - 14px); }
     .jades { margin-left: auto; }
+    .count { flex-basis: 100%; }
   }
 </style>
