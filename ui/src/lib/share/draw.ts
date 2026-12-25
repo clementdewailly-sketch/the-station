@@ -27,6 +27,13 @@ export function themePalette(): Palette {
 export type Picture = HTMLImageElement | null;
 const pictures = new Map<string, Promise<Picture>>();
 
+/** Attente des images, pour toute la carte : plusieurs se suivent, et leur
+ *  source peut être très lente. Passé ce temps, chacune n'a plus qu'un instant. */
+const PATIENCE = 12000;
+const LAST_CHANCE = 1500;
+let deadline = 0;
+export const startPictures = () => { deadline = Date.now() + PATIENCE; };
+
 /** Image du jeu, ou null si elle manque : une carte se dessine toujours. */
 export function picture(path: string | undefined): Promise<Picture> {
   if (!path) return Promise.resolve(null);
@@ -39,7 +46,7 @@ export function picture(path: string | undefined): Promise<Picture> {
       const img = new Image();
       img.crossOrigin = "anonymous";
       const fail = () => { pictures.delete(src); done(null); };
-      const late = setTimeout(fail, 15000);
+      const late = setTimeout(fail, Math.max(deadline - Date.now(), LAST_CHANCE));
       img.onload = () => { clearTimeout(late); done(img); };
       img.onerror = () => { clearTimeout(late); fail(); };
       img.src = src;
