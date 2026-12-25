@@ -5,7 +5,7 @@ import packRaw from "../../../src-tauri/catalogue/fr.json?raw";
 import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
 import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
 import suiviRaw from "../../../src-tauri/catalogue/suivi.json?raw";
-import type { Account, BuildEntry, EndgameRun, HoyolabStatus, LiveNote, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
+import type { Account, BuildEntry, EndgameRun, HoyolabStatus, SavedTeam, LiveNote, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
 import type { ModeEntry } from "./modes";
 import type { Comparison, KitPack, Pack, SuiviPack } from "./types";
 
@@ -16,6 +16,14 @@ const addMissing = (list: { id: number }[], extra: { id: number }[]) => list.pus
 for (const k of ["characters", "light_cones", "relic_sets", "relics", "achievements"] as const) addMissing(pack[k], complement.catalogue[k]);
 const kits: KitPack = JSON.parse(kitsRaw);
 const now = () => Math.floor(Date.now() / 1000);
+const team = (name: string, characters: number[], more: Partial<SavedTeam> = {}): SavedTeam => ({
+  id: crypto.randomUUID(), name, game_slot: null, game_name: "", characters, note: "", favorite: false, created_at: now() - 86400, source: "manuel", updated_at: now() - 3600, ...more,
+});
+let teams: SavedTeam[] = [
+  team("Rupture de Luciole", [1310, 1225, 1303, 1301], { favorite: true, note: "Lancer l'ultime de Ruan Mei avant celui de Luciole." }),
+  team("", [1003, 1005, 1006, 1004], { game_slot: 1, game_name: "Team 1", source: "ecran" }),
+  team("", [1005, 1006], { game_slot: 3, game_name: "Boss", source: "ecran" }),
+];
 const settings = new Map<string, string>();
 const accounts: Account[] = [];
 const characters = new Map<string, OwnedCharacter[]>();
@@ -104,11 +112,12 @@ function sampleComparison(o: OwnedCharacter): [number, Comparison[]] | null {
   ];
 }
 
+// `?hoyolab=expired-tools` : succès et vœux à rouvrir.
 // `?hoyolab=1` : connecté ; `?hoyolab=check` : connecté, avec ce problème.
 const asked = new URLSearchParams(location.search).get("hoyolab");
 let hoyolab: HoyolabStatus = {
-  supported: true, connected: !!asked, waiting: false, reading: false, auto: true, read_at: now() - 2 * 3600, next_at: 0,
-  problem: asked && asked !== "1" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, missing: [] },
+  supported: true, connected: !!asked, waiting: false, reading: false, auto: true, tools: asked !== "expired-tools", renew: false, read_at: now() - 2 * 3600, next_at: 0,
+  problem: asked && asked !== "1" && asked !== "expired-tools" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, achievements: 14, warps: 3, missing: [] },
 };
 const liveNote = (): LiveNote => ({
   at: now() - 2 * 3600, energy: 143, energy_max: 300, full_at: now() - 2 * 3600 + 157 * 360, reserve: 420, daily: 300, daily_max: 500, echoes: 1, echoes_max: 3,
@@ -121,7 +130,7 @@ const screenStatus = (): ScreenStatus => ({
   parts: ["summary", "light_cone", "relic:head", "relic:hands"], needs_summary: false,
   account_id: accounts[0]?.id ?? null, unknown_uid: null, unknown_name: null, samples_left: 0, achievements: 12, bag: 4, image: [3840, 2160],
   tour: {
-    running: false, started: true, characters: 14, skipped: 3, complete: 9, end: "user", at: [pack.characters[2].id, "relics"],
+    running: false, started: true, characters: 14, skipped: 3, complete: 9, teams: 6, teams_missed: [], page: "characters", end: "user", at: [pack.characters[2].id, "relics"],
     missed: [{ character_id: pack.characters[1].id, parts: ["traces", "relic:rope"] }],
   },
 });
@@ -185,7 +194,7 @@ function stats(list: Pull[]): PoolStats[] {
     const pool = poolOf(p.gacha_type);
     let s = map.get(pool);
     if (!s) {
-      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, average_pity: 0, fifty_played: 0, fifty_won: 0, luck: null, first_time: p.time, last_time: p.time };
+      s = { pool, total: 0, pity5: 0, pity4: 0, hard_pity: pool === "light_cone" ? 80 : pool === "departure" ? 50 : 90, guaranteed: false, five_stars: [], four_star_count: 0, four_stars_known: true, average_pity: 0, fifty_played: 0, fifty_won: 0, luck: null, first_time: p.time, last_time: p.time };
       map.set(pool, s);
     }
     s.total++; s.pity5++; s.pity4++; s.last_time = p.time;
@@ -273,6 +282,10 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     case "setting_set":
       settings.set(a.key, a.value);
       return null;
+    case "transfer_pack":
+      return crypto.getRandomValues(new Uint8Array(30_000)).join("");
+    case "transfer_touched":
+      return false;
     case "accounts_list":
       return accounts;
     case "account_add": {
@@ -331,6 +344,16 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
         { id: "y", characters: [1310, 1225, 1303, 1301], first_at: now() - 9 * 86400, last_at: now() - 7200 },
         { id: "z", characters: [1003, 1005, 1006, 1004], first_at: now() - 9 * 86400, last_at: now() - 5 * 86400 },
       ];
+    case "teams_list":
+      return [...teams].sort((x, y) => Number(y.favorite) - Number(x.favorite) || (x.game_slot ?? 100) - (y.game_slot ?? 100) || y.created_at - x.created_at);
+    case "team_save": {
+      const team = { ...a.team, id: a.team.id || crypto.randomUUID(), created_at: a.team.created_at || now(), updated_at: now() };
+      teams = [...teams.filter((t) => t.id !== team.id), team];
+      return team.id;
+    }
+    case "team_delete":
+      teams = teams.filter((t) => t.id !== a.id);
+      return null;
     case "endgame_list":
       return [...runs].sort((x, y) => y.at - x.at);
     case "endgame_save": {

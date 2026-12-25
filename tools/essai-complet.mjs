@@ -75,6 +75,19 @@ export async function tour({ page, send, wait, until, port }) {
   const pages = await page("[...document.querySelectorAll('nav .stop')].map((b) => b.getAttribute('aria-label'))");
   for (const p of pages) await step(p, async () => { await open(p); await look(p); });
 
+  await step("Équipe enregistrée", async () => {
+    const field = (selector, value) => page(`(() => { const i = document.querySelector(${js(selector)}); i.value = ${js(value)}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await open("Équipes");
+    await click("button", "Nouvelle équipe");
+    await until("Fenêtre de composition", () => page("!!document.querySelector('dialog .grid .one')"));
+    await field("dialog .field input", "Équipe d'essai");
+    for (let i = 0; i < 4; i++) await click("dialog .grid .one[aria-pressed=false]");
+    await look("Nouvelle équipe");
+    await click("dialog button", "Enregistrer");
+    await until("Équipe dans la page", () => page(`[...document.querySelectorAll("main .card h2")].some((h) => h.innerText === "Équipe d'essai")`));
+    await look("Équipes, avec une équipe");
+  });
+
   await step("Bulles d'aide", async () => {
     await open("Vœux");
     const out = await page(`(async () => {
@@ -97,6 +110,7 @@ export async function tour({ page, send, wait, until, port }) {
   await step("Actualités", async () => {
     await open("Accueil");
     await click("main [aria-label='Ouvrir : Actualités']");
+    await until("Page Actualités", () => page("document.querySelector('main h1')?.innerText.match(/Actualités|Annonces/)"));
     const count = await until("liste", () => page("document.querySelectorAll('main ul li').length > 9 && document.querySelectorAll('main ul li').length"));
     await look("Actualités");
     facts.push(`Actualités : ${count} publications affichées`);
@@ -232,7 +246,9 @@ export async function tour({ page, send, wait, until, port }) {
     await until("avertissement", () => page("!!document.querySelector('dialog[open] input[type=checkbox]')"));
     await look("HoYoLAB, avertissement");
     if (!real) return click("dialog[open] button", "Annuler");
-    await page("document.querySelector('dialog[open] input[type=checkbox]').click()");
+    // L'accès prolongé aux succès et aux vœux doit rester un choix du joueur.
+    if (await page("[...document.querySelectorAll('dialog[open] input[type=checkbox]')].some((i) => i.checked)")) defects.push("HoYoLAB : une case est cochée d'avance");
+    await click("dialog[open] label", "J'ai compris le risque");
     await wait(200);
     await click("dialog[open] button", "Ouvrir HoYoLAB");
     const target = await until("fenêtre HoYoLAB", async () =>

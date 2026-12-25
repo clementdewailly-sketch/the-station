@@ -126,7 +126,7 @@
           <label class="sure"><input type="checkbox" checked={counters[kind].guaranteed} onchange={(e) => setCounter(kind, { guaranteed: e.currentTarget.checked })} />Garanti</label>
         </div>
       {/each}
-      {#if !warps.hasHistory}<p class="small dim">En jeu, ouvre l'historique de la bannière et compte les sauts depuis ton dernier 5★. Un historique importé les remplit tout seul.</p>{/if}
+      {#if !warps.hasHistory}<p class="small dim">En jeu, ouvre l'historique de la bannière et compte les sauts depuis ton dernier 5★. Un historique importé ou ton compte HoYoLAB les remplit tout seul.</p>{/if}
     </section>
 
     <section class="panel stack">

@@ -200,6 +200,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Workflows inchangés sur main ?
+        shell: bash
+        # GitHub refuse de créer une version sur un commit dont les workflows ne
+        # sont plus ceux de main. Autant le dire avant quinze minutes de
+        # construction : le passage suivant sur main publiera.
+        run: |
+          git fetch --depth=1 origin main
+          if ! git diff --quiet HEAD FETCH_HEAD -- .github/workflows; then
+            echo "::error::Les workflows ont changé sur main depuis ce commit : c'est le passage suivant qui publiera."
+            exit 1
+          fi
+
       - uses: ./.github/actions/preparer
         with:
           cache: programme

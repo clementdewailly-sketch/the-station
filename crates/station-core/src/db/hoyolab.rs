@@ -4,10 +4,42 @@ use super::builds::{build_of, drop_stale_stats, keep_first_build, record_build};
 use super::characters::{load_characters, save_stats, write_character, State};
 use super::relics::{grew_into, insert_relic, load_bag, same_relic};
 use super::*;
-use crate::hoyolab::{Characters, ReadCharacter, ReadRun};
+use crate::hoyolab::{Characters, ReadCharacter, ReadRun, WarpRead};
 use crate::screen::Stats;
 
+fn warps_key(account_id: &str) -> String {
+    format!("hoyolab.warps.{account_id}")
+}
+
 impl Db {
+    /// Vœux lus sur HoYoLAB, par bannière.
+    pub fn hoyolab_warps(&self, account_id: &str) -> Result<Vec<WarpRead>> {
+        let saved = self.setting(&warps_key(account_id))?;
+        Ok(saved.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+    }
+
+    /// Remplace les bannières lues ; les autres gardent leur dernière lecture.
+    pub fn apply_hoyolab_warps(&mut self, account_id: &str, reads: &[WarpRead]) -> Result<()> {
+        if reads.is_empty() {
+            return Ok(());
+        }
+        let mut all = self.hoyolab_warps(account_id)?;
+        all.retain(|w| !reads.iter().any(|r| r.pool == w.pool));
+        all.extend_from_slice(reads);
+        self.set_setting(&warps_key(account_id), &serde_json::to_string(&all)?)
+    }
+
+    /// Coche les succès obtenus d'après HoYoLAB et renvoie combien sont
+    /// nouveaux. Ne décoche jamais rien, et garde les dates déjà notées.
+    pub fn apply_hoyolab_achievements(&mut self, account_id: &str, done: &[u32]) -> Result<u32> {
+        let known: std::collections::HashSet<u32> = self.achievements(account_id)?.into_iter().map(|a| a.0).collect();
+        let fresh: Vec<u32> = done.iter().copied().filter(|id| !known.contains(id)).collect();
+        if !fresh.is_empty() {
+            self.set_achievements(account_id, &fresh, true)?;
+        }
+        Ok(fresh.len() as u32)
+    }
+
     /// Enregistre les personnages lus sur HoYoLAB. Ceux qui n'y sont pas ne
     /// sont pas touchés, et rien n'est noté pour ceux qui n'ont pas changé.
     pub fn apply_hoyolab(&mut self, account_id: &str, read: &Characters) -> Result<ShowcaseReport> {

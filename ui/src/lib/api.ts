@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { ScreenStatus, TourChoice } from "./screen";
 import type { ActusPack } from "./actus.svelte";
 import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
@@ -121,11 +122,14 @@ export interface HoyolabStatus {
   waiting: boolean;
   reading: boolean;
   auto: boolean;
+  /** Succès et vœux lisibles sans se reconnecter, et si le joueur a demandé que ce soit toujours le cas. */
+  tools: boolean;
+  renew: boolean;
   read_at: number;
   next_at: number;
   problem: string | null;
   /** `missing` : pages refusées et raison. */
-  report: { added: number; updated: number; runs: number; skipped: number; missing: [string, string][] } | null;
+  report: { added: number; updated: number; runs: number; skipped: number; achievements: number; warps: number; missing: [string, string][] } | null;
 }
 
 /** Énergie et activités au moment `at`. */
@@ -153,39 +157,23 @@ export interface SeenLineup {
   last_at: number;
 }
 
-export interface ScreenStatus {
-  supported: boolean;
-  /** The Station a été lancée en administrateur. */
-  elevated: boolean;
-  phase: "off" | "loading" | "no_game" | "hidden" | "black" | "too_small" | "watching" | "error";
-  message: string | null;
-  character_id: number | null;
-  last_character: number | null;
-  parts: string[];
-  needs_summary: boolean;
-  account_id: string | null;
-  unknown_uid: string | null;
-  unknown_name: { name: string; path: string } | null;
-  samples_left: number;
-  /** Succès et reliques libres lus depuis l'ouverture du jeu. */
-  achievements: number;
-  bag: number;
-  /** Largeur et hauteur de l'image du jeu. */
-  image: [number, number] | null;
-  tour: {
-    running: boolean;
-    started: boolean;
-    characters: number;
-    /** Passés, car déjà lus en entier récemment. */
-    skipped: number;
-    /** Lus en entier pendant cet import. */
-    complete: number;
-    missed: { character_id: number; parts: string[] }[];
-    /** Personnage et partie en cours, ou au moment de l'arrêt. */
-    at: [number, string] | null;
-    end: "finished" | "no_sheet" | "no_response" | "lost" | "user" | "not_in_front" | "denied" | "failed" | null;
-  } | null;
+/** Équipe enregistrée, composée dans l'app ou relevée dans un emplacement du jeu. */
+export interface SavedTeam {
+  /** Vide pour une nouvelle équipe. */
+  id: string;
+  /** Nom choisi dans l'app ; vide s'il n'y en a pas. */
+  name: string;
+  /** Emplacement dans le jeu, à partir de 1 : les membres suivent alors le jeu. */
+  game_slot: number | null;
+  game_name: string;
+  characters: number[];
+  note: string;
+  favorite: boolean;
+  created_at: number;
+  source: string;
+  updated_at: number;
 }
+export type { ScreenStatus, TourChoice };
 
 export interface CharacterInput {
   character_id: number;
@@ -233,6 +221,8 @@ export interface PoolStats {
   guaranteed: boolean;
   five_stars: FiveStar[];
   four_star_count: number;
+  /** Faux : compteurs de HoYoLAB, qui ne donne que les 5★. */
+  four_stars_known: boolean;
   average_pity: number;
   /** 50/50 joués, hors garantie, et gagnés. */
   fifty_played: number;
@@ -711,13 +701,13 @@ export const api = {
 
   screenStatus: () => call<ScreenStatus>("screen_status"),
   screenSamples: () => call<void>("screen_samples"),
-  screenTourStart: (minLevel: number, resume: boolean) => call<void>("screen_tour_start", { minLevel, resume }),
+  screenTourStart: (what: TourChoice) => call<void>("screen_tour_start", { ...what }),
   screenTourStop: () => call<void>("screen_tour_stop"),
   screenSamplesDir: () => call<string>("screen_samples_dir"),
   screenDiagnostic: () => call<string>("screen_diagnostic"),
   hoyolabStatus: () => call<HoyolabStatus>("hoyolab_status"),
   hoyolabNote: (accountId: string) => call<LiveNote | null>("hoyolab_note", { accountId }),
-  hoyolabOpen: (check: boolean) => call<void>("hoyolab_open", { check }),
+  hoyolabOpen: (check: boolean, renew = false) => call<void>("hoyolab_open", { check, renew }),
   hoyolabRead: (auto: boolean) => call<void>("hoyolab_read", { auto }),
   hoyolabAuto: (on: boolean) => call<void>("hoyolab_auto", { on }),
   hoyolabDisconnect: () => call<void>("hoyolab_disconnect"),
@@ -727,6 +717,9 @@ export const api = {
   buildDelete: (accountId: string, id: string) => core<void>("build_delete", { accountId, id }),
   lineups: (accountId: string) => core<SeenLineup[]>("lineups_list", { accountId }),
   lineupDelete: (accountId: string, id: string) => core<void>("lineup_delete", { accountId, id }),
+  teams: (accountId: string) => core<SavedTeam[]>("teams_list", { accountId }),
+  teamSave: (accountId: string, team: SavedTeam) => core<string>("team_save", { accountId, team }),
+  teamDelete: (accountId: string, id: string) => core<void>("team_delete", { accountId, id }),
   endgame: (accountId: string) => core<EndgameRun[]>("endgame_list", { accountId }),
   endgameSave: (accountId: string, run: EndgameRun) => core<string>("endgame_save", { accountId, run }),
   endgameDelete: (accountId: string, id: string) => core<void>("endgame_delete", { accountId, id }),
@@ -763,6 +756,10 @@ export const api = {
       throw new Error(typeof e === "string" ? e : String(e));
     }
   },
+  /** Du PC à l'iPhone : tout ce qu'il faut envoyer, en texte. */
+  transferPack: () => core<string>("transfer_pack"),
+  /** Quelque chose a été noté ici depuis le dernier envoi reçu. */
+  transferTouched: () => core<boolean>("transfer_touched"),
   backupSave: (path: string) => call<void>("backup_save", { path }),
   /** Remplace toutes les données ; renvoie la copie gardée de celles d'avant. */
   backupRestore: (path: string) => call<string>("backup_restore", { path }),

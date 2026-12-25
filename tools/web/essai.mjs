@@ -11,7 +11,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
+import { encode } from "uqr";
 import { inspect, roster } from "../essai-complet.mjs";
+import { Sender, SIZES, squeeze } from "../../ui/src/lib/transfer/codes.ts";
 
 const out = resolve(import.meta.dirname, "../../dist-web");
 const shots = process.argv[2];
@@ -34,8 +36,10 @@ const home = `http://127.0.0.1:${port}/the-station/`;
 // --- Navigateur ---------------------------------------------------------------
 const chrome = process.env.CHROME ?? ["/usr/bin/google-chrome", "/usr/bin/chromium", "/opt/pw-browsers/chromium"].find(existsSync);
 const profile = mkdtempSync(join(tmpdir(), "essai-web-"));
+/** Ce que « filme » l'appareil photo : écrit plus bas, une fois les codes connus. */
+const camera = join(profile, "camera.y4m");
 const proxy = process.env.HTTPS_PROXY ? [`--proxy-server=${process.env.HTTPS_PROXY}`, "--proxy-bypass-list=127.0.0.1", "--ignore-certificate-errors"] : [];
-const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`, ...proxy, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--remote-debugging-port=0", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${camera}`, `--user-data-dir=${profile}`, ...proxy, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const debug = await new Promise((ok, no) => {
   let seen = "";
   browser.stderr.on("data", (d) => { const m = (seen += d).match(/ws:\/\/[^/]+/); if (m) ok(m[0].replace("ws", "http")); });
@@ -44,6 +48,9 @@ const debug = await new Promise((ok, no) => {
 
 /** Sous-stats d'une relique +15 : deux jets chacune, aux valeurs du jeu. */
 const subs = [["CriticalChanceBase", 0.058], ["CriticalDamageBase", 0.116], ["SpeedDelta", 4], ["AttackAddedRatio", 0.077], ["HPAddedRatio", 0.077]];
+
+/** Personnage que seul le PC a, au moment de l'envoi. */
+const NEW = [1310, 1309, 1112, 1220].find((id) => !roster.includes(id));
 
 const defects = [];
 /** Mise en page : signalé, sans bloquer le travail des autres pages. */
@@ -94,6 +101,33 @@ async function until(what, fn, seconds = 20) {
     await wait(150);
   }
   throw new Error(`${what} : rien après ${seconds} s${last ? ` (${last.message})` : ""}`);
+}
+
+/** Vidéo des codes affichés par le PC, comme un téléphone tenu à la main : penchée,
+ *  un peu floue, sur fond gris, avec des images prises entre deux codes. */
+async function filmCodes(text) {
+  const [w, h, tilt] = [1920, 1080, 0.07];
+  const sender = new Sender(await squeeze(text), SIZES.fast);
+  const total = Math.ceil(sender.blocks * 1.6) + 8;
+  const views = [];
+  for (let seq = 0; seq < total; seq++) {
+    const { data: cells, size } = encode(Array.from(sender.frame(seq)), { ecc: "L", border: 4 });
+    const px = (h * 0.86) / size;
+    const luma = Buffer.alloc(w * h, 70);
+    const at = (x, y) => {
+      const u = (x - w / 2) * Math.cos(tilt) + (y - h / 2) * Math.sin(tilt);
+      const v = (y - h / 2) * Math.cos(tilt) - (x - w / 2) * Math.sin(tilt);
+      const line = cells[Math.floor(v / px + size / 2)];
+      const on = line?.[Math.floor(u / px + size / 2)];
+      return on === undefined ? 70 : on ? 45 : 205;
+    };
+    for (let y = 1; y < h - 1; y++) for (let x = (w - h) >> 1; x < (w + h) >> 1; x++) luma[y * w + x] = (at(x - 0.7, y - 0.7) + at(x + 0.7, y - 0.7) + at(x - 0.7, y + 0.7) + at(x + 0.7, y + 0.7)) >> 2;
+    if (seq % 4 === 3) luma.set(views[seq - 1].subarray(0, (w * h) / 2));
+    views.push(luma);
+  }
+  const colour = Buffer.alloc((w * h) / 2, 128);
+  writeFileSync(camera, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F12:1 Ip A1:1 C420jpeg\n`), ...views.flatMap((v) => [Buffer.from("FRAME\n"), v, colour])]));
+  return sender.blocks;
 }
 
 let t; // onglet en cours
@@ -148,7 +182,7 @@ try {
 
   // Sauvegarde fictive, écrite par un second cœur comme le ferait l'app du PC.
   const worker = `assets/${readdirSync(join(out, "assets")).find((f) => /^worker-.*\.js$/.test(f))}`;
-  const save = Buffer.from(await t.page(`(async () => {
+  const [saved, sent] = await t.page(`(async () => {
     const w = new Worker(${js(home + worker)}, { type: "module" });
     let n = 0; const waiting = new Map();
     w.onmessage = ({ data }) => { const p = waiting.get(data.id); data.error !== undefined ? p.no(new Error(data.error)) : p.ok(data.result); };
@@ -170,12 +204,15 @@ try {
     const item = (i) => ({ uid: "700000000", id: String(1700000000000000000n + BigInt(i)), gacha_id: "2003", gacha_type: "11", item_id: i % 45 === 44 ? "1308" : "20000", name: i % 45 === 44 ? "Acheron" : "Flèches", item_type: i % 45 === 44 ? "Personnage" : "Cône de lumière", rank_type: i % 45 === 44 ? "5" : "3", count: "1", time: "2025-01-" + String(1 + (i % 28)).padStart(2, "0") + " 12:00:00" });
     await ask({ kind: "warps", bytes: new TextEncoder().encode(JSON.stringify({ info: { uid: "700000000", lang: "fr-fr", srgf_version: "v1.0", region_time_zone: 1 }, list: [...Array(100).keys()].map(item) })) });
     const bytes = await ask({ kind: "export" });
+    // Le PC a ensuite un personnage de plus, que l'iPhone recevra par les codes.
+    await call("character_save", { accountId: id, input: { character_id: ${NEW}, level: 80, eidolon: 0, light_cone: null } });
+    const pack = await call("transfer_pack", {});
     w.terminate();
     let s = ""; for (const b of bytes) s += String.fromCharCode(b);
-    return btoa(s);
-  })()`), "base64");
+    return [btoa(s), pack];
+  })()`);
   const copy = join(profile, "sauvegarde.sqlite");
-  writeFileSync(copy, save);
+  writeFileSync(copy, Buffer.from(saved, "base64"));
 
   // --- Reprise de la sauvegarde, par le vrai choix de fichier ------------------
   await step("Reprise de la sauvegarde", async () => {
@@ -183,6 +220,7 @@ try {
     await look("Compte, sans données");
     // Le champ de fichier n'est pas dans la page : on le retient à sa création.
     await t.page("(() => { const click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type === 'file') window.essai = this; else click.call(this); }; })()");
+    await t.page("document.querySelector('main details:has(button)').open = true");
     await click("main button", "Choisir la sauvegarde");
     await until("choix du fichier", () => t.page("!!window.essai"));
     const { result } = await t.send("Runtime.evaluate", { expression: "window.essai" });
@@ -193,6 +231,33 @@ try {
     const count = await until("personnages repris", () => t.page("document.querySelectorAll('button.portrait').length"));
     if (count !== roster.length) defects.push(`Reprise : ${count} personnages au lieu de ${roster.length}`);
     facts.push(`sauvegarde reprise, ${count} personnages`);
+  });
+
+  // --- Mise à jour depuis le PC, par l'appareil photo, puis retour en arrière ------
+  await step("Réception du PC", async () => {
+    const blocks = await filmCodes(sent);
+    const owned = async (what, wanted) => {
+      await started();
+      await go("Personnages");
+      await until(what, () => t.page(`document.querySelectorAll('button.portrait').length === ${wanted}`));
+    };
+    await go("Accueil");
+    await click("main button", "Recevoir du PC");
+    const from = Date.now();
+    await t.page("window.avant = true");
+    await until("caméra ouverte", () => t.page("document.querySelector('dialog video')?.videoWidth > 0"));
+    await look("Réception du PC", 100);
+    await until("codes lus et page rechargée", () => t.page("!window.avant && !!document.querySelector('nav')"), 60).catch(async (e) => {
+      throw new Error(`${e.message} ; à l'écran : ${await t.page("document.querySelector('dialog')?.innerText")}`);
+    });
+    facts.push(`données reçues du PC en ${Date.now() - from} ms (${blocks} blocs)`);
+    await until("message de réussite", () => t.page("document.body.innerText.includes('Données du PC reçues')"), 10);
+    await owned("personnage reçu du PC", roster.length + 1);
+    await go("Compte et import");
+    await t.page("window.avant = true");
+    await click("main button", "Revenir aux données d'avant");
+    await until("page rechargée", () => t.page("!window.avant && !!document.querySelector('nav')"), 30);
+    await owned("données d'avant reprises", roster.length);
   });
 
   // --- Toutes les pages, avec leurs onglets -------------------------------------

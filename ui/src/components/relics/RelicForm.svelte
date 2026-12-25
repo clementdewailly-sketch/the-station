@@ -73,7 +73,7 @@
 </script>
 
 <Modal title="Noter une relique" {onclose}>
-  <p class="dim">Recopie ce que le jeu affiche.</p>
+  <p class="dim">Recopie ce que le jeu affiche. Plus rapide : ouvre la relique dans ton Sac, et The Station la note si la lecture à l'écran est active.</p>
   <form onsubmit={(e) => { e.preventDefault(); void send(false); }}>
     <label class="field wide"><span>Ensemble</span>
       <select bind:value={setId} required>

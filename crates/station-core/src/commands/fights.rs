@@ -58,6 +58,7 @@ pub(super) fn with_player<T>(
     let (characters, played) = {
         let db = lock(db)?;
         let mut played: Vec<Vec<u32>> = db.lineups(account)?.into_iter().map(|l| l.characters).collect();
+        played.extend(db.teams(account)?.into_iter().map(|t| t.characters));
         played.extend(db.endgame_runs(account)?.into_iter().flat_map(|r| r.teams));
         (db.characters(account)?, played)
     };

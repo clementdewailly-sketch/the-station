@@ -70,6 +70,8 @@ impl Capture {
 
     pub fn release_pointer(&mut self) {}
 
+    pub fn follow_pointer(&mut self) {}
+
     pub fn check_user(&self) -> Result<(), Refused> {
         Err(Refused::Failed)
     }
@@ -317,6 +319,11 @@ mod windows_impl {
         /// Oublie la position de la souris : un nouvel import peut commencer.
         pub fn release_pointer(&mut self) {
             self.pointer = None;
+        }
+
+        /// Prend la position actuelle de la souris comme point de départ.
+        pub fn follow_pointer(&mut self) {
+            self.pointer = cursor();
         }
 
         /// Vérifie que le jeu est devant et que l'utilisateur n'a pas repris la

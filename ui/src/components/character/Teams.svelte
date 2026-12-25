@@ -1,10 +1,11 @@
 <script lang="ts">
-  // Équipes de référence, puis celles que le joueur a vraiment jouées.
-  import { api, type OwnedCharacter, type SeenLineup } from "../../lib/api";
+  // Équipes de référence, puis celles du joueur.
+  import type { OwnedCharacter } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
-  import { ago, gendered } from "../../lib/format";
+  import { gendered } from "../../lib/format";
   import { either, nameOf } from "../../lib/kits";
   import { links, ownedSet, replacements, sameAs, shownAs } from "../../lib/teams";
+  import { allTeams, myTeams } from "../../lib/my-teams";
   import Empty from "../Empty.svelte";
   import GameImage from "../GameImage.svelte";
   import Team from "../Team.svelte";
@@ -12,7 +13,7 @@
   import Synergies from "./Synergies.svelte";
 
   let { id, characters }: { id: number; characters: OwnedCharacter[] } = $props();
-  let lineups = $state.raw<SeenLineup[]>([]);
+  let lineups = $state.raw<ReturnType<typeof allTeams>>([]);
   const data = $derived(catalogue.kits.get(id));
   const owned = $derived(ownedSet(characters.map((c) => c.character_id), [...catalogue.characters.keys()]));
   const has = (x: number) => owned.has(sameAs(x));
@@ -38,7 +39,7 @@
     void app.revision;
     const acc = app.account;
     let stale = false;
-    if (acc) void app.run(() => api.lineups(acc.id)).then((r) => !stale && r && (lineups = r.filter((l) => l.characters.includes(id)).slice(0, 6)));
+    if (acc) void app.run(() => myTeams(acc.id)).then((r) => !stale && r && (lineups = allTeams(r).filter((l) => l.characters.some((c) => sameAs(c) === sameAs(id))).slice(0, 6)));
     return () => (stale = true);
   });
 </script>
@@ -90,9 +91,9 @@
 
   {#if lineups.length}
     <section class="panel stack">
-      <h2>Tes équipes avec ce personnage</h2>
-      {#each lineups as l (l.id)}
-        <div class="row played"><span class="grow"><Team ids={l.characters} size={40} names /></span><span class="small dim">vue {ago(l.last_at)}</span></div>
+      <div class="row"><h2 class="grow">Tes équipes avec ce personnage</h2><button class="ghost" onclick={() => app.go("teams")}>Toutes mes équipes</button></div>
+      {#each lineups as l (l.key)}
+        <div class="row played"><span class="grow"><Team ids={l.characters} size={40} names /></span><span class="small dim">{l.name || "Jouée, pas enregistrée"}</span></div>
       {/each}
     </section>
   {/if}

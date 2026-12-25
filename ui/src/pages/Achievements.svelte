@@ -128,12 +128,12 @@
   </Empty>
 {:else if all.length}
   <section class="sums">
-    <div class="panel"><p><span class="big-num"><AnimatedNumber value={obtained} /></span> <span class="dim num">/ {int(all.length)}</span></p><p class="caps">succès cochés</p></div>
+    <div class="panel"><p><span class="big-num"><AnimatedNumber value={obtained} /></span> <span class="dim num">/ {int(all.length)}</span></p><p class="caps">succès cochés</p>{#if app.account.achievement_count}<p class="small dim">{int(app.account.achievement_count)} obtenus en jeu</p>{/if}</div>
     <div class="panel"><p><span class="big-num"><AnimatedNumber value={jades} /></span></p><p class="caps">jades à gagner, soit {int(Math.floor(jades / JADES_PER_WARP))} sauts</p></div>
     <div class="panel"><p><span class="big-num"><AnimatedNumber value={marks.pinned.filter((id) => !done.has(id)).length} /></span></p><p class="caps">épinglés à faire</p></div>
   </section>
   {#if behind > 0}
-    <p class="notice behind">Ton profil en jeu en compte {int(app.account.achievement_count)} : il t'en reste {int(behind)} à cocher ici pour être à jour.</p>
+    <p class="notice behind">Ton profil en jeu en compte {int(app.account.achievement_count)} : il t'en reste {int(behind)} à cocher ici pour être à jour.{#if app.hoyolab?.supported && !app.hoyolab.tools} <button class="ghost" onclick={() => app.go("account")}>Les cocher avec HoYoLAB</button>{/if}</p>
   {/if}
 
   <div class="layout">

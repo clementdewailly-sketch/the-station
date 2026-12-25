@@ -2,8 +2,8 @@
 //! session gardée chiffrée sur ce PC, lectures peu fréquentes.
 //!
 //! Le mot de passe est tapé dans la page de HoYoLAB : l'app ne le voit pas. La
-//! fenêtre est privée, rien n'y reste une fois fermée. Des cookies, seuls les
-//! trois utiles à la lecture sont gardés, chiffrés par Windows pour ce compte
+//! fenêtre est privée, rien n'y reste une fois fermée. Des cookies, seuls ceux
+//! utiles à la lecture sont gardés, chiffrés par Windows pour ce compte
 //! Windows, dans un fichier à part : la base du joueur part dans les
 //! sauvegardes et la synchro, la session jamais. L'interface n'y a pas accès.
 
@@ -12,7 +12,8 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::Serialize;
-use station_core::hoyolab::{self, secret, Client, Note, Problem, Session};
+use station_core::catalogue::Catalogue;
+use station_core::hoyolab::{self, secret, Client, Note, Pass, Problem, Session, ToolHarvest};
 use station_core::now_secs;
 use tauri::webview::{cookie, NewWindowResponse};
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
@@ -60,6 +61,9 @@ pub struct Report {
     updated: u32,
     runs: u32,
     skipped: u32,
+    /// Succès nouvellement cochés, et bannières lues.
+    achievements: u32,
+    warps: u32,
     /// Pages refusées et raison.
     missing: Vec<(String, &'static str)>,
 }
@@ -71,6 +75,10 @@ pub struct Status {
     waiting: bool,
     reading: bool,
     auto: bool,
+    /// Les succès et les vœux peuvent être relus sans se reconnecter.
+    tools: bool,
+    /// Le joueur a demandé qu'ils le soient toujours.
+    renew: bool,
     read_at: u64,
     /// Pas de nouvelle lecture avant cette heure.
     next_at: u64,
@@ -91,15 +99,29 @@ impl Store {
     }
 
     fn keep(&self, session: Session) -> Res<()> {
+        self.save(&mut self.lock(), session)
+    }
+
+    /// Range les jetons renouvelés, sauf si le joueur s'est déconnecté entre-temps.
+    fn renew(&self, session: &Session) -> Res<()> {
+        let mut i = self.lock();
+        match &i.session {
+            Some(now) if now.same(session) && now != session => self.save(&mut i, session.clone()),
+            _ => Ok(()),
+        }
+    }
+
+    fn save(&self, inner: &mut Inner, session: Session) -> Res<()> {
         let sealed = secret::seal(&serde_json::to_vec(&session)?)
             .ok_or_else(|| UiError("Windows n'a pas pu chiffrer la session : rien n'a été gardé.".into()))?;
         write_atomic(&self.path, &sealed)?;
-        self.lock().session = Some(session);
+        inner.session = Some(session);
         Ok(())
     }
 
     fn forget(&self) -> std::io::Result<()> {
-        self.lock().session = None;
+        let mut i = self.lock();
+        i.session = None;
         match std::fs::remove_file(&self.path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
@@ -117,6 +139,8 @@ fn status(state: &AppState) -> Res<Status> {
         waiting: i.waiting,
         reading: i.reading,
         auto: db.setting(AUTO)?.as_deref() != Some("0"),
+        tools: i.session.as_ref().is_some_and(|s| s.opens_tools(now_secs())),
+        renew: i.session.as_ref().is_some_and(|s| s.pass.is_some()),
         read_at,
         next_at: if read_at > 0 { read_at + MIN_WAIT } else { 0 },
         problem: db.setting(PROBLEM)?.filter(|p| !p.is_empty()),
@@ -142,10 +166,11 @@ pub fn hoyolab_note(state: State<AppState>, account_id: String) -> Res<Option<No
     Ok(saved.and_then(|s| serde_json::from_str(&s).ok()))
 }
 
-/// Cookies de HoYoLAB dans la fenêtre, si elle est encore ouverte.
-fn session_in(window: &tauri::WebviewWindow) -> Option<Session> {
+/// Connexion présente dans la fenêtre, si elle est encore ouverte.
+fn session_in(window: &tauri::WebviewWindow) -> Option<(Session, Option<Pass>)> {
     let cookies = window.cookies_for_url(Url::parse(SITE).ok()?).ok()?;
-    Session::from_cookies(cookies.iter().map(|c| (c.name(), c.value())))
+    let pairs = || cookies.iter().map(|c| (c.name(), c.value()));
+    Some((Session::from_cookies(pairs())?, Pass::from_cookies(pairs())))
 }
 
 /// Remet la session dans la fenêtre, pour passer un contrôle sans se
@@ -162,8 +187,9 @@ fn put_session(window: &tauri::WebviewWindow, s: &Session) {
 /// Ouvre la vraie page de HoYoLAB. Pas encore connecté : l'app attend que le
 /// joueur le soit, puis ferme la fenêtre et lit. Déjà connecté (`check`) :
 /// le joueur passe le contrôle demandé et ferme la fenêtre lui-même.
+/// `renew` : garder de quoi relire les succès et les vœux après deux jours.
 #[tauri::command]
-pub async fn hoyolab_open(app: AppHandle, state: State<'_, AppState>, check: bool) -> Res<()> {
+pub async fn hoyolab_open(app: AppHandle, state: State<'_, AppState>, check: bool, renew: bool) -> Res<()> {
     if !cfg!(windows) {
         return Err(UiError("La connexion à HoYoLAB n'existe que dans l'app Windows.".into()));
     }
@@ -199,14 +225,18 @@ pub async fn hoyolab_open(app: AppHandle, state: State<'_, AppState>, check: boo
 
     std::thread::spawn(move || {
         let checking = known.is_some();
-        let mut last: Option<Session> = None;
+        let mut last: Option<(Session, Option<Pass>)> = None;
+        let mut calm = 0;
         while let Some(w) = app.get_webview_window(WINDOW) {
             std::thread::sleep(Duration::from_millis(1500));
             let seen = session_in(&w);
             // Vue deux fois de suite : la page a fini de la mettre en place.
             let steady = seen.is_some() && seen == last;
             last = seen.or(last);
-            if steady && !checking {
+            calm = if steady { calm + 1 } else { 0 };
+            // Le témoin des succès et des vœux peut arriver un peu après.
+            let whole = last.as_ref().is_some_and(|l| l.1.is_some()) || calm > 3;
+            if steady && whole && !checking {
                 let _ = w.close();
                 break;
             }
@@ -216,15 +246,27 @@ pub async fn hoyolab_open(app: AppHandle, state: State<'_, AppState>, check: boo
         if !std::mem::take(&mut state.hoyolab.lock().waiting) {
             return tell(&app);
         }
+        let mut pass = None;
         let connected = match last {
-            Some(s) => state.hoyolab.keep(s).is_ok(),
+            Some((mut s, seen)) => {
+                if checking {
+                    // Même connexion : ce qui était gardé le reste.
+                    if let Some(k) = &known {
+                        (s.tools, s.pass) = (k.tools.clone(), k.pass.clone());
+                    }
+                } else {
+                    s.pass = seen.clone().filter(|_| renew);
+                }
+                pass = seen;
+                state.hoyolab.keep(s).is_ok()
+            }
             None => checking,
         };
         if connected {
             if let Ok(db) = lock_db(&state) {
                 let _ = db.set_setting(PROBLEM, "");
             }
-            start(&app);
+            start(&app, pass);
         }
         tell(&app);
     });
@@ -242,7 +284,7 @@ pub fn hoyolab_read(app: AppHandle, state: State<AppState>, auto: bool) -> Res<(
     let now = now_secs();
     if auto {
         if s.auto && s.problem.is_none() && now >= s.read_at + AUTO_WAIT {
-            start(&app);
+            start(&app, None);
         }
         return Ok(());
     }
@@ -252,7 +294,7 @@ pub fn hoyolab_read(app: AppHandle, state: State<AppState>, auto: bool) -> Res<(
     if now < s.next_at {
         return Err(UiError(format!("Prochaine lecture possible dans {} min.", (s.next_at - now).div_ceil(60))));
     }
-    start(&app);
+    start(&app, None);
     Ok(())
 }
 
@@ -306,7 +348,9 @@ pub fn hoyolab_diagnostic(app: AppHandle, state: State<AppState>) -> String {
     out
 }
 
-fn start(app: &AppHandle) {
+/// `pass` : témoin de la connexion qui vient d'avoir lieu. Il sert à cette
+/// lecture puis disparaît, sauf si le joueur a demandé à le garder.
+fn start(app: &AppHandle, pass: Option<Pass>) {
     let state = app.state::<AppState>();
     {
         let mut i = state.hoyolab.lock();
@@ -319,7 +363,7 @@ fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         // Une panique ne doit pas laisser l'app croire qu'elle lit toujours.
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read(&app)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read(&app, pass.as_ref())));
         let state = app.state::<AppState>();
         let problem = match result {
             Ok(Ok(problem)) => problem,
@@ -340,10 +384,11 @@ fn start(app: &AppHandle) {
 }
 
 /// Lit chaque compte de jeu lié. Renvoie ce qui a arrêté la lecture.
-fn read(app: &AppHandle) -> Res<Option<&'static str>> {
+fn read(app: &AppHandle, pass: Option<&Pass>) -> Res<Option<&'static str>> {
     let state = app.state::<AppState>();
-    let Some(session) = state.hoyolab.lock().session.clone() else { return Ok(None) };
+    let Some(mut session) = state.hoyolab.lock().session.clone() else { return Ok(None) };
     let mut client = Client::new(session.clone());
+    let connected = |s: &Session| state.hoyolab.lock().session.as_ref().is_some_and(|now| now.same(s));
     let mut roles = match client.roles() {
         Ok(r) => r,
         Err(p) => return Ok(Some(p.code())),
@@ -373,7 +418,7 @@ fn read(app: &AppHandle) -> Res<Option<&'static str>> {
         let cat = catalogue(&state);
         let got = hoyolab::collect(&cat, &role.uid, !history.1, now_secs(), |page, params| client.page(&role.uid, page, params));
         // Déconnecté pendant la lecture : ce qui arrive ensuite est jeté.
-        if state.hoyolab.lock().session.as_ref() != Some(&session) {
+        if !connected(&session) {
             return Ok(None);
         }
         let mut db = lock_db(&state)?;
@@ -394,6 +439,31 @@ fn read(app: &AppHandle) -> Res<Option<&'static str>> {
         }
         report.missing.extend(got.problems.iter().map(|(page, p)| (page.clone(), p.code())));
         shapes.extend(got.shapes);
+        drop(db);
+        if stopped.is_some() {
+            break;
+        }
+
+        // Succès et vœux, avec leur propre jeton. Sans lui, le reste est déjà lu.
+        let extra = read_tools(&mut client, &mut session, pass, &cat, &role.uid);
+        if !connected(&session) {
+            return Ok(None);
+        }
+        state.hoyolab.renew(&session)?;
+        let mut db = lock_db(&state)?;
+        if let Some(done) = &extra.achievements {
+            report.achievements += db.apply_hoyolab_achievements(&account.id, done)?;
+            if got.achievements.is_none() {
+                db.set_achievement_count(&account.id, done.len() as u32)?;
+            }
+        }
+        db.apply_hoyolab_warps(&account.id, &extra.warps)?;
+        report.warps += extra.warps.len() as u32;
+        // Une panne de ces outils ne met pas fin à la connexion, qui vient de
+        // servir ; un contrôle ou un excès de demandes vaut pour tout HoYoLAB.
+        stopped = extra.problems.iter().map(|(_, p)| p).find(|p| matches!(p, Problem::Check | Problem::TooMany)).map(Problem::code);
+        report.missing.extend(extra.problems.iter().map(|(page, p)| (page.clone(), p.code())));
+        shapes.extend(extra.shapes);
         if stopped.is_some() {
             break;
         }
@@ -402,4 +472,39 @@ fn read(app: &AppHandle) -> Res<Option<&'static str>> {
     i.report = Some(report);
     i.shapes = shapes;
     Ok(stopped)
+}
+
+/// Lit les succès et les vœux d'un compte de jeu. Le jeton gardé sert tant qu'il
+/// est accepté ; un nouveau n'est demandé qu'une fois par lecture.
+fn read_tools(client: &mut Client, session: &mut Session, pass: Option<&Pass>, cat: &Catalogue, uid: &str) -> ToolHarvest {
+    // Une connexion toute fraîche remplace le jeton d'avant.
+    let at = session.tools.iter().position(|t| t.uid == uid);
+    let mut tool = at.map(|i| session.tools.swap_remove(i)).filter(|t| pass.is_none() && t.alive(now_secs()));
+    let pass = pass.cloned().or_else(|| session.pass.clone());
+    let failed = |p| ToolHarvest { problems: vec![(hoyolab::tools::ACCESS.into(), p)], ..Default::default() };
+    loop {
+        let kept = tool.is_some();
+        let mut t = match (tool.take(), &pass) {
+            (Some(t), _) => t,
+            (None, None) => return failed(Problem::Expired),
+            (None, Some(pass)) => match client.open_tools(uid, pass) {
+                Ok(t) => t,
+                Err(p) => {
+                    if p == Problem::Expired {
+                        session.pass = None;
+                    }
+                    return failed(p);
+                }
+            },
+        };
+        let got = hoyolab::collect_tools(cat, |page, params| client.tool_page(&mut t, page, params));
+        if !got.refused() {
+            session.tools.push(t);
+            return got;
+        }
+        // Jeton gardé et refusé : un nouveau, si c'est possible.
+        if !kept || pass.is_none() {
+            return got;
+        }
+    }
 }

@@ -55,6 +55,8 @@
     const linked = inWeb && (await openLink());
     if (inWeb) {
       addEventListener("hashchange", () => void openLink());
+      if (sessionStorage.getItem("recu")) app.toast("ok", "Données du PC reçues : ton iPhone est à jour.");
+      sessionStorage.removeItem("recu");
       void import("./lib/web/update").then((m) => m.keepUpToDate());
     }
     // Après une mise à jour (ou à la première ouverture), on montre les nouveautés.

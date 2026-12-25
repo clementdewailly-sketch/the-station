@@ -24,6 +24,8 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import Trash from "@lucide/svelte/icons/trash";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import Download from "@lucide/svelte/icons/download";
+import Smartphone from "@lucide/svelte/icons/smartphone";
+import ScanQrCode from "@lucide/svelte/icons/scan-qr-code";
 import Upload from "@lucide/svelte/icons/upload";
 import ScanEye from "@lucide/svelte/icons/scan-eye";
 import Palette from "@lucide/svelte/icons/palette";
@@ -79,11 +81,13 @@ import StepBack from "@lucide/svelte/icons/step-back";
 import StepForward from "@lucide/svelte/icons/step-forward";
 import SkipBack from "@lucide/svelte/icons/skip-back";
 import SkipForward from "@lucide/svelte/icons/skip-forward";
+import Flag from "@lucide/svelte/icons/flag";
 import Ellipsis from "@lucide/svelte/icons/ellipsis";
 
 export const icons = {
   home: House,
   characters: Users,
+  teams: Flag,
   account: IdCard,
   endgame: Swords,
   simulation: FlaskConical,
@@ -106,6 +110,8 @@ export const icons = {
   refresh: RefreshCw,
   download: Download,
   upload: Upload,
+  phone: Smartphone,
+  receive: ScanQrCode,
   scan: ScanEye,
   palette: Palette,
   show: Eye,

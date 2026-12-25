@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use crate::catalogue::Catalogue;
 use crate::combat::recruit::Found;
 use crate::combat::rotations::server_offset;
-use crate::db::{Account, CharacterInput, Db, EndgameRun, ModeEntry, PullImportReport};
+use crate::db::{Account, CharacterInput, Db, EndgameRun, ModeEntry, PullImportReport, Team};
 use crate::kits::{self, Kits};
 use crate::odds::{self, Goal};
 use crate::sheets::Sheets;
@@ -85,6 +85,10 @@ pub fn call(
         "setting_get" => reply(lock(db)?.setting(&a.get::<String>("key")?)?),
         "setting_set" => reply(lock(db)?.set_setting(&a.get::<String>("key")?, &a.get::<String>("value")?)?),
 
+        // Du PC à l'iPhone : le texte à envoyer, et s'il y a ici du nouveau à perdre.
+        "transfer_pack" => reply(lock(db)?.to_transfer()?),
+        "transfer_touched" => reply(lock(db)?.touched()?),
+
         "accounts_list" => reply(lock(db)?.accounts()?),
         "account_add" => reply(lock(db)?.ensure_account(a.get::<String>("uid")?.trim())?),
         "account_rename" => reply(lock(db)?.rename_account(&a.get::<String>("id")?, &a.get::<String>("nickname")?)?),
@@ -117,13 +121,26 @@ pub fn call(
         "build_delete" => reply(lock(db)?.delete_build(&a.account()?, &a.get::<String>("id")?)?),
         "lineups_list" => reply(lock(db)?.lineups(&a.account()?)?),
         "lineup_delete" => reply(lock(db)?.delete_lineup(&a.account()?, &a.get::<String>("id")?)?),
+        "teams_list" => reply(lock(db)?.teams(&a.account()?)?),
+        "team_save" => {
+            let team: Team = a.get("team")?;
+            if team.characters.iter().any(|id| game.catalogue.character(*id).is_none()) {
+                return Err(invalid("personnage inconnu du catalogue"));
+            }
+            reply(lock(db)?.save_team(&a.account()?, &team)?)
+        }
+        "team_delete" => reply(lock(db)?.delete_team(&a.account()?, &a.get::<String>("id")?)?),
         "endgame_list" => reply(lock(db)?.endgame_runs(&a.account()?)?),
         "endgame_save" => reply(lock(db)?.save_endgame_run(&a.account()?, &a.get::<EndgameRun>("run")?)?),
         "endgame_delete" => reply(lock(db)?.delete_endgame_run(&a.account()?, &a.get::<String>("id")?)?),
 
         "warps_get" => {
-            let pulls = lock(db)?.pulls(&a.account()?)?;
-            reply(json!({ "stats": gacha::stats(&pulls, &game.suivi.featured), "pulls": pulls }))
+            let (pulls, reads) = {
+                let (db, id) = (lock(db)?, a.account()?);
+                (db.pulls(&id)?, db.hoyolab_warps(&id)?)
+            };
+            let stats = gacha::with_hoyolab(gacha::stats(&pulls, &game.suivi.featured), &reads);
+            reply(json!({ "stats": stats, "pulls": pulls }))
         }
         // Bannières en cours et annoncées, à l'heure du serveur du compte.
         "warps_banners" => {
