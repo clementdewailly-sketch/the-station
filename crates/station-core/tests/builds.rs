@@ -83,7 +83,7 @@ fn a_change_opens_one_history_step_per_session() {
 #[test]
 fn manual_edits_keep_the_previous_state() {
     let (mut db, a) = setup();
-    let input = |level| CharacterInput { character_id: FIREFLY, level, eidolon: 0, light_cone: None };
+    let input = |level| CharacterInput { character_id: FIREFLY, level, eidolon: 0, upgrades: Default::default(), light_cone: None };
     db.save_character(&a.id, &input(70)).unwrap();
     db.save_character(&a.id, &input(80)).unwrap();
     let levels: Vec<u32> = db.builds(&a.id, FIREFLY).unwrap().iter().map(|b| b.data.level).collect();
@@ -278,6 +278,7 @@ fn the_showcase_moves_relics_without_copies() {
         level: 80,
         promotion: 6,
         eidolon: 0,
+        upgrades: Default::default(),
         light_cone: None,
         traces: vec![],
         relics,

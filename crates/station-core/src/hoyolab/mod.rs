@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::catalogue::{Affix, Catalogue, RelicPiece, Slot};
-use crate::enka::{main_value, sub_value, CharacterState, LightConeState, Relic, Stat, SubStat};
+use crate::enka::{main_value, sub_value, CharacterState, LightConeState, Relic, Stat, SubStat, Upgrades};
 use crate::screen::relic::solve_subs;
 use crate::screen::sheet::Shown;
 use crate::screen::{EndgameMode, EndgameResult, Stats};
@@ -427,6 +427,15 @@ fn traces(v: &Value) -> Vec<(u32, u32, bool)> {
     out
 }
 
+/// Ex-eidolon et Novaflare. Un champ absent ne dit rien.
+fn upgrades(v: &Value) -> Upgrades {
+    let ex = v["ex_ranks"].as_array().filter(|l| !l.is_empty());
+    Upgrades {
+        ex_eidolon: ex.map(|l| l.iter().any(|r| r["is_unlocked"].as_bool() == Some(true))),
+        novaflare: v.get("cur_enhanced_id").map(|_| num(v, "cur_enhanced_id") > 0),
+    }
+}
+
 /// Tous les personnages du compte (réponse « avatar/info »).
 pub fn characters(cat: &Catalogue, data: &Value) -> Characters {
     let mut out = Characters::default();
@@ -487,6 +496,7 @@ pub fn characters(cat: &Catalogue, data: &Value) -> Characters {
                 level: num(v, "level").clamp(1, 80),
                 promotion: 0,
                 eidolon: num(v, "rank").min(6),
+                upgrades: upgrades(v),
                 light_cone,
                 traces,
                 relics,

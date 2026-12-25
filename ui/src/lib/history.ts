@@ -32,6 +32,12 @@ export function changes(before: BuildData, after: BuildData): Change[] {
   };
   add("Niveau", String(before.level), String(after.level));
   add("Eidolon", `E${before.eidolon}`, `E${after.eidolon}`);
+  // Seulement si les deux états sont connus : l'apprendre n'est pas un changement.
+  const flag = (label: string, a: boolean | undefined, b: boolean | undefined, yes: string, no: string) => {
+    if (a !== undefined && b !== undefined) add(label, a ? yes : no, b ? yes : no);
+  };
+  flag("Ex-eidolon", before.ex_eidolon, after.ex_eidolon, "débloqué", "non débloqué");
+  flag("Novaflare", before.novaflare, after.novaflare, "activé", "désactivé");
   add("Cône", cone(before), cone(after));
 
   for (const slot of Object.keys(slotNames)) {

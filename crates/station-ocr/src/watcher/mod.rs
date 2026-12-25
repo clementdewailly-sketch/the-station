@@ -5,6 +5,7 @@
 //! fiche d'un personnage, et seulement quand l'image a changé.
 
 mod badges;
+mod eidolons;
 mod pages;
 mod speed;
 mod teams;
@@ -133,6 +134,8 @@ const POPUP_TITLE: Zone = Zone { x: 430.0, y: 270.0, w: 420.0, h: 76.0, anchor: 
 /// Ce que donne la lecture d'une page.
 enum Seen {
     Reading(Reading),
+    /// Page de l'Ex-eidolon : son état, et le bouton vers les six autres.
+    Ex(Option<bool>, (f32, f32)),
     /// Objet reconnu, mais que le personnage ne porte pas.
     NotWorn,
     /// Objet visible, mais lecture incomplète.
@@ -322,7 +325,7 @@ impl Watcher {
 
     /// Le panneau a changé : ce qui y avait été lu ne vaut plus.
     fn renew(&mut self) {
-        self.view.shown = Shown::Nothing;
+        (self.view.shown, self.view.original) = (Shown::Nothing, None);
         self.view.seq += 1;
     }
 
@@ -359,6 +362,7 @@ impl Watcher {
         let name = match z {
             z if z.x == TRACE_TREE.x => "traces",
             PANEL => "panneau",
+            EX_STATUS => "ex-eidolon",
             ACTION => "bouton",
             BAG_PANEL => "sac",
             BAG_OWNER => "porteur",
@@ -391,13 +395,12 @@ impl Watcher {
         };
         let mut text = format!("  image : {} × {}\n{}", img.width, img.height, zones.join("\n"));
         if tab == Some(Some(Tab::Eidolons)) {
-            let rings = eidolon_rings(|x, y| luma(img, view, x, y));
-            let rings: Vec<String> = rings.iter().map(|(b, g)| format!("{b:.0}/{g:.0}")).collect();
-            text += &format!("\n  anneaux : {}", rings.join(" "));
+            text += &eidolons::rings(img, view);
         }
         let result = match outcome {
             Seen::Reading(r) => r.part(),
             Seen::NotWorn => "objet non porté".into(),
+            Seen::Ex(..) => "page de l'Ex-eidolon".into(),
             Seen::Unsure => "relique vue, lecture incomplète".into(),
             Seen::Nothing => "rien de reconnu".into(),
         };
@@ -637,7 +640,8 @@ impl Watcher {
         }
 
         self.zones.borrow_mut().clear();
-        let outcome = self.read_page(img, view)?;
+        let page = self.read_page(img, view)?;
+        let outcome = self.leave_ex(page);
         self.note(img, view, &outcome);
         match outcome {
             Seen::NotWorn => {
@@ -671,7 +675,7 @@ impl Watcher {
                     self.context = None;
                 }
             }
-            Seen::Nothing => {}
+            Seen::Nothing | Seen::Ex(..) => {}
         }
         Ok(())
     }
@@ -704,11 +708,8 @@ impl Watcher {
 
         if on_page && tab != Some(Tab::Details) {
             if tab.is_none() || tab == Some(Tab::Eidolons) {
-                // Sur un écran plus haut, on ne sait pas d'avance où est accroché
-                // le dessin.
-                let found = shifts(view).find_map(|dy| eidolons(|x, y| luma(img, view, x, y + dy)));
-                if let Some(eidolon) = found {
-                    return Ok(Seen::Reading(Reading::Eidolon { eidolon }));
+                if let Some(seen) = self.read_eidolons(img, view, tab)? {
+                    return Ok(seen);
                 }
             }
             if tab.is_none() || tab == Some(Tab::Traces) {

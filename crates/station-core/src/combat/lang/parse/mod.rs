@@ -249,6 +249,10 @@ impl Parser {
                     self.need("{")?;
                     self.items(ent, top.as_deref_mut(), Gate::Eidolon(n))?;
                 }
+                "ex" => {
+                    self.need("{")?;
+                    self.items(ent, top.as_deref_mut(), Gate::Ex)?;
+                }
                 "t1" | "t2" | "t3" => {
                     let n = w.as_bytes()[1] - b'0';
                     self.need("{")?;

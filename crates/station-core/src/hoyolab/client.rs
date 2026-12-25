@@ -132,10 +132,12 @@ impl Client {
         } else {
             (FIVE_STAR_LIST, vec![("region", server), ("uid", &*uid)])
         };
+        // Les succès sont sur un site voisin de celui qui donne le jeton.
+        let home = page != ACHIEVEMENTS;
         let mut req = self
             .agent
             .get(url)
-            .header("Cookie", format!("{}; {}", self.session.cookie(), tool.cookie()))
+            .header("Cookie", format!("{}; {}", self.session.cookie(), tool.cookie(home)))
             .header("Origin", TOOL_PAGE)
             .header("Referer", format!("{TOOL_PAGE}/"))
             .header("x-rpc-lang", "fr-fr")
@@ -148,7 +150,7 @@ impl Client {
             req = req.query(k, v);
         }
         let resp = req.call().map_err(lost)?;
-        tool.absorb(crate::now_secs(), given(&resp));
+        tool.absorb(crate::now_secs(), home, given(&resp));
         answer(resp)
     }
 

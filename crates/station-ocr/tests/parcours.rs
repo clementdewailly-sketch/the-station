@@ -164,9 +164,11 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
         watcher.seek_menu(tour.seeks_menu());
         let action = tour.step(&watcher.view(), now);
         if std::env::var("DETAIL").is_ok() {
-            println!("{now:6.2} {:4} ms {:?} {:?} {action:?}", clock.elapsed().as_millis(), tour.place(), watcher.view().shown);
+            println!("{now:6.2} {:4} ms {:?} {:?} {action:?} écran {:?} depuis {:.2}", clock.elapsed().as_millis(), tour.place(), watcher.view().shown, screen.place, now - changed);
         }
-        now += clock.elapsed().as_secs_f64().max(0.15);
+        // LENT=4 : comme sur un ordinateur quatre fois moins rapide.
+        let slow: f64 = std::env::var("LENT").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+        now += (clock.elapsed().as_secs_f64() * slow).max(0.15);
         let mut next = screen;
         match action {
             Action::Done(end) => {
@@ -184,6 +186,7 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
                 };
                 now += 0.12;
             }
+            Action::Original(p) => panic!("aucun Ex-eidolon ici : {p:?}"),
             Action::NextTeam => {
                 let Place::Team(slot) = screen.place else { panic!("équipe suivante hors de la page") };
                 next.place = Place::Team((slot + 1).min(2));

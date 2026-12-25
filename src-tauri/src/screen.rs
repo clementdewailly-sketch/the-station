@@ -15,7 +15,7 @@ use station_capture::{Capture, Key, Refused, Unavailable};
 use station_core::catalogue::Catalogue;
 use station_core::screen::{ExtraNames, Recorder, Target, Tile, Viewport, Zone};
 use station_ocr::tour::pages::{is_tile, NEXT_TEAM};
-use station_ocr::tour::{is_safe, Action, End, Point, Tour, Visit};
+use station_ocr::tour::{is_original, is_safe, Action, End, Point, Tour, Visit};
 use station_ocr::{Event, Image, Ocr, Page, Rect, Watcher};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -690,6 +690,11 @@ fn play(tour: &mut Tour, watcher: &Watcher, capture: &mut Capture, view: &Viewpo
         }
         Action::Open(p) if !is_tile(p) => Err(Refused::Failed),
         Action::Open(p) => {
+            let (x, y) = pixels(p);
+            capture.click(x, y)
+        }
+        Action::Original(p) if !is_original(p) => Err(Refused::Failed),
+        Action::Original(p) => {
             let (x, y) = pixels(p);
             capture.click(x, y)
         }

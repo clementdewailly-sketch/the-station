@@ -186,6 +186,7 @@ impl Parser {
                 self.pos += 1;
                 Expr::Call(if f == "e" { Func::Eidolon } else { Func::Trace }, Who::Me, v as u32)
             }
+            "ex" => Expr::Call(Func::Ex, Who::Me, 0),
             "is" => {
                 let mut m = 0;
                 loop {

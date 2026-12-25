@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::enka::{LightConeState, Stat, SubStat};
+use crate::enka::{LightConeState, Stat, SubStat, Upgrades};
 use crate::hoyolab::RunDetail;
 use crate::provenance::{Source, Stamp};
 use crate::screen::{EndgameResult, Stats};
@@ -68,6 +68,8 @@ pub struct OwnedCharacter {
     pub level: u32,
     pub promotion: u32,
     pub eidolon: u32,
+    #[serde(flatten)]
+    pub upgrades: Upgrades,
     pub light_cone: Option<OwnedLightCone>,
     pub traces: Vec<(u32, u32)>,
     pub relics: Vec<OwnedRelic>,
@@ -95,6 +97,8 @@ pub enum BagEffect {
 pub struct BuildData {
     pub level: u32,
     pub eidolon: u32,
+    #[serde(flatten)]
+    pub upgrades: Upgrades,
     pub light_cone: Option<OwnedLightCone>,
     /// Triées par identifiant de point.
     pub traces: Vec<(u32, u32)>,
@@ -212,6 +216,8 @@ pub struct CharacterInput {
     pub character_id: u32,
     pub level: u32,
     pub eidolon: u32,
+    #[serde(flatten)]
+    pub upgrades: Upgrades,
     pub light_cone: Option<OwnedLightCone>,
 }
 

@@ -5,6 +5,7 @@
   import { characterName, dateTime, sourceName } from "../lib/format";
   import type { Comparison } from "../lib/types";
   import BuildView from "../components/character/BuildView.svelte";
+  import Term from "../components/Term.svelte";
   import Eidolons from "../components/character/Eidolons.svelte";
   import Hero from "../components/character/Hero.svelte";
   import KitPanel from "../components/character/KitPanel.svelte";
@@ -79,7 +80,7 @@
   {#key id}
     <Hero {id} onstep={step}>
       {#if owned}
-        <p>Niveau <strong class="num">{owned.level}</strong> · Eidolon <strong class="num">{owned.eidolon}</strong></p>
+        <p>Niveau <strong class="num">{owned.level}</strong> · Eidolon <strong class="num">{owned.eidolon}</strong>{#if owned.ex_eidolon}{" + "}<strong><Term word="Ex-eidolon" /></strong>{/if}</p>
         <p class="small dim">{sourceName(owned.source).long}, modifié le {dateTime(owned.updated_at)}</p>
       {/if}
       {#snippet actions()}
@@ -94,7 +95,8 @@
       {#if versioned && sheet?.enhanced}
         <div class="row version">
           <Segmented label="Version du personnage" bind:value={original} options={[{ id: false, label: "Version renforcée" }, { id: true, label: "Version d'origine" }]} />
-          <p class="small dim">Le jeu a renforcé ce personnage. Les kits et l'analyse visent la version renforcée.</p>
+          {#if owned?.novaflare === false}<p class="notice small"><Term word="Novaflare" /> désactivé dans ton jeu : ton personnage joue sa version d'origine. Réactive-le en jeu : les kits, l'analyse et la simulation visent la version renforcée.</p>
+          {:else}<p class="small dim"><Term word="Novaflare" />{owned?.novaflare ? " activé dans ton jeu" : ""} : le jeu a renforcé ce personnage. Les kits et l'analyse visent cette version.</p>{/if}
         </div>
       {/if}
 
@@ -110,7 +112,7 @@
       {:else if sheet && variant}
         {#key original}
           {#if tab === "competences"}<Skills {variant} {owned} />
-          {:else if tab === "eidolons"}<Eidolons {variant} {owned} advice={!original || !sheet.enhanced ? catalogue.kits.get(id)?.review?.eidolons : undefined} />
+          {:else if tab === "eidolons"}<Eidolons {variant} ex={sheet.ex} {owned} advice={!original || !sheet.enhanced ? catalogue.kits.get(id)?.review?.eidolons : undefined} />
           {:else if tab === "traces"}<Traces {sheet} {variant} {owned} />
           {:else}<Materials {sheet} {variant} {owned} />{/if}
         {/key}

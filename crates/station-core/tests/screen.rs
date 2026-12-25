@@ -244,6 +244,20 @@ fn eidolons_need_six_readable_rings() {
 }
 
 #[test]
+fn ex_eidolon_page_needs_the_whole_button() {
+    let two = [l("Switch to Original Eidolon", 1725.0, 977.0), l("Screen", 1725.0, 1000.0)];
+    assert_eq!(original_eidolons(&two).unwrap().1, 988.5);
+    assert!(original_eidolons(&[l("Passer à l'interface d'Eidolon originale", 1725.0, 988.0)]).is_some());
+    for other in ["Activate", "Switch", "Original Eidolon Screen", "Enhance"] {
+        assert_eq!(original_eidolons(&[l(other, 1725.0, 988.0)]), None, "{other}");
+    }
+    assert_eq!(original_eidolons(&[two[0].clone(), two[1].clone(), l("Activate", 1725.0, 1020.0)]), None);
+    assert_eq!(ex_eidolon(&[l("Activated", 1665.0, 347.0)]), Some(true));
+    assert_eq!(ex_eidolon(&[l("Non activé", 1665.0, 347.0)]), Some(false));
+    assert_eq!(ex_eidolon(&[l("Activate", 1665.0, 347.0)]), None);
+}
+
+#[test]
 fn endgame_result() {
     let lines = vec![
         l("Défi réussi", 850.0, 250.0),

@@ -36,6 +36,7 @@ pub(super) fn build_of(c: &OwnedCharacter) -> BuildData {
     BuildData {
         level: c.level,
         eidolon: c.eidolon,
+        upgrades: c.upgrades,
         light_cone: c.light_cone.clone(),
         traces,
         relics: c
@@ -60,6 +61,7 @@ fn completes(old: &BuildData, new: &BuildData) -> bool {
     old.level == new.level
         // E0 est aussi la valeur par défaut d'un personnage ajouté à l'écran.
         && (old.eidolon == new.eidolon || old.eidolon == 0)
+        && old.upgrades.or(new.upgrades) == new.upgrades
         && (old.light_cone.is_none() || old.light_cone == new.light_cone)
         && old.traces.iter().all(|t| new.traces.contains(t))
         && old.relics.iter().all(|r| new.relics.contains(r))
@@ -136,11 +138,20 @@ pub(super) fn drop_stale_stats(tx: &Transaction, account_id: &str, before: &Owne
 /// changées à la suite) compte pour une étape, pas pour six.
 pub(super) fn record_build(tx: &Transaction, account_id: &str, character_id: u32, stamp: Stamp) -> Result<()> {
     let Some(c) = load_characters(tx, account_id, Some(character_id))?.pop() else { return Ok(()) };
-    let data = build_of(&c);
+    // Passé par le JSON comme l'état enregistré : relus, certains nombres
+    // changent au dernier chiffre et feraient croire à un changement.
+    let data: BuildData = serde_json::from_str(&serde_json::to_string(&build_of(&c))?)?;
     let Some(last) = last_build(tx, account_id, character_id)? else {
         return insert_build(tx, account_id, character_id, stamp, false, &data);
     };
     if last.data == data {
+        return Ok(());
+    }
+    // Apprendre seulement l'Ex-eidolon ou le Novaflare n'est pas une étape de plus.
+    let known = last.data.upgrades.or(data.upgrades);
+    let learned = BuildData { upgrades: known, ..last.data.clone() };
+    if known == data.upgrades && learned == data {
+        tx.execute("UPDATE builds SET data = ?2 WHERE id = ?1", params![last.id, serde_json::to_string(&data)?])?;
         return Ok(());
     }
     let recent = stamp.updated_at.saturating_sub(last.stamp.updated_at) < BUILD_SESSION && last.stamp.source == stamp.source;

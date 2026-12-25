@@ -16,6 +16,12 @@
   let characterId = $state(init?.character_id ?? 0);
   let level = $state(init?.level ?? 80);
   let eidolon = $state(init?.eidolon ?? 0);
+  // « ? » : pas connu, on ne l'invente pas.
+  type Known = "?" | "oui" | "non";
+  const known = (v?: boolean): Known => (v === undefined ? "?" : v ? "oui" : "non");
+  const told = (v: Known) => (v === "?" ? undefined : v === "oui");
+  let ex = $state(known(init?.ex_eidolon));
+  let nova = $state(known(init?.novaflare));
   let lcId = $state(init?.light_cone?.id ?? 0);
   let lcLevel = $state(init?.light_cone?.level ?? 80);
   let lcSup = $state(init?.light_cone?.superimposition ?? 1);
@@ -23,6 +29,10 @@
   let saving = $state(false);
 
   const character = $derived(catalogue.characters.get(characterId));
+  const sheet = $derived(catalogue.sheetPack ? catalogue.sheets.get(characterId) : undefined);
+  $effect(() => {
+    catalogue.needSheets().catch(() => {}); // Sans les fiches, ces deux choix restent cachés.
+  });
   const ownedIds = $derived(new Set(existing.map((e) => e.character_id)));
   const choices = $derived.by(() => {
     return (catalogue.pack?.characters ?? [])
@@ -48,6 +58,8 @@
           character_id: characterId,
           level,
           eidolon,
+          ex_eidolon: sheet?.ex ? told(ex) : undefined,
+          novaflare: sheet?.enhanced ? told(nova) : undefined,
           light_cone: lcId ? { id: lcId, level: lcLevel, promotion: 0, superimposition: lcSup } : null,
         }),
       "Personnage enregistré.",
@@ -95,6 +107,26 @@
             {#each [0, 1, 2, 3, 4, 5, 6] as e}<option value={e}>E{e}</option>{/each}
           </select>
         </label>
+        {#if sheet?.ex}
+          <label class="field">
+            <span><Term word="Ex-eidolon" /></span>
+            <select bind:value={ex}>
+              {#if known(init?.ex_eidolon) === "?"}<option value="?">Je ne sais pas</option>{/if}
+              <option value="oui">Débloqué</option>
+              <option value="non">Non débloqué</option>
+            </select>
+          </label>
+        {/if}
+        {#if sheet?.enhanced}
+          <label class="field">
+            <span><Term word="Novaflare" /></span>
+            <select bind:value={nova}>
+              {#if known(init?.novaflare) === "?"}<option value="?">Je ne sais pas</option>{/if}
+              <option value="oui">Activé</option>
+              <option value="non">Désactivé</option>
+            </select>
+          </label>
+        {/if}
       </div>
 
       <div class="row">

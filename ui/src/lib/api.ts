@@ -52,7 +52,15 @@ export interface OwnedLightCone {
   superimposition: number;
 }
 
-export interface OwnedCharacter {
+/** Ce que le jeu a ajouté à certains personnages ; absent : pas encore lu. */
+export interface Upgrades {
+  /** Ex-eidolon débloqué. */
+  ex_eidolon?: boolean;
+  /** Novaflare activé en jeu. */
+  novaflare?: boolean;
+}
+
+export interface OwnedCharacter extends Upgrades {
   id: string;
   character_id: number;
   level: number;
@@ -69,7 +77,7 @@ export interface OwnedCharacter {
 }
 
 /** État d'un build à une date donnée. */
-export interface BuildData {
+export interface BuildData extends Upgrades {
   level: number;
   eidolon: number;
   light_cone: OwnedLightCone | null;
@@ -121,6 +129,8 @@ export interface HoyolabStatus {
   /** Fenêtre de HoYoLAB ouverte. */
   waiting: boolean;
   reading: boolean;
+  /** Pendant la lecture : succès et vœux, puis le reste, puis un second passage si besoin. */
+  step: "" | "tools" | "account" | "retry";
   auto: boolean;
   /** Succès et vœux lisibles sans se reconnecter, et si le joueur a demandé que ce soit toujours le cas. */
   tools: boolean;
@@ -175,7 +185,7 @@ export interface SavedTeam {
 }
 export type { ScreenStatus, TourChoice };
 
-export interface CharacterInput {
+export interface CharacterInput extends Upgrades {
   character_id: number;
   level: number;
   eidolon: number;

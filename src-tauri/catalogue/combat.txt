@@ -283,6 +283,11 @@ char 1308 { role dps          # Acheron
   e2 { on turn { energy self 1 raw; knot += 1 } }
   e4 { pass vuln.ult 0.08 to foes }
   e6 { pass pen.basic+skill+ult 0.2, noweak.basic+skill 1 }
+  # Ex-eidolon : dégâts comptés comme ceux de l'ultime, jamais comme un ultime lancé.
+  var regard
+  ex { on turn { regard = 0 }
+    on allyattack if knot > 0 && !same(src, self) && regard < $900.3 { regard += 1; do omniscient } }
+  ab omniscient fua { hit foes $900.1 atk as ult t 10; hit rnd $900.4 atk as ult x 6; energy self $900.2 raw; knot += $900.2 }
 }
 
 char 1407 { role dps          # Castorice
@@ -1440,32 +1445,41 @@ char 1002 { role dps          # Dan Heng
 char 1204 { role dps          # Jing Yuan
   tech { hits += 3 }
   var hits = 3
+  var limite = $04.6 + (ex() ? $900.6 : 0)
   use skill if sp >= 1
   use basic
   basic { hit one $1 atk }
-  skill { hit foes $1 atk; hits = min($04.6, hits + $2); if tr(3) { buff self cr 0.1 dur 2 id jy3 } }
-  ult { hit foes $1 atk; hits = min($04.6, hits + $2) }
+  skill { hit foes $1 atk; hits = min(limite, hits + $2 + (has(self, jyex) ? $900.3 : 0)); if tr(3) { buff self cr 0.1 dur 2 id jy3 } }
+  ult { hit foes $1 atk; hits = min(limite, hits + $2 + (has(self, jyex) ? $900.4 : 0)) }
   on start { summon seigneur; if tr(2) { energy self 15 } }
-  timer seigneur spd $04.1 { pass spd $04.3 * (hits - $04.4); on turn { do foudre } }
+  # Ex-eidolon : renforcé dès le début, puis après chaque action du Seigneur de la foudre.
+  ex { on start { do renfort } }
+  ab renfort { buff self dmg $900.2 dur $900.5 id jyex }
+  timer seigneur spd $04.1 { pass spd $04.3 * (hits - $04.4); on turn { do foudre }
+    ex { on allycast if same(src, owner) && hits >= limite { adv self 1 } } }
   ab foudre fua 4 en e(4) ? 2 * hits : 0 { if tr(1) && hits >= 6 { buff self cd 0.25 dur 1 id jyc }
     if e(6) { debuff foes vuln 0.24 dur 1 id jy6 }
     hit rnd $2 * (1 + ($5 + (e(1) ? 0.25 : 0)) * (nfoes >= 3 ? 2 * (nfoes - 1) / nfoes : nfoes == 2 ? 1 : 0)) atk x hits; hits = $4
-    drop self jyc; if e(6) { drop foes jy6 } if e(2) { buff self dmg.basic+skill+ult 0.2 dur 2 id jy2 } }
+    drop self jyc; if e(6) { drop foes jy6 } if ex() { do renfort } if e(2) { buff self dmg.basic+skill+ult 0.2 dur 2 id jy2 } }
 }
 
 char 1213 { role dps          # Dan Heng • Imbibitor Lunae
   tech hit { hit foes 1.2 atk; squama += 1 }
-  var squama max 3; var heart; var pay
+  var squama max 3 + (ex() ? $900.5 : 0); var heart; var pay; var depense
   use saut if sp + squama >= 3
   use lance if sp + squama >= 2
   use basic
   basic { do coeur; hit one $1 atk }
   ab coeur { heart = min(e(1) ? 10 : $04.2, (e(1) ? 2 : 1) * 2.5) ; buff self dmg $04.1 * heart dur 1 id droit }
   ab coeur7 { heart = min(e(1) ? 10 : $04.2, e(1) ? 7 : 3.6); buff self dmg $04.1 * heart dur 1 id droit; buff self cd $02.1 * 2.5 dur e(4) ? 2 : 1 id outre }
-  ab saut basic 12 sp 0 { pay = min(squama, 3); squama -= pay; sp pay - 3; do coeur7; hit one $1 atk; hit adj $2 atk; drop self dh6 }
-  ab lance basic 10 sp 0 { pay = min(squama, 2); squama -= pay; sp pay - 2; do coeur7; hit one $1 atk; hit adj $2 atk }
+  ab saut basic 12 sp 0 { pay = min(squama, 3); squama -= pay; depense += pay; sp pay - 3; do coeur7; hit one $1 atk; hit adj $2 atk; drop self dh6 }
+  ab lance basic 10 sp 0 { pay = min(squama, 2); squama -= pay; depense += pay; sp pay - 2; do coeur7; hit one $1 atk; hit adj $2 atk }
   ult { hit one $1 atk; hit adj $2 atk; squama += $3 + (e(2) ? 1 : 0); if e(2) { adv self 1 } }
   on allycast if e(6) && is(ult) && !same(src, self) { buff self pen.basic 0.2 dur 3 id dh6 max 3 }
+  # Ex-eidolon : une Écaille sacrée dépensée vaut un point de compétence.
+  ex { on spused { depense += n }
+    on allycast if depense >= $900.1 { depense -= $900.1; do coucher } }
+  ab coucher fua { buff self dmg $900.4 dur $900.6 id dhex; hit foes $900.2 atk as basic t 10; squama += $900.3; energy self 5 }
   t1 { on start { energy self 15 } }
   t3 { pass cd weak(tgt, Imaginary) ? 0.24 : 0 }
   t2 { pass steady 0.35 }

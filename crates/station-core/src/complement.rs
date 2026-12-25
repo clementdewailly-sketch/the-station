@@ -5,14 +5,14 @@
 //! principale de l'app et fusionné au chargement. Il n'ajoute que ce qui
 //! manque : dès que la source habituelle a rattrapé le jeu, c'est elle qui fait foi.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::catalogue::{Achievement, AchievementSeries, Character, LightCone, Pack, RelicPiece, RelicSet, series_name};
 use crate::error::{Error, Result};
 use crate::screen::ExtraNames;
-use crate::sheets::{ConeSheet, Item, Sheet, SheetPack};
+use crate::sheets::{ConeSheet, ExEidolon, Item, Sheet, SheetPack};
 
 /// Version du format. À incrémenter si la structure change.
 pub const COMPLEMENT_FORMAT: u32 = 1;
@@ -43,6 +43,9 @@ pub struct SheetAdditions {
     pub characters: Vec<Sheet>,
     pub cones: Vec<ConeSheet>,
     pub items: Vec<Item>,
+    /// Ex-eidolons, par personnage : la source habituelle n'en a aucun.
+    #[serde(default)]
+    pub ex: BTreeMap<u32, ExEidolon>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,6 +116,13 @@ impl Complement {
         let mut changed = add_missing(&mut pack.characters, &self.sheets.characters, |c| c.id);
         changed |= add_missing(&mut pack.cones, &self.sheets.cones, |c| c.id);
         changed |= add_missing(&mut pack.items, &self.sheets.items, |i| i.id);
+        for c in &mut pack.characters {
+            let ex = self.sheets.ex.get(&c.id);
+            if ex.is_some() && c.ex.as_ref() != ex {
+                c.ex = ex.cloned();
+                changed = true;
+            }
+        }
         changed
     }
 

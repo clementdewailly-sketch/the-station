@@ -2,6 +2,7 @@
   // Partage reçu : app.go("shared", { code }). Le lien contient tout, rien n'est téléchargé.
   import { api, type OwnedCharacter } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
+  import Term from "../components/Term.svelte";
   import { characterName, date, endgameNames, gendered, int, runOutcome } from "../lib/format";
   import { changes } from "../lib/history";
   import { asOwned, buildData, open, remember, titleOf } from "../lib/share/make";
@@ -87,7 +88,7 @@
         <div class="grow stack" style="gap: var(--s1)">
           <h2>{nameOf(one.character)}</h2>
           {#if c}<ElementBadge element={c.element} path={c.path} />{/if}
-          {#if one.data}<p>Niveau <strong class="num">{one.data.level}</strong> · Eidolon <strong class="num">{one.data.eidolon}</strong></p>{/if}
+          {#if one.data}<p>Niveau <strong class="num">{one.data.level}</strong> · Eidolon <strong class="num">{one.data.eidolon}</strong>{#if one.data.ex_eidolon}{" + "}<strong><Term word="Ex-eidolon" /></strong>{/if}</p>{/if}
         </div>
         {#if c}<button onclick={() => app.go("character", { id: String(c.id) })}><Icon name="guide" size={16} />Sa fiche et ses kits</button>{/if}
       </section>

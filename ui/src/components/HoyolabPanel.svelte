@@ -41,6 +41,13 @@
   const missing = $derived((s?.report?.missing ?? []).filter(([page, code]) => code !== s?.problem && !(closed && tools.includes(page))));
   const energyHidden = $derived(missing.some(([page, code]) => page === "note" && code === "hidden"));
 
+  const steps = {
+    "": "Connexion à HoYoLAB…",
+    tools: "Lecture de tes succès et de tes vœux…",
+    account: "Lecture de tes personnages et de tes résultats de fin de jeu : environ une minute.",
+    retry: "HoYoLAB n'a pas encore donné tes succès ou tes vœux : nouvel essai automatique dans quelques secondes.",
+  };
+
   const read = $derived.by(() => {
     const r = s?.report;
     if (!r) return "";
@@ -89,6 +96,7 @@
       {:else if problem}
         <p class="notice">{problem}</p>
       {/if}
+      {#if s.reading}<p class="small">{steps[s.step]}</p>{/if}
       {#if s.connected && !s.reading && s.read_at}<p class="small dim">Dernière lecture {ago(s.read_at)}{read ? ` : ${read}` : ""}.</p>{/if}
     </div>
 

@@ -2,7 +2,7 @@
   // Un personnage dans une grille : illustration ou ligne compacte, selon le thème.
   import type { OwnedCharacter } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
-  import { characterName } from "../lib/format";
+  import { characterName, eidolonShort } from "../lib/format";
   import GameImage from "./GameImage.svelte";
   import Meter from "./Meter.svelte";
 
@@ -34,7 +34,7 @@
         <GameImage path={el?.icon ?? ""} alt={el?.name ?? ""} size={24} bare />
         <GameImage path={path?.icon ?? ""} alt={path?.text ?? ""} size={20} bare />
       </span>
-      {#if owned}<span class="eidolon num" title="Eidolon {owned.eidolon}">E{owned.eidolon}</span>{/if}
+      {#if owned}<span class="eidolon num" title="Eidolon {owned.eidolon}{owned.ex_eidolon ? ' et Ex-eidolon' : ''}">{eidolonShort(owned)}</span>{/if}
       <span class="foot">
         <strong>{name}</strong>
         <span class="line small">
@@ -51,7 +51,7 @@
         <strong>{name}</strong>
         <span class="line small dim">
           <GameImage path={el?.icon ?? ""} alt={el?.name ?? ""} size={16} bare />
-          {#if owned}<span class="num">Niv. {owned.level} · E{owned.eidolon}</span>{:else}{path?.text}{/if}
+          {#if owned}<span class="num">Niv. {owned.level} · {eidolonShort(owned)}</span>{:else}{path?.text}{/if}
         </span>
         {#if note}<span class="note small dim">{note}</span>{/if}
       </span>

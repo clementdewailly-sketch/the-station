@@ -155,6 +155,11 @@ pub(super) const MIGRATIONS: &[&str] = &[
         UNIQUE (account_id, game_slot)
     );
     "#,
+    // v5 : Ex-eidolon débloqué et Novaflare actif (vide : inconnu).
+    r#"
+    ALTER TABLE characters ADD COLUMN ex_eidolon INTEGER;
+    ALTER TABLE characters ADD COLUMN novaflare INTEGER;
+    "#,
 ];
 
 pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;
