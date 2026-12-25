@@ -17,6 +17,7 @@ export const releases: Release[] = [
     version: "0.8.1",
     date: "25 décembre 2026",
     notes: [
+      "Compte HoYoLAB : succès et vœux lus en premier, et redemandés tout seuls si HoYoLAB ne les donne pas du premier coup. L'app dit ce qu'elle est en train de lire.",
       "Ex-eidolons : l'app les lit par HoYoLAB et la vitrine, les affiche (« E1 + Ex ») et les compte dans la simulation, pour Achéron, Jing Yuan et Dan Heng • Imbibitor Lunae.",
       "Novaflare : l'app te prévient quand la version renforcée d'un personnage est désactivée dans ton jeu. Les deux se corrigent aussi avec « Modifier ».",
       "« Lire dans le jeu » : attentes mieux réglées sur un ordinateur lent, pour ne plus manquer de parties.",
