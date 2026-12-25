@@ -448,3 +448,28 @@ pub fn eidolon_rings(luma: impl Fn(f32, f32) -> f32) -> [(f32, f32); 6] {
         (bright, gap)
     })
 }
+
+/// Bouton « Switch to Original Eidolon Screen » : son centre. Il n'existe que sur
+/// la page de l'Ex-eidolon, qui remplace les six nœuds. Tout le texte est exigé :
+/// à cet endroit, d'autres pages ont des boutons qui modifient quelque chose.
+pub fn original_eidolons(button: &[Line]) -> Option<(f32, f32)> {
+    let mut lines: Vec<&Line> = button.iter().filter(|l| l.confidence >= MIN_CONFIDENCE && normalize(&l.text).len() > 2).collect();
+    lines.sort_by(|a, b| a.y.total_cmp(&b.y));
+    let text: String = lines.iter().map(|l| normalize(&l.text)).collect();
+    let known = ["Switch to Original Eidolon Screen", "Passer à l'interface d'Eidolon originale"].map(normalize);
+    // Ni plus ni moins que ces mots, à une lettre mal lue près.
+    if !known.iter().any(|k| contains(&text, k) && text.len() <= k.len() + 1) {
+        return None;
+    }
+    let n = lines.len() as f32;
+    Some((lines.iter().map(|l| l.x).sum::<f32>() / n, lines.iter().map(|l| l.y).sum::<f32>() / n))
+}
+
+/// L'Ex-eidolon est-il débloqué, d'après l'étiquette sous son icône ?
+pub fn ex_eidolon(status: &[Line]) -> Option<bool> {
+    status.iter().filter(|l| l.confidence >= MIN_CONFIDENCE).find_map(|l| match normalize(&l.text).as_str() {
+        "activated" | "active" => Some(true),
+        "notactivated" | "nonactive" => Some(false),
+        _ => None,
+    })
+}

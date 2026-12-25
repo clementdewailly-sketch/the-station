@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use station_core::catalogue::Catalogue;
 use station_core::db::Db;
-use station_core::screen::{EndgameMode, Reading, Recorder};
-use station_ocr::tour::{Action, End, Tour};
+use station_core::screen::{Anchor, EndgameMode, Reading, Recorder};
+use station_ocr::tour::{is_original, Action, End, Point, Tour};
 use station_ocr::{Event, Image, Ocr, Watcher};
 
 #[test]
@@ -244,6 +244,44 @@ fn real_screens_are_read_by_the_automatic_tour() {
     assert!(matches!(&read["light_cone"], Reading::LightCone { light_cone: Some(l) } if (l.id, l.superimposition) == (23057, 1)));
     assert_eq!(read["eidolon"], Reading::Eidolon { eidolon: 2 });
     assert!(read.contains_key("traces"));
+}
+
+/// Vraies captures d'Achéron, E1 avec son Ex-eidolon : la page qui s'ouvre
+/// d'abord, puis celle des six eidolons.
+#[test]
+fn an_ex_eidolon_and_the_original_page_are_read() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data = root.join("../../src-tauri/catalogue");
+    let cat = Arc::new(Catalogue::from_json(&std::fs::read(data.join("fr.json")).unwrap()).unwrap());
+    let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
+    let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat, &extra);
+    let mut db = Db::open_in_memory().unwrap();
+    let account = db.ensure_account("700123456").unwrap();
+    db.apply_reading(&account.id, 1308, &Reading::Summary { level: 80, promotion: 6, stats: Default::default() }).unwrap();
+    let mut now = 0.0;
+    for (name, expected, button) in [
+        ("eidolon-ex", Reading::ExEidolon { unlocked: true }, true),
+        ("eidolon-origine", Reading::Eidolon { eidolon: 1 }, false),
+    ] {
+        let img = png_util::load(&root.join(format!("tests/captures/{name}.png")));
+        let mut events = Vec::new();
+        for _ in 0..8 {
+            now += 0.5;
+            events.extend(watcher.step(&img, now).unwrap());
+        }
+        assert_eq!(events, [Event::Reading { character_id: 1308, reading: expected }], "{name}\n{}", watcher.diagnostic());
+        for e in &events {
+            let Event::Reading { reading, .. } = e else { continue };
+            db.apply_reading(&account.id, 1308, reading).unwrap();
+        }
+        let seen = watcher.view().original;
+        assert_eq!(seen.is_some(), button, "{name}");
+        if let Some((x, y)) = seen {
+            assert!(is_original(Point { x, y, anchor: Anchor::Right }), "{x}, {y}");
+        }
+    }
+    let acheron = &db.characters(&account.id).unwrap()[0];
+    assert_eq!((acheron.eidolon, acheron.upgrades.ex_eidolon), (1, Some(true)));
 }
 
 /// Autres formats d'écran, simulés à partir des vraies captures en 16:9 : on ne

@@ -32,6 +32,8 @@ pub enum Action {
     Click(Point),
     /// Icône du téléphone.
     Open(Point),
+    /// Bouton de la page d'un Ex-eidolon, vers les six autres.
+    Original(Point),
     /// Flèche « équipe suivante ».
     NextTeam,
     /// Touche E : emplacement de relique suivant.
@@ -75,6 +77,8 @@ pub struct View {
     pub tabs: Vec<(Tab, f32)>,
     /// Décalage vertical de l'en-tête quand l'écran n'est pas en 16:9.
     pub top: f32,
+    /// Page d'un Ex-eidolon : le bouton vers les six autres, tel que lu.
+    pub original: Option<(f32, f32)>,
     /// Page de composition d'équipe, si elle est ouverte.
     pub team: Option<TeamView>,
     /// Icônes du téléphone, s'il est ouvert.
@@ -154,12 +158,20 @@ const TABS: [(Tab, f32, &str); 4] = [
     (Tab::Eidolons, 528.0, "eidolon"),
 ];
 
+const EIDOLONS: usize = 3;
+
 /// Zone où l'import a le droit de cliquer. Les boutons qui modifient quelque
 /// chose (« Remove », « Reroll », « Smart Equip », « Switch », « Enhance ») sont
 /// tous en dessous et à droite, vers (1470 à 1900, 950 à 1030). Sur un écran
 /// plus haut que 16:9, le haut de l'interface passe sous zéro.
 pub fn is_safe(p: Point) -> bool {
     (120.0..=1440.0).contains(&p.x) && (-200.0..=640.0).contains(&p.y)
+}
+
+/// Place du bouton de la page d'un Ex-eidolon. Elle est hors de la zone permise :
+/// l'import n'y clique que si le texte entier du bouton vient d'y être lu.
+pub fn is_original(p: Point) -> bool {
+    p.anchor == Anchor::Right && (1500.0..=1900.0).contains(&p.x) && (940.0..=1030.0).contains(&p.y)
 }
 
 /// Même rangée, aux mêmes places.
@@ -179,6 +191,8 @@ enum Step {
     NextTeam,
     /// Onglet de `TABS`.
     Tab(usize),
+    /// Page d'un Ex-eidolon quittée : on attend les six autres.
+    Original,
     RelicsTab,
     OpenRelics,
     /// Page des reliques, après ce nombre d'appuis sur « suivante ».
@@ -320,6 +334,7 @@ impl Tour {
     pub fn place(&self) -> Option<(u32, &'static str)> {
         let part = match self.step {
             Step::Tab(i) => TABS[i].2,
+            Step::Original => "eidolon",
             Step::RelicsTab | Step::OpenRelics | Step::Relic(_) | Step::LeaveRelics => "relics",
             _ => return None,
         };
@@ -399,7 +414,7 @@ impl Tour {
     fn advance(&mut self, view: &View, now: f64) -> Action {
         // Onglets, emplacements et portraits n'existent que sur la fiche : aucun
         // clic tant qu'elle n'est pas visible.
-        let on_sheet = matches!(self.step, Step::Tab(_) | Step::RelicsTab | Step::Pick | Step::Avatar(_) | Step::Dragged)
+        let on_sheet = matches!(self.step, Step::Tab(_) | Step::Original | Step::RelicsTab | Step::Pick | Step::Avatar(_) | Step::Dragged)
             || self.step == Step::OpenRelics && self.acted.is_none();
         if on_sheet && !view.sheet {
             let since = *self.hidden.get_or_insert(now);
@@ -422,6 +437,9 @@ impl Tour {
                     if read(part) {
                         return self.after_tab(i, view, now);
                     }
+                    if view.original.is_some() && (read("ex_eidolon") || waited > READ_TIME / 2.0) {
+                        return self.go(Step::Original, view, now);
+                    }
                     if waited > READ_TIME {
                         self.miss(part);
                         return self.after_tab(i, view, now);
@@ -429,6 +447,20 @@ impl Tour {
                     return Action::Wait;
                 }
                 self.act(Action::Click(tab_point(view, tab, y)), now).unwrap_or_else(|| self.failed(view, now))
+            }
+
+            Step::Original => {
+                if read("eidolon") {
+                    return self.after_tab(EIDOLONS, view, now);
+                }
+                let action = match view.original {
+                    Some((x, y)) => self.act(Action::Original(Point { x, y, anchor: Anchor::Right }), now),
+                    None => (waited <= READ_TIME).then_some(Action::Wait),
+                };
+                action.unwrap_or_else(|| {
+                    self.miss("eidolon");
+                    self.after_tab(EIDOLONS, view, now)
+                })
             }
 
             Step::RelicsTab => {
@@ -605,7 +637,7 @@ impl Tour {
                 self.slots = [SlotState::Missing; 6];
                 Step::RelicsTab
             }
-            3 => self.next_character(),
+            EIDOLONS => self.next_character(),
             _ => Step::Tab(i + 1),
         };
         self.go(next, view, now)
