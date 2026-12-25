@@ -383,7 +383,7 @@ impl Tour {
             // un PC lent, sa lecture dure plus que `RETRY` : l'attente part d'ici,
             // sinon le geste serait refait sur une page qui change déjà.
             self.acted = self.acted.map(|_| now);
-            self.lost = self.lost.max(now);
+            (self.since, self.lost) = (now, now);
         }
         for _ in 0..4 {
             let step = self.step;
