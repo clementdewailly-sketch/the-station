@@ -237,6 +237,8 @@ pub struct Tour {
     goals: Vec<Tile>,
     /// Dernière fois que l'écran a montré une page connue ou reçu une touche.
     lost: f64,
+    /// Un geste vient d'être fait : aucune image prise depuis n'a été vue.
+    gestured: bool,
     /// Appuis sur « retour » depuis la dernière page connue.
     backs: u32,
     /// Emplacement d'équipe affiché avant le dernier geste.
@@ -282,6 +284,7 @@ impl Tour {
             blind: 0,
             goals: vec![Tile::Characters],
             lost: now,
+            gestured: false,
             backs: 0,
             slot_before: None,
             teams: BTreeMap::new(),
@@ -375,10 +378,18 @@ impl Tour {
     /// Prochain geste. Une étape finie enchaîne sur la suivante sans attendre
     /// l'image d'après.
     pub fn step(&mut self, view: &View, now: f64) -> Action {
+        if std::mem::take(&mut self.gestured) {
+            // Première image depuis le geste, prise avant que le jeu réponde. Sur
+            // un PC lent, sa lecture dure plus que `RETRY` : l'attente part d'ici,
+            // sinon le geste serait refait sur une page qui change déjà.
+            self.acted = self.acted.map(|_| now);
+            self.lost = self.lost.max(now);
+        }
         for _ in 0..4 {
             let step = self.step;
             let action = self.advance(view, now);
             if action != Action::Wait || self.step == step {
+                self.gestured = !matches!(action, Action::Wait | Action::Done(_));
                 return action;
             }
         }

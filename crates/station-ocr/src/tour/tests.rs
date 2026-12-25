@@ -247,3 +247,19 @@ fn phone_tiles_are_the_only_things_opened() {
         assert!(!pages::is_tile(at(x, y)));
     }
 }
+
+/// Lecture plus longue que l'attente entre deux clics : l'image qui suit le
+/// geste date d'avant la réponse du jeu et ne le fait pas refaire.
+#[test]
+fn a_slow_reading_does_not_click_twice() {
+    let phone = View { menu: vec![(Tile::Teams, 1341.0, 926.0)], ..View::default() };
+    let mut tour = Tour::new(60, 0.0);
+    tour.read_only(false, true);
+    let mut now = 0.0;
+    while tour.step(&phone, now) == Action::Wait {
+        now += 0.5;
+        assert!(now < 10.0, "l'icône n'est jamais cliquée");
+    }
+    assert_eq!(tour.step(&phone, now + 3.0), Action::Wait);
+    assert!(matches!(tour.step(&phone, now + 6.0), Action::Open(_)), "sans réponse, le clic est refait");
+}

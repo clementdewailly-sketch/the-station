@@ -14,6 +14,18 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.8.0",
+    date: "25 décembre 2026",
+    notes: [
+      "Équipes : une nouvelle page pour garder tes équipes, avec un nom et une note, voir où en est leur équipement et les simuler d'un clic. Celles de tes résultats de fin de jeu et de l'exploration y sont rassemblées.",
+      "« Lire dans le jeu » : choisis tes personnages, tes équipes ou les deux. L'app part de l'exploration ou du téléphone, et range les équipes enregistrées dans le jeu avec leur numéro et leur nom.",
+      "Import des personnages plus direct : l'app repère les portraits et clique une seule fois sur chacun. Environ 40 % de temps en moins par personnage dans nos essais.",
+      "Compte HoYoLAB : tes succès se cochent tout seuls, et tes 5★ et ta pitié sont lus sans fichier. Reconnecte-toi une fois dans « Compte et import » pour l'activer.",
+      "Mets ton iPhone à jour en quelques secondes : sur l'accueil du PC, « Envoyer vers l'iPhone » ; sur l'iPhone, « Recevoir du PC », puis filme le code. Tout passe par l'image, rien par Internet. Sur l'iPhone, tu peux revenir aux données d'avant.",
+      "Simulation : Achéron se recharge comme en jeu avec les affaiblissements posés par ses alliés. Ses équipes sont nettement plus rapides.",
+    ],
+  },
+  {
     version: "0.7.2",
     date: "24 décembre 2026",
     notes: [
