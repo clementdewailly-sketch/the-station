@@ -47,6 +47,54 @@ fn reve_fletri_des_allies() {
     assert!(gained >= 40, "{gained} charges venues de Blade");
 }
 
+/// Ex-eidolons, d'après les scripts du jeu (`Avatar_*_ExRank01`).
+#[test]
+fn ex_eidolons() {
+    use station_core::combat::builds;
+    use station_core::combat::engine::Outcome;
+    use station_core::kits::{Kits, Tier};
+    let f = frozen();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let n = &f.rot.rotations.iter().find(|r| r.id == 3022).unwrap().nodes[1];
+    let fight = f.rot.fight(n, None, &f.lib);
+    let play = |ids: [u32; 4], ex: bool, dice: u64| {
+        let team = ids.map(|i| {
+            let mut b = builds::model(&d, kits.character(i).unwrap(), Tier::Expert, None, 5.0).unwrap();
+            b.ex = ex && i == ids[0];
+            fighter(&d, &b).unwrap()
+        });
+        Sim::new(&fight, &team, &f.lib.names, station_core::combat::setup::Style::default(), true).with_dice(dice).run()
+    };
+    let count = |o: &Outcome, label: &str| o.film.iter().filter(|x| x.who == 0 && x.label == label).count();
+    let hits = |o: &Outcome, label: &str| o.film.iter().filter(|x| x.who == 0 && x.label == label).map(|x| x.blows.iter().filter(|h| h.from == 0).count()).max();
+
+    let acheron = [1308, 1507, 1504, 1409];
+    let (without, with) = (play(acheron, false, 0), play(acheron, true, 0));
+    assert_eq!(count(&without, "omniscient"), 0);
+    // Une fois au plus entre deux de ses tours, même si l'équipe attaque plus souvent.
+    let mut since = 0;
+    for x in with.film.iter().filter(|x| x.who == 0) {
+        match x.label.as_str() {
+            "basic" | "skill" => since = 0,
+            "omniscient" => {
+                since += 1;
+                assert_eq!(since, 1, "deux ripostes dans le même tour, à {}", x.at);
+            }
+            _ => {}
+        }
+    }
+    assert!(count(&with, "omniscient") >= 5, "{} ripostes", count(&with, "omniscient"));
+
+    let dan = [1213, 1306, 1309, 1217];
+    assert_eq!(count(&play(dan, false, 0), "coucher"), 0);
+    assert!(count(&play(dan, true, 0), "coucher") >= 5);
+
+    let jing = [1204, 1313, 1306, 1217];
+    let (without, with) = (hits(&play(jing, false, 7), "foudre").unwrap(), hits(&play(jing, true, 7), "foudre").unwrap());
+    assert!(without <= 10 && with > 10 && with <= 30, "{without} puis {with} frappes");
+}
+
 #[test]
 fn crane_divin() {
     use station_core::combat::{builds, team};

@@ -108,6 +108,11 @@ pub struct RawAvatar {
     #[serde(default)]
     pub rank: u32,
     #[serde(default)]
+    pub enhanced_id: u32,
+    /// Ex-eidolons débloqués ; absent quand il n'y en a pas.
+    #[serde(default)]
+    pub ex_rank_list: Vec<u32>,
+    #[serde(default)]
     pub skill_tree_list: Vec<RawSkill>,
     #[serde(default)]
     pub equipment: Option<RawEquipment>,
@@ -197,12 +202,34 @@ pub struct LightConeState {
     pub superimposition: u32,
 }
 
+/// Renforcements accordés par le jeu à un personnage déjà sorti.
+/// `None` : la source n'en dit rien.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Upgrades {
+    /// Ex-eidolon (« Eidolon d'affinité ») débloqué. À part des six eidolons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ex_eidolon: Option<bool>,
+    /// Novaflare (« Flamme nova ») actif. Le jeu l'active d'office et permet de
+    /// revenir à la version d'origine. Sans objet pour qui n'en a pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub novaflare: Option<bool>,
+}
+
+impl Upgrades {
+    /// Garde ce qui était connu là où la nouvelle source se tait.
+    pub fn or(self, known: Self) -> Self {
+        Self { ex_eidolon: self.ex_eidolon.or(known.ex_eidolon), novaflare: self.novaflare.or(known.novaflare) }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CharacterState {
     pub id: u32,
     pub level: u32,
     pub promotion: u32,
     pub eidolon: u32,
+    #[serde(flatten)]
+    pub upgrades: Upgrades,
     pub light_cone: Option<LightConeState>,
     /// Points de traces (identifiant du point → niveau).
     pub traces: Vec<(u32, u32)>,
@@ -309,6 +336,11 @@ pub fn interpret(cat: &Catalogue, uid: &str, body: &[u8]) -> Result<Showcase> {
             level: a.level.max(1),
             promotion: a.promotion,
             eidolon: a.rank.min(6),
+            upgrades: Upgrades {
+                // Une liste absente ne prouve rien.
+                ex_eidolon: (!a.ex_rank_list.is_empty()).then_some(true),
+                novaflare: Some(a.enhanced_id > 0),
+            },
             light_cone,
             traces: a.skill_tree_list.iter().map(|s| (s.point_id, s.level)).collect(),
             relics,

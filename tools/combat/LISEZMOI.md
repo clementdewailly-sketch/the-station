@@ -30,11 +30,13 @@ char 1015 { role dps
   ab riposte fua { hit one $04.1 atk }
   pass cr 0.12 to allies if charge > 0
   t1 { … } e2 { … }                 # traces majeures 1 à 3, eidolons 1 à 6
+  ex { … }                          # Ex-eidolon (Eidolon d'affinité), s'il est débloqué
   note "Ce que la description ne reproduit pas : montré dans l'app."
 }
 ```
 
 - `$1` : paramètre de la compétence en cours, au bon niveau. `$04.2` : 2e paramètre de la compétence dont l'identifiant finit par 04. Pour un cône ou un mode : paramètres de l'effet.
+- Ex-eidolon : bloc `ex { … }`, condition `ex()` ailleurs dans le kit, `$900.n` pour ses paramètres. Son texte vient de `complement.json`. À écrire pour chaque nouvel Ex-eidolon ; dans un fichier `BUILDS`, `"ex": true` l'active.
 - Cibles : `one`, `adj`, `foes`, `rest`, `rnd`, `self`, `allies`, `chars`, `mates`, `memos`, `pair`, `low`, `fast`, `slow`, `carry` (l'attaquant mis en avant), `src`, `tgt`.
 - Instructions : `hit`, `break`, `shatter`, `dot`, `buff`, `debuff`, `heal`, `shield`, `lose`, `energy`, `sp`, `adv`, `punch`, `banger`, `aha` (Moment d'Aha entier), `ahaadv x` (avance seulement l'action d'Aha), `summon`, `dismiss`, `do`, `if … else …`.
 - `buff … id x own` : un exemplaire par lanceur, donc deux porteurs du même cône ou du même ensemble se cumulent. À mettre quand le script du jeu dit `ReplaceByCaster` ; sans `own`, le dernier posé remplace l'autre (`Replace`).

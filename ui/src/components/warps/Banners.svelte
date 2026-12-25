@@ -2,7 +2,7 @@
   // Bannières en cours et annoncées, et ce que chaque personnage apporterait au joueur.
   import { api, type Banner, type OwnedCharacter } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
-  import { date } from "../../lib/format";
+  import { date, eidolonShort } from "../../lib/format";
   import { complete, gains, gainText, modeName, score, simulated, worth, type Candidate, type Gains } from "../../lib/gains.svelte";
   import { remaining, simulation, percent } from "../../lib/simulation.svelte";
   import { itemInfo, now, warps } from "../../lib/warps.svelte";
@@ -97,7 +97,7 @@
       </p>
       <div class="row tags">
         <span class="tag">{b.rerun ? "Retour" : "Nouveau"}</span>
-        {#if own}<span class="tag ok"><Icon name="check" size={13} />À toi, E{own.eidolon}</span>{/if}
+        {#if own}<span class="tag ok"><Icon name="check" size={13} />À toi, {eidolonShort(own)}</span>{/if}
         {#if !own && complete(g) && simulated(g)}{@const w = worth(score(g))}<span class="tag {w.tone}">{w.text}</span>{/if}
       </div>
       {#if gift(b.item)}<p class="notice small">{gift(b.item)}</p>{/if}

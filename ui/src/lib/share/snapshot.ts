@@ -133,7 +133,8 @@ function packBuild({ character, data }: SharedBuild): Json[] {
       pack(r.main.property, r.main.value),
       ...r.subs.flatMap((s) => [property(s.property), pack(s.property, s.value), s.rolls, s.steps]),
     ]),
-    ...(stats ? [stats] : []),
+    // L'Ex-eidolon voyage en dernier, seulement s'il est débloqué : les autres liens restent les mêmes.
+    ...(data.ex_eidolon ? [stats, 1] : stats ? [stats] : []),
   ];
 }
 
@@ -200,7 +201,7 @@ function readRelic(v: unknown, lookup: PieceLookup): Relic {
 }
 
 function readBuild(v: unknown, lookup: PieceLookup): SharedBuild {
-  const a = list(v, 7);
+  const a = list(v, 8);
   const character = id(a[0]);
   if (a.length === 1) return { character, data: null };
   const lc = a[3] === 0 ? null : list(a[3], 3);
@@ -209,7 +210,8 @@ function readBuild(v: unknown, lookup: PieceLookup): SharedBuild {
   const traces: [number, number][] = [];
   for (let i = 0; i < t.length; i += 2) traces.push([int(t[i], -99_999_999, 99_999_999) + character * 1000, int(t[i + 1], 0, 20)]);
   const stats: Record<string, number> = {};
-  if (a[6] !== undefined) {
+  const known = a[6] !== undefined && a[6] !== null;
+  if (known) {
     list(a[6], finals.length).forEach((x, i) => {
       if (x !== null) stats[finals[i]] = int(x, 0, 10_000_000) / scaleOf(flatFinal(i));
     });
@@ -220,10 +222,11 @@ function readBuild(v: unknown, lookup: PieceLookup): SharedBuild {
     data: {
       level: int(a[1], 1, 80),
       eidolon: int(a[2], 0, 6),
+      ...(a[7] === 1 ? { ex_eidolon: true } : {}),
       light_cone: lc && { id: id(lc[0]), level, promotion: Math.max(0, Math.min(6, Math.ceil(level / 10) - 2)), superimposition: int(lc[2], 1, 5) },
       traces,
       relics: list(a[5], 6).map((r) => readRelic(r, lookup)),
-      stats: a[6] === undefined ? null : stats,
+      stats: known ? stats : null,
     },
   };
 }

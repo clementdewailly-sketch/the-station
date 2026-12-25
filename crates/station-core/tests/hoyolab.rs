@@ -96,6 +96,43 @@ fn personnages() {
     assert_eq!(hoyolab::characters(cat, &avatars(head(), 10)).list[0].state.traces[1], (1005002, 10));
 }
 
+/// Noms des champs relevés sur de vraies réponses (Achéron, `ex_ranks` et `cur_enhanced_id`).
+#[test]
+fn ex_eidolon_et_novaflare() {
+    let cat = catalogue();
+    let mut data = avatars(head(), 12);
+    let read = |data: &Value| hoyolab::characters(cat, data).list[0].state.upgrades;
+    // Un champ absent n'est pas un « non ».
+    assert_eq!(read(&data), Default::default());
+    data["avatar_list"][0]["cur_enhanced_id"] = json!(1);
+    data["avatar_list"][0]["ex_ranks"] = json!([{ "id": 100501, "pos": 0, "is_unlocked": true }]);
+    let on = read(&data);
+    assert_eq!((on.ex_eidolon, on.novaflare), (Some(true), Some(true)));
+    data["avatar_list"][0]["cur_enhanced_id"] = json!(0);
+    data["avatar_list"][0]["ex_ranks"][0]["is_unlocked"] = json!(false);
+    let off = read(&data);
+    assert_eq!((off.ex_eidolon, off.novaflare), (Some(false), Some(false)));
+
+    // Enregistrés, gardés quand une autre source se tait, sans étape de plus dans l'historique.
+    let mut db = Db::open_in_memory().unwrap();
+    let acc = db.ensure_account("700123456").unwrap();
+    let silent = hoyolab::characters(cat, &avatars(head(), 12));
+    db.apply_hoyolab(&acc.id, &silent).unwrap();
+    let mut known = silent.clone();
+    known.list[0].state.upgrades = on;
+    db.apply_hoyolab(&acc.id, &known).unwrap();
+    assert_eq!(db.characters(&acc.id).unwrap()[0].upgrades, on);
+    let builds = db.builds(&acc.id, 1005).unwrap();
+    assert_eq!((builds.len(), builds[0].data.upgrades), (1, on));
+    db.apply_hoyolab(&acc.id, &silent).unwrap();
+    assert_eq!(db.characters(&acc.id).unwrap()[0].upgrades, on);
+    // Désactiver le Novaflare, en revanche, est un vrai changement.
+    known.list[0].state.upgrades.novaflare = Some(false);
+    db.apply_hoyolab(&acc.id, &known).unwrap();
+    assert_eq!(db.characters(&acc.id).unwrap()[0].upgrades.novaflare, Some(false));
+    assert_eq!(db.builds(&acc.id, 1005).unwrap()[0].data.upgrades.novaflare, Some(false));
+}
+
 #[test]
 fn valeur_introuvable_gardee_telle_quelle() {
     let mut h = head();

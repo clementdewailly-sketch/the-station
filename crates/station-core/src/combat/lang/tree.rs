@@ -120,6 +120,8 @@ pub enum Func {
     /// L'effet nommé est présent.
     Has,
     Eidolon,
+    /// Ex-eidolon débloqué.
+    Ex,
     Trace,
     /// L'action en cours porte l'étiquette donnée.
     Is,
@@ -419,6 +421,8 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
 pub enum Gate {
     Always,
     Eidolon(u8),
+    /// Ex-eidolon, à part des six autres.
+    Ex,
     /// Trace majeure 1 à 3.
     Trace(u8),
     /// Nombre de pièces (ensembles de reliques).

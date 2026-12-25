@@ -123,7 +123,7 @@ async function build(d: Drawing, s: Of<"build">, format: Format) {
   if (!b) return;
   y += 22;
   tx = x + d.tag(`Niveau ${b.level}`, x, y, d.p.text, 19) + 10;
-  d.tag(`Eidolon ${b.eidolon}`, tx, y, d.p.accent, 19);
+  d.tag(`Eidolon ${b.eidolon}${b.ex_eidolon ? " + Ex" : ""}`, tx, y, d.p.accent, 19);
 
   // Cône, compétences, stats.
   const col: Box = wide ? { x: 604, y: 40, w: 336, h: 0 } : { x: 36, y: 440, w: 494, h: 0 };
@@ -290,7 +290,7 @@ async function member(d: Drawing, b: SharedBuild, t: Box, art: Picture, detailed
   if (!data) return void d.text(detailed ? "Build non partagé" : "", t.x + 20, y + 30, { size: 17, color: d.p.dim });
   y += 28;
   d.text(`Niv. ${data.level}`, t.x + 20, y, { size: 18, color: d.p.dim });
-  d.text(`Eidolon ${data.eidolon}`, t.x + t.w - 20, y, { size: 18, weight: 600, color: d.p.accent, align: "right" });
+  d.text(`Eidolon ${data.eidolon}${data.ex_eidolon ? " + Ex" : ""}`, t.x + t.w - 20, y, { size: 18, weight: 600, color: d.p.accent, align: "right" });
   y += 16;
 
   const lc = catalogue.lightCones.get(data.light_cone?.id ?? 0);

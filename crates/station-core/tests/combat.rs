@@ -69,6 +69,7 @@ use station_core::combat::setup::{mode_script, ConeRef, MISSING};
                 let mut b = builds::model(&d, k, Tier::Expert, None, 3.0).unwrap();
                 for eidolon in [0, 6] {
                     b.eidolon = eidolon;
+                    b.ex = eidolon == 6;
                     fighter(&d, &b).unwrap();
                     check(format!("personnage {id} E{eidolon}"));
                 }
@@ -112,11 +113,13 @@ fn chacun_peut_jouer_seul() {
                 level,
                 promotion,
                 eidolon: 6,
+                ex: true,
                 cone: None,
                 traces: None,
                 relics: Vec::new(),
                 shown: None,
                 assumed: false,
+                ..Default::default()
             };
             let Some(who) = fighter(&d, &b) else { panic!("{} sans fiche", c.id) };
             if !who.covered {
@@ -147,6 +150,7 @@ fn traces_lues_a_l_ecran() {
             relics: Vec::new(),
             shown: None,
             assumed: false,
+            ..Default::default()
         };
         format!("{:?}", fighter(&d, &b).unwrap().statics)
     };
@@ -173,6 +177,7 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         relics: Vec::new(),
         shown: None,
         assumed: false,
+        ..Default::default()
     };
     let mut who = fighter(&d, &b).unwrap();
     // Sans sa technique, qui renforce le premier coup.
@@ -222,6 +227,7 @@ fn essai(kit: &str, n: usize) -> (f64, Vec<f64>) {
         relics: Vec::new(),
         shown: None,
         assumed: false,
+        ..Default::default()
     };
     let team: Vec<_> = (0..n).map(|_| fighter(&f.data(), &b).unwrap()).collect();
     let foe = Foe {

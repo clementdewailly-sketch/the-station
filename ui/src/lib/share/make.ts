@@ -12,7 +12,7 @@ const base = () => ({ at: Math.floor(Date.now() / 1000), by: "" });
 const nameOf = (id: number) => characterName(catalogue.characters.get(id));
 
 export const buildData = (o: OwnedCharacter): BuildData => ({
-  level: o.level, eidolon: o.eidolon, light_cone: o.light_cone, traces: o.traces,
+  level: o.level, eidolon: o.eidolon, ex_eidolon: o.ex_eidolon, novaflare: o.novaflare, light_cone: o.light_cone, traces: o.traces,
   relics: o.relics.map(({ piece_id, set_id, slot, rarity, level, main, subs }) => ({ piece_id, set_id, slot, rarity, level, main, subs })),
   stats: o.stats,
 });
@@ -95,7 +95,7 @@ export function titleOf(s: Snapshot): string {
 export function asOwned({ character, data }: SharedBuild, at: number): OwnedCharacter | null {
   if (!data) return null;
   return {
-    id: `partage-${character}`, character_id: character, level: data.level, promotion: 0, eidolon: data.eidolon, light_cone: data.light_cone,
+    id: `partage-${character}`, character_id: character, level: data.level, promotion: 0, eidolon: data.eidolon, ex_eidolon: data.ex_eidolon, light_cone: data.light_cone,
     traces: data.traces, relics: data.relics.map((r, i) => ({ ...r, id: `partage-${i}`, source: "partage" })), source: "partage",
     updated_at: at, stats: data.stats, stats_at: null,
   };

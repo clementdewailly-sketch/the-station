@@ -72,6 +72,7 @@ fn bench(ids: &str) -> Bench {
             // BUILDS=fichier : équipement relevé dans un vrai combat, par personnage.
             if let Some(r) = real.get(&i.to_string()) {
                 m.eidolon = r["eidolon"].as_u64().unwrap_or(0) as u32;
+                m.ex = r["ex"].as_bool().unwrap_or(false);
                 if let Ok(c) = serde_json::from_value::<ConeRef>(r["cone"].clone()) {
                     m.cone = Some(c);
                 }

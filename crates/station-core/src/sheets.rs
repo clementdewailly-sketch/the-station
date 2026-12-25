@@ -90,6 +90,17 @@ pub struct Eidolon {
     pub boosts: Vec<(u32, u32)>,
 }
 
+/// Ex-eidolon (« Eidolon d'affinité ») : un renforcement à part, qui ne dépend
+/// pas des six eidolons. Vient du complément (voir [`crate::complement`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExEidolon {
+    pub name: String,
+    pub desc: String,
+    pub icon: String,
+    /// Valeurs du jeu, dans l'ordre : `$900.1`, `$900.2`… dans combat.txt.
+    pub params: Vec<f64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PointLevel {
     /// Ascension requise.
@@ -154,6 +165,8 @@ pub struct Sheet {
     /// Version renforcée par une mise à jour du jeu, activable en jeu.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enhanced: Option<Variant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ex: Option<ExEidolon>,
     /// Source, quand la fiche vient du complément (voir [`crate::complement`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
@@ -278,6 +291,7 @@ impl Sheets {
                 v.eidolons.iter().for_each(|e| add(&e.icon));
                 v.points.iter().for_each(|p| add(&p.icon));
             }
+            c.ex.iter().for_each(|e| add(&e.icon));
         }
         self.pack.items.iter().for_each(|i| add(&i.icon));
         out.retain(|p| !p.is_empty());
@@ -642,6 +656,7 @@ pub fn build(files: &Files, lang: &str, revision: &str, game_version: &str, buil
             promotions: promotions(g)?,
             base: variant(&raw, &c.ranks, &skills, &trees)?,
             enhanced,
+            ex: None,
             source: None,
         });
     }

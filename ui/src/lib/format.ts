@@ -165,11 +165,16 @@ export const poolNames: Record<string, string> = {
   other: "Autre",
 };
 
+/** « E1 », ou « E1 + Ex » avec l'Ex-eidolon. */
+export const eidolonShort = (o: { eidolon: number; ex_eidolon?: boolean }) => `E${o.eidolon}${o.ex_eidolon ? " + Ex" : ""}`;
+
 /** Définitions affichées en info-bulle sur les termes du jeu. */
 export const glossary: Record<string, string> = {
   UID: "Numéro unique de ton compte, affiché en bas à gauche de l'écran en jeu.",
   Vitrine: "Les personnages que tu choisis d'afficher dans ton profil en jeu (jusqu'à 8). Ce sont les seuls lisibles par UID.",
   Eidolon: "Copie supplémentaire d'un personnage : de E0 (aucune) à E6 (toutes).",
+  "Ex-eidolon": "Eidolon d'affinité, ajouté par le jeu à quelques personnages. Il est à part des six autres : on peut l'avoir à E0 comme à E6.",
+  Novaflare: "« Flamme nova » en français : la version renforcée que le jeu a donnée à certains personnages. Elle est active d'office, et tu peux la désactiver en jeu.",
   Superposition: "Copie supplémentaire d'un cône de lumière : de S1 à S5.",
   "Cône de lumière": "L'équipement principal d'un personnage, l'équivalent d'une arme.",
   Pitié: "Nombre de sauts depuis le dernier objet de cette rareté. Le jeu garantit un 5★ au plus tard à 90 sauts (80 pour les cônes).",
