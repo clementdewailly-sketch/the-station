@@ -66,6 +66,7 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `tools/fiabilite` | Contrôle interne des conseils : les compare aux joueurs relevés en fin de jeu et au simulateur, garde les désaccords tranchés. Rien n'apparaît dans l'app. Entretien : son `LISEZMOI.md`. |
 | `tools/web` | Version web : `construire.mjs` la construit dans `dist-web`, `essai.mjs` la parcourt au format iPhone dans un vrai navigateur. |
 | `tools/suivi` | Construit `catalogue/suivi.json` : bannières et succès. Les dates, prises dans les annonces officielles, se tiennent à la main dans `calendrier.json` ; voir son `LISEZMOI.md`. |
+| `tools/succes` | Les guides des succès : étapes, difficulté et vidéo (`catalogue/guides-succes.json`). Écrits à la main, à compléter à chaque version du jeu ; voir son `LISEZMOI.md`. |
 | `tools/farm` | Relève les noms des lieux où dépenser son énergie (`lieux.mjs`, à relancer quand le jeu ajoute un lieu) et contrôle le planning. |
 | `design` | Logo original (SVG). |
 | `.github/workflows` | Construction Windows et publication des versions ; version web ; mise à jour quotidienne des kits, des boss, des bannières et des succès. |
@@ -81,6 +82,7 @@ Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les
 - Boss, effets et conseils affichés en jeu (reliques, cônes) : [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData).
 - Images des ennemis : [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures). © HoYoverse.
 - Gains moyens par lieu (planning de farm) : relevés du [wiki chinois du jeu](https://wiki.biligame.com/sr).
+- Guides des succès : difficultés et une partie des vidéos de [StarDB](https://stardb.gg), étapes écrites d'après StarDB et [Honkai: Star Rail Wiki](https://honkai-star-rail.fandom.com) (CC BY-SA). Les vidéos appartiennent à leurs auteurs : l'app affiche leur titre et leur chaîne, et ouvre leur page YouTube.
 - Vitrine des joueurs : [Enka.Network](https://enka.network).
 - Reconnaissance de texte : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (modèles PP-OCRv6, Apache 2.0), exécutés par [rten](https://github.com/robertknight/rten).
 - Polices : Barlow et Barlow Condensed (SIL Open Font License).
