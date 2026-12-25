@@ -15,6 +15,8 @@ use crate::gacha::Pool;
 /// Durée pendant laquelle HoYoLAB accepte le jeton des outils.
 const TOOL_LIFE: u64 = 48 * 3600;
 const TOKEN: &str = "e_hkrpg_token";
+/// Rattachent la suite à une machine de HoYoLAB : valables pour un seul site.
+const PER_HOST: &[&str] = &["SERVERID", "SERVERCORSID"];
 /// Le jeton et ceux qui l'accompagnent : ils se renouvellent ensemble.
 const KEPT: &[&str] = &[TOKEN, "e_lrsag", "SERVERID", "SERVERCORSID"];
 /// Pages de 5★ lues au plus par bannière.
@@ -24,6 +26,7 @@ pub const ACHIEVEMENTS: &str = "achievements";
 pub const WARPS: &str = "warps";
 /// Accès aux deux outils, quand c'est lui qui manque.
 pub const ACCESS: &str = "tools";
+pub const PAGES: [&str; 3] = [ACHIEVEMENTS, WARPS, ACCESS];
 
 const POOLS: [(Pool, &str); 6] = [
     (Pool::Character, "GachaType_AvatarUp"),
@@ -98,16 +101,17 @@ impl Tool {
     /// Jeton trouvé dans les en-têtes « Set-Cookie » d'une réponse.
     pub fn from_headers<'a>(uid: &str, now: u64, headers: impl Iterator<Item = &'a str>) -> Option<Self> {
         let mut out = Self { uid: uid.into(), cookies: Vec::new(), at: now };
-        out.absorb(now, headers);
+        out.absorb(now, true, headers);
         out.cookies.iter().any(|(n, _)| n == TOKEN).then_some(out)
     }
 
     /// Reprend ce que HoYoLAB a renouvelé en répondant.
-    pub fn absorb<'a>(&mut self, now: u64, headers: impl Iterator<Item = &'a str>) {
+    /// `home` : réponse du site qui a donné le jeton, et non d'un site voisin.
+    pub fn absorb<'a>(&mut self, now: u64, home: bool, headers: impl Iterator<Item = &'a str>) {
         for h in headers {
             let Some((name, value)) = h.split(';').next().and_then(|c| c.split_once('=')) else { continue };
             let (name, value) = (name.trim(), value.trim());
-            if !KEPT.contains(&name) || value.is_empty() || !clean(value) {
+            if !KEPT.contains(&name) || (!home && PER_HOST.contains(&name)) || value.is_empty() || !clean(value) {
                 continue;
             }
             if name == TOKEN {
@@ -123,8 +127,8 @@ impl Tool {
     }
 
     #[cfg(feature = "net")]
-    pub(super) fn cookie(&self) -> String {
-        self.cookies.iter().map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join("; ")
+    pub(super) fn cookie(&self, home: bool) -> String {
+        self.cookies.iter().filter(|(n, _)| home || !PER_HOST.contains(&n.as_str())).map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join("; ")
     }
 }
 
@@ -238,6 +242,10 @@ pub fn collect_tools(
                 return out;
             }
         }
+    }
+    // Aucune bannière : HoYoLAB n'a pas encore préparé la page, il faut y revenir.
+    if out.warps.is_empty() {
+        out.problems.push((WARPS.into(), Problem::Refused(0)));
     }
     out
 }

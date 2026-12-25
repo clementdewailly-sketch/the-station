@@ -129,6 +129,8 @@ export interface HoyolabStatus {
   /** Fenêtre de HoYoLAB ouverte. */
   waiting: boolean;
   reading: boolean;
+  /** Pendant la lecture : succès et vœux, puis le reste, puis un second passage si besoin. */
+  step: "" | "tools" | "account" | "retry";
   auto: boolean;
   /** Succès et vœux lisibles sans se reconnecter, et si le joueur a demandé que ce soit toujours le cas. */
   tools: boolean;
