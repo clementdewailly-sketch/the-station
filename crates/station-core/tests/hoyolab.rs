@@ -249,7 +249,7 @@ fn jeton_des_outils() {
     let mut t = Tool::from_headers(UID, 1000, given.into_iter()).unwrap();
     assert!(Tool::from_headers(UID, 1000, ["SERVERID=x"].into_iter()).is_none());
     assert!(t.alive(1000 + 47 * 3600) && !t.alive(1000 + 49 * 3600));
-    t.absorb(1000 + 40 * 3600, ["e_hkrpg_token=t2"].into_iter());
+    t.absorb(1000 + 40 * 3600, true, ["e_hkrpg_token=t2"].into_iter());
     assert!(t.alive(1000 + 49 * 3600));
     assert!(!format!("{t:?}").contains("t2"));
     s.tools.push(t);
@@ -287,6 +287,12 @@ fn succes_et_voeux() {
     let s = &gacha::with_hoyolab(Vec::new(), &got.warps)[0];
     assert_eq!((s.total, s.pity5, s.guaranteed, s.four_stars_known), (162, 12, false, false));
     assert_eq!((s.fifty_played, s.fifty_won, s.five_stars[1].was_guaranteed), (1, 0, true));
+
+    // Aucune bannière : page pas encore prête, à redemander.
+    let got = hoyolab::collect_tools(cat, |page, _| {
+        Ok(if page == "achievements" { json!({ "achievement_list": [{ "id": 1, "finished": true }] }) } else { json!({ "has_more": false, "list": [] }) })
+    });
+    assert!(got.problems.len() == 1 && !got.refused() && got.achievements.is_some());
 
     // Jeton refusé : tout s'arrête, rien n'est à moitié lu.
     let got = hoyolab::collect_tools(cat, |_, _| Err(Problem::Expired));
