@@ -25,7 +25,7 @@ fn enka_sample(cat: &Catalogue) -> String {
             "nickname": "Voyageur", "level": 70, "worldLevel": 6, "signature": "salut",
             "recordInfo": {{ "achievementCount": 812, "avatarCount": 64 }},
             "avatarDetailList": [
-                {{ "avatarId": 1001, "level": 80, "promotion": 6, "rank": 6,
+                {{ "avatarId": 1001, "level": 80, "promotion": 6, "rank": 6, "enhancedId": 1, "exRankList": [100101],
                    "skillTreeList": [{{ "pointId": 1001001, "level": 6 }}],
                    "equipment": {{ "tid": 20000, "level": 80, "promotion": 6, "rank": 5 }},
                    "relicList": [
@@ -80,6 +80,7 @@ fn showcase_is_interpreted() {
     assert_eq!(sc.skipped, 1);
     let march = &sc.characters[0];
     assert_eq!(march.eidolon, 6);
+    assert_eq!((march.upgrades.ex_eidolon, march.upgrades.novaflare), (Some(true), Some(true)));
     assert_eq!(march.light_cone.as_ref().unwrap().superimposition, 5);
     let relic = &march.relics[0];
     assert_eq!(relic.slot, Slot::Head);
@@ -117,6 +118,7 @@ fn database_roundtrip() {
             character_id: 1002,
             level: 65,
             eidolon: 2,
+            upgrades: Default::default(),
             light_cone: Some(OwnedLightCone { id: 20000, level: 50, promotion: 0, superimposition: 3 }),
         },
     )
@@ -130,7 +132,7 @@ fn database_roundtrip() {
     assert_eq!(march.relics.len(), 1);
 
     assert!(db
-        .save_character(&acc.id, &CharacterInput { character_id: 1002, level: 81, eidolon: 0, light_cone: None })
+        .save_character(&acc.id, &CharacterInput { character_id: 1002, level: 81, eidolon: 0, upgrades: Default::default(), light_cone: None })
         .is_err());
 
     db.set_achievements(&acc.id, &[4010101, 4010102], true).unwrap();

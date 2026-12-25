@@ -24,6 +24,7 @@ const base = { at: 1798000000, by: "" };
 const samples = [
   { ...base, kind: "build", build: { character: 1102, data } },
   { ...base, by: "Trail Blazer é★", kind: "team", builds: [{ character: 1102, data }, { character: 1303, data: { ...data, stats: null, light_cone: null, traces: [] } }, { character: 1306, data: null }] },
+  { ...base, kind: "team", builds: [{ character: 1308, data: { ...data, traces: [], ex_eidolon: true } }, { character: 1204, data: { ...data, traces: [], stats: null, ex_eidolon: true } }] },
   { ...base, kind: "run", mode: "pure_fiction", date: 1797990000, success: true, stage: 4, cycles: null, score: 38452, stars: 3, nodes: [20000, 18452], teams: [[1310, 1225, 1303, 1301], [1006, 1213]] },
   { ...base, kind: "sim", mode: "moc", event: 1030, node: 1, title: "Mémoire « test »", fight: "12, nœud 2", boss: [300201001], bossName: "Boss", team: [1102, 1303], shares: [0.9, 0.1], clear: 210.4, goal: 250, best: 190, worst: 260.3, first: 150, choice: "", assumed: [1303] },
   { ...base, kind: "roster", characters: pack.characters.map((c) => [c.id, 80, 6, 23001, 5]), records: [{ mode: "memory_of_chaos", stage: 12, cycles: 3, score: null, stars: 3 }] },
@@ -55,7 +56,7 @@ test("les pièces du catalogue se retrouvent par leur numéro", () => {
 });
 
 test("un lien se retrouve dans un message", async () => {
-  const code = await encode(samples[2]);
+  const code = await encode(samples[3]);
   assert.equal(findCode(`regarde ! ${linkFor(code)} et dis-moi`), code);
   assert.equal(findCode(` ${code}\n`), code);
   assert.equal(findCode("bonjour tout le monde"), null);

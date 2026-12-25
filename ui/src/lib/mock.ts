@@ -49,7 +49,8 @@ function makeAccount(uid: string): Account {
 }
 
 function sampleCharacters(): OwnedCharacter[] {
-  const picks = pack.characters.filter((c) => c.rarity === 5).slice(0, 6);
+  const fives = pack.characters.filter((c) => c.rarity === 5);
+  const picks = [...fives.slice(0, 5), fives.find((c) => c.id === 1308)!];
   return picks.map((c, i) => {
     const lc = pack.light_cones.find((l) => l.path === c.path && l.rarity === 5);
     const relics = pack.relics
@@ -61,7 +62,8 @@ function sampleCharacters(): OwnedCharacter[] {
       character_id: c.id,
       level: 80,
       promotion: 6,
-      eidolon: i % 3,
+      eidolon: c.id === 1308 ? 1 : i % 3,
+      ...(c.id === 1308 ? { ex_eidolon: true } : c.id === 1005 ? { novaflare: false } : {}),
       light_cone: lc ? { id: lc.id, level: 80, promotion: 6, superimposition: 1 + (i % 2) } : null,
       traces: i === 0 ? [[c.id * 1000 + 1, 6], [c.id * 1000 + 2, 10], [c.id * 1000 + 3, 10], [c.id * 1000 + 4, 8]] : [],
       relics: relics.map((r, j) => ({
@@ -224,6 +226,7 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     case "sheets_pack": {
       const sheets = JSON.parse((await import("../../../src-tauri/catalogue/fiches.json?raw")).default);
       for (const k of ["characters", "cones", "items"]) addMissing(sheets[k], complement.sheets[k]);
+      for (const c of sheets.characters) if (complement.sheets.ex[c.id]) c.ex = complement.sheets.ex[c.id];
       return sheets;
     }
     case "kits_pack":
@@ -311,7 +314,7 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
     case "character_save": {
       const list = characters.get(a.accountId) ?? [];
       const i = list.findIndex((c) => c.character_id === a.input.character_id);
-      const c: OwnedCharacter = { id: crypto.randomUUID(), character_id: a.input.character_id, level: a.input.level, promotion: 0, eidolon: a.input.eidolon, light_cone: a.input.light_cone, traces: [], relics: i >= 0 ? list[i].relics : [], source: "manuel", updated_at: now(), stats: null, stats_at: null };
+      const c: OwnedCharacter = { id: crypto.randomUUID(), character_id: a.input.character_id, level: a.input.level, promotion: 0, eidolon: a.input.eidolon, ex_eidolon: a.input.ex_eidolon, novaflare: a.input.novaflare, light_cone: a.input.light_cone, traces: [], relics: i >= 0 ? list[i].relics : [], source: "manuel", updated_at: now(), stats: null, stats_at: null };
       if (i >= 0) list[i] = c; else list.push(c);
       characters.set(a.accountId, list);
       return c.id;

@@ -361,6 +361,33 @@ async function verifierImages(images) {
   if (injoignables.size) console.log(`Images non vérifiées, hébergeur injoignable d'ici : ${[...injoignables].join(", ")}`);
 }
 
+/** Ex-eidolons (« Eidolons d'affinité »), par personnage. Le nom des champs de
+ * cette table change à chaque version du jeu : on les reconnaît à leur contenu. */
+function exEidolons(table, jeu, images) {
+  const out = {};
+  for (const l of table) {
+    const v = Object.values(l);
+    const rang = v.map((x) => /^AvatarExRankDesc_(\d+)(\d\d)$/.exec(x)).find(Boolean);
+    const valeurs = v.find((x) => Array.isArray(x) && x.length && x.every((y) => typeof y?.Value === "number"));
+    const image = v.find((x) => /SkillIcons\/.*ExRank/.test(x));
+    if (!rang || !valeurs) throw new Error("Ex-eidolons : le format de la table a changé");
+    const id = Number(rang[1]);
+    // Un seul par personnage à ce jour : un second demanderait un autre format.
+    if (out[id]) throw new Error(`Ex-eidolons : ${id} en a plusieurs`);
+    if (!jeu.avatars.some((a) => a.AvatarID === id && a.Release)) continue;
+    const icon = `icon/skill/${id}_ex1.png`;
+    images[icon] = [ENKA + image];
+    const params = valeurs.map(valeur);
+    out[id] = {
+      name: net(texte(`AvatarExRankName_${rang[1]}${rang[2]}`)),
+      desc: remplir(net(texte(`AvatarExRankDesc_${rang[1]}${rang[2]}`)), params),
+      icon,
+      params,
+    };
+  }
+  return out;
+}
+
 async function main() {
   const jeu = await charger();
   if (verifier) return controler(jeu, verifier);
@@ -430,6 +457,7 @@ async function main() {
     images[icon] = [ENKA + o.ItemIconPath];
     return { id, name: net(texte(o.ItemName)), rarity: RARETES[o.Rarity], icon };
   });
+  const ex = exEidolons(Object.values(await duJeu("AvatarExRankConfig")), jeu, images);
   await verifierImages(images);
 
   // Noms anglais, pour la lecture à l'écran : tout ce que noms-en.json n'a pas,
@@ -465,12 +493,14 @@ async function main() {
   cones.forEach((c) => exiger(c, ["skill", "desc"], `effet du cône ${c.id}`));
   relic_sets.forEach((s) => (exiger(s, ["name"], `ensemble ${s.id}`), s.desc.some((d) => !d) && erreurs.push(`ensemble ${s.id} : effet vide`)));
   relics.forEach((r) => exiger(r, ["name", "rarity"], `relique ${r.id}`));
+  if (!Object.keys(ex).length) erreurs.push("Ex-eidolons : aucun trouvé");
+  Object.entries(ex).forEach(([id, e]) => exiger(e, ["name", "desc"], `Ex-eidolon ${id}`));
   items.forEach((i) => exiger(i, ["name", "rarity"], `objet ${i.id}`));
   if (erreurs.length) throw new Error(`complément refusé :\n- ${erreurs.join("\n- ")}`);
 
   const contenu = {
     catalogue: { characters, light_cones, relic_sets, relics, achievements },
-    sheets: { characters: fiches, cones, items },
+    sheets: { characters: fiches, cones, items, ex },
     names_en: noms_en,
     images: Object.fromEntries(Object.entries(images).sort(([a], [b]) => (a < b ? -1 : 1))),
   };

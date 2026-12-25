@@ -1,12 +1,13 @@
 <script lang="ts">
-  // Les six eidolons, avec ceux du joueur allumés.
+  // Les six eidolons et l'Ex-eidolon, avec ceux du joueur allumés.
   import type { OwnedCharacter } from "../../lib/api";
   import { gendered } from "../../lib/format";
-  import type { Review, Variant } from "../../lib/types";
+  import type { ExEidolon, Review, Variant } from "../../lib/types";
   import GameImage from "../GameImage.svelte";
+  import Term from "../Term.svelte";
   import GameText from "./GameText.svelte";
 
-  let { variant, owned, advice }: { variant: Variant; owned?: OwnedCharacter; advice?: Review["eidolons"] } = $props();
+  let { variant, ex, owned, advice }: { variant: Variant; ex?: ExEidolon; owned?: OwnedCharacter; advice?: Review["eidolons"] } = $props();
 </script>
 
 <ol class="stagger">
@@ -22,6 +23,16 @@
       </div>
     </li>
   {/each}
+  {#if ex}
+    <li class="panel" class:has={owned?.ex_eidolon}>
+      <span class="icon"><GameImage path={ex.icon} alt="" mark="E x" size={58} bare /></span>
+      <div class="stack">
+        <div class="row head"><span class="rank"><Term word="Ex-eidolon" /></span><h3>{gendered(ex.name)}</h3>{#if owned?.ex_eidolon}<span class="tag ok">Débloqué</span>{/if}</div>
+        {#if owned && owned.ex_eidolon === undefined}<p class="small dim">L'app ne sait pas encore si tu l'as : lis ton compte HoYoLAB, ou indique-le avec « Modifier ».</p>{/if}
+        <GameText desc={ex.desc} />
+      </div>
+    </li>
+  {/if}
 </ol>
 
 <style>

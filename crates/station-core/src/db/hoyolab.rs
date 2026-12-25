@@ -130,7 +130,8 @@ impl Db {
                 }
             }
             let same = old.is_some_and(|o| {
-                (o.level, o.promotion, o.eidolon) == (c.level, level, c.eidolon) && o.light_cone == lc && o.traces == traces
+                c.upgrades.or(o.upgrades) == o.upgrades
+                    && (o.level, o.promotion, o.eidolon) == (c.level, level, c.eidolon) && o.light_cone == lc && o.traces == traces
             });
             let row_id = match old {
                 Some(o) if same => o.id.clone(),
@@ -139,6 +140,7 @@ impl Db {
                         level: c.level,
                         promotion: level,
                         eidolon: c.eidolon,
+                        upgrades: c.upgrades,
                         light_cone: lc.as_ref(),
                         traces: &traces,
                     };

@@ -2,7 +2,7 @@
   // Une équipe enregistrée : ses membres, où en est leur équipement, et quoi en faire.
   import type { EndgameRun, OwnedCharacter, SavedTeam } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
-  import { ago, characterName, endgameNames, runOutcome } from "../../lib/format";
+  import { ago, characterName, eidolonShort, endgameNames, runOutcome } from "../../lib/format";
   import { teamName } from "../../lib/my-teams";
   import { sameAs } from "../../lib/teams";
   import { fromTeam } from "../../lib/share/make";
@@ -47,7 +47,7 @@
         <button class="ghost" onclick={() => app.go("character", { id: String(m.id) })}>
           <span class="face q{m.c?.rarity}" class:absent={!m.own}><GameImage path={m.c?.icon ?? ""} alt="" size={64} round bare /></span>
           <strong>{characterName(m.c)}</strong>
-          <span class="small dim num">{m.own ? `Niv. ${m.own.level}, E${m.own.eidolon}` : "Pas dans l'app"}</span>
+          <span class="small dim num">{m.own ? `Niv. ${m.own.level}, ${eidolonShort(m.own)}` : "Pas dans l'app"}</span>
           {#if m.done !== undefined}<span class="kit" title="Progression vers le kit recommandé : {Math.floor(m.done)} %"><Meter value={m.done} label="Progression de {characterName(m.c)} vers son kit" thin /></span>{/if}
         </button>
       </li>

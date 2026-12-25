@@ -3,7 +3,7 @@
 use super::builds::{drop_stale_stats, keep_first_build, record_build};
 use super::relics::{insert_relic, leave_bag};
 use super::*;
-use crate::enka::{Showcase, Stat};
+use crate::enka::{Showcase, Stat, Upgrades};
 use crate::screen::Stats;
 
 impl Db {
@@ -36,6 +36,7 @@ impl Db {
             level: input.level,
             promotion: promotion_for_level(input.level),
             eidolon: input.eidolon,
+            upgrades: input.upgrades,
             light_cone: light_cone.as_ref(),
             traces: before.as_ref().map_or(&[], |b| &b.traces),
         };
@@ -100,6 +101,7 @@ impl Db {
                 level: c.level,
                 promotion: c.promotion,
                 eidolon: c.eidolon,
+                upgrades: c.upgrades,
                 light_cone: light_cone.as_ref(),
                 traces: &c.traces,
             };
@@ -151,6 +153,8 @@ pub(super) struct State<'a> {
     pub level: u32,
     pub promotion: u32,
     pub eidolon: u32,
+    /// Ce qui est inconnu ici laisse en place ce qui était connu.
+    pub upgrades: Upgrades,
     pub light_cone: Option<&'a OwnedLightCone>,
     pub traces: &'a [(u32, u32)],
 }
@@ -165,14 +169,17 @@ pub(super) fn write_character(
     stamp: Stamp,
 ) -> Result<String> {
     let id = before.map_or_else(new_id, |b| b.id.clone());
+    let upgrades = s.upgrades.or(before.map(|b| b.upgrades).unwrap_or_default());
     tx.execute(
         "INSERT INTO characters (id, account_id, character_id, level, promotion, eidolon,
-             lc_id, lc_level, lc_promotion, lc_superimposition, traces, source, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+             lc_id, lc_level, lc_promotion, lc_superimposition, traces, source, updated_at,
+             ex_eidolon, novaflare)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
          ON CONFLICT (id) DO UPDATE SET level = excluded.level, promotion = excluded.promotion,
              eidolon = excluded.eidolon, lc_id = excluded.lc_id, lc_level = excluded.lc_level,
              lc_promotion = excluded.lc_promotion, lc_superimposition = excluded.lc_superimposition,
-             traces = excluded.traces, source = excluded.source, updated_at = excluded.updated_at",
+             traces = excluded.traces, source = excluded.source, updated_at = excluded.updated_at,
+             ex_eidolon = excluded.ex_eidolon, novaflare = excluded.novaflare",
         params![
             id,
             account_id,
@@ -186,7 +193,9 @@ pub(super) fn write_character(
             s.light_cone.map(|l| l.superimposition),
             serde_json::to_string(s.traces)?,
             stamp.source,
-            stamp.updated_at
+            stamp.updated_at,
+            upgrades.ex_eidolon,
+            upgrades.novaflare
         ],
     )?;
     Ok(id)
@@ -208,7 +217,8 @@ fn slot_order(slot: &str) -> u8 {
 pub(super) fn load_characters(conn: &Connection, account_id: &str, only: Option<u32>) -> Result<Vec<OwnedCharacter>> {
     let mut st = conn.prepare(
         "SELECT id, character_id, level, promotion, eidolon, lc_id, lc_level, lc_promotion,
-                lc_superimposition, traces, source, updated_at, stats, stats_at
+                lc_superimposition, traces, source, updated_at, stats, stats_at,
+                ex_eidolon, novaflare
          FROM characters WHERE account_id = ?1 AND (?2 IS NULL OR character_id = ?2)",
     )?;
     let rows = st.query_map(params![account_id, only], |r| {
@@ -220,6 +230,7 @@ pub(super) fn load_characters(conn: &Connection, account_id: &str, only: Option<
             level: r.get(2)?,
             promotion: r.get(3)?,
             eidolon: r.get(4)?,
+            upgrades: Upgrades { ex_eidolon: r.get(14)?, novaflare: r.get(15)? },
             light_cone: match lc_id {
                 Some(id) => Some(OwnedLightCone {
                     id,

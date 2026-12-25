@@ -214,6 +214,9 @@ export interface Skill {
 
 export interface Eidolon { rank: number; name: string; desc: string; icon: string; boosts?: [skill: number, levels: number][] }
 
+/** Eidolon d'affinité, à part des six autres. */
+export interface ExEidolon { name: string; desc: string; icon: string; params: number[] }
+
 export interface TracePoint {
   id: number;
   name?: string;
@@ -239,6 +242,7 @@ export interface Sheet {
   base: Variant;
   /** Version renforcée, pour les personnages remis à niveau par le jeu. */
   enhanced?: Variant;
+  ex?: ExEidolon;
   /** Source, quand la fiche précède la source habituelle. */
   source?: string;
 }

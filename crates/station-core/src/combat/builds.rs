@@ -106,6 +106,8 @@ pub fn model(d: &Data, kits: &CharacterKits, tier: Tier, cone: Option<u32>, qual
         level: 80,
         promotion: 6,
         eidolon: 0,
+        ex: false,
+        original: false,
         cone: cone.map(|id| ConeRef {
             id,
             level: 80,
@@ -234,6 +236,8 @@ pub fn owned(d: &Data, kits: Option<&CharacterKits>, o: &crate::db::OwnedCharact
         level: o.level,
         promotion: o.promotion,
         eidolon: o.eidolon,
+        ex: o.upgrades.ex_eidolon == Some(true),
+        original: o.upgrades.novaflare == Some(false),
         cone: o.light_cone.as_ref().map(|c| ConeRef {
             id: c.id,
             level: c.level,
