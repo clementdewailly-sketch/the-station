@@ -21,12 +21,17 @@ struct Game {
     slide: usize,
     /// Emplacement illisible au premier passage.
     blurred: Option<usize>,
+    /// L'onglet Eidolons s'ouvre sur la page de l'Ex-eidolon.
+    ex: bool,
 }
 
 impl Game {
     fn view(&self) -> View {
         if self.relic.is_some() && self.relic == self.blurred {
             return View { shown: Shown::Unsure, ..self.base() };
+        }
+        if self.ex && self.tab == Tab::Eidolons {
+            return View { shown: Shown::Read("ex_eidolon".into()), original: Some((1725.0, 988.0)), ..self.base() };
         }
         let part = match (self.relic, self.tab) {
             (Some(i), _) if self.character == 1 && i == 1 => None,
@@ -88,6 +93,10 @@ impl Game {
                 self.character = self.scroll + at.round() as usize;
                 self.portrait_clicks += 1;
             }
+            Action::Original(p) => {
+                assert!(is_original(p) && self.ex && self.tab == Tab::Eidolons, "bouton cliqué hors de sa page");
+                self.ex = false;
+            }
             Action::NextRelic if self.deaf > 0 => self.deaf -= 1,
             Action::NextRelic => {
                 let i = self.relic.expect("page des reliques");
@@ -116,7 +125,7 @@ fn play(frozen: bool) -> (End, Vec<String>, usize) {
 }
 
 fn game(roster: usize) -> Game {
-    Game { character: 0, roster, scroll: 0, tab: Tab::Details, relic: None, seq: 0, frozen: false, log: Vec::new(), deaf: 0, portrait_clicks: 0, slide: 0, blurred: None }
+    Game { character: 0, roster, scroll: 0, tab: Tab::Details, relic: None, seq: 0, frozen: false, log: Vec::new(), deaf: 0, portrait_clicks: 0, slide: 0, blurred: None, ex: false }
 }
 
 fn play_from(game: Game) -> (End, Vec<String>, usize) {
@@ -195,6 +204,16 @@ fn a_second_import_skips_what_is_done() {
     assert_eq!((end, tour.visited(), tour.skipped()), (End::Finished, 31, 25));
     assert_eq!(tour.visits().iter().map(|v| v.character).collect::<Vec<_>>(), (1025..1031).collect::<Vec<_>>());
     assert!(!log.iter().any(|l| l.contains("relic") && l[..2].parse::<u32>().is_ok_and(|c| c < 25)));
+}
+
+/// La page d'un Ex-eidolon est lue, puis quittée pour les six autres.
+#[test]
+fn an_ex_eidolon_page_leads_to_the_original_one() {
+    let (end, log, tour) = play_tour(Game { ex: true, ..game(1) }, Tour::new(60, 0.0));
+    assert_eq!(end, End::Finished);
+    assert!(log.ends_with(&["0:ex_eidolon".into(), "0:eidolon".into()]), "{log:?}");
+    assert!(tour.visits()[0].missed.is_empty());
+    assert!(!is_safe(Point { x: 1725.0, y: 988.0, anchor: Anchor::Right }));
 }
 
 /// Les onglets sont cliqués là où ils ont été lus.

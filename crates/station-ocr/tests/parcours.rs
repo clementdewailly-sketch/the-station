@@ -184,6 +184,7 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
                 };
                 now += 0.12;
             }
+            Action::Original(p) => panic!("aucun Ex-eidolon ici : {p:?}"),
             Action::NextTeam => {
                 let Place::Team(slot) = screen.place else { panic!("équipe suivante hors de la page") };
                 next.place = Place::Team((slot + 1).min(2));

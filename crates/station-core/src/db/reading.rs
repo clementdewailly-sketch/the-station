@@ -82,6 +82,10 @@ impl Db {
                 tx.execute("UPDATE characters SET eidolon = ?2 WHERE id = ?1", params![id, eidolon])?;
                 current.eidolon != *eidolon
             }
+            Reading::ExEidolon { unlocked } => {
+                tx.execute("UPDATE characters SET ex_eidolon = ?2 WHERE id = ?1", params![id, unlocked])?;
+                current.upgrades.ex_eidolon != Some(*unlocked)
+            }
             Reading::Traces { traces } => {
                 // La vitrine donne aussi les petites traces : on les garde.
                 let mut merged = current.traces.clone();

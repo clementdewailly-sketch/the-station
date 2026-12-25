@@ -32,7 +32,7 @@ pub use session::{Pending, Session};
 pub use teams::{is_team_page, menu_tiles, parse_game_team, team_name, Tile, MENU, TEAM_MEMBERS};
 pub use text::normalize;
 pub use sheet::{
-    eidolon_rings, eidolons, is_character_page, is_worn, parse_header, parse_light_cone, parse_popup, parse_summary,
+    eidolon_rings, eidolons, ex_eidolon, original_eidolons, is_character_page, is_worn, parse_header, parse_light_cone, parse_popup, parse_summary,
     parse_traces, sidebar_tabs, trace_points, Header, Summary, Tab,
 };
 
@@ -103,6 +103,8 @@ pub const FULL: Zone = zone(0.0, 0.0, 1920.0, 1080.0, Anchor::Center);
 pub const UID: Zone = zone(20.0, 1030.0, 230.0, 46.0, Anchor::Left);
 /// Noms des quatre membres de l'équipe, à droite pendant l'exploration.
 pub const TEAM: Zone = zone(1480.0, 190.0, 430.0, 550.0, Anchor::Right);
+/// « Activé » ou « Non activé », sur la page de l'Ex-eidolon.
+pub const EX_STATUS: Zone = zone(1480.0, 322.0, 420.0, 50.0, Anchor::Right);
 /// Centres des six nœuds d'eidolon, de E1 à E6.
 pub const EIDOLON_NODES: [(f32, f32); 6] =
     [(669.0, 232.0), (1065.0, 219.0), (1538.0, 425.0), (1320.0, 902.0), (841.0, 870.0), (394.0, 783.0)];
@@ -196,6 +198,7 @@ pub enum Reading {
     /// Niveaux hors bonus d'eidolon, par identifiant de point.
     Traces { traces: Vec<(u32, u32)> },
     Eidolon { eidolon: u32 },
+    ExEidolon { unlocked: bool },
 }
 
 impl Reading {
@@ -207,6 +210,7 @@ impl Reading {
             Reading::LightCone { .. } => 2,
             Reading::Traces { .. } => 3,
             Reading::Eidolon { .. } => 4,
+            Reading::ExEidolon { .. } => 5,
             Reading::Relic { relic } => 10 + relic.slot as u8,
         }
     }
@@ -219,6 +223,7 @@ impl Reading {
             Reading::LightCone { .. } => "light_cone".into(),
             Reading::Traces { .. } => "traces".into(),
             Reading::Eidolon { .. } => "eidolon".into(),
+            Reading::ExEidolon { .. } => "ex_eidolon".into(),
             Reading::Relic { relic } => format!("relic:{}", relic.slot.as_str()),
         }
     }
