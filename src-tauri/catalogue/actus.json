@@ -3,6 +3,12 @@
  "season": 2,
  "news": [
   {
+   "id": "47933869",
+   "kind": "info",
+   "title": "Photos stellaires | Accepte mon invitation à monter sur scène !",
+   "at": 1798128006
+  },
+  {
    "id": "47928233",
    "kind": "info",
    "title": "Album « Astral Theater Vol. 4 » disponible",
@@ -115,12 +121,6 @@
    "kind": "info",
    "title": "Présentation de personnage | Astra Yao",
    "at": 1797476411
-  },
-  {
-   "id": "47811354",
-   "kind": "info",
-   "title": "Sur les traces du Star Rail — Ellen : La magisquale de société d'entretien | Honkai : Star Rail",
-   "at": 1797393606
   },
   {
    "id": "47758139",
@@ -2796,5 +2796,5 @@
    ]
   }
  ],
- "built_at": 1798124276
+ "built_at": 1798157924
 }
