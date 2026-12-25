@@ -328,10 +328,13 @@ export async function tour({ page, send, wait, until, port }) {
     const count = await until("liste", () => page("document.querySelectorAll('.ach').length"));
     await page("(() => { const i = document.querySelector('main input[type=search]'); i.value = 'my universities'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
     await until("recherche en anglais", () => page("document.querySelectorAll('.ach').length === 1"));
+    await page("document.querySelector('.ach .how').click()");
+    await until("guide du succès", () => page("document.querySelectorAll('.ach .guide li').length > 0 && !!document.querySelector('.ach .guide button')"));
+    await look("Succès, guide");
     await page("document.querySelector('.ach input').click()");
     await look("Succès, recherche");
     await page("(() => { const i = document.querySelector('main input[type=search]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
-    facts.push(`Succès : ${count} lignes affichées, recherche en anglais juste`);
+    facts.push(`Succès : ${count} lignes affichées, recherche en anglais juste, guide ouvert`);
   });
 
   // --- Réglages : chaque choix doit s'appliquer ------------------------------

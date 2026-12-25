@@ -4,11 +4,13 @@
   import { date, gendered, int, pageTitle } from "../lib/format";
   import { ask } from "../lib/dialogs";
   import { allAchievements, allSeries, loadDone, loadMarks, saveMarks, type Ach, type Marks } from "../lib/achievements.svelte";
+  import { difficulty, loadGuides, type Guides } from "../lib/achievement-guides";
   import { fold } from "../lib/search";
   import { JADES_PER_WARP } from "../lib/warps.svelte";
   import AnimatedNumber from "../components/AnimatedNumber.svelte";
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
+  import Guide from "../components/achievements/Guide.svelte";
   import ImportList from "../components/achievements/ImportList.svelte";
   import Meter from "../components/Meter.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -28,6 +30,18 @@
   let reveal = $state(false);
   let limit = $state(100);
   let importing = $state(false);
+  let guides = $state.raw<Guides>({});
+  /** Difficulté choisie, 0 pour toutes. */
+  let level = $state(0);
+  let opened = $state.raw(new Set<number>());
+
+  void app.run(async () => { guides = await loadGuides(); });
+
+  function toggle(id: number) {
+    const next = new Set(opened);
+    if (!next.delete(id)) next.add(id);
+    opened = next;
+  }
 
   async function load() {
     const acc = app.account;
@@ -43,7 +57,7 @@
     void app.run(load);
   });
   $effect(() => {
-    void series; void search; void show; void sort;
+    void series; void search; void show; void sort; void level;
     limit = 100;
   });
 
@@ -72,6 +86,7 @@
     const out = inShelf.filter((a) => {
       const d = done.has(a.id);
       if (show === "todo" ? d || aside.has(a.id) : show === "done" ? !d : show === "pinned" ? !pinned.has(a.id) : show === "aside" ? !aside.has(a.id) : false) return false;
+      if (level && guides[a.id]?.d !== level) return false;
       return words.every((w) => a.text.includes(w));
     });
     if (sort === "jades") out.sort((a, b) => b.jades - a.jades);
@@ -152,13 +167,19 @@
         <Segmented label="Afficher" bind:value={show} options={[{ id: "todo", label: "À obtenir" }, { id: "done", label: "Obtenus" }, { id: "pinned", label: "Épinglés" }, { id: "aside", label: "De côté" }, { id: "all", label: "Tous" }]} />
       </div>
       <div class="row small">
-        <span class="grow dim">{int(list.length)} succès, {int(list.reduce((n, a) => n + a.jades, 0))} jades</span>
         <select bind:value={sort} aria-label="Trier">
           <option value="game">Ordre du jeu</option>
           <option value="jades">Le plus de jades</option>
           <option value="recent">Les plus récents</option>
         </select>
+        <select bind:value={level} aria-label="Difficulté">
+          <option value={0}>Toutes difficultés</option>
+          {#each Object.entries(difficulty) as [n, name] (n)}<option value={Number(n)}>{name}</option>{/each}
+        </select>
         <Switch bind:checked={reveal} label="Dévoiler les cachés" />
+      </div>
+      <div class="row small">
+        <span class="count dim">{int(list.length)} succès, {int(list.reduce((n, a) => n + a.jades, 0))} jades</span>
         <button class="ghost" disabled={!list.length} onclick={() => markShown(true)}>Tout cocher</button>
         <button class="ghost" disabled={!list.length} onclick={() => markShown(false)}>Tout décocher</button>
       </div>
@@ -167,24 +188,28 @@
         <ul class="list panel">
           {#each list.slice(0, limit) as a (a.id)}
             {@const d = done.get(a.id)}
-            {@const secret = a.hidden && !d && !reveal}
+            {@const open = opened.has(a.id)}
+            {@const guide = guides[a.id]}
+            {@const secret = a.hidden && !d && !reveal && !open}
             <li class="ach" class:done={d}>
               <label class="check">
                 <input type="checkbox" checked={!!d} onchange={(e) => set([a.id], e.currentTarget.checked)} />
                 <span class="sr-only">Obtenu : {gendered(a.title)}</span>
               </label>
               <div class="grow">
-                <div class="title">{gendered(a.title)} {#if a.en && a.en !== a.title}<span class="en small">{gendered(a.en)}</span>{/if}{#if a.hidden}<span class="tag" title="Succès caché en jeu">Caché</span>{/if}</div>
+                <div class="title">{gendered(a.title)} {#if a.en && a.en !== a.title}<span class="en small">{gendered(a.en)}</span>{/if}{#if a.hidden}<span class="tag" title="Succès caché en jeu">Caché</span>{/if}{#if !d && guide?.d && guide.d > 1}<span class="tag">{difficulty[guide.d]}</span>{/if}{#if !d && guide?.t}<span class="tag" title="Impossible à finir en un seul jour">Plusieurs jours</span>{/if}</div>
                 <div class="small dim desc">
                   {#if secret}{a.hideDesc ? gendered(a.hideDesc) : "Description cachée. Active « Dévoiler les cachés » pour la lire."}{:else}{gendered(a.desc)}{/if}
                 </div>
               </div>
+              <button class="ghost how" aria-expanded={open} aria-label="Guide : {gendered(a.title)}" onclick={() => toggle(a.id)}><Icon name="guide" size={16} />Guide<Icon name={open ? "up" : "down"} size={14} /></button>
               {#if d}<span class="tag ok" title="Coché le {date(d)}"><Icon name="check" size={13} />{date(d)}</span>
               {:else}
                 <button class="ghost icon-only mark" aria-pressed={pinned.has(a.id)} aria-label={pinned.has(a.id) ? "Retirer l'épingle" : "Épingler"} title={pinned.has(a.id) ? "Retirer l'épingle" : "Épingler"} onclick={() => mark("pinned", a.id)}><Icon name="pin" size={16} /></button>
                 <button class="ghost icon-only mark" aria-pressed={aside.has(a.id)} aria-label={aside.has(a.id) ? "Ne plus mettre de côté" : "Mettre de côté"} title={aside.has(a.id) ? "Ne plus mettre de côté" : "Mettre de côté : ne compte plus dans ce qu'il reste"} onclick={() => mark("aside", a.id)}><Icon name="aside" size={16} /></button>
               {/if}
               <span class="jades num" title="{a.jades} jades stellaires">{a.jades}<Icon name="jade" size={13} /></span>
+              {#if open}<Guide ach={a} {guide} />{/if}
             </li>
           {/each}
         </ul>
@@ -214,13 +239,16 @@
   .serie.active { background: var(--fill-strong); font-weight: 600; }
   .bar-line { grid-column: 1 / -1; }
   .list { list-style: none; margin: 0; padding: var(--s1) var(--s4); }
-  .ach { display: flex; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--edge); content-visibility: auto; contain-intrinsic-height: auto 62px; }
+  .ach { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--edge); content-visibility: auto; contain-intrinsic-height: auto 62px; }
   .ach:last-child { border-bottom: none; }
   .ach.done .title { color: var(--text-dim); }
   .title { font-weight: 600; display: flex; gap: 2px var(--s2); align-items: baseline; flex-wrap: wrap; }
   .en { font-weight: 400; color: var(--text-dim); }
   .desc { white-space: pre-line; }
   .check input { width: 1.3rem; height: 1.3rem; }
+  .ach > .grow { flex-basis: 0; min-width: 0; }
+  .how { flex: none; }
+  .count { flex: 1; white-space: nowrap; }
   .mark { color: var(--text-dim); }
   .mark[aria-pressed="true"] { color: var(--accent); }
   .jades { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 2.6rem; font-weight: 600; }
@@ -233,5 +261,11 @@
     .layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
     .series { max-height: none; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
     .serie { flex: 0 0 11.5rem; align-content: space-between; }
+    /* Le texte prend toute la ligne, les boutons passent dessous. */
+    .ach { row-gap: var(--s1); }
+    .ach > .grow { flex-basis: calc(100% - 3rem); }
+    .how { margin-left: calc(1.3rem + var(--s3) - 14px); }
+    .jades { margin-left: auto; }
+    .count { flex-basis: 100%; }
   }
 </style>

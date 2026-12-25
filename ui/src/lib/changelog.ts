@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.8.2",
+    date: "25 décembre 2026",
+    notes: [
+      "Succès : un bouton « Guide » pour chacun, avec les étapes à suivre et une vidéo YouTube, ou une recherche déjà remplie quand aucune vidéo n'est choisie.",
+      "Succès : un filtre par difficulté, et une mention quand il faut plusieurs jours.",
+      "Partage : l'image n'attend plus aussi longtemps quand les illustrations tardent à arriver.",
+    ],
+  },
+  {
     version: "0.8.1",
     date: "25 décembre 2026",
     notes: [

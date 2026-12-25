@@ -5,7 +5,7 @@ import type { BuildData } from "../api";
 import { catalogue } from "../store.svelte";
 import { characterName, date, endgameNames, finalStat, finalStats, gendered, int, runOutcome, slotNames, statName, statValue, traceNames } from "../format";
 import { duration, modeNames, percent, verdict } from "../simulation.svelte";
-import { Drawing, picture, themePalette, type Box, type Picture } from "./draw";
+import { Drawing, picture, startPictures, themePalette, type Box, type Picture } from "./draw";
 import type { SharedBuild, Snapshot } from "./snapshot";
 
 export type Format = "wide" | "tall";
@@ -26,6 +26,7 @@ export async function drawCard(s: Snapshot, format: Format, onto = document.crea
   const fonts = [...new Set([p.display, p.body, p.figures])].flatMap((f) => [400, 500, 600, 700].map((n) => document.fonts.load(`${n} 20px ${f}`, "Aé★")));
   await Promise.all(fonts).catch(() => {});
   const d = new Drawing(onto, w, h, SCALE, p);
+  startPictures();
   if (s.kind === "build") await build(d, s, format);
   else if (s.kind === "team") await team(d, s, format);
   else if (s.kind === "run") await run(d, s, format);
