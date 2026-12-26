@@ -3,6 +3,12 @@
  "season": 2,
  "news": [
   {
+   "id": "47950055",
+   "kind": "info",
+   "title": "Mémoires de Pionnier | Avant de partir pour Terra Innominata",
+   "at": 1798257606
+  },
+  {
    "id": "47933869",
    "kind": "info",
    "title": "Photos stellaires | Accepte mon invitation à monter sur scène !",
@@ -115,12 +121,6 @@
    "kind": "info",
    "title": "Sur les traces du Star Rail — Astra Yao : Astra, avec une voix astrale | Honkai : Star Rail",
    "at": 1797480003
-  },
-  {
-   "id": "47838044",
-   "kind": "info",
-   "title": "Présentation de personnage | Astra Yao",
-   "at": 1797476411
   },
   {
    "id": "47758139",
@@ -655,91 +655,6 @@
    ]
   },
   {
-   "id": "6ae2eb85874f7519f7c8d59f",
-   "title": "« 7 DGT sur la durée et 3 Chasseurs de Stellaron » Durée dare-dare !",
-   "author": "ChatCurieux",
-   "version": "4.7",
-   "edited_at": 1793329049,
-   "labels": [
-    "Boost rapide au Niv. 8"
-   ],
-   "hard": false,
-   "stages": [
-    {
-     "phase": "early",
-     "front": [
-      121002,
-      122202,
-      141002
-     ],
-     "back": [
-      130702
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "middle",
-     "front": [
-      121002,
-      122202,
-      141002,
-      121802
-     ],
-     "back": [
-      110502,
-      130702
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "final",
-     "front": [
-      100502,
-      110302,
-      121802,
-      121002
-     ],
-     "back": [
-      110502,
-      130702,
-      141002,
-      800902,
-      150702
-     ],
-     "carry": [
-      100502
-     ],
-     "items": {
-      "100502": [
-       47030108,
-       47030102,
-       47030101
-      ],
-      "110302": [
-       47030108,
-       47030101,
-       35030107
-      ]
-     },
-     "others": []
-    }
-   ],
-   "strategies": [
-    350401,
-    303101,
-    200801
-   ],
-   "environments": [
-    114,
-    120,
-    121
-   ]
-  },
-  {
    "id": "6ae2eb85874f7519f7c8d5b9",
    "title": "« 6 Invocation et 4 Grand restaurant chryséen » Destruction au menu",
    "author": "NomadeHeureux",
@@ -817,6 +732,91 @@
     350101,
     303101,
     202201
+   ],
+   "environments": [
+    114,
+    120,
+    121
+   ]
+  },
+  {
+   "id": "6ae2eb85874f7519f7c8d59f",
+   "title": "« 7 DGT sur la durée et 3 Chasseurs de Stellaron » Durée dare-dare !",
+   "author": "ChatCurieux",
+   "version": "4.7",
+   "edited_at": 1793329049,
+   "labels": [
+    "Boost rapide au Niv. 8"
+   ],
+   "hard": false,
+   "stages": [
+    {
+     "phase": "early",
+     "front": [
+      121002,
+      122202,
+      141002
+     ],
+     "back": [
+      130702
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "middle",
+     "front": [
+      121002,
+      122202,
+      141002,
+      121802
+     ],
+     "back": [
+      110502,
+      130702
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "final",
+     "front": [
+      100502,
+      110302,
+      121802,
+      121002
+     ],
+     "back": [
+      110502,
+      130702,
+      141002,
+      800902,
+      150702
+     ],
+     "carry": [
+      100502
+     ],
+     "items": {
+      "100502": [
+       47030108,
+       47030102,
+       47030101
+      ],
+      "110302": [
+       47030108,
+       47030101,
+       35030107
+      ]
+     },
+     "others": []
+    }
+   ],
+   "strategies": [
+    350401,
+    303101,
+    200801
    ],
    "environments": [
     114,
@@ -2796,5 +2796,5 @@
    ]
   }
  ],
- "built_at": 1798157924
+ "built_at": 1798264791
 }
