@@ -18,6 +18,9 @@ name = "lire"
 [[example]]
 name = "suivre"
 
+[[example]]
+name = "monnaies"
+
 [dev-dependencies]
 station-core = { path = "../station-core", default-features = false, features = ["db"] }
 png = "0.18"

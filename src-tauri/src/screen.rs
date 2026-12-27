@@ -19,7 +19,7 @@ use station_ocr::tour::{is_original, is_safe, Action, End, Point, Tour, Visit};
 use station_ocr::{Event, Image, Ocr, Page, Rect, Watcher};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{catalogue, lock_db, AppState};
+use crate::{catalogue, live, lock_db, AppState};
 
 const EXTRA_NAMES: &[u8] = include_bytes!("../catalogue/noms-en.json");
 /// Réglages dans la base.
@@ -188,6 +188,8 @@ pub enum Command {
     StopTour,
     /// De nouveaux noms anglais sont arrivés.
     Names,
+    /// L'aide en direct vient d'être ouverte ou fermée.
+    Live,
 }
 
 pub struct Screen {
@@ -329,6 +331,9 @@ impl Worker {
     }
 
     fn publish(&self, s: Status) {
+        if matches!(s.phase, Phase::Off | Phase::Error) {
+            live::publish(&self.app, None);
+        }
         let mut shared = self.shared.lock().unwrap_or_else(|p| p.into_inner());
         if *shared != s {
             *shared = s.clone();
@@ -358,6 +363,11 @@ impl Worker {
     fn watcher(&self, cat: &Arc<Catalogue>) -> Result<Watcher, String> {
         let dir = self.app.path().resource_dir().map_err(|e| e.to_string())?.join("modeles");
         let ocr = Ocr::load(&dir, 2).map_err(|e| format!("modèles de lecture introuvables ou abîmés : {e}"))?;
+        Ok(Watcher::new(ocr, cat.clone(), &self.names()?))
+    }
+
+    /// Noms anglais connus.
+    fn names(&self) -> Result<ExtraNames, String> {
         let mut extra: ExtraNames = serde_json::from_slice(EXTRA_NAMES).map_err(|e| e.to_string())?;
         let state = self.app.state::<AppState>();
         // Les noms des nouveautés arrivent sans attendre une version de l'app.
@@ -366,7 +376,7 @@ impl Worker {
             extra.extend(&newer);
         }
         extra.extend(&crate::complement(&state).names_en);
-        Ok(Watcher::new(ocr, cat.clone(), &extra))
+        Ok(extra)
     }
 
     fn watch(&mut self) -> Result<Stop, String> {
@@ -433,6 +443,7 @@ impl Worker {
                         }
                         if let Some(w) = &mut watcher {
                             w.hurry(tour.is_some());
+                            live::prepare(&app, w, &cat, || self.names())?;
                             w.seek_menu(tour.as_ref().is_some_and(Tour::seeks_menu));
                             let events = w.step(&img, start.elapsed().as_secs_f64()).map_err(|e| e.to_string())?;
                             self.handle(state, w, &mut recorder, &settings, events, &mut status)?;
@@ -476,6 +487,7 @@ impl Worker {
                     (t.running, t.end) = (false, Some("not_in_front"));
                 }
             }
+            live::publish(&app, watcher.as_ref().filter(|_| matches!(status.phase, Phase::Watching | Phase::Hidden)));
             self.publish(status.clone());
 
             let wait = match status.phase {
@@ -502,7 +514,7 @@ impl Worker {
                 }
                 // Un import en cours garde les noms qu'il a : ils serviront ensuite.
                 Ok(Command::Names) if tour.is_none() => return Ok(Stop::Reload),
-                Ok(Command::Names) => {}
+                Ok(Command::Names | Command::Live) => {}
                 Ok(Command::StopTour) => {
                     if tour.take().is_some() {
                         if let Some(t) = &mut status.tour {

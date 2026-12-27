@@ -72,8 +72,11 @@ impl<T> Base<T> {
 
     /// Le paquet, en JSON brut.
     pub fn pack(&self) -> Response {
-        let json = self.loaded.read().map(|l| l.json.clone()).unwrap_or_else(|p| p.into_inner().json.clone());
-        Response::new(json.as_ref().clone())
+        Response::new(self.json().as_ref().clone())
+    }
+
+    pub fn json(&self) -> Arc<Vec<u8>> {
+        self.loaded.read().map(|l| l.json.clone()).unwrap_or_else(|p| p.into_inner().json.clone())
     }
 
     /// Télécharge le paquet publié s'il est plus récent que celui de l'app.

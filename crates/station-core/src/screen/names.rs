@@ -25,6 +25,10 @@ pub struct ExtraNames {
 }
 
 impl ExtraNames {
+    pub fn character(&self, id: u32) -> Option<&str> {
+        self.characters.get(&id.to_string()).map(String::as_str)
+    }
+
     /// Ajoute les noms d'une autre liste ; ceux déjà connus restent.
     pub fn extend(&mut self, other: &ExtraNames) {
         let pairs = [

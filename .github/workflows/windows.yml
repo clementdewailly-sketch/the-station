@@ -126,7 +126,7 @@ jobs:
       - name: Vérification de l'interface
         run: |
           npm run check
-          node --test tools/modes/essai.mjs
+          node --test tools/modes/essai.mjs tools/modes/direct.mjs
           node --test tools/carte/essai.mjs
 
       - name: Liens de partage

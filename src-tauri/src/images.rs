@@ -123,6 +123,17 @@ impl Store {
         self.download(revision, extra, path).ok().flatten()
     }
 
+    /// Comme `get`, sans insister : une seule demande, et seulement si `online`.
+    pub fn quick(&self, revision: &str, extra: &Complement, path: &str, online: bool) -> Option<Vec<u8>> {
+        if let Ok(b) = std::fs::read(self.dir.join(path)) {
+            return Some(b);
+        }
+        if !online || self.known_missing(path) {
+            return None;
+        }
+        self.download(revision, extra, path).ok().flatten()
+    }
+
     /// Récupère les images manquantes. S'arrête si le réseau ne répond plus :
     /// la suite se fera au prochain lancement.
     fn fill(&self, revision: &str, extra: &Complement, paths: Vec<String>) {

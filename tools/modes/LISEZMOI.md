@@ -25,7 +25,29 @@ lancement. Rien à faire tant qu'il réussit.
 - **Conseils de joueurs** : `ui/src/lib/modes-tips.ts`, une phrase résumée avec
   sa source et sa version. À relire, et à retirer quand ils datent.
 
+## Aide en direct
+
+La petite fenêtre au-dessus du jeu (PC) suit la phase de préparation d'une partie :
+
+- `crates/station-core/src/screen/currency.rs` : zones de l'écran et sens des textes ;
+- `crates/station-ocr/src/faces.rs` : personnages posés, sans nom à l'écran. Le
+  trait de couleur sous chaque portrait donne la place et le coût, puis le visage
+  est comparé aux icônes ;
+- `crates/station-ocr/src/watcher/currency.rs` : ne relit que ce qui a changé ;
+- `src-tauri/src/live.rs` : la fenêtre, exclue des captures d'écran pour que
+  l'app lise le jeu à travers elle ;
+- `ui/src/lib/live.ts` : les conseils, vérifiés par `node --test tools/modes/direct.mjs`.
+
+Pour rejouer de vraies captures (à ne jamais ajouter au dépôt, qui est public) :
+`cargo run --release -p station-ocr --example monnaies -- dossier-d-icones *.png`.
+
+À revoir à chaque saison : `POOL`, `KEEP` et les plans de `isLast` dans `live.ts`.
+L'expérience à atteindre est lue à l'écran, car elle diffère des tables.
+
 ## Limites
+
+- L'aide en direct ne lit ni l'équipement, ni les emblèmes, ni les stratégies. Elle
+  a été réglée sur trois captures en 16:9, jeu en anglais.
 
 - Ces deux modes ne sont pas simulés. La recherche d'équipe compte les paliers
   de synergie actifs ; elle ne dit pas quelle équipe est la plus forte.

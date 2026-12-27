@@ -10,6 +10,7 @@
 //! 1920 × 1080 ; voir [`Viewport`] pour le passage aux pixels réels.
 
 mod achievements;
+pub mod currency;
 mod endgame;
 mod lineup;
 mod names;

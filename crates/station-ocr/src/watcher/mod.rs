@@ -5,8 +5,10 @@
 //! fiche d'un personnage, et seulement quand l'image a changé.
 
 mod badges;
+mod currency;
 mod eidolons;
 mod pages;
+mod signature;
 mod speed;
 mod teams;
 
@@ -21,6 +23,7 @@ use station_core::screen::{self, *};
 use crate::portraits::portraits;
 use crate::tour::{Shown, TeamView, View};
 use crate::{Image, Ocr, OcrError, Rect};
+use signature::{Motion, Signature};
 
 /// Ce que le jeu affiche, pour l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,50 +51,6 @@ pub enum Event {
     BagRelic(Relic),
     /// Succès accomplis, vus dans la liste du jeu.
     Achievements(Vec<u32>),
-}
-
-/// Image réduite en niveaux de gris, pour savoir si une zone a changé.
-#[derive(Default, Clone, PartialEq)]
-struct Signature(Vec<u8>);
-
-impl Signature {
-    fn of(img: &Image, r: Rect) -> Self {
-        let (w, h) = ((r.w / 10.0).ceil().max(1.0) as usize, (r.h / 10.0).ceil().max(1.0) as usize);
-        let small = img.crop_resized(r, w, h);
-        Self(small.rgb.chunks_exact(3).map(|p| ((p[0] as u16 + 2 * p[1] as u16 + p[2] as u16) / 4) as u8).collect())
-    }
-
-    /// Part des cases qui ont nettement changé.
-    fn difference(&self, other: &Self) -> f32 {
-        if self.0.len() != other.0.len() || self.0.is_empty() {
-            return 1.0;
-        }
-        let n = self.0.iter().zip(&other.0).filter(|(a, b)| a.abs_diff(**b) > 14).count();
-        n as f32 / self.0.len() as f32
-    }
-}
-
-/// Agitation habituelle d'une zone : le décor du jeu bouge derrière les textes,
-/// et ce mouvement continu ne doit pas passer pour un nouvel écran.
-#[derive(Default)]
-struct Motion {
-    recent: Vec<f32>,
-}
-
-impl Motion {
-    const WINDOW: usize = 5;
-
-    /// Ajoute un écart entre deux images ; renvoie l'agitation de fond, c'est-à-dire
-    /// le plus faible des derniers écarts (0 tant qu'il y en a trop peu).
-    fn floor(&mut self, change: f32) -> f32 {
-        let full = self.recent.len() == Self::WINDOW;
-        let floor = if full { self.recent.iter().copied().fold(1.0, f32::min) } else { 0.0 };
-        if full {
-            self.recent.remove(0);
-        }
-        self.recent.push(change);
-        floor
-    }
 }
 
 const CHANGED: f32 = 0.003;
@@ -225,6 +184,8 @@ pub struct Watcher {
     pages: BTreeMap<String, String>,
     /// Équipes vues depuis l'ouverture du mode de fin de jeu en cours.
     run_teams: Vec<Lineup>,
+    /// Aide des Guerres des monnaies, quand elle est demandée.
+    currency: Option<currency::Live>,
 }
 
 impl Watcher {
@@ -280,6 +241,7 @@ impl Watcher {
             zones: RefCell::default(),
             pages: BTreeMap::new(),
             run_teams: Vec::new(),
+            currency: None,
         }
     }
 
@@ -287,6 +249,9 @@ impl Watcher {
     pub fn set_player(&mut self, nicknames: &[String], female: bool) {
         self.names.nicknames = nicknames.iter().map(|n| screen::normalize(n)).filter(|n| !n.is_empty()).collect();
         self.female = female;
+        if let Some(live) = &mut self.currency {
+            live.player(nicknames);
+        }
         self.unknown_sent = None;
         self.header_sig = Signature::default();
     }
@@ -412,6 +377,11 @@ impl Watcher {
         let mut view = self.viewport(img.width, img.height);
         let mut events = Vec::new();
         if view.too_small() {
+            return Ok(events);
+        }
+
+        if !self.hurry && self.read_currency(img, &view, now)? {
+            // En pleine partie, aucune des pages suivantes n'est à l'écran.
             return Ok(events);
         }
 
