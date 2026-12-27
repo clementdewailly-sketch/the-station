@@ -75,6 +75,15 @@ export function opened(zones: readonly Zone[], reads: ChestReads | null): Tally 
   }
   return t;
 }
+/** Zones finies d'après HoYoLAB, coffres ajoutés depuis compris. */
+export const finished = (w: World, reads: ChestReads | null) => w.zones.filter((z) => {
+  const t = opened([z], reads);
+  return t.total > 0 && t.found >= t.total;
+});
+/** Coffres que HoYoLAB compte pour une zone : les visibles, salles comprises. Ni les énigmes ni les coffres cachés. */
+export const chestPoints = (w: World, zone: number, labels: Map<number, Label>) =>
+  family(w, zone).flatMap((z) => z.floors.flatMap((f) => f.points.filter((p) => labels.get(p[1])?.kind === "visible").map((p) => ({ zone: z.id, id: p[0] }))));
+
 export interface Unfinished { world: World; zone: Zone; left: number }
 /** Zones où il reste des coffres d'après HoYoLAB, des plus fournies aux presque finies. */
 export function unfinished(pack: CartePack, reads: ChestReads | null): Unfinished[] {
