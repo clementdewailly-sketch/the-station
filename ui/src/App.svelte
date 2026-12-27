@@ -8,6 +8,7 @@
   import { checkApp, scheduleCatalogueChecks } from "./lib/updates";
   import Nav from "./components/Nav.svelte";
   import Toasts from "./components/Toasts.svelte";
+  import { looks } from "./lib/art/looks.svelte";
   import Backdrop from "./components/Backdrop.svelte";
   import QuickSearch from "./components/QuickSearch.svelte";
   import Modal from "./components/Modal.svelte";
@@ -50,6 +51,7 @@
   onMount(async () => {
     // Avant la première page, pour ne pas demander des images que la source n'a pas.
     if (inWeb) catalogue.images = await import("./lib/web/core").then((m) => m.newImages()).catch(() => new Map());
+    void looks.need();
     await app.init();
     if (!app.ready || !app.info) return;
     const linked = inWeb && (await openLink());

@@ -1,5 +1,6 @@
 // État partagé de l'interface : catalogue, comptes, réglages, notifications.
 
+import { artworkUrl } from "./art/art";
 import { imageUrl } from "./carte";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
@@ -148,7 +149,10 @@ class Catalogue {
   /** Adresse d'une image du jeu. Dans l'app, elle est servie depuis l'ordinateur (images.rs). */
   asset(path: string): string {
     if (!path || !this.pack) return "";
+    // Image ajoutée par le joueur, déjà dans l'app.
+    if (path.startsWith("data:")) return path;
     if (inTauri) return convertFileSrc(path, "station");
+    if (path.startsWith("artwork/")) return artworkUrl(path);
     if (path.startsWith("carte/")) return imageUrl(path);
     const extra = this.images.get(path);
     if (extra) return extra;

@@ -344,6 +344,17 @@ export interface AppliedTheme {
   accentAdjusted: boolean;
 }
 
+/** Une couleur d'accent lisible sur ce thème, et ce qui va avec, pour une partie de l'écran. */
+export function accentVars(color: string, t: ThemeSettings): Record<string, string> {
+  const p = palettes[t.base] ?? palettes.nuit;
+  const accent = ensureContrast(ensureContrast(color, p.panelStrong).color, p.bg).color;
+  return {
+    "--accent": accent,
+    "--accent-ink": contrast("#000000", accent) >= contrast("#ffffff", accent) ? "#0a0a12" : "#ffffff",
+    "--accent-soft": accent + "26",
+  };
+}
+
 /** Applique un thème à la page et renvoie les ajustements de lisibilité faits. */
 export function applyTheme(t: ThemeSettings, root: HTMLElement = document.documentElement): AppliedTheme {
   const p = palettes[t.base] ?? palettes.nuit;

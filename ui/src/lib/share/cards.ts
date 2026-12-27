@@ -1,6 +1,7 @@
 // Images à partager : une mise en page par sujet, en paysage (Discord, PC) et
 // en portrait (téléphone). Dessinées avec le thème du joueur.
 
+import type { Focus } from "../art/art";
 import type { BuildData } from "../api";
 import { catalogue } from "../store.svelte";
 import { characterName, date, endgameNames, finalStat, finalStats, gendered, int, runOutcome, slotNames, statName, statValue, traceNames } from "../format";
@@ -10,6 +11,9 @@ import type { SharedBuild, Snapshot } from "./snapshot";
 
 export type Format = "wide" | "tall";
 const sizes: Record<Format, [number, number]> = { wide: [1600, 900], tall: [1080, 1350] };
+/** Illustration choisie pour un personnage, à la place de celle du jeu. */
+export interface CardArt extends Focus { path: string; author: string; own: boolean }
+export type Arts = ReadonlyMap<number, CardArt>;
 const SCALE = 1.5;
 const FOOT = 54;
 
@@ -19,7 +23,7 @@ const name = (id: number) => characterName(character(id));
 const color = (d: Drawing, id: number) => d.p.element(character(id)?.element ?? "");
 
 /** Dessine l'instantané et renvoie le canevas. */
-export async function drawCard(s: Snapshot, format: Format, onto = document.createElement("canvas")): Promise<HTMLCanvasElement> {
+export async function drawCard(s: Snapshot, format: Format, arts: Arts = new Map(), onto = document.createElement("canvas")): Promise<HTMLCanvasElement> {
   const [w, h] = sizes[format];
   const p = themePalette();
   // Les polices ne se chargent qu'à la première utilisation : on les attend.
@@ -27,12 +31,12 @@ export async function drawCard(s: Snapshot, format: Format, onto = document.crea
   await Promise.all(fonts).catch(() => {});
   const d = new Drawing(onto, w, h, SCALE, p);
   startPictures();
-  if (s.kind === "build") await build(d, s, format);
-  else if (s.kind === "team") await team(d, s, format);
+  if (s.kind === "build") await build(d, s, format, arts);
+  else if (s.kind === "team") await team(d, s, format, arts);
   else if (s.kind === "run") await run(d, s, format);
-  else if (s.kind === "sim") await sim(d, s, format);
+  else if (s.kind === "sim") await sim(d, s, format, arts);
   else await roster(d, s, format);
-  await footer(d, s);
+  await footer(d, s, arts);
   return onto;
 }
 
@@ -40,13 +44,16 @@ export function toBlob(c: HTMLCanvasElement): Promise<Blob> {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("L'image n'a pas pu être créée."))), "image/png"));
 }
 
-async function footer(d: Drawing, s: Snapshot) {
+async function footer(d: Drawing, s: Snapshot, arts: Arts) {
   const y = d.h - 20;
   const m = d.w > d.h ? 44 : 36;
   d.image(await picture(`${import.meta.env.BASE_URL}logo.svg`), { x: m, y: y - 23, w: 30, h: 30 }, { r: 8 });
   const w = d.text("The Station", m + 42, y, { size: 21, weight: 600, font: "display" });
   d.text(`${s.by ? `Partagé par ${s.by}, le ` : ""}${date(s.at)}`, m + 42 + w + 18, y, { size: 17, color: d.p.dim, max: d.w * 0.4 });
-  d.text("Projet de fan. Images © HoYoverse", d.w - m, y, { size: 15, color: d.p.dim, align: "right" });
+  // L'auteur d'une image ajoutée par le joueur est toujours cité.
+  const authors = [...new Set([...arts.values()].filter((a) => a.own).map((a) => a.author.trim() || "auteur non précisé"))];
+  const credit = authors.length ? `Illustration${authors.length > 1 ? "s" : ""} : ${authors.join(", ")}. Jeu © HoYoverse` : "Projet de fan. Images © HoYoverse";
+  d.text(credit, d.w - m, y, { size: 15, color: d.p.dim, align: "right", max: d.w * 0.4 });
 }
 
 // ---------------------------------------------------------------------------
@@ -87,13 +94,15 @@ function useful(id: number): (p: string) => boolean {
   return (p) => !w || (w[p] ?? 0) >= 0.5;
 }
 
-async function build(d: Drawing, s: Of<"build">, format: Format) {
+async function build(d: Drawing, s: Of<"build">, format: Format, arts: Arts) {
   const id = s.build.character;
   const c = character(id);
   const b = s.build.data;
   const el = color(d, id);
   const wide = format === "wide";
-  const [portrait, elIcon, pathIcon, cone, ...pieces] = await Promise.all([
+  const art = arts.get(id);
+  const [chosen, portrait, elIcon, pathIcon, cone, ...pieces] = await Promise.all([
+    art ? picture(art.path) : null,
     picture(c?.portrait).then((i) => i ?? (c ? picture(catalogue.preview(c)) : null)),
     picture(catalogue.elements.get(c?.element ?? "")?.icon),
     picture(catalogue.paths.get(c?.path ?? "")?.icon),
@@ -102,7 +111,15 @@ async function build(d: Drawing, s: Of<"build">, format: Format) {
   ]);
 
   d.sky(el, wide ? 330 : 760, wide ? 380 : 260);
-  if (wide) d.faded(portrait, { x: -170, y: 0, w: 900, h: 900 }, { right: 0.36, bottom: 0.3 });
+  if (art && chosen) {
+    // Un voile de l'image sur toute la carte, et l'image elle-même à la place du portrait.
+    d.faded(chosen, { x: 0, y: 0, w: d.w, h: d.h }, {}, 0.2, art);
+    d.faded(chosen, wide ? { x: 0, y: 0, w: 800, h: 900 } : { x: 0, y: 0, w: d.w, h: 660 }, wide ? { right: 0.3 } : { bottom: 0.4 }, 1, art);
+    if (!wide) {
+      d.veil({ x: 0, y: 130, w: d.w, h: 240 }, d.p.bg, 0.78);
+      d.fill({ x: 0, y: 370, w: d.w, h: d.h - 370 }, 0, d.p.bg, 0.78);
+    }
+  } else if (wide) d.faded(portrait, { x: -170, y: 0, w: 900, h: 900 }, { right: 0.36, bottom: 0.3 });
   else d.faded(portrait, { x: 270, y: -40, w: 860, h: 640 }, { left: 0.4, bottom: 0.45 });
 
   if (wide) {
@@ -257,7 +274,10 @@ const previewOf = async (id: number): Promise<Picture> => {
   return c ? ((await picture(catalogue.preview(c))) ?? picture(c.icon)) : null;
 };
 
-async function team(d: Drawing, s: Of<"team">, format: Format) {
+/** L'illustration choisie, ou celle du jeu si elle ne charge pas. */
+const pictureOf = async (id: number, arts: Arts): Promise<Picture> => (await picture(arts.get(id)?.path)) ?? previewOf(id);
+
+async function team(d: Drawing, s: Of<"team">, format: Format, arts: Arts) {
   const wide = format === "wide";
   const lead = s.builds[0].character;
   d.sky(color(d, lead), d.w * 0.5, d.h * 0.3);
@@ -265,11 +285,11 @@ async function team(d: Drawing, s: Of<"team">, format: Format) {
   const m = heading(d, "Équipe", s.builds.map((b) => name(b.character)).join(", "));
   const area: Box = { x: m, y: 132, w: d.w - 2 * m, h: d.h - FOOT - 14 - 132 };
   const boxes = seats(d, s.builds.length, area, wide);
-  const art = await Promise.all(s.builds.map((b) => previewOf(b.character)));
-  for (const [i, b] of s.builds.entries()) await member(d, b, boxes[i], art[i], known > 0, wide);
+  const art = await Promise.all(s.builds.map((b) => pictureOf(b.character, arts)));
+  for (const [i, b] of s.builds.entries()) await member(d, b, boxes[i], art[i], known > 0, wide, arts.get(b.character));
 }
 
-async function member(d: Drawing, b: SharedBuild, t: Box, art: Picture, detailed: boolean, wide: boolean) {
+async function member(d: Drawing, b: SharedBuild, t: Box, art: Picture, detailed: boolean, wide: boolean, focus?: CardArt) {
   const el = color(d, b.character);
   const c = character(b.character);
   d.panel(t);
@@ -278,7 +298,7 @@ async function member(d: Drawing, b: SharedBuild, t: Box, art: Picture, detailed
   d.path(t, 18);
   d.ctx.clip();
   d.veil({ ...t, h: detailed ? ah + 40 : t.h }, el, 0.2, true);
-  d.faded(art, { x: t.x, y: t.y, w: t.w, h: detailed ? ah + 40 : t.h }, { bottom: detailed ? 0.4 : 0.28 });
+  d.faded(art, { x: t.x, y: t.y, w: t.w, h: detailed ? ah + 40 : t.h }, { bottom: detailed ? 0.4 : 0.28 }, 1, focus);
   d.ctx.restore();
   const [elIcon, pathIcon] = await Promise.all([picture(catalogue.elements.get(c?.element ?? "")?.icon), picture(catalogue.paths.get(c?.path ?? "")?.icon)]);
   d.fill({ x: t.x + 12, y: t.y + 12, w: 38, h: 76 }, 19, d.p.bg, 0.6);
@@ -389,7 +409,7 @@ async function run(d: Drawing, s: Of<"run">, format: Format) {
 // Simulation
 // ---------------------------------------------------------------------------
 
-async function sim(d: Drawing, s: Of<"sim">, format: Format) {
+async function sim(d: Drawing, s: Of<"sim">, format: Format, arts: Arts) {
   const wide = format === "wide";
   const top = s.team[s.shares.indexOf(Math.max(...s.shares))] ?? s.team[0];
   d.sky(color(d, top), d.w * (wide ? 0.2 : 0.5), d.h * 0.35);
@@ -422,7 +442,7 @@ async function sim(d: Drawing, s: Of<"sim">, format: Format) {
 
   const area: Box = wide ? { x: 560, y: 176, w: d.w - 560 - m, h: d.h - FOOT - 14 - 176 } : { x: m, y: 490, w: d.w - 2 * m, h: d.h - FOOT - 14 - 490 };
   const boxes = seats(d, s.team.length, area, wide);
-  const art = await Promise.all(s.team.map(previewOf));
+  const art = await Promise.all(s.team.map((id) => pictureOf(id, arts)));
   s.team.forEach((id, i) => {
     const t = boxes[i];
     const share = s.shares[i] ?? 0;
@@ -431,7 +451,7 @@ async function sim(d: Drawing, s: Of<"sim">, format: Format) {
     d.path(t, 18);
     d.ctx.clip();
     d.fill(t, 0, color(d, id), 0.14);
-    d.faded(art[i], { ...t, h: t.h - 60 }, { bottom: 0.4 });
+    d.faded(art[i], { ...t, h: t.h - 60 }, { bottom: 0.4 }, 1, arts.get(id));
     d.ctx.restore();
     const by = t.y + t.h - 34;
     d.text(name(id), t.x + 18, by - 58, { size: 22, weight: 600, max: t.w - 36 });
