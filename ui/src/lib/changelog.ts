@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.9.0",
+    date: "27 décembre 2026",
+    notes: [
+      "Carte : une nouvelle page avec les plans de chaque zone, les coffres, énigmes, objets à collecter et ancres, et une capture de l'endroit pour la plupart.",
+      "Carte : coche ce que tu as trouvé, ou une zone entière d'un coup. Ta progression s'affiche par zone et par monde, et « Seulement ce qui reste » cache le reste.",
+    ],
+  },
+  {
     version: "0.8.2",
     date: "25 décembre 2026",
     notes: [
