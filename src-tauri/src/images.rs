@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use station_core::carte;
+use station_core::{artwork, carte};
 use station_core::catalogue::Pack;
 use station_core::complement::Complement;
 use station_core::net::{self, Images};
@@ -33,6 +33,9 @@ const RETRIES: [Duration; 3] = [Duration::from_millis(400), Duration::from_milli
 fn is_safe(path: &str) -> bool {
     if path.starts_with("carte/") {
         return carte::image_url(path).is_some();
+    }
+    if path.starts_with("artwork/") {
+        return artwork::image_url(path).is_some();
     }
     ["icon/", "image/", "monster/icon/", "monster/figure/"].iter().any(|d| path.starts_with(d))
         && path.ends_with(".png")
@@ -218,7 +221,8 @@ mod tests {
         assert!(is_safe("image/character_preview/1310.png"));
         assert!(is_safe("monster/figure/Monster_1002011.png"));
         assert!(is_safe("carte/plan/act.hoyoverse.com/sr-wiki/2023/a_1.png"));
-        for bad in ["carte/plan/exemple.fr/a.png", "carte/plan/act.hoyoverse.com/../../x.png", "icon/../../joueur.sqlite", "icon/..png/../x.png", "joueur.sqlite", "/etc/x.png", "icon/a b.png", "icon\\a.png"] {
+        assert!(is_safe("artwork/grande/community/2026/12/22/3a1f_89.jpg"));
+        for bad in ["artwork/grande/../../joueur.sqlite", "carte/plan/exemple.fr/a.png", "carte/plan/act.hoyoverse.com/../../x.png", "icon/../../joueur.sqlite", "icon/..png/../x.png", "joueur.sqlite", "/etc/x.png", "icon/a b.png", "icon\\a.png"] {
             assert!(!is_safe(bad), "{bad}");
         }
         assert_eq!(percent_decode("icon%2Fcharacter%2F1310.png"), "icon/character/1310.png");

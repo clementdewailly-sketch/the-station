@@ -15,7 +15,7 @@ use super::*;
 /// Écrit au début de l'envoi : dit que c'est bien le nôtre.
 const FORMAT: &str = "the-station-1";
 /// Ce qui n'a de sens que sur l'appareil où c'est noté : jamais envoyé.
-const LOCAL: &[&str] = &["seen_version", "screen.*", "hoyolab.*", "catalogue.*", "*.checked_at"];
+const LOCAL: &[&str] = &["seen_version", "screen.*", "hoyolab.*", "catalogue.*", "*.checked_at", "art.own.*"];
 /// Choix d'affichage et liens reçus : ceux de l'appareil restent, s'il est déjà utilisé.
 const KEPT: &[&str] = &["theme", "prefs", "modes.draft", "shares.received"];
 

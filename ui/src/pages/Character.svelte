@@ -15,6 +15,10 @@
   import Teams from "../components/character/Teams.svelte";
   import Traces from "../components/character/Traces.svelte";
   import ShareButton from "../components/share/ShareButton.svelte";
+  import { looks } from "../lib/art/looks.svelte";
+  import type { CharacterTab } from "../lib/art/art";
+  import { accentVars } from "../lib/theme";
+  import Customize from "../components/character/Customize.svelte";
   import { fromBuild } from "../lib/share/make";
   import CharacterEditor from "../components/CharacterEditor.svelte";
   import Empty from "../components/Empty.svelte";
@@ -57,9 +61,18 @@
     { id: "traces", label: "Stats et traces" },
     { id: "materiaux", label: "Matériaux" },
     { id: "moi", label: "Mon build" },
-  ] as const;
-  type Tab = (typeof tabs)[number]["id"];
-  const tab = $derived<Tab>(tabs.find((t) => t.id === app.params.tab)?.id ?? "build");
+  ] as const satisfies readonly { id: CharacterTab; label: string }[];
+  // Réglages de cette page : illustration, couleur, onglets…
+  const look = $derived(looks.of(id));
+  let customizing = $state(false);
+  const color = $derived(looks.color(id));
+  const paint = $derived(color ? Object.entries(accentVars(color, app.theme)).map(([k, v]) => `${k}:${v}`).join(";") : "");
+  $effect(() => {
+    if (look.art === "own") void app.run(() => looks.needOwn(id));
+  });
+  const tab = $derived<CharacterTab>(tabs.find((t) => t.id === app.params.tab)?.id ?? look.first);
+  // Un onglet retiré reste visible si un lien de la page vient de l'ouvrir.
+  const shown = $derived(tabs.filter((t) => t.id === tab || !look.hidden.includes(t.id)));
   const open = (t: string) => app.setParams({ tab: t });
 
   const sheet = $derived(catalogue.sheetPack ? catalogue.sheets.get(id) : undefined);
@@ -76,7 +89,8 @@
   }
 </script>
 
-{#if c}
+{#if c && looks.ready}
+  <div style={paint}>
   {#key id}
     <Hero {id} onstep={step}>
       {#if owned}
@@ -85,11 +99,14 @@
       {/if}
       {#snippet actions()}
         {#if owned}<button onclick={() => (editing = true)}><Icon name="edit" size={16} />Modifier</button><ShareButton make={() => fromBuild(owned)} />{/if}
+        <button aria-expanded={customizing} onclick={() => (customizing = !customizing)}><Icon name="palette" size={16} />Personnaliser</button>
       {/snippet}
     </Hero>
   {/key}
 
-  <Tabs label="Fiche de {characterName(c)}" {tabs} value={tab} onchange={open} />
+  {#if customizing}{#key id}<Customize {id} {tabs} onclose={() => (customizing = false)} />{/key}{/if}
+
+  <Tabs label="Fiche de {characterName(c)}" tabs={shown} value={tab} onchange={open} />
   {#key `${id} ${tab}`}
     <div class="body rise">
       {#if versioned && sheet?.enhanced}
@@ -126,7 +143,8 @@
   {#if versioned && catalogue.sheetPack}
     <p class="small dim source">Données du jeu{#if sheet?.source}{" "}via {sheet.source}{:else}, version {catalogue.sheetPack.info.game_version}, via {catalogue.sheetPack.info.source}{/if}. © HoYoverse.</p>
   {/if}
-{:else}
+  </div>
+{:else if !c}
   <Empty icon="characters" title="Personnage inconnu" text="Il n'est pas encore dans le catalogue de l'app."><button class="primary" onclick={() => app.go("roster")}>Voir tous les personnages</button></Empty>
 {/if}
 

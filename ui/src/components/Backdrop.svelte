@@ -2,6 +2,7 @@
   // Fond de l'app : uni, dégradé, ciel étoilé ou image choisie.
   // Les étoiles sont dessinées une seule fois dans des tuiles, puis seulement
   // déplacées par la carte graphique : aucun calcul par image.
+  import { looks } from "../lib/art/looks.svelte";
   import { app, catalogue } from "../lib/store.svelte";
 
   const TILE = 900;
@@ -44,6 +45,14 @@
     return `url(${c.toDataURL()})`;
   }
 
+  // Page d'un personnage : son illustration, floutée, si le joueur l'a demandé.
+  const behind = $derived.by(() => {
+    const id = app.page === "character" ? Number(app.params.id) : 0;
+    if (!id || !looks.of(id).backdrop) return null;
+    const look = looks.of(id);
+    return { src: catalogue.asset(looks.path(id) || (catalogue.characters.get(id)?.portrait ?? "")), at: `${look.x}% ${look.y}%` };
+  });
+
   const t = $derived(app.theme);
   const layers = $derived(t.background === "stars" ? depths.map(([n, size, time], i) => ({ image: tile(Math.round((n * t.stars) / 50), size, 7 + i), time })) : []);
 </script>
@@ -61,6 +70,7 @@
       <div class="comet"></div>
     </div>
   {/if}
+  {#if behind?.src}{#key behind.src}<img class="behind" src={behind.src} style:object-position={behind.at} alt="" decoding="async" />{/key}{/if}
 </div>
 
 <style>
@@ -104,6 +114,17 @@
     mask-image: linear-gradient(90deg, transparent 4%, #000 60%);
     animation: appear calc(var(--speed) * 4) var(--ease) both;
   }
+  .behind {
+    position: absolute;
+    inset: -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 80px);
+    object-fit: cover;
+    filter: blur(22px) saturate(1.15);
+    opacity: 0.34;
+    animation: fade calc(var(--speed) * 4) both;
+  }
+  @keyframes fade { from { opacity: 0; } }
   @keyframes appear { from { opacity: 0; transform: translate(24px, -50%); } }
   .image .image {
     position: absolute;
