@@ -14,7 +14,7 @@ use std::time::Instant;
 use station_core::catalogue::Catalogue;
 use station_core::screen::Viewport;
 use station_ocr::portraits::portraits;
-use station_ocr::tour::{pages::is_tile, Action, End, Tour};
+use station_ocr::tour::{pages::is_tile, Action, End, Shown, Tour};
 use station_ocr::{Event, Image, Ocr, Rect, Watcher};
 
 /// Retard du jeu avant qu'un geste se voie, puis durée du fondu (secondes).
@@ -116,15 +116,15 @@ struct Played {
     teams: BTreeMap<u32, (Option<String>, Vec<Vec<u32>>)>,
 }
 
-/// Joue l'import depuis un écran du jeu.
-fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
+/// L'app prête à lire, et le faux jeu.
+fn open(big: usize) -> (Watcher, Game) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let data = root.join("../../src-tauri/catalogue");
     let cat = Arc::new(Catalogue::from_json(&std::fs::read(data.join("fr.json")).unwrap()).unwrap());
     let extra = serde_json::from_slice(&std::fs::read(data.join("noms-en.json")).unwrap()).unwrap();
     let mut watcher = Watcher::new(Ocr::load(&root.join("modeles"), 2).unwrap(), cat, &extra);
     let load = |n: &str| png_util::load(&root.join(format!("tests/captures/{n}.png")));
-    let mut game = Game {
+    let game = Game {
         sheet: ["details", "cone", "traces", "reliques", "eidolons"].map(load).into(),
         relics: ["tete", "mains", "torse", "pieds", "sphere", "corde"].map(load).into(),
         portraits: load("portraits"),
@@ -135,11 +135,16 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
         big,
         cache: BTreeMap::new(),
     };
+    watcher.hurry(true);
+    watcher.set_player(&["Nova".into()], true);
+    (watcher, game)
+}
+
+/// Joue l'import depuis un écran du jeu.
+fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
+    let (mut watcher, mut game) = open(big);
     let mut before = Screen { place: from, character: 0, tab: 0, relic: None };
     let (mut screen, mut changed) = (before, -9.0);
-    watcher.hurry(true);
-    // La page des équipes s'ouvre sur l'équipe active.
-    watcher.set_player(&["Nova".into()], true);
     let mut played = Played::default();
     let mut now = 0.0;
     loop {
@@ -164,7 +169,7 @@ fn play(big: usize, from: Place, mut tour: Tour) -> (Played, Tour) {
         watcher.seek_menu(tour.seeks_menu());
         let action = tour.step(&watcher.view(), now);
         if std::env::var("DETAIL").is_ok() {
-            println!("{now:6.2} {:4} ms {:?} {:?} {action:?} écran {:?} depuis {:.2}", clock.elapsed().as_millis(), tour.place(), watcher.view().shown, screen.place, now - changed);
+            println!("{now:6.2} {:4} ms {:?} {:?} {:?} {action:?} écran {:?} depuis {:.2}", clock.elapsed().as_millis(), tour.place(), watcher.view().tab, watcher.view().shown, screen.place, now - changed);
         }
         // LENT=4 : comme sur un ordinateur quatre fois moins rapide.
         let slow: f64 = std::env::var("LENT").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
@@ -293,4 +298,30 @@ fn portraits_are_recognized_after_a_scroll() {
         let found: Vec<usize> = (0..scrolled.len()).filter(|j| scrolled[*j].same(p)).collect();
         assert_eq!(found, if i < 5 { vec![] } else { vec![i - 5] });
     }
+}
+
+/// Un titre lu avant la fin d'un fondu mêle les deux onglets, et l'image finale
+/// en est si proche qu'elle ne semblait pas valoir une relecture.
+#[test]
+fn a_tab_read_during_a_fade_is_read_again() {
+    let (mut watcher, mut game) = open(1);
+    let sheet = |character, tab| Screen { place: Place::Sheet, character, tab, relic: None };
+    let mut now = 0.0;
+    let mut late = Vec::new();
+    for t in [0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87] {
+        let (relics, traces) = (game.image(sheet(1, 3)), game.image(sheet(1, 2)));
+        let mut show = |img: &Image, times: usize| {
+            (0..times).any(|_| {
+                now += 0.15;
+                watcher.step(img, now).unwrap();
+                matches!(watcher.view().shown, Shown::Read(part) if part == "traces")
+            })
+        };
+        show(&relics, 6);
+        show(&blend(&relics, &traces, t), 1);
+        if !show(&traces, 14) {
+            late.push(t);
+        }
+    }
+    assert!(late.is_empty(), "traces pas lues après un fondu surpris à {late:?}");
 }

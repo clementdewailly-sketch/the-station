@@ -588,6 +588,9 @@ impl Watcher {
             if self.tries >= MAX_TRIES && self.settled_at.is_none() {
                 self.settled_at = Some(now);
                 self.tries = 0;
+                // L'onglet a pu être lu en plein fondu, sur un titre presque
+                // effacé : l'image finale s'en écarte trop peu pour le relire.
+                self.header_sig = Signature::default();
             }
             return Ok(());
         }
