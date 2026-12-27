@@ -21,7 +21,7 @@
   const pages: Record<string, string> = {
     note: "énergie", index: "nombre de succès", "avatar/info": "personnages", challenge: "Mémoire du chaos", challenge_story: "Pure fiction",
     challenge_boss: "Ombre de l'apocalypse", challenge_peak: "Arbitrage d'anomalie",
-    achievements: "succès", warps: "vœux", tools: "succès et vœux",
+    achievements: "succès", warps: "vœux", tools: "succès et vœux", chests: "coffres de la carte",
   };
   /** Ce qui a arrêté la lecture, puis quoi faire. */
   const problems: Record<string, string> = {
@@ -46,6 +46,7 @@
     tools: "Lecture de tes succès et de tes vœux…",
     account: "Lecture de tes personnages et de tes résultats de fin de jeu : environ une minute.",
     retry: "HoYoLAB n'a pas encore donné tes succès ou tes vœux : nouvel essai automatique dans quelques secondes.",
+    chests: "Lecture de tes coffres, zone par zone : deux ou trois minutes. Le reste est déjà à jour.",
   };
 
   const read = $derived.by(() => {
@@ -57,6 +58,7 @@
       ...some(r.updated, "personnage mis à jour", "personnages mis à jour"),
       ...some(r.runs, "résultat de fin de jeu", "résultats de fin de jeu"),
       ...some(r.achievements, "succès coché", "succès cochés"),
+      ...some(r.chests, "coffre de plus sur la carte", "coffres de plus sur la carte"),
       ...(r.warps ? ["vœux à jour"] : []),
     ].join(", ") || "rien de nouveau";
   });
@@ -121,7 +123,7 @@
         <button onclick={copyDiagnostic}>Copier le diagnostic</button>
       </details>
     {:else if !s.waiting}
-      <p>Tous tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, tes succès, tes 5★ et ta pitié, ton énergie : sans ouvrir chaque fiche dans le jeu.</p>
+      <p>Tous tes personnages avec leur équipement, tes résultats de fin de jeu avec les équipes jouées, tes succès, tes 5★ et ta pitié, tes coffres ouverts dans chaque zone, ton énergie : sans ouvrir chaque fiche dans le jeu.</p>
       <p class="small dim">Accès non officiel : lis l'avertissement avant de te connecter.</p>
     {/if}
   </section>
@@ -146,7 +148,7 @@
     <label class="renew">
       <input type="checkbox" bind:checked={renew} />
       <span>Garder l'accès à mes succès et à mes vœux
-        <span class="small dim">Sans cette case, il faut te reconnecter tous les deux jours environ pour les relire. Avec elle, The Station garde aussi, chiffré sur ce PC, un jeton qui donne plus de droits sur ton compte HoYoLAB. L'app ne s'en sert que pour ces deux lectures, mais un logiciel malveillant sur ton PC pourrait en faire plus.</span>
+        <span class="small dim">Sans cette case, il faut te reconnecter tous les deux jours environ pour les relire. Avec elle, The Station garde aussi, chiffré sur ce PC, un jeton qui donne plus de droits sur ton compte HoYoLAB. L'app ne s'en sert que pour lire ces succès et ces vœux, et tes coffres si HoYoLAB l'exige, mais un logiciel malveillant sur ton PC pourrait en faire plus.</span>
       </span>
     </label>
     <label><input type="checkbox" bind:checked={accepted} /> J'ai compris le risque et je veux connecter mon compte</label>

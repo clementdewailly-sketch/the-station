@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { busiest, byLevel, counted, family, imagePath, imageUrl, tally } from "../../ui/src/lib/carte.ts";
+import { busiest, byLevel, counted, family, imagePath, imageUrl, opened, tally, unfinished } from "../../ui/src/lib/carte.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../src-tauri/catalogue/carte.json", import.meta.url), "utf8"));
 const labels = new Map(pack.labels.map((l) => [l.id, l]));
@@ -23,6 +23,17 @@ test("les étages vont du plus bas au plus haut", () => {
   const f = (name) => ({ name });
   assert.deepEqual(byLevel([f("N2"), f("RdC"), f("N-1"), f("N1")]).map((x) => x.name), ["N-1", "RdC", "N1", "N2"]);
   assert.deepEqual(byLevel([f("Vue 2"), f("Vue 1")]).map((x) => x.name), ["Vue 2", "Vue 1"]);
+});
+
+test("les coffres comptés par HoYoLAB, et les zones où il en reste", () => {
+  const counted = zones.filter((z) => z.chests);
+  assert.ok(counted.length > 60 && counted.every((z) => !z.parent), `${counted.length} zones comptées`);
+  const [a, b, c] = counted.filter((z) => z.chests >= 5);
+  const reads = { at: 1, zones: { [a.id]: [a.chests - 1, a.chests], [b.id]: [b.chests, b.chests], [c.id]: [c.chests - 4, c.chests] } };
+  assert.deepEqual(opened([a, b], reads), { found: a.chests + b.chests - 1, total: a.chests + b.chests });
+  assert.deepEqual(unfinished(pack, reads).map((u) => [u.zone.id, u.left]), [[c.id, 4], [a.id, 1]]);
+  // Jamais lu : rien n'est annoncé comme manquant.
+  assert.deepEqual([opened(zones, null).total, unfinished(pack, null).length], [0, 0]);
 });
 
 test("chaque point est posé sur son plan, et chaque image vient de HoYoverse", () => {

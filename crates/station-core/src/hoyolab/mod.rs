@@ -14,6 +14,7 @@
 //! L'interprétation accepte les champs absents : une page qui change ne doit
 //! pas faire perdre le reste.
 
+pub mod chests;
 #[cfg(feature = "net")]
 mod client;
 pub mod secret;

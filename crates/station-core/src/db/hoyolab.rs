@@ -4,6 +4,7 @@ use super::builds::{build_of, drop_stale_stats, keep_first_build, record_build};
 use super::characters::{load_characters, save_stats, write_character, State};
 use super::relics::{grew_into, insert_relic, load_bag, same_relic};
 use super::*;
+use crate::hoyolab::chests::Chests;
 use crate::hoyolab::{Characters, ReadCharacter, ReadRun, WarpRead};
 use crate::screen::Stats;
 
@@ -11,7 +12,22 @@ fn warps_key(account_id: &str) -> String {
     format!("hoyolab.warps.{account_id}")
 }
 
+/// Hors de `hoyolab.*`, qui ne quitte pas ce PC : l'iPhone montre aussi ces nombres.
+fn chests_key(account_id: &str) -> String {
+    format!("map.chests.{account_id}")
+}
+
 impl Db {
+    /// Coffres ouverts, zone par zone. L'interface lit le même réglage.
+    pub fn chests(&self, account_id: &str) -> Result<Chests> {
+        let saved = self.setting(&chests_key(account_id))?;
+        Ok(saved.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+    }
+
+    pub fn set_chests(&self, account_id: &str, chests: &Chests) -> Result<()> {
+        self.set_setting(&chests_key(account_id), &serde_json::to_string(chests)?)
+    }
+
     /// Vœux lus sur HoYoLAB, par bannière.
     pub fn hoyolab_warps(&self, account_id: &str) -> Result<Vec<WarpRead>> {
         let saved = self.setting(&warps_key(account_id))?;

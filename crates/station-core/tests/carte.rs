@@ -6,7 +6,9 @@ fn pack() -> Vec<u8> {
 
 #[test]
 fn the_published_map_is_sound() {
-    assert!(check(&pack()).unwrap().built_at > 1_700_000_000);
+    let info = check(&pack()).unwrap();
+    assert!(info.built_at > 1_700_000_000);
+    assert!(info.revision.len() == 32 && info.chests.len() > 60, "de quoi lire les coffres du joueur");
 }
 
 #[test]

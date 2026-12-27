@@ -1,7 +1,7 @@
 // Carte d'exploration : paquet chargé, points trouvés, réglages de la page.
 
 import { api } from "./api";
-import { imagePath, type CartePack, type Floor, type FoundEntry, type Kind, type Label, type World, type Zone } from "./carte";
+import { imagePath, type CartePack, type ChestReads, type Floor, type FoundEntry, type Kind, type Label, type World, type Zone } from "./carte";
 import { app, catalogue } from "./store.svelte";
 import { SvelteSet } from "svelte/reactivity";
 
@@ -16,6 +16,8 @@ class Carte {
   places = new Map<number, Place>();
   /** Points trouvés par le compte ouvert. */
   found = new SvelteSet<number>();
+  /** Coffres ouverts d'après HoYoLAB, pour ce même compte. */
+  chests = $state.raw<ChestReads | null>(null);
   /** Réglages gardés d'une ouverture à l'autre ; `left` : seulement ce qui reste à trouver. */
   view = $state<View>({ hidden: ["enemy", "reading"], left: false, floor: 0 });
   private entries = new Map<number, FoundEntry>();
@@ -64,8 +66,9 @@ class Carte {
     const id = app.account?.id ?? "";
     // Une écriture en cours finit d'abord : sans quoi elle semblerait perdue.
     await this.saving;
-    const list = id ? ((await app.run(() => api.mapFound(id))) ?? []) : [];
+    const [list, chests] = id ? await Promise.all([app.run(() => api.mapFound(id)).then((l) => l ?? []), api.settingGet(`map.chests.${id}`)]) : [[], null];
     if (id !== (app.account?.id ?? "")) return;
+    this.chests = chests ? JSON.parse(chests) : null;
     this.owner = id;
     this.entries = new Map(list.map((e) => [e.data.zone, e]));
     const now = new Set(list.flatMap((e) => e.data.points));
