@@ -65,9 +65,9 @@ class Carte {
     void api.settingSet("map.view", JSON.stringify(this.view));
   }
 
-  /** L'une après l'autre : une relecture ne doit pas passer avant les coches de la précédente. */
+  /** L'une après l'autre : une relecture ne doit pas passer avant les coches de la précédente. Une relecture ratée n'arrête pas les suivantes. */
   loadFound(): Promise<void> {
-    return (this.loading = this.loading.then(() => this.readFound()));
+    return (this.loading = this.loading.catch(() => {}).then(() => this.readFound()));
   }
 
   private async readFound() {

@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.10.1",
+    date: "28 décembre 2026",
+    notes: [
+      "Carte : dans une zone que HoYoLAB dit finie, les coffres se cochent tout seuls. Tes coches restent, et une coche retirée ne revient pas.",
+      "Carte : dans les autres zones, « Voir ceux à vérifier » ne montre que les coffres pas encore cochés.",
+    ],
+  },
+  {
     version: "0.10.0",
     date: "27 décembre 2026",
     notes: [
