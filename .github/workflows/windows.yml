@@ -127,6 +127,7 @@ jobs:
         run: |
           npm run check
           node --test tools/modes/essai.mjs
+          node --test tools/carte/essai.mjs
 
       - name: Liens de partage
         run: node tools/partage/liens.test.mjs

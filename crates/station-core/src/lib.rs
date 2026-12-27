@@ -4,6 +4,7 @@
 //! ici, sans dépendance à l'interface. L'app de bureau (Tauri) n'est qu'une
 //! coquille fine autour.
 
+pub mod carte;
 pub mod catalogue;
 pub mod combat;
 pub mod complement;

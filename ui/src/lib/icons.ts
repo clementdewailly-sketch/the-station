@@ -65,6 +65,11 @@ import Wrench from "@lucide/svelte/icons/wrench";
 import Move from "@lucide/svelte/icons/move";
 import Pin from "@lucide/svelte/icons/pin";
 import Archive from "@lucide/svelte/icons/archive";
+import MapIcon from "@lucide/svelte/icons/map";
+import MapPin from "@lucide/svelte/icons/map-pin";
+import Puzzle from "@lucide/svelte/icons/puzzle";
+import Sun from "@lucide/svelte/icons/sun";
+import Moon from "@lucide/svelte/icons/moon";
 import Gem from "@lucide/svelte/icons/gem";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import Recycle from "@lucide/svelte/icons/recycle";
@@ -167,6 +172,11 @@ export const icons = {
   later: SkipForward,
   more: Ellipsis,
   pin: Pin,
+  map: MapIcon,
+  place: MapPin,
+  puzzle: Puzzle,
+  day: Sun,
+  night: Moon,
   aside: Archive,
   jade: Gem,
 } satisfies Record<string, Component<any>>;

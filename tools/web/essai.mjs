@@ -62,6 +62,9 @@ const refused = new Set();
 /** Images cassées à l'écran : [où, adresse]. Triées à la fin, une fois tous les refus connus. */
 const broken = [];
 const IMAGES = "https://raw.githubusercontent.com/";
+/** Images de la carte, chez HoYoverse : une panne chez eux ne bloque pas la mise en ligne. */
+const MAP = /^https:\/\/[\w-]+\.(hoyoverse|mihoyo)\.com\//;
+const far = new Set();
 const bare = (url) => url.replace(/\?.*$/, "");
 /** Ouvre un onglet au format iPhone et renvoie de quoi le piloter. */
 async function open(url) {
@@ -76,7 +79,8 @@ async function open(url) {
     else if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     else if (m.method === "Log.entryAdded" && m.params.entry.level === "error") {
       const { text, url = "" } = m.params.entry;
-      if (url.startsWith(IMAGES) && /status of (429|5\d\d)|net::ERR_/.test(text)) refused.add(bare(url));
+      if (MAP.test(url) && !/Content Security/.test(text)) far.add(bare(url));
+      else if (url.startsWith(IMAGES) && /status of (429|5\d\d)|net::ERR_/.test(text)) refused.add(bare(url));
       else errors.push(`${text} ${url}`);
     }
   };
@@ -289,6 +293,15 @@ try {
     await until("retour à la liste", () => t.page("document.querySelector('main h1')?.innerText === 'Personnages'"), 5);
   });
 
+  await step("Carte", async () => {
+    await go("Carte");
+    await until("points de la carte", () => t.page("document.querySelectorAll('main .point').length"));
+    await t.page("document.querySelector('main .point.collect, main .point.visible, main .point.puzzle').click()");
+    await click("main aside button", "Trouvé");
+    await until("point coché", () => t.page("document.querySelectorAll('main .point.done').length === 1"), 5);
+    await look("Carte, point ouvert", 900);
+  });
+
   await step("Simulation", async () => {
     await go("Boss et simulation");
     from = Date.now();
@@ -369,7 +382,8 @@ function listing(repo, revision) {
 
 // Une image cassée sans refus de GitHub est un défaut. Une image refusée aussi,
 // si la source ne l'a pas : le refus ne doit pas cacher une image absente.
-for (const [where, url] of broken) if (!refused.has(url)) defects.push(`${where} : image absente, ${decodeURIComponent(url)}`);
+if (far.size) facts.push(`${far.size} image(s) de la carte non reçue(s) de HoYoverse`);
+for (const [where, url] of broken) if (!refused.has(url) && !MAP.test(url)) defects.push(`${where} : image absente, ${decodeURIComponent(url)}`);
 if (refused.size) {
   const known = new Map();
   let unsure = 0;

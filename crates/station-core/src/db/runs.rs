@@ -175,7 +175,13 @@ impl Db {
 
     /// Ajoute (identifiant vide) ou remplace une entrée.
     pub fn save_mode_entry(&mut self, account_id: &str, entry: &ModeEntry) -> Result<String> {
-        if !["universe", "currency"].contains(&entry.mode.as_str()) || !["run", "plan", "goal"].contains(&entry.kind.as_str()) {
+        let kinds: &[&str] = match entry.mode.as_str() {
+            "universe" | "currency" => &["run", "plan", "goal"],
+            // Carte : les points trouvés, une entrée par zone.
+            "map" => &["found"],
+            _ => &[],
+        };
+        if !kinds.contains(&entry.kind.as_str()) {
             return Err(Error::Invalid("mode ou type d'entrée inconnu".into()));
         }
         let data = serde_json::to_string(&entry.data)?;

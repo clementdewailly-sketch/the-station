@@ -21,6 +21,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
+use station_core::carte::CarteInfo;
 use station_core::db::Db;
 use station_core::kits::Kits;
 use station_core::modes::ModesInfo;
@@ -58,6 +59,7 @@ struct AppState {
     combat: combat::Combat,
     actus: Base<actus::Actus>,
     modes: Base<ModesInfo>,
+    carte: Base<CarteInfo>,
     suivi: Base<Suivi>,
     images: images::Store,
     hoyolab: hoyolab::Store,
@@ -226,6 +228,7 @@ pub fn run() {
                 combat: combat::Combat::new(&data_dir),
                 actus: Base::new(&data_dir, &actus::ACTUS),
                 modes: Base::new(&data_dir, &bases::MODES),
+                carte: Base::new(&data_dir, &bases::CARTE),
                 suivi: Base::new(&data_dir, &bases::SUIVI),
                 images: images::Store::new(&data_dir),
                 hoyolab: hoyolab::Store::new(&data_dir),
@@ -252,6 +255,8 @@ pub fn run() {
             bases::kits_update,
             bases::modes_pack,
             bases::modes_update,
+            bases::carte_pack,
+            bases::carte_update,
             bases::suivi_pack,
             bases::suivi_update,
             combat::combat_update,
