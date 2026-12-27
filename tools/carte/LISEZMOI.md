@@ -25,9 +25,10 @@ redemande.
 - **Sites d'images** : une image d'un autre site est écartée et signalée. S'il en
   apparaît un officiel, l'ajouter à `SITES`, à `HOSTS` (station-core/src/carte.rs)
   et à la règle `img-src` de `vite.config.ts`.
-- **Coffres comptés** : `chests` est le total officiel d'une zone. Il ne correspond
-  pas toujours au nombre de points : la source en place parfois plus qu'elle n'en
-  compte, surtout dans les anciennes zones. L'app lit ceux du joueur, un nombre par
+- **Coffres comptés** : `chests` est le total officiel d'une zone. C'est celui
+  des coffres visibles, salles comprises, sans les énigmes ni les coffres cachés :
+  vrai au coffre près dans 60 zones sur 80 (27 déc. 2026), et de peu ailleurs. L'app
+  coche donc les coffres visibles des zones finies. Elle lit ceux du joueur, un nombre par
   zone, avec son compte HoYoLAB (station-core/src/hoyolab/chests.rs) ; elle a besoin
   de `info.revision`, d'où un nouveau paquet à chaque version de la page.
 - **Premier relevé** : une vingtaine de minutes avec `--tout`, quelques-unes sinon.

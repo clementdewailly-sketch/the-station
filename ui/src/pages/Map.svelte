@@ -4,7 +4,7 @@
   import { app } from "../lib/store.svelte";
   import { ago, date, int, pageTitle } from "../lib/format";
   import { phone } from "../lib/screen.svelte";
-  import { busiest, byLevel, family, kinds, opened, tally, unfinished, tracked, type Kind, type World, type Zone } from "../lib/carte";
+  import { busiest, byLevel, chestPoints, family, kinds, opened, tally, unfinished, tracked, type Kind, type World, type Zone } from "../lib/carte";
   import { search, type Hit } from "../lib/carte-search";
   import { carte } from "../lib/carte.svelte";
   import Empty from "../components/Empty.svelte";
@@ -55,6 +55,9 @@
 
   const worldChests = $derived(opened(here?.world.zones ?? [], carte.chests));
   const zoneChests = $derived(opened(main ? [main] : [], carte.chests));
+  /** Coffres comptés par HoYoLAB dans cette zone, salles comprises : placés sur la carte, et cochés. */
+  const candidates = $derived(here && main ? chestPoints(here.world, main.id, carte.labels) : []);
+  const ticked = $derived(candidates.filter((p) => carte.found.has(p.id)).length);
   const missing = $derived(carte.pack ? unfinished(carte.pack, carte.chests) : []);
 
   function go(floor: number, point = 0) {
@@ -75,6 +78,9 @@
   function toggle(k: Kind) {
     carte.setView({ hidden: hidden.has(k) ? carte.view.hidden.filter((x) => x !== k) : [...carte.view.hidden, k] });
   }
+
+  /** Ne montre plus que les coffres comptés par HoYoLAB et pas encore cochés. */
+  const onlyChests = () => carte.setView({ left: true, hidden: kinds.filter((k) => k.id !== "visible").map((k) => k.id) });
 
   function mark(id: number) {
     const p = all.find((q) => q.raw[0] === id);
@@ -173,7 +179,15 @@
           <div class="total">
             <p class="caps">Coffres ouverts en jeu</p>
             <p><b class="num" class:full={zoneChests.found === zoneChests.total}>{int(zoneChests.found)}</b> <span class="dim">sur {int(zoneChests.total)}</span></p>
-            <p class="small dim">Compte de HoYoLAB, lu {ago(carte.chests!.at)}. Il ne dit pas lesquels, et la carte en montre parfois plus qu'il n'en compte.</p>
+            <p class="small dim">Compte de HoYoLAB, lu {ago(carte.chests!.at)} : les coffres visibles, salles à part comprises, sans les énigmes ni les coffres cachés.</p>
+            {#if zoneChests.found < zoneChests.total}
+              {#if ticked === zoneChests.found && candidates.length === zoneChests.total}
+                <p class="small">Tu as coché tous ceux que tu as ouverts : les autres sont ceux qui te manquent.</p>
+              {:else}
+                <p class="small">HoYoLAB ne dit pas lesquels. Coche ceux que tu sais ouverts ({int(ticked)} pour l'instant)&nbsp;: les autres sont à vérifier.</p>
+              {/if}
+              {#if candidates.length > ticked}<button onclick={onlyChests}>Voir ceux à vérifier</button>{/if}
+            {/if}
           </div>
         {:else if main.chests}
           <p class="small dim inset">HoYoLAB compte {int(main.chests)} coffres ici.{#if app.hoyolab?.supported && !app.hoyolab.connected}&nbsp;Connecte ton compte HoYoLAB pour voir combien tu en as ouvert.{/if}</p>
