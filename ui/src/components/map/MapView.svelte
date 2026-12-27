@@ -215,8 +215,8 @@
   .done { opacity: 0.45; }
   .selected { opacity: 1; z-index: 3; border-color: #fff; outline: 3px solid var(--accent); outline-offset: 2px; }
   .tick, .many { position: absolute; display: grid; place-items: center; min-width: 15px; height: 15px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; }
-  .tick { right: -4px; bottom: -4px; background: var(--ok); color: #10131c; }
-  .many { right: -5px; top: -5px; padding: 0 3px; background: #f2f1ec; color: #10131c; }
+  .tick { right: -1px; bottom: -1px; background: var(--ok); color: #10131c; }
+  .many { right: -1px; top: -1px; padding: 0 3px; background: #f2f1ec; color: #10131c; }
   .state { position: absolute; inset: 0; place-content: center; align-items: center; justify-content: center; display: flex; text-align: center; padding: var(--s4); pointer-events: none; }
   .state button { pointer-events: auto; }
   .zoom { position: absolute; right: var(--s3); bottom: var(--s3); display: flex; flex-direction: column; gap: 6px; }
