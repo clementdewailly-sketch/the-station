@@ -59,7 +59,7 @@ fn every_command_of_the_interface_is_known() {
     for name in device {
         let registered = desktop.contains(&format!(" {name},")) || desktop.contains(&format!("::{name},"));
         assert!(registered, "{name} absente de src-tauri");
-        let here = ELSEWHERE.contains(&name) || name.starts_with("screen_") || name.starts_with("hoyolab_");
+        let here = ELSEWHERE.contains(&name) || ["screen_", "live_", "hoyolab_"].iter().any(|p| name.starts_with(p));
         assert!(here || !unknown(name), "{name} absente de station-web");
     }
 }
