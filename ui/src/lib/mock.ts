@@ -6,6 +6,7 @@ import kitsRaw from "../../../src-tauri/catalogue/kits.json?raw";
 import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
 import suiviRaw from "../../../src-tauri/catalogue/suivi.json?raw";
 import type { Account, BuildEntry, EndgameRun, HoyolabStatus, SavedTeam, LiveNote, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
+import type { CartePack } from "./carte";
 import type { ModeEntry } from "./modes";
 import type { Comparison, KitPack, Pack, SuiviPack } from "./types";
 
@@ -119,7 +120,7 @@ function sampleComparison(o: OwnedCharacter): [number, Comparison[]] | null {
 const asked = new URLSearchParams(location.search).get("hoyolab");
 let hoyolab: HoyolabStatus = {
   supported: true, connected: !!asked, waiting: false, reading: asked === "reading", step: asked === "reading" ? "tools" : "", auto: true, tools: asked !== "expired-tools", renew: false, read_at: now() - 2 * 3600, next_at: 0,
-  problem: asked && asked !== "1" && asked !== "expired-tools" && asked !== "reading" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, achievements: 14, warps: 3, missing: [] },
+  problem: asked && asked !== "1" && asked !== "expired-tools" && asked !== "reading" ? asked : null, report: { added: 6, updated: 31, runs: 8, skipped: 0, achievements: 14, warps: 3, chests: 27, missing: [] },
 };
 const liveNote = (): LiveNote => ({
   at: now() - 2 * 3600, energy: 143, energy_max: 300, full_at: now() - 2 * 3600 + 157 * 360, reserve: 420, daily: 300, daily_max: 500, echoes: 1, echoes_max: 3,
@@ -284,6 +285,12 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       modeEntries = modeEntries.filter((e) => e.entry.id !== a.id);
       return null;
     case "setting_get":
+      // `?hoyolab=1` : des coffres lus dans toutes les zones, une sur trois pas finie.
+      if (asked && a.key.startsWith("map.chests.")) {
+        const { worlds }: CartePack = JSON.parse((await import("../../../src-tauri/catalogue/carte.json?raw")).default);
+        const zones = worlds.flatMap((w) => w.zones).filter((z) => z.chests);
+        return JSON.stringify({ at: now() - 2 * 3600, zones: Object.fromEntries(zones.map((z, i) => [z.id, [z.chests - (i % 3 ? 0 : 1 + (i % 4)), z.chests]])) });
+      }
       return settings.get(a.key) ?? null;
     case "setting_set":
       settings.set(a.key, a.value);

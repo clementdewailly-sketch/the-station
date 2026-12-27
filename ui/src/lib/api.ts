@@ -130,8 +130,8 @@ export interface HoyolabStatus {
   /** Fenêtre de HoYoLAB ouverte. */
   waiting: boolean;
   reading: boolean;
-  /** Pendant la lecture : succès et vœux, puis le reste, puis un second passage si besoin. */
-  step: "" | "tools" | "account" | "retry";
+  /** Pendant la lecture : succès et vœux, puis le reste, un second passage si besoin, et les coffres. */
+  step: "" | "tools" | "account" | "retry" | "chests";
   auto: boolean;
   /** Succès et vœux lisibles sans se reconnecter, et si le joueur a demandé que ce soit toujours le cas. */
   tools: boolean;
@@ -140,7 +140,7 @@ export interface HoyolabStatus {
   next_at: number;
   problem: string | null;
   /** `missing` : pages refusées et raison. */
-  report: { added: number; updated: number; runs: number; skipped: number; achievements: number; warps: number; missing: [string, string][] } | null;
+  report: { added: number; updated: number; runs: number; skipped: number; achievements: number; warps: number; chests: number; missing: [string, string][] } | null;
 }
 
 /** Énergie et activités au moment `at`. */

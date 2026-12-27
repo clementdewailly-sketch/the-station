@@ -7,7 +7,7 @@ export interface Label { id: number; name: string; icon: string; kind: Kind }
 /** Numéro, sorte, x, y, capture, étage où il mène, nombre, moment (1 : Aube, 2 : Éternuitée). */
 export type RawPoint = [number, number, number, number, string, number, number, number];
 export interface Floor { id: number; name: string; img: string; size: [number, number]; origin: [number, number]; pad: [number, number]; points: RawPoint[] }
-export interface Zone { id: number; name: string; /** Zone dont cette salle dépend, ou 0. */ parent: number; floors: Floor[] }
+export interface Zone { id: number; name: string; /** Zone dont cette salle dépend, ou 0. */ parent: number; /** Total de coffres d'après HoYoLAB, ou 0. */ chests: number; floors: Floor[] }
 export interface World { id: number; name: string; icon: string; zones: Zone[] }
 export interface CartePack {
   info: { built_at: number; fingerprint: string };
@@ -59,6 +59,30 @@ export function tally(zones: readonly Zone[], labels: Map<number, Label>, found:
     if (found.has(p[0])) t.found++;
   }
   return t;
+}
+
+/** Coffres ouverts d'après HoYoLAB : par zone, ouverts puis total. */
+export interface ChestReads { at: number; zones: Record<string, [number, number]> }
+
+/** Coffres ouverts dans ces zones d'après HoYoLAB. Celles jamais lues n'y entrent pas. */
+export function opened(zones: readonly Zone[], reads: ChestReads | null): Tally {
+  const t = { found: 0, total: 0 };
+  for (const z of zones) {
+    const r = reads?.zones[z.id];
+    if (!r) continue;
+    t.found += r[0];
+    t.total += Math.max(r[0], r[1], z.chests ?? 0);
+  }
+  return t;
+}
+export interface Unfinished { world: World; zone: Zone; left: number }
+/** Zones où il reste des coffres d'après HoYoLAB, des plus fournies aux presque finies. */
+export function unfinished(pack: CartePack, reads: ChestReads | null): Unfinished[] {
+  const all = pack.worlds.flatMap((world) => world.zones.map((zone) => {
+    const t = opened([zone], reads);
+    return { world, zone, left: t.total - t.found };
+  }));
+  return all.filter((u) => u.left > 0).sort((a, b) => b.left - a.left);
 }
 
 /** Étage d'un nom : N-1, RdC, N1, N2… Les vues sans étage gardent leur ordre. */

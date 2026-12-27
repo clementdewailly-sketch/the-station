@@ -53,3 +53,14 @@ fn the_usual_source_wins_and_foreign_hosts_are_refused() {
     let c = Complement::from_json(&serde_json::to_vec(&raw).unwrap()).unwrap();
     assert_eq!(c.image_urls("icon/test.png"), ["https://enka.network/ui/hsr/x.png"]);
 }
+
+/// Le complément se vide quand la source habituelle rattrape son retard : le
+/// catalogue embarqué doit alors suivre, sinon un personnage disparaît de l'app.
+#[test]
+fn nobody_falls_between_catalogue_and_additions() {
+    let kits = station_core::kits::Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let mut p = pack();
+    complement().fill_pack(&mut p);
+    let lost: Vec<u32> = kits.pack.characters.iter().map(|k| k.id).filter(|id| p.characters.iter().all(|c| c.id != *id)).collect();
+    assert!(lost.is_empty(), "personnages absents du catalogue : {lost:?}");
+}

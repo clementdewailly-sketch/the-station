@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use serde::Serialize;
 use station_core::catalogue::Catalogue;
-use station_core::hoyolab::{self, secret, Client, Note, Pass, Problem, Session, ToolHarvest};
+use station_core::carte::CarteInfo;
+use station_core::hoyolab::{self, chests, secret, Client, Note, Pass, Problem, Session, ToolHarvest};
 use station_core::now_secs;
 use tauri::webview::{cookie, NewWindowResponse};
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
@@ -58,7 +59,7 @@ struct Inner {
     /// Témoin de la dernière connexion, en mémoire seulement, jusqu'à ce que les
     /// succès et les vœux aient été lus : un raté ne force pas à se reconnecter.
     pass: Option<Pass>,
-    /// Ce qui est lu en ce moment : « tools », « account » ou « retry ».
+    /// Ce qui est lu en ce moment : « tools », « account », « retry » ou « chests ».
     step: &'static str,
     /// Refus rencontrés pour les succès et les vœux depuis l'ouverture de l'app.
     refusals: Vec<String>,
@@ -77,6 +78,8 @@ pub struct Report {
     /// Succès nouvellement cochés, et bannières lues.
     achievements: u32,
     warps: u32,
+    /// Coffres ouverts depuis la lecture précédente.
+    chests: u32,
     /// Pages refusées et raison.
     missing: Vec<(String, &'static str)>,
 }
@@ -502,6 +505,14 @@ fn read(app: &AppHandle) -> Res<Option<&'static str>> {
         if stopped.is_some() {
             break;
         }
+        // En dernier : la plus longue, et la moins sûre d'aboutir.
+        stopped = read_chests(app, &mut client, &session, &role.uid, &account.id, &mut report)?;
+        if !connected(&session) {
+            return Ok(None);
+        }
+        if stopped.is_some() {
+            break;
+        }
     }
     let mut i = state.hoyolab.lock();
     // Tout est lu : le témoin de connexion n'a plus à rester en mémoire.
@@ -521,6 +532,58 @@ fn refused(problems: &[(String, Problem)]) -> impl Iterator<Item = (String, &'st
 /// de demandes vaut pour tout HoYoLAB.
 fn blocked(got: &ToolHarvest) -> Option<&'static str> {
     got.problems.iter().map(|(_, p)| p).find(|p| matches!(p, Problem::Check | Problem::TooMany)).map(Problem::code)
+}
+
+/// Coffres ouverts, zone par zone. Un refus ici ne met pas fin à la connexion.
+fn read_chests(
+    app: &AppHandle,
+    client: &mut Client,
+    session: &Session,
+    uid: &str,
+    account: &str,
+    report: &mut Report,
+) -> Res<Option<&'static str>> {
+    let state = app.state::<AppState>();
+    let map = state.carte.get();
+    let map: &CarteInfo = &map;
+    let known = lock_db(&state)?.chests(account)?;
+    if map.revision.is_empty() || map.chests.is_empty() || now_secs() < known.at + chests::WAIT {
+        return Ok(None);
+    }
+    state.hoyolab.lock().step = "chests";
+    let _ = app.emit("data-changed", ());
+    tell(app);
+    let connected = || state.hoyolab.lock().session.as_ref().is_some_and(|now| now.same(session));
+    // Le jeton des outils n'est montré que si la session seule ne suffit pas.
+    let tool = session.tools.iter().find(|t| t.uid == uid && t.alive(now_secs()));
+    let mut shown = None;
+    let (got, problem) = chests::collect(&map.chests, &known, now_secs(), |zone| {
+        if !connected() {
+            return Err(Problem::Expired);
+        }
+        let first = client.chests(uid, zone, &map.revision, shown);
+        match first {
+            Err(Problem::Expired | Problem::Refused(_)) if shown.is_none() && tool.is_some() => {
+                shown = tool;
+                client.chests(uid, zone, &map.revision, shown)
+            }
+            other => other,
+        }
+    });
+    // Déconnecté pendant la lecture : ce qui arrive ensuite est jeté.
+    if !connected() {
+        return Ok(None);
+    }
+    if got != known {
+        let open = |c: &chests::Chests| c.zones.values().map(|n| n.0).sum::<u32>();
+        report.chests += open(&got).saturating_sub(open(&known));
+        lock_db(&state)?.set_chests(account, &got)?;
+    }
+    if let Some(p) = &problem {
+        report.missing.push((chests::PAGE.into(), p.code()));
+        state.hoyolab.lock().refusals.push(format!("coffres : {p:?}"));
+    }
+    Ok(problem.filter(|p| matches!(p, Problem::Check | Problem::TooMany)).map(|p| p.code()))
 }
 
 /// Un passage sur les succès et les vœux : lit, range, et montre tout de suite.

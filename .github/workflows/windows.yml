@@ -132,6 +132,9 @@ jobs:
       - name: Liens de partage
         run: node tools/partage/liens.test.mjs
 
+      - name: Pages de personnages
+        run: node tools/artworks/reglages.test.mjs
+
       - name: Planning de farm
         run: node tools/farm/plan.test.mjs
 

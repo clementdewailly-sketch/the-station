@@ -5,6 +5,7 @@ use station_core::catalogue::Catalogue;
 use station_core::db::Db;
 use station_core::enka::{main_value, sub_value};
 use station_core::gacha::{self, Pool, PoolStats, Pull};
+use station_core::hoyolab::chests::{self, Chests};
 use station_core::hoyolab::{self, open, Pass, Problem, Session, Tool, WarpFive, WarpRead};
 use station_core::screen::EndgameMode;
 
@@ -390,4 +391,43 @@ fn historique_et_hoyolab() {
     // Un début que HoYoLAB n'a plus est gardé.
     let s = mix(file(&[(1005, 5), (1003, 10)], 3), &read(&[(1003, 10)], 4));
     assert_eq!((items(&s), s.pity5), (vec![(1005, 5), (1003, 10)], 4));
+}
+
+#[test]
+fn coffres_par_zone() {
+    let map = [(1, 9), (2, 5), (3, 7), (4, 4)];
+    let known = Chests { at: 10, zones: [(1, (9, 9)), (2, (3, 5))].into() };
+    let mut asked = Vec::new();
+    let (got, problem) = chests::collect(&map, &known, 50, |zone| {
+        asked.push(zone);
+        Ok(json!({ "user_obtained_count": zone, "map_all_treasure_count": "7" }))
+    });
+    assert_eq!(asked, [3, 4, 2], "jamais lues d'abord, zone finie laissée tranquille");
+    assert_eq!((got.at, got.zones[&1], got.zones[&3], problem), (50, (9, 9), (3, 7), None));
+
+    // Un contrôle demandé : tout s'arrête, ce qui est lu reste.
+    let mut asked = 0;
+    let (got, problem) = chests::collect(&map, &Chests::default(), 50, |_| {
+        asked += 1;
+        if asked == 1 { Ok(json!({ "user_obtained_count": 4 })) } else { Err(Problem::Check) }
+    });
+    assert_eq!((asked, got.zones.len(), got.zones[&1], problem), (2, 1, (4, 9), Some(Problem::Check)));
+
+    // Deux refus de suite suffisent, et ce qui était connu ne bouge pas.
+    let mut asked = 0;
+    let (got, problem) = chests::collect(&map, &known, 50, |_| {
+        asked += 1;
+        Err(Problem::Refused(-1))
+    });
+    assert_eq!((asked, got, problem), (2, known, Some(Problem::Refused(-1))));
+
+    // Zéro partout : compte non reconnu, rien n'est affirmé.
+    let (got, problem) = chests::collect(&map, &Chests::default(), 50, |_| Ok(json!({ "user_obtained_count": 0 })));
+    assert_eq!((got, problem), (Chests::default(), Some(Problem::Hidden)));
+
+    // Gardé pour l'interface et l'iPhone, sous la forme que lit carte.ts.
+    let mut db = Db::open_in_memory().unwrap();
+    let id = db.ensure_account(UID).unwrap().id;
+    db.set_chests(&id, &Chests { at: 5, zones: [(38, (2, 3))].into() }).unwrap();
+    assert_eq!(db.setting(&format!("map.chests.{id}")).unwrap().unwrap(), r#"{"at":5,"zones":{"38":[2,3]}}"#);
 }

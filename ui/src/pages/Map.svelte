@@ -2,9 +2,9 @@
   // Carte d'exploration : les plans du jeu, tout ce qu'on y trouve, et ce qu'il
   // reste à trouver.
   import { app } from "../lib/store.svelte";
-  import { date, int, pageTitle } from "../lib/format";
+  import { ago, date, int, pageTitle } from "../lib/format";
   import { phone } from "../lib/screen.svelte";
-  import { busiest, byLevel, family, kinds, tally, tracked, type Kind, type World, type Zone } from "../lib/carte";
+  import { busiest, byLevel, family, kinds, opened, tally, unfinished, tracked, type Kind, type World, type Zone } from "../lib/carte";
   import { search, type Hit } from "../lib/carte-search";
   import { carte } from "../lib/carte.svelte";
   import Empty from "../components/Empty.svelte";
@@ -19,6 +19,7 @@
   let query = $state("");
   let selected = $state(0);
   let filtering = $state(false);
+  let listing = $state(false);
 
   $effect(() => {
     void carte.load();
@@ -52,7 +53,12 @@
   const worldTally = $derived(here ? progress(here.world.zones) : { found: 0, total: 0 });
   const zoneTally = $derived(here && main ? progress(family(here.world, main.id)) : { found: 0, total: 0 });
 
+  const worldChests = $derived(opened(here?.world.zones ?? [], carte.chests));
+  const zoneChests = $derived(opened(main ? [main] : [], carte.chests));
+  const missing = $derived(carte.pack ? unfinished(carte.pack, carte.chests) : []);
+
   function go(floor: number, point = 0) {
+    listing = false;
     selected = point;
     carte.setView({ floor });
     app.setParams({ floor: String(floor) });
@@ -114,6 +120,7 @@
       </label>
     {/if}
     <label class="search"><Icon name="search" size={17} /><input type="search" placeholder="Une zone, un objet, un ennemi…" aria-label="Chercher sur la carte" bind:value={query} /></label>
+    {#if missing.length}<button aria-expanded={listing} onclick={() => ((listing = !listing), (query = ""))}><Icon name="map" size={17} />Coffres manquants</button>{/if}
     {#if phone.current}<button aria-expanded={filtering} onclick={() => (filtering = !filtering)}><Icon name="customize" size={17} />Afficher</button>{/if}
   </div>
 
@@ -124,11 +131,13 @@
           <p class="caps">{here.world.name}</p>
           <p><b class="num">{int(worldTally.found)}</b> <span class="dim">sur {int(worldTally.total)} trouvés</span></p>
           <Meter value={worldTally.total ? (worldTally.found / worldTally.total) * 100 : 0} label="Progression du monde" />
+          {#if worldChests.total}<p class="small dim">Coffres ouverts en jeu : <span class="num" class:full={worldChests.found === worldChests.total}>{int(worldChests.found)} sur {int(worldChests.total)}</span></p>{/if}
         </div>
         {#each zones as z (z.id)}
           {@const t = progress(family(here.world, z.id))}
+          {@const c = opened([z], carte.chests)}
           <button class="ghost zone" aria-current={z.id === main.id ? "true" : undefined} onclick={() => go(busiest(z).id)}>
-            <span class="grow">{z.name}</span>
+            <span class="grow">{z.name}{#if c.total}<br /><span class="small dim" class:full={c.found === c.total}>{c.found === c.total ? "Tous les coffres" : `Coffres : ${c.found} sur ${c.total}`}</span>{/if}</span>
             {#if t.total}<span class="num small" class:full={t.found === t.total}>{t.found}/{t.total}</span>{/if}
           </button>
         {/each}
@@ -160,6 +169,16 @@
           <p><b class="num">{int(zoneTally.found)}</b> <span class="dim">sur {int(zoneTally.total)} trouvés</span></p>
           <Meter value={zoneTally.total ? (zoneTally.found / zoneTally.total) * 100 : 0} label="Progression de la zone" />
         </div>
+        {#if zoneChests.total}
+          <div class="total">
+            <p class="caps">Coffres ouverts en jeu</p>
+            <p><b class="num" class:full={zoneChests.found === zoneChests.total}>{int(zoneChests.found)}</b> <span class="dim">sur {int(zoneChests.total)}</span></p>
+            <p class="small dim">Compte de HoYoLAB, lu {ago(carte.chests!.at)}. Il ne dit pas lesquels, et la carte en montre parfois plus qu'il n'en compte.</p>
+          </div>
+        {:else if main.chests}
+          <p class="small dim inset">HoYoLAB compte {int(main.chests)} coffres ici.{#if app.hoyolab?.supported && !app.hoyolab.connected}&nbsp;Connecte ton compte HoYoLAB pour voir combien tu en as ouvert.{/if}</p>
+          {#if app.hoyolab?.supported && !app.hoyolab.connected}<button onclick={() => app.go("account")}>Connecter HoYoLAB</button>{/if}
+        {/if}
         <div class="kinds" role="group" aria-label="Ce que la carte affiche">
           {#each present as k (k.id)}
             <label class="kind"><input type="checkbox" checked={!hidden.has(k.id)} onchange={() => toggle(k.id)} /><span class="dot {k.id}"></span><span class="grow">{k.name}</span><span class="num small dim">{k.tracked ? `${k.found}/${k.n}` : k.n}</span></label>
@@ -185,7 +204,17 @@
       </div>
     {/if}
 
-    {#if query.trim().length > 1}
+    {#if listing && missing.length && query.trim().length < 2}
+      <div class="panel results rise">
+        <p class="small dim">Coffres pas encore ouverts d'après HoYoLAB, lu {ago(carte.chests!.at)} : <b class="num">{int(missing.reduce((n, u) => n + u.left, 0))}</b>, dans {int(missing.length)} {missing.length > 1 ? "zones" : "zone"}.</p>
+        {#each missing as u (u.zone.id)}
+          <button class="ghost zone" onclick={() => go(busiest(u.zone).id)}>
+            <span class="grow"><b>{u.zone.name}</b><br /><span class="small dim">{u.world.name}</span></span>
+            <span class="tag num">{u.left} à trouver</span>
+          </button>
+        {/each}
+      </div>
+    {:else if query.trim().length > 1}
       <div class="panel results rise">
         {#each hits as h (`${h.floor.id} ${h.label?.id ?? 0}`)}
           <button class="ghost zone" onclick={() => openHit(h)}>
@@ -211,7 +240,8 @@
   .total b { font-size: 1.3rem; font-family: var(--font-figures); }
   .zone { justify-content: flex-start; text-align: left; padding: var(--s2); border-radius: var(--radius-s); flex: none; width: 100%; }
   .zone .num { color: var(--text-dim); }
-  .zone .full { color: var(--ok); }
+  .zone .full, .total .full { color: var(--ok); }
+  .inset { padding: 0 var(--s2); }
   .zone[aria-current] { background: var(--fill-strong); font-weight: 600; }
   .plan { padding: 0; overflow: hidden; min-height: 0; }
   .floors { position: absolute; left: var(--s3); top: var(--s3); right: var(--s3); display: flex; flex-wrap: wrap; gap: var(--s2); pointer-events: none; }

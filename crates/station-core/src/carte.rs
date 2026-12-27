@@ -22,6 +22,12 @@ pub struct CarteInfo {
     pub format: u32,
     pub built_at: u64,
     pub fingerprint: String,
+    /// Version de la page de HoYoLAB, exigée dans chaque demande.
+    #[serde(default)]
+    pub revision: String,
+    /// Zones et leur total de coffres d'après HoYoLAB, quand il en donne un.
+    #[serde(skip)]
+    pub chests: Vec<(u32, u32)>,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +51,8 @@ struct Floor {
 struct Zone {
     id: u32,
     parent: u32,
+    #[serde(default)]
+    chests: u32,
     floors: Vec<Floor>,
 }
 
@@ -63,7 +71,7 @@ struct Pack {
 
 /// Vérifie un paquet et renvoie sa fiche d'identité.
 pub fn check(json: &[u8]) -> Result<CarteInfo> {
-    let pack: Pack = serde_json::from_slice(json)?;
+    let mut pack: Pack = serde_json::from_slice(json)?;
     let bad = |what: &str| Err(Error::Invalid(format!("carte incohérente : {what}")));
     if pack.info.format != CARTE_FORMAT {
         return Err(Error::Invalid(format!("carte au format {}, l'app attend le format {CARTE_FORMAT}", pack.info.format)));
@@ -95,6 +103,7 @@ pub fn check(json: &[u8]) -> Result<CarteInfo> {
             }
         }
     }
+    pack.info.chests = pack.worlds.iter().flat_map(|w| &w.zones).filter(|z| z.chests > 0).map(|z| (z.id, z.chests)).collect();
     Ok(pack.info)
 }
 

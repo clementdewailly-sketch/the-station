@@ -1,6 +1,7 @@
 // Petits outils de dessin pour les images à partager.
 // Tout passe par un canevas, qui rend pareil sur Windows et sur iPhone.
 
+import { crop, type Focus } from "../art/art";
 import { catalogue } from "../store.svelte";
 
 export interface Palette {
@@ -34,12 +35,14 @@ const LAST_CHANCE = 1500;
 let deadline = 0;
 export const startPictures = () => { deadline = Date.now() + PATIENCE; };
 
+const marked = (url: string) => `${url}${url.includes("?") ? "&" : "?"}carte`;
+
 /** Image du jeu, ou null si elle manque : une carte se dessine toujours. */
 export function picture(path: string | undefined): Promise<Picture> {
   if (!path) return Promise.resolve(null);
   // Le suffixe évite une copie gardée par l'affichage normal, sans l'accord
   // demandé par le canevas pour pouvoir exporter le dessin.
-  const src = path.startsWith("./") || path.startsWith("/") ? path : `${catalogue.asset(path)}?carte`;
+  const src = path.startsWith("./") || path.startsWith("/") || path.startsWith("data:") ? path : marked(catalogue.asset(path));
   let p = pictures.get(src);
   if (!p) {
     p = new Promise((done) => {
@@ -51,7 +54,8 @@ export function picture(path: string | undefined): Promise<Picture> {
       img.onerror = () => { clearTimeout(late); fail(); };
       img.src = src;
     });
-    pictures.set(src, p);
+    // Une image du joueur pèse lourd et peut changer : pas la peine de la retenir.
+    if (!path.startsWith("data:")) pictures.set(src, p);
   }
   return p;
 }
@@ -173,7 +177,7 @@ export class Drawing {
   }
 
   /** Image qui se fond dans la carte sur les bords demandés (part de la taille). */
-  faded(img: Picture, b: Box, edges: { left?: number; right?: number; bottom?: number; top?: number }, alpha = 1) {
+  faded(img: Picture, b: Box, edges: { left?: number; right?: number; bottom?: number; top?: number }, alpha = 1, focus?: Focus) {
     if (!img) return;
     const t = this.ctx.getTransform();
     const layer = document.createElement("canvas");
@@ -182,9 +186,9 @@ export class Drawing {
     const c = layer.getContext("2d")!;
     c.scale(t.a, t.d);
     c.imageSmoothingQuality = "high";
-    const k = Math.max(b.w / img.naturalWidth, b.h / img.naturalHeight);
-    const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
-    c.drawImage(img, (b.w - w) / 2, 0, w, h);
+    // Sans cadrage choisi : centrée, et le haut gardé en entier.
+    const { sx, sy, sw, sh } = crop(img.naturalWidth, img.naturalHeight, b.w, b.h, focus ?? { x: 50, y: 0, zoom: 100 });
+    c.drawImage(img, sx, sy, sw, sh, 0, 0, b.w, b.h);
     c.globalCompositeOperation = "destination-in";
     const mask = (x0: number, y0: number, x1: number, y1: number) => {
       const g = c.createLinearGradient(x0, y0, x1, y1);

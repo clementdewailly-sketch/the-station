@@ -13,6 +13,8 @@ const RECORD: &str = "https://bbs-api-os.hoyolab.com/game_record";
 const TOOL_LOGIN: &str = "https://sg-act-public-api.hoyolab.com/common/badge/v1/login/account";
 const ACHIEVEMENT_LIST: &str = "https://sg-public-api.hoyolab.com/event/rpgcultivate/achievement/list";
 const FIVE_STAR_LIST: &str = "https://sg-act-public-api.hoyolab.com/event/rpg_gacha_record/five_star_list";
+/// Coffres ouverts dans une zone, pour la carte interactive.
+const CHESTS: &str = "https://sg-act-public-api.hoyolab.com/common/srmap/sr_map/v1/map/get_user_treasure_count";
 /// Site des outils, d'où leurs demandes partent.
 const TOOL_PAGE: &str = "https://act.hoyolab.com";
 const GAME: &str = "hkrpg_global";
@@ -152,6 +154,33 @@ impl Client {
         let resp = req.call().map_err(lost)?;
         tool.absorb(crate::now_secs(), home, given(&resp));
         answer(resp)
+    }
+
+    /// Coffres du joueur dans une zone de la carte. `revision` : version de la
+    /// page, exigée par HoYoLAB. `tool` : jeton des outils, s'il faut le montrer.
+    pub fn chests(&mut self, uid: &str, zone: u32, revision: &str, tool: Option<&Tool>) -> Result<Value, Problem> {
+        let server = region(uid).ok_or(Problem::Refused(0))?;
+        self.pace();
+        let mut cookie = self.session.cookie();
+        if let Some(t) = tool {
+            cookie += &format!("; {}", t.cookie(true));
+        }
+        let req = self
+            .agent
+            .get(CHESTS)
+            .header("Cookie", cookie)
+            .header("Origin", TOOL_PAGE)
+            .header("Referer", format!("{TOOL_PAGE}/"))
+            .config()
+            .max_redirects(0)
+            .build()
+            .query("uid", uid)
+            .query("server", server)
+            .query("map_id", zone.to_string())
+            .query("app_sn", "sr_map")
+            .query("lang", "fr-fr")
+            .query("app_version", revision);
+        answer(req.call().map_err(lost)?)
     }
 
     /// Comptes Star Rail liés au compte HoYoLAB.

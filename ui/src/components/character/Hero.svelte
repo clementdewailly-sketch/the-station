@@ -4,6 +4,7 @@
   import type { Snippet } from "svelte";
   import { app, catalogue } from "../../lib/store.svelte";
   import { characterName } from "../../lib/format";
+  import { looks } from "../../lib/art/looks.svelte";
   import ElementBadge from "../ElementBadge.svelte";
   import Icon from "../Icon.svelte";
   import Stars from "../Stars.svelte";
@@ -17,19 +18,29 @@
   } = $props();
   const c = $derived(catalogue.characters.get(id));
   const review = $derived(catalogue.kits.get(id)?.review);
+  const look = $derived(looks.of(id));
+  const chosen = $derived(looks.path(id));
   // L'illustration légère s'affiche tout de suite ; la grande la remplace une fois chargée.
   let splash = $state(false);
   let missing = $state(false);
 </script>
 
 {#if c}
-  <header class="hero" class:tint={app.theme.elementTint} style:--el="var(--el-{c.element.toLowerCase()})">
+  <header class="hero" class:tint={app.theme.elementTint || look.color} class:tall={look.tall} class:custom={chosen} class:full={chosen && look.banner === "full"} style:--el={look.color ? "var(--accent)" : `var(--el-${c.element.toLowerCase()})`}>
+    {#if chosen}
+      {#key chosen}
+        <div class="picture vt-hero" aria-hidden="true">
+          <img src={catalogue.asset(chosen)} alt="" decoding="async" style:object-position="{look.x}% {look.y}%" style:transform-origin="{look.x}% {look.y}%" style:scale={look.zoom / 100} />
+        </div>
+      {/key}
+    {:else}
     <div class="splash" class:ready={splash} aria-hidden="true">
       <img src={catalogue.asset(c.portrait)} alt="" decoding="async" onload={() => (splash = true)} />
     </div>
     <div class="art vt-hero" class:gone={splash}>
       {#if !missing}<img src={catalogue.asset(catalogue.preview(c))} alt="" decoding="async" onerror={() => (missing = true)} />{/if}
     </div>
+    {/if}
     <div class="text">
       <div class="row nav">
         <button class="icon-only" aria-label="Retour" title="Retour" onclick={() => app.back()}><Icon name="back" size={20} /></button>
@@ -43,11 +54,13 @@
         {#if review}<p class="role">{review.role}</p>{/if}
         <h1>{characterName(c)}</h1>
         <div class="row"><Stars n={c.rarity} /><ElementBadge element={c.element} path={c.path} /></div>
+        {#if look.motto}<p class="motto">{look.motto}</p>{/if}
         {#if review}<ul class="row tags">{#each review.tags as t}<li class="tag">{t}</li>{/each}</ul>{/if}
       </div>
       {#if children}<div class="more">{@render children()}</div>{/if}
       {#if actions}<div class="row">{@render actions()}</div>{/if}
     </div>
+    {#if look.art === "own" && chosen && look.author}<p class="credit small">Illustration : {look.author}</p>{/if}
   </header>
 {/if}
 
@@ -73,6 +86,16 @@
   .nav button:hover:not(:disabled) { background: var(--panel-strong); }
   .id { margin-top: auto; display: flex; flex-direction: column; gap: var(--s2); max-width: 58%; }
   .more { max-width: 58%; }
+  .tall { min-height: min(72vh, 640px); display: flex; flex-direction: column; }
+  .tall .text { flex: 1; }
+  .picture { position: absolute; z-index: -1; inset: 0 0 0 auto; width: 66%; overflow: hidden; mask: linear-gradient(90deg, transparent, #000 38%); animation: show calc(var(--speed) * 3) both; }
+  .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .full .picture { width: 100%; mask: none; }
+  /* Le texte reste lisible sur n'importe quelle image. */
+  .full .picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 88%, transparent), color-mix(in srgb, var(--bg) 55%, transparent) 45%, transparent 78%), linear-gradient(transparent 45%, color-mix(in srgb, var(--bg) 70%, transparent)); }
+  @keyframes show { from { opacity: 0; } }
+  .motto { font-style: italic; text-wrap: pretty; }
+  .credit { position: absolute; right: var(--s4); bottom: var(--s2); padding: 1px var(--s2); border-radius: var(--radius-s); background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--text-dim); }
   .role { font-weight: 600; color: var(--accent); }
   h1 { font-size: clamp(2rem, 4.2vw, 3.3rem); line-height: 1.05; }
   .tags { list-style: none; margin: 0; padding: 0; gap: var(--s1) var(--s2); }
@@ -85,6 +108,10 @@
 
   @container hero (max-width: 720px) {
     .id, .more { max-width: 100%; }
+    /* L'image choisie se montre au-dessus du nom. */
+    .custom .id { padding-top: 150px; }
     .art, .splash { filter: opacity(0.35); }
+    .picture { width: 100%; mask: linear-gradient(#000 35%, transparent 96%); }
+    .picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 10%, color-mix(in srgb, var(--bg) 82%, transparent) 62%); }
   }
 </style>

@@ -1,0 +1,149 @@
+# Illustrations officielles gardées pour chaque personnage.
+# Une ligne par publication du compte officiel de HoYoLAB :
+#   numéro de la publication | place de l'image=personnages (le principal d'abord) … | titre, pour s'y retrouver
+# Les images ont été regardées une par une : pas d'annonce ni de mode d'emploi.
+# Le Pionnier est noté 8001, la Pionnière 8002, quelle que soit leur voie.
+47933869 | 0=1511 | Stellar Photography - "Please accept my invitation to take the stage."
+47759133 | 0=1310 | Innominate Negative - Firefly
+47759078 | 0=1005 | Innominate Negative - Kafka
+47597060 | 0=1002 2=1001 4=1002,1313,1001 | Pom-Pom Gallery - Now, Lay Laughter to All Stars (II)
+47558482 | 0=1313 3=1504,1507 4=1505,1502 5=1503 9=1511 | Pom-Pom Gallery - Now, Lay Laughter to All Stars (I)
+47259176 | 0=1513,1503 | Stellar Journey Diary - Let's prepare a little prank~
+46972908 | 0=1503 6=1511 | "Pom-Pom Gallery - Dance With the Beast Before Moonrise"
+46826363 | 0=1507 | Stellar Photography - "If you have no other matters to attend to, stay
+46716166 | 1=1511 2=1511 | Pom-Pom Gallery - To Roll the Stars in Astropolis
+46673262 | 0=1513 4=1512,8001 10=1513 11=1513 | Pom-Pom Gallery - How to Lose Your Way to the Top: The Zero-Dollar Str
+46560307 | 0=1309 | Chase the New Dawn
+46358735 | 0=1303 | Stellar Photography - "Dear, care to join me for a relaxing boat ride 
+46147440 | 1=1502 2=1501 5=1504 6=1506 7=1505 9=1507 10=1510 11=1508 12=1509 | Pom-Pom Gallery: Phone Wallpapers
+46039637 | 0=1003 1=1003 4=1003 6=1003 13=1508 14=1508 16=1508 | Pom-Pom Gallery - In Ravages Does the Whistle Sound
+45531766 | 1=1205 | Pom-Pom Gallery - The Lethe Below the Living
+45518323 | 0=1213 | Stellar Photography - "Sweet and savory, an infinite loop..."
+45287038 | 0=1003 | Stellar Photography - "The Astral Express Will Sail Again!"
+45054198 | 0=1006,1005 1=1507 5=1505 6=1506 | "Pom-Pom Gallery - So Laughed the Masses"
+44456377 | 2=1504 3=1504 6=1505 | "Pom-Pom Gallery - Unraveled for Daybreak"
+44179572 | 0=1408 | Stellar Photography - Rustic Pastries Crafted with a Taste of Home
+44179475 | 0=1405 | Stellar Photography - Research Outcome Born of Pure Rational Explorati
+44179331 | 0=1404 | Stellar Photography - Healthy Desserts With Precise Nutritional Balanc
+44088806 | 0=1001 | Pom-Pom Gallery - Let's Celebrate the Adorable, Innocent, Gorgeous Gir
+44061288 | 3=1502 8=1306,1501 10=1504 | Pom-Pom Gallery - No Aha at Full Moon
+44030970 | 0=1220,1225 | Stellar Photography - "May this sweet bite bring wholeness to the moon
+43821146 | 0=1502,1208 | Stellar Photography - "Hmm~ An auspicious sign with a blessed countena
+43775343 | 0=1415 | Stellar Photography - Giftbox Wrapped in Delicate Floral Fragrance
+43775122 | 0=1321 | Stellar Journey Snapshot - A Dangerous and Mysterious Invitation Gift
+43774902 | 0=1402 | Stellar Photography - A Giftbox Crafted with the Weaver's Ingenuity
+43001637 | 0=1310 3=1321 4=1314 5=1304,1309 7=1310 10=1310 | Pom-Pom Gallery - Memories are the Prelude to Dreams
+42914464 | 0=1415 | Stellar Journey - "Hey partner, wanna take a guess?"
+42372625 | 4=1415 7=1001,8002,1002 8=1001,8001,1002 | Pom-Pom Gallery - As Tomorrow Became Yesterday
+42343299 | 2=1412 5=1414 6=1415 | Pom-Pom Gallery: Phone Wallpapers
+42169698 | 0=1415 | The Longest Night - Cyrene
+42168076 | 0=1414 | The Longest Night - Dan Heng, Pillar of Stone
+42167534 | 0=1413 | The Longest Night - March 7th, Veil of Evernight
+42166824 | 0=1412 | The Longest Night - Cerydra, Scale of Justice
+42166561 | 0=1410 | The Longest Night - Helektra, Chalice of Plenty
+42165330 | 0=1408 | The Longest Night - Khaslana, ████
+42164665 | 0=1406 | The Longest Night - Cifera, Coin of Whimsy
+42164221 | 0=1409 | The Longest Night - Hyacinthia, Eye of Twilight
+42163126 | 0=1405 | The Longest Night - Anaxagoras, Bough of Rift
+42162744 | 0=1407 | The Longest Night - Castorice, Hand of Shadow
+42161065 | 0=1404 | The Longest Night - Mydeimos, Lance of Fury
+42160316 | 0=1403 | The Longest Night - Tribios, Gate of Infinity
+42159089 | 0=1402 | The Longest Night - Aglaea, Chrysalis of Gold
+41800393 | 0=1002 4=1001 5=1001,1002,8001 | Pom-Pom Gallery - Back to Earth in Evernight
+41576539 | 0=1212 | Stellar Photography - "Full Moon and Joyful Revelry"
+40908393 | 0=1410 2=1410 3=1413 8=1412 | Pom-Pom Gallery - Before Their Deaths
+40784443 | 0=1409 | Stellar Photography - "I was Listening, Grayie. Always"
+40227062 | 0=1401 1=1402 2=1220 3=1303 5=1403 6=1404 7=1407 8=1405 10=1409 11=1406 12=1408 13=1014 14=1015 22=1406 23=1408 | Pom-Pom Gallery: Phone Wallpapers
+40193010 | 0=1408 2=1408 9=1408 10=1415 14=1407 | Pom-Pom Gallery - For the Sun is Set to Die
+39930649 | 0=1014 | Honkai: Star Rail × Fate[UBW] - Commemorative Illustration
+39526862 | 0=1310 | Outfit Wallpaper - Firefly "Spring Missive"
+39305778 | 0=1406 4=1408 5=1408 6=1406 8=1409 | Pom-Pom Gallery - The Fall at Dawn's Rise
+39089522 | 0=1406 | Stellar Photography - "Stay close~"
+39072983 | 0=1222,1221 | Stellar Photography - "Gimme a Bite Too!"
+38595933 | 0=1407 4=1405 5=1406 7=1407 | Pom-Pom Gallery - Through the Petals in the Land of Repose
+38428926 | 0=1006,1310,8001,8002,1005,1205 | Two-Year Anniversary Celebratory Art - The Second Year of the Trailbla
+37897038 | 0=1407 2=1308 3=1313 | Pom-Pom Gallery - 2025 Concert Wallpaper
+37760935 | 1=1403 5=1404 6=1409,1403,1402 7=1407 | Pom-Pom Gallery - Light Slips the Gate, Shadow Greets the Throne
+37615905 | 0=1218 | Stellar Photography - The Xianzhou's Special Hot-Pot Flavored Pastry i
+37615746 | 0=1315 | Stellar Photography - A Special Something From a Galaxy Ranger
+37615577 | 0=1304 | Stellar Photography - A Giver's Indecision Countered By Gifts Aplenty
+37489839 | 0=1001 | "Pom-Pom Gallery" - Today's March 7th
+37054303 | 0=1407 | Stellar Photography - A Gift Filled with the Creator's Devotion
+37054006 | 0=1317 | Stellar Photography - The "Sweet Ningu" That Severs All Sorrows
+37053778 | 0=1310 | Stellar Photography - A Handmade Package From Across the Stars
+37008033 | 0=1211,1209,1208 | Stellar Photography - "I Made This Especially for You, Give It a Try~"
+36910561 | 0=1402 2=1407 6=1401 | Pom-Pom Gallery - Paean of Era Nova
+36844392 | 0=1220 | HSR New Year – Xianzhou Martial Arts
+36816426 | 0=1223 | HSR New Year – Clean-Up
+36792317 | 0=1402 | HSR New Year – Good Luck
+36768143 | 0=1218 | HSR New Year – Top Feast
+36746145 | 0=1221 | HSR New Year – Blade Dance
+36726265 | 0=1222 | HSR New Year – Alchemy Commission Tales
+36704146 | 0=1403 | HSR New Year – The Gate
+36679704 | 0=1401,1303 | HSR New Year – Gathering
+36361193 | 0=1401 | Pom-Pom Gallery - She's Gorgeous.
+35861250 | 0=1313 2=1313 3=1225,1207 4=1309 | Pom-Pom Gallery - A New Venture on the Eighth Dawn
+35860832 | 1=1315 2=1307,1308 4=1310 5=1314 6=1313 7=1221 8=1218 9=1224 10=1220 11=1222 12=1223 13=1317 16=1313 17=1225 | Pom-Pom Gallery: Phone Wallpapers
+35834545 | 0=1225 | Pom-Pom Gallery - Comb, Fluff, A-choo!
+35825213 | 0=1309,1313 | Stellar Photography - "Starlight and Hearthfire Will Remember Our Song
+35602588 | 1=1217 2=1302 3=1303 4=1305 5=1307 6=1306 7=1312 8=1301 10=1304 13=1306 14=1308 15=1304 16=1309,1313 17=1309 | Pom-Pom Gallery: Phone Wallpapers
+35363910 | 0=1313 | Pom-Pom Gallery - Looks Like I'm Not Entirely Alone
+34933340 | 0=1317 1=1317 2=1317 3=1317 | "Pom-Pom Gallery - Annals of Pinecany's Mappou Age"
+34635166 | 0=1317,1315 | Stellar Photography - Toward Candy and Dreams!
+34447180 | 0=1317 | Pom-Pom Gallery - The Winners of the Haiku Contest Are About to Be Ann
+33945725 | 0=1218 2=1220 5=1205 | Pom-Pom Gallery: Flying Aureus Shot to Lupine Rue
+33844478 | 0=1222 | Pom-Pom Gallery - Hold Up Little Guy!
+33358224 | 0=1220 | Stellar Photography - "May Your Journey Tonight Be As Perfect as the M
+33186006 | 0=1223 | Pom-Pom Gallery - This One Will Serve Our Needs in Plain Site
+33113957 | 0=1220 | Pom-Pom Gallery - Thanks! I'll Take the Prize!
+32436146 | 0=1221,1209 3=1224,1221,1209 4=1221 6=1221 | Pom-Pom Gallery - Finest Duel Under the Pristine Blue
+32169821 | 0=1218 | Pom-Pom Gallery - Everything's Going to be Alright
+31639949 | 0=1221 | Pom-Pom Gallery - Don't even think about stealing my food!
+31035348 | 0=1314 1=1308 2=1313 3=1308 | "Pom-Pom Gallery - Until We Meet Again Beneath The Sun's Rays"
+30908789 | 0=1206,1210 | Let's walk through the night market on a clear summer night!
+30860956 | 0=1314 | Pom-Pom Gallery - Welcome to Bonajade Exchange
+30028409 | 0=1310 | Pom-Pom Gallery - Firefly Type-IV, Activate!
+29735128 | 0=1205 | Stellar Photography 丨"What strange game are you playing now?"
+29394686 | 0=1308 1=1307 2=1308 3=1310 | Pom-Pom Gallery - Promised Paradise
+29340707 | 0=1312 | Stellar Photography - May this world grant you a sunbathed dream of ch
+29167620 | 0=1315 | Boothill Single-Panel Illustration
+28300669 | 0=1309 | Robin Single-Panel Illustration
+27690358 | 0=1002,1001,1004,1003,8001,8002 | Honkai: Star Rail's First Anniversary Celebratory Art - One-Year Anniv
+27305979 | 0=1304 | Aventurine Single-Panel Illustration
+27040889 | 0=1304,1314 | Pom-Pom Gallery - The Child Blessed by Gaiathra
+26430585 | 0=1301 | Gallagher Single-Panel Illustration
+26389780 | 0=1308 | Acheron Single-Panel Illustration
+25901945 | 0=1203 | Gift to the Trailblazer — Luocha
+25901703 | 0=1302 | Gift to the Trailblazer — Argenti
+25901468 | 0=1111 | Gift to the Trailblazer — Luka
+25792694 | 0=1310,8002 1=1310,8001 | Pom-Pom Gallery
+25464240 | 0=1213,1204,1217 | Honkai: Star Rail Welcomes the Spring Festival: Joy
+25281169 | 0=1308 | Honkai: Star Rail Welcomes the Spring Festival: Spring Outing
+25261281 | 0=1305 | Honkai: Star Rail Welcomes the Spring Festival: Spring Cleaning
+25238817 | 0=1304 | Honkai: Star Rail Welcomes the Spring Festival: Welcoming Prosperity
+25216624 | 0=1303 | Honkai: Star Rail Welcomes the Spring Festival: Cuisine
+25189488 | 0=1307 | Honkai: Star Rail Welcomes the Spring Festival: Respite
+25160608 | 0=1112 | Honkai: Star Rail Welcomes the Spring Festival: Assembly
+25125916 | 0=1209 | Honkai: Star Rail Welcomes the Spring Festival: Fortune
+25091302 | 0=1204,1211,1209 | Honkai: Star Rail Welcomes the Spring Festival: Reunion
+25062226 | 0=1210,1206 | Animated Short: Harmony Greets the New Year - Honkai: Star Rail
+23629548 | 0=1303,1305 | Pom-Pom Gallery: Wallpapers
+21575278 | 1=1213 2=1208 3=1111 4=1110 5=1207 | Pom-Pom Gallery - Playing "Rock, Paper, Scissors" on a Phone Case!?
+20769662 | 0=1005 | Kafka - On the Procurement and Selection of Coats
+16274689 | 2=1211 3=1205 4=1204 5=1003,1001 6=1203 10=1206 13=1209 | Pom-Pom Gallery: Light Cones Wallpapers
+11601044 | 1=1101 2=1109 3=1105 4=1108 5=1102 6=1107 | Pom-Pom Gallery: Phone Case Edition 3
+9918859 | 1=1008 2=1009 3=1013 4=1006 5=1106 6=1103 7=1104 | Pom-Pom Gallery: Phone Case Edition 2
+9331364 | 2=1107 3=1105 4=1108 5=1102 | Pom-Pom Gallery: Light Cones Wallpapers Edition 4
+9192146 | 1=1003 2=1004 3=1001 4=1002 5=1205 6=1005 | Pom-Pom Gallery: Phone Case Edition 1
+9001229 | 1=1101 2=1104 4=1103 | Pom-Pom Gallery: Light Cones Wallpapers Edition 3
+7186696 | 1=1002 2=1205 | Pom-Pom Gallery
+6769202 | 2=1002 3=1003 5=1004 | Pom-Pom Gallery: Light Cones Wallpapers Edition 2
+6171419 | 2=1002 3=1013 4=1109 5=1003 6=1104 7=1204 8=1005 9=1107 10=1203 11=8001 12=8002 13=1205 14=1001 16=1102 17=1101 18=1004 | Pom-Pom Gallery: Character Wallpapers Edition 1
+6101599 | 1=1013 2=1008 3=1009 4=1006 5=1005 | Pom-Pom Gallery: Light Cones Wallpapers Edition 1
+4946869 | 7=1005 | Latest Special Preview (Special Section): Character showcase - Kafka
+4946488 | 7=1204 | Latest Special Preview (Special Section): Character showcase - Jing Yu
+4946106 | 6=1006 | Latest Special Preview (Special Section): Character showcase - Silver 
+4945705 | 7=1203 | Latest Special Preview (Special Section): Character showcase - Luocha
+4945316 | 7=1102 | Latest Special Preview (Special Section): Character showcase - Seele
+4944931 | 8=1205 | Latest Special Preview (Special Section): Character showcase - Blade
+1310729 | 0=1001,1003,1004,1002 1=1002 2=1109 3=1003 4=1107 5=1001 | First Closed Beta Wallpapers

@@ -22,7 +22,7 @@ La page est construite et mise en ligne par `.github/workflows/web.yml`, une foi
 ## Ce que fait l'app
 
 - **Compte** : ajout par UID, lecture de la vitrine publique via Enka (personnages, cônes, reliques avec leurs jets), saisie manuelle des autres personnages.
-- **Compte HoYoLAB** (à activer, Windows seulement) : tu te connectes toi-même sur la vraie page ; l'app lit tes personnages et leur équipement, tes résultats de fin de jeu avec les équipes jouées, tes succès (cochés tout seuls), tes 5★ et ta pitié, et ton énergie.
+- **Compte HoYoLAB** (à activer, Windows seulement) : tu te connectes toi-même sur la vraie page ; l'app lit tes personnages et leur équipement, tes résultats de fin de jeu avec les équipes jouées, tes succès (cochés tout seuls), tes 5★ et ta pitié, tes coffres ouverts dans chaque zone de la carte, et ton énergie.
 - **Vœux** : import de fichiers SRGF ou UIGF v4, pitié, garantie, moyenne, historique filtrable.
 - **Succès** : les 1 993 succès du jeu par série, recherche, cases à cocher.
 - **Page de chaque personnage** : analyse écrite pour l'app (rôle, points forts et faibles, comment le jouer, avec qui), compétences avec leurs valeurs à chaque niveau, eidolons, traces, stats par niveau, matériaux restants, kits, équipes et ton build. Tout est lisible sans connexion.

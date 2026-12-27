@@ -123,6 +123,10 @@ const lus = await chacun(etages, async ({ id }) => {
 });
 const parEtage = new Map(lus.map((l) => [l.id, l]));
 
+// --- Coffres comptés par HoYoLAB, zone par zone : le total public ---
+const principales = arbre.tree.flatMap((w) => w.children.filter((z) => !z.is_hide));
+const coffres = new Map(await chacun(principales, async ({ id }) => [id, (await demander("info", { map_id: id })).info.map_all_treasure_count || 0]));
+
 // --- Captures d'emplacement ---
 const ancien = !tout && existsSync(sortie) ? JSON.parse(readFileSync(sortie, "utf8")) : null;
 const connus = new Map();
@@ -199,7 +203,7 @@ const worlds = arbre.tree.map((w) => {
           }),
         };
       });
-      return { id: z.id, name: exiger(name, `zone ${z.id} sans nom`), parent, floors };
+      return { id: z.id, name: exiger(name, `zone ${z.id} sans nom`), parent, chests: coffres.get(z.id) ?? 0, floors };
     }),
   };
 });
@@ -207,15 +211,18 @@ const worlds = arbre.tree.map((w) => {
 const contenu = { hosts: hotes, labels: [...etiquettes.values()].filter((e) => utiles.has(e.id)), worlds };
 const total = points.length;
 exiger(total > 5000 && worlds.length >= 9, `relevé incomplet (${total} points)`);
+const comptees = principales.filter((z) => coffres.get(z.id)).length;
+exiger(comptees > principales.length / 2, `coffres comptés dans ${comptees} zones seulement`);
 const avecCapture = worlds.flatMap((w) => w.zones.flatMap((z) => z.floors.flatMap((f) => f.points))).filter((p) => p[4]).length;
 exiger(avecCapture > total * 0.7, `trop peu de captures (${avecCapture} sur ${total})`);
 
-const fingerprint = createHash("sha256").update(JSON.stringify(contenu)).digest("hex").slice(0, 16);
+// Le numéro de version en fait partie : l'app s'en sert pour lire les coffres du joueur.
+const fingerprint = createHash("sha256").update(VERSION + JSON.stringify(contenu)).digest("hex").slice(0, 16);
 if (ancien?.info.fingerprint === fingerprint) {
   console.log("Carte inchangée.");
 } else {
   const info = { format: FORMAT, source: "HoYoLAB", revision: VERSION, built_at: Math.floor(Date.now() / 1000), fingerprint };
   writeFileSync(sortie, JSON.stringify({ info, ...contenu }));
 }
-console.log(`${worlds.length} mondes, ${zones.size} zones et salles, ${etages.length} étages, ${total} points, ${avecCapture} captures (${demandes} demandées).`);
+console.log(`${worlds.length} mondes, ${zones.size} zones et salles, ${etages.length} étages, ${total} points, ${avecCapture} captures (${demandes} demandées), coffres comptés dans ${comptees} zones.`);
 if (refuses.size) console.log(`${refuses.size} images écartées (autre site ou autre format) : ${[...refuses].slice(0, 5).join(" ")}`);

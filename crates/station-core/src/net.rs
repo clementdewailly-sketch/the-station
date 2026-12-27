@@ -147,7 +147,7 @@ impl Images {
     /// Contenu d'une image, ou `None` si aucune source ne l'a. `others` :
     /// adresses de secours, pour ce que la source habituelle n'a pas encore.
     pub fn fetch(&self, revision: &str, path: &str, others: &[String]) -> Result<Option<Vec<u8>>> {
-        let url = crate::carte::image_url(path).unwrap_or_else(|| image_url(revision, path));
+        let url = crate::carte::image_url(path).or_else(|| crate::artwork::image_url(path)).unwrap_or_else(|| image_url(revision, path));
         let (status, body) = get(&self.agent, &url, None)?;
         match status {
             200 if image_type(&body).is_some() => return Ok(Some(body)),
