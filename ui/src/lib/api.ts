@@ -4,6 +4,7 @@
 
 import type { ScreenStatus, TourChoice } from "./screen";
 import type { ActusPack } from "./actus.svelte";
+import type { CartePack, FoundEntry } from "./carte";
 import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
@@ -658,6 +659,11 @@ export interface RelicInput { set_id: number; slot: SlotId; rarity: number; leve
 export const api = {
   modesPack: () => callPack<ModesPack>("modes_pack"),
   modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
+  cartePack: () => callPack<CartePack>("carte_pack"),
+  carteUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("carte_update", { force }),
+  /** Points trouvés sur la carte, une entrée par zone. */
+  mapFound: (accountId: string) => core<FoundEntry[]>("mode_entries", { accountId, mode: "map" }),
+  mapFoundSave: (accountId: string, entry: FoundEntry) => core<string>("mode_entry_save", { accountId, entry }),
   actusPack: (force: boolean) => callPack<ActusPack>("actus_pack", { force }),
   /** Parties, compositions et objectifs notés pour un mode. */
   modeEntries: <T>(accountId: string, mode: ModeId) => core<ModeEntry<T>[]>("mode_entries", { accountId, mode }),

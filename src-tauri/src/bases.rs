@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 use serde::Serialize;
+use station_core::carte::{self, CarteInfo};
 use station_core::kits::Kits;
 use station_core::modes::{self, ModesInfo};
 use station_core::suivi::Suivi;
@@ -123,6 +124,15 @@ pub static MODES: Kind<ModesInfo> = Kind {
     download: net::download_modes,
 };
 
+/// Carte d'exploration.
+pub static CARTE: Kind<CarteInfo> = Kind {
+    name: "carte",
+    embedded: include_bytes!("../catalogue/carte.json"),
+    read: carte::check,
+    edition: |c| Edition { built_at: c.built_at, fingerprint: c.fingerprint.clone() },
+    download: net::download_carte,
+};
+
 #[tauri::command]
 pub fn kits_pack(state: State<AppState>) -> Response {
     state.kits.pack()
@@ -141,6 +151,16 @@ pub fn modes_pack(state: State<AppState>) -> Response {
 #[tauri::command]
 pub async fn modes_update(state: State<'_, AppState>, force: bool) -> Res<Update> {
     state.modes.update(&state, force).await
+}
+
+#[tauri::command]
+pub fn carte_pack(state: State<AppState>) -> Response {
+    state.carte.pack()
+}
+
+#[tauri::command]
+pub async fn carte_update(state: State<'_, AppState>, force: bool) -> Res<Update> {
+    state.carte.update(&state, force).await
 }
 
 #[tauri::command]

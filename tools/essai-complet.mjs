@@ -14,7 +14,7 @@ export function inspect() {
   for (const e of [document.scrollingElement, main]) {
     if (e && e.scrollWidth > e.clientWidth + 1) found.push(`déborde en largeur (${e.scrollWidth} pour ${e.clientWidth})`);
   }
-  const broken = [...document.querySelectorAll("img")].filter((i) => i.src && i.complete && !i.naturalWidth);
+  const broken = [...document.querySelectorAll("img")].filter((i) => i.src && i.complete && !i.naturalWidth && !/carte(\/|%2F)/.test(i.src));
   if (broken.length) found.push(`${broken.length} image(s) absente(s), dont ${decodeURIComponent(broken[0].src)}`);
   // Les cartes illustrées sont exclues : leur image s'agrandit exprès sous la souris.
   for (const b of document.querySelectorAll("button:not(.portrait), .portrait strong, h1, h2, h3, .tag")) {
@@ -168,6 +168,22 @@ export async function tour({ page, send, wait, until, port }) {
     await until("composition gardée", () => page("document.querySelectorAll('main .plan').length === 1"), 5);
     await look("Équipe composée");
     facts.push(`Guerres des monnaies : équipe proposée en ${time} ms, placée et gardée`);
+  });
+
+  // --- Carte -----------------------------------------------------------------
+  await step("Carte", async () => {
+    await open("Carte");
+    await until("points de la carte", () => page("document.querySelectorAll('main .point').length"));
+    await page("document.querySelector('main .point.collect, main .point.visible, main .point.puzzle').click()");
+    await click("main aside button", "Trouvé");
+    await until("point coché", () => page("document.querySelectorAll('main .point.done').length === 1"), 5);
+    await look("Carte, point ouvert");
+    await open("Accueil");
+    await open("Carte");
+    await until("point gardé", () => page("document.querySelectorAll('main .point.done').length === 1"), 5);
+    // Les plans viennent de HoYoverse : une panne chez eux est signalée, sans plus.
+    const plan = await until("plan affiché", () => page("!!document.querySelector('main .sheet > img.ready')"), 20).catch(() => false);
+    facts.push(plan ? "Carte : plan affiché, point coché et gardé" : "Carte : point coché et gardé, plan non reçu de HoYoverse");
   });
 
   // --- Simulation ------------------------------------------------------------

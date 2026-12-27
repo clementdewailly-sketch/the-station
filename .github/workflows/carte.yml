@@ -1,0 +1,69 @@
+# Relève deux fois par semaine la carte interactive officielle de HoYoLAB et la
+# publie sur la branche principale si quelque chose a changé. L'app la télécharge d'elle-même.
+#
+# Deux travaux séparés : celui qui lit la source externe n'a aucun droit
+# d'écriture, celui qui publie ne fait que valider et enregistrer un fichier.
+
+name: Carte d'exploration
+
+on:
+  schedule:
+    - cron: "26 6 * * 2,5" # HoYoLAB complète la carte peu à peu après chaque version
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: carte
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construction et contrôles
+        run: node tools/carte/construire.mjs
+      - name: Tests avec les nouvelles données
+        run: |
+          cargo test --release -p station-core --test carte
+          node --test tools/carte/essai.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carte
+          path: src-tauri/catalogue/carte.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publier:
+    needs: construire
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: carte
+          path: src-tauri/catalogue
+      - name: Enregistrer si les données ont changé
+        run: |
+          if git diff --quiet -- src-tauri/catalogue/carte.json; then
+            echo "Données inchangées."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/catalogue/carte.json
+          git commit -m "Carte d'exploration : mise à jour automatique"
+          # Une autre tâche du matin a pu publier entre-temps.
+          git pull --rebase
+          git push

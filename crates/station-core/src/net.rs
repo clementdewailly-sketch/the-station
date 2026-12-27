@@ -147,7 +147,8 @@ impl Images {
     /// Contenu d'une image, ou `None` si aucune source ne l'a. `others` :
     /// adresses de secours, pour ce que la source habituelle n'a pas encore.
     pub fn fetch(&self, revision: &str, path: &str, others: &[String]) -> Result<Option<Vec<u8>>> {
-        let (status, body) = get(&self.agent, &image_url(revision, path), None)?;
+        let url = crate::carte::image_url(path).unwrap_or_else(|| image_url(revision, path));
+        let (status, body) = get(&self.agent, &url, None)?;
         match status {
             200 if image_type(&body).is_some() => return Ok(Some(body)),
             404 => {}
@@ -200,6 +201,11 @@ pub fn download_kits() -> Result<Vec<u8>> {
 /// Univers parallèle et Guerres des monnaies.
 pub fn download_modes() -> Result<Vec<u8>> {
     download_data("modes.json")
+}
+
+/// Carte d'exploration.
+pub fn download_carte() -> Result<Vec<u8>> {
+    download_data("carte.json")
 }
 
 /// Personnages, cônes et succès tout juste sortis (voir [`crate::complement`]).

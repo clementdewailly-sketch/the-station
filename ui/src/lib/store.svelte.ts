@@ -1,5 +1,6 @@
 // État partagé de l'interface : catalogue, comptes, réglages, notifications.
 
+import { imageUrl } from "./carte";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { tick, type Component } from "svelte";
 import { api, inTauri, inWeb, type Account, type AppInfo, type HoyolabStatus, type ScreenStatus } from "./api";
@@ -148,6 +149,7 @@ class Catalogue {
   asset(path: string): string {
     if (!path || !this.pack) return "";
     if (inTauri) return convertFileSrc(path, "station");
+    if (path.startsWith("carte/")) return imageUrl(path);
     const extra = this.images.get(path);
     if (extra) return extra;
     const [, dir, file] = /^monster\/(icon|figure)\/(.+)$/.exec(path) ?? [];

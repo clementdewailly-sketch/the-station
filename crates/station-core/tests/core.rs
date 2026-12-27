@@ -296,6 +296,12 @@ fn mode_entries_roundtrip() {
     assert_eq!((list.len(), &list[1].data["won"]), (2, &json!(false)));
     assert!(db.mode_entries(&b, "currency").unwrap().is_empty());
 
+    // Carte : les points trouvés, une entrée par zone.
+    db.save_mode_entry(&a, &entry("", "map", "found", 0, json!({ "zone": 73, "points": [2889] }))).unwrap();
+    assert_eq!(db.mode_entries(&a, "map").unwrap()[0].data["points"], json!([2889]));
+    assert!(db.save_mode_entry(&a, &entry("", "map", "run", 0, json!({}))).is_err());
+    assert!(db.save_mode_entry(&a, &entry("", "universe", "found", 0, json!({}))).is_err());
+
     assert!(db.save_mode_entry(&a, &entry("", "autre", "run", 0, json!({}))).is_err());
     assert!(db.save_mode_entry(&a, &entry("", "universe", "run", 0, json!([1]))).is_err());
     assert!(db.save_mode_entry(&a, &entry("", "universe", "run", 0, json!({ "note": "x".repeat(30_000) }))).is_err());

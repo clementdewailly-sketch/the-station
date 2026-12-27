@@ -17,7 +17,7 @@ const install: Plugin = {
     <meta name="theme-color" content="#0f131d" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com https://act.hoyoverse.com https://act-webstatic.hoyoverse.com https://act-upload.hoyoverse.com https://webstatic.hoyoverse.com https://uploadstatic.mihoyo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com" />
   </head>`,
       ),
 };

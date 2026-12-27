@@ -27,6 +27,7 @@ export const routes = define({
   teams: { plain: "Équipes", station: "Compartiments", icon: "teams", group: "account", load: () => import("../pages/Teams.svelte") },
   relics: { plain: "Reliques", station: "Atelier des reliques", icon: "relics", group: "account", load: () => import("../pages/Relics.svelte") },
   farm: { plain: "Planning de farm", station: "Horaires", icon: "calendar", group: "account", load: () => import("../pages/Farm.svelte") },
+  map: { plain: "Carte", station: "Plan des lignes", icon: "map", group: "account", load: () => import("../pages/Map.svelte") },
   account: { plain: "Compte et import", station: "Guichet", icon: "account", group: "account", load: () => import("../pages/Account.svelte") },
   simulation: { plain: "Boss et simulation", station: "Salle d'entraînement", icon: "simulation", group: "endgame", load: () => import("../pages/Simulation.svelte") },
   endgame: { plain: "Fin de jeu", station: "Quai Fin de jeu", icon: "endgame", group: "endgame", load: () => import("../pages/Endgame.svelte") },

@@ -2,6 +2,7 @@
 
 import { api, inTauri } from "./api";
 import { actus } from "./actus.svelte";
+import { carte } from "./carte.svelte";
 import { modes } from "./modes.svelte";
 import { simulation } from "./simulation.svelte";
 import { app, catalogue } from "./store.svelte";
@@ -21,6 +22,7 @@ export async function checkData(force = false) {
   await checkKits(force);
   await checkCombat(force);
   await checkModes(force);
+  await checkCarte(force);
   await checkSuivi(force);
   await checkActus(force);
   app.data.checking = false;
@@ -89,6 +91,19 @@ export async function checkModes(force = false) {
     }
   } catch (e) {
     failed("Mise à jour des Guerres des monnaies et de l'Univers parallèle impossible", e, force);
+  }
+}
+
+/** Vérifie la carte d'exploration. */
+export async function checkCarte(force = false) {
+  try {
+    const r = await api.carteUpdate(force);
+    if (r.status === "updated") {
+      await carte.refresh();
+      app.toast("ok", "Carte d'exploration mise à jour.");
+    }
+  } catch (e) {
+    failed("Mise à jour de la carte impossible", e, force);
   }
 }
 
