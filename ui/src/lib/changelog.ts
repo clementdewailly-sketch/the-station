@@ -14,6 +14,17 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.10.0",
+    date: "27 décembre 2026",
+    notes: [
+      "Personnages : « Personnaliser » règle la page de chacun, avec une illustration officielle ou la tienne, son cadrage, une couleur, une phrase et les onglets affichés.",
+      "Partage : choisis l'illustration de tes images, ou ajoute la tienne en citant son auteur.",
+      "Carte : combien de coffres tu as ouverts dans chaque zone, d'après HoYoLAB, et « Coffres manquants » pour voir où il en reste. HoYoLAB donne un nombre, pas lesquels.",
+      "Compte HoYoLAB : la lecture des coffres se fait en dernier et dure deux ou trois minutes la première fois. Si HoYoLAB l'exige, elle se sert du même accès que celle des succès et des vœux.",
+      "Ellen, Astra Yao, leurs cônes et 31 succès, disparus de l'iPhone le 27 décembre, sont de retour.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "27 décembre 2026",
     notes: [

@@ -1,5 +1,5 @@
-# Reconstruit chaque jour le complément du catalogue (personnages et cônes tout
-# juste sortis) et le paquet des kits recommandés, et les publie sur la
+# Reconstruit chaque jour le catalogue et les fiches, leur complément (personnages
+# et cônes tout juste sortis) et le paquet des kits recommandés, et les publie sur la
 # branche principale si quelque chose a changé. L'app le télécharge d'elle-même.
 #
 # Deux travaux séparés : celui qui lit les sources externes n'a aucun droit
@@ -37,6 +37,9 @@ jobs:
           cp src-tauri/catalogue/kits.json "$RUNNER_TEMP/kits-avant.json"
           # Relevé de joueurs indisponible : on garde le précédent.
           node tools/fiabilite/relever.mjs || echo "::warning::relevé de joueurs non mis à jour"
+          # Le complément se vide dès que StarRailRes connaît les nouveautés : le
+          # catalogue doit être refait en même temps, sinon elles disparaissent.
+          cargo run --release -p station-core --features net --bin build-pack -- src-tauri/catalogue/fr.json fr
           node tools/complement/construire.mjs
           node tools/kits/construire.mjs
       - name: Contrôle des conseils face aux joueurs
@@ -47,6 +50,8 @@ jobs:
         with:
           name: kits
           path: |
+            src-tauri/catalogue/fr.json
+            src-tauri/catalogue/fiches.json
             src-tauri/catalogue/kits.json
             src-tauri/catalogue/complement.json
             tools/fiabilite/references.json
@@ -74,6 +79,6 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src-tauri/catalogue/kits.json src-tauri/catalogue/complement.json tools/fiabilite/references.json tools/fiabilite/bilan.json
+          git add src-tauri/catalogue/fr.json src-tauri/catalogue/fiches.json src-tauri/catalogue/kits.json src-tauri/catalogue/complement.json tools/fiabilite/references.json tools/fiabilite/bilan.json
           git commit -m "Kits recommandés : mise à jour automatique"
           git push
