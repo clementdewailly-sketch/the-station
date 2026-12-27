@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.11.0",
+    date: "28 décembre 2026",
+    notes: [
+      "Guerres des monnaies : « En direct » ouvre une petite fenêtre au-dessus du jeu. Elle conseille quelles cartes prendre, quand monter de niveau ou garder ton or, et quelle synergie viser. Première version, sur PC seulement.",
+      "L'aide en direct regarde l'écran sans jamais cliquer. Elle n'apparaît pas dans tes captures ni tes vidéos, pour que l'app lise le jeu à travers elle.",
+    ],
+  },
+  {
     version: "0.10.1",
     date: "28 décembre 2026",
     notes: [
