@@ -13,6 +13,7 @@ mod combat;
 mod game;
 mod hoyolab;
 mod images;
+mod live;
 mod screen;
 
 use std::path::PathBuf;
@@ -124,11 +125,12 @@ fn screen_tour_stop(reader: State<Screen>) {
 
 /// Texte lu sur les dernières pages, à transmettre quand une lecture échoue.
 #[tauri::command]
-fn screen_diagnostic(app: tauri::AppHandle, reader: State<Screen>) -> String {
+fn screen_diagnostic(app: tauri::AppHandle, reader: State<Screen>, live: State<live::Live>) -> String {
     let status = serde_json::to_string(&reader.status()).unwrap_or_default();
     // L'UID n'aide pas au diagnostic : il est retiré.
     let status = status.split(',').filter(|f| !f.contains("uid") && !f.contains("account_id")).collect::<Vec<_>>().join(",");
-    format!("The Station {}\n{status}\n\n{}", app.package_info().version, reader.diagnostic())
+    let game = serde_json::to_string(&live.state()).unwrap_or_default();
+    format!("The Station {}\n{status}\n{game}\n\n{}", app.package_info().version, reader.diagnostic())
 }
 
 /// Relance l'app en administrateur, après l'accord demandé par Windows. Le
@@ -236,6 +238,8 @@ pub fn run() {
             });
             // Après l'ouverture de la fenêtre, pour ne pas ralentir le démarrage.
             images::prefetch(app.handle(), Duration::from_secs(8));
+            app.manage(live::Live::default());
+            live::close_with_main(app.handle());
             app.manage(Screen::start(app.handle().clone()));
             Ok(())
         })
@@ -268,6 +272,9 @@ pub fn run() {
             hoyolab::hoyolab_auto,
             hoyolab::hoyolab_disconnect,
             hoyolab::hoyolab_diagnostic,
+            live::live_state,
+            live::live_open,
+            live::live_close,
             screen_status,
             screen_samples,
             screen_tour_start,

@@ -6,6 +6,7 @@
 //! puis lire chacune. Le texte de l'interface du jeu est toujours horizontal,
 //! ce qui permet de se passer des boîtes inclinées.
 
+pub mod faces;
 mod image;
 pub mod portraits;
 pub mod tour;

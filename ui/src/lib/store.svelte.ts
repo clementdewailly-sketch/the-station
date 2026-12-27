@@ -267,27 +267,8 @@ class AppState {
 
   async init() {
     try {
-      const [info, pack, kits, accounts, prefs, theme] = await Promise.all([
-        api.appInfo(),
-        api.cataloguePack(),
-        api.kitsPack(),
-        api.accounts(),
-        api.settingGet("prefs"),
-        api.settingGet("theme"),
-      ]);
-      this.info = info;
-      this.accounts = accounts;
-      if (prefs) {
-        const saved = JSON.parse(prefs);
-        // Avant la version 2, les noms de gare étaient la valeur de départ, pas un choix.
-        if (!saved.version) delete saved.plainNames;
-        this.prefs = { ...defaultPrefs, ...saved, version: defaultPrefs.version };
-      }
-      this.loadPack(pack);
-      catalogue.loadKits(kits);
+      await this.loadBase();
       await applyScale(this.prefs.scale);
-      if (theme) this.theme = sanitizeTheme(JSON.parse(theme));
-      this.applyTheme();
       const start = this.prefs.startPage in routes ? this.prefs.startPage : "home";
       await this.show({ page: start, params: {}, scroll: 0 }, () => {});
       this.ready = true;
@@ -295,6 +276,44 @@ class AppState {
     } catch (e) {
       this.fatal = e instanceof Error ? e.message : String(e);
     }
+  }
+
+  /** Démarrage d'une petite fenêtre : mêmes données, sans page ni relecture du compte. */
+  async initSmall() {
+    try {
+      await this.loadBase();
+      if (inTauri) {
+        const { listen } = await import("@tauri-apps/api/event");
+        await listen<ScreenStatus>("screen", (e) => (this.screen = e.payload));
+      }
+      this.screen = await api.screenStatus();
+      this.ready = true;
+    } catch (e) {
+      this.fatal = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  private async loadBase() {
+    const [info, pack, kits, accounts, prefs, theme] = await Promise.all([
+      api.appInfo(),
+      api.cataloguePack(),
+      api.kitsPack(),
+      api.accounts(),
+      api.settingGet("prefs"),
+      api.settingGet("theme"),
+    ]);
+    this.info = info;
+    this.accounts = accounts;
+    if (prefs) {
+      const saved = JSON.parse(prefs);
+      // Avant la version 2, les noms de gare étaient la valeur de départ, pas un choix.
+      if (!saved.version) delete saved.plainNames;
+      this.prefs = { ...defaultPrefs, ...saved, version: defaultPrefs.version };
+    }
+    this.loadPack(pack);
+    catalogue.loadKits(kits);
+    if (theme) this.theme = sanitizeTheme(JSON.parse(theme));
+    this.applyTheme();
   }
 
   private async followScreen() {

@@ -7,6 +7,7 @@ import complementRaw from "../../../src-tauri/catalogue/complement.json?raw";
 import suiviRaw from "../../../src-tauri/catalogue/suivi.json?raw";
 import type { Account, BuildEntry, EndgameRun, HoyolabStatus, SavedTeam, LiveNote, ScreenStatus, OwnedCharacter, Pull, PoolStats, Pool, Banner } from "./api";
 import type { CartePack } from "./carte";
+import type { Board, LiveState, OwnedUnit, ShopCard } from "./live";
 import type { ModeEntry } from "./modes";
 import type { Comparison, KitPack, Pack, SuiviPack } from "./types";
 
@@ -126,6 +127,27 @@ const liveNote = (): LiveNote => ({
   at: now() - 2 * 3600, energy: 143, energy_max: 300, full_at: now() - 2 * 3600 + 157 * 360, reserve: 420, daily: 300, daily_max: 500, echoes: 1, echoes_max: 3,
   universe: 0, universe_max: 0, expeditions: [now() - 600, now() + 7200, now() + 7200, now() + 9000], expeditions_max: 4,
 });
+
+/** Partie inventée : « ?partie=vide » l'éteint, « ?partie=fermee » cache la boutique. */
+let live = location.hash === "#aide";
+function liveState(): LiveState {
+  const asked = new URLSearchParams(location.search).get("partie");
+  const own = (unit: number, cost: number, stars: number, row: OwnedUnit["row"]): OwnedUnit => ({ unit, cost, stars, row });
+  const card = (unit: number, price: number): ShopCard => ({ kind: "unit", unit, price });
+  const open = asked !== "fermee";
+  const board: Board = {
+    phase: [2, 4], level: 7, exp: [20, 52], gold: 63, interest: 5, health: 74,
+    refresh: open ? { free: false, count: 2 } : null,
+    odds: open ? [19, 30, 40, 10, 1] : null,
+    shop: open ? [card(131002, 2), card(140702, 3), card(132102, 3), { kind: "other", name: "Surprise Midnight Magic", price: 3 }, { kind: "empty" }] : null,
+    units: [
+      own(131002, 2, 1, "front"), own(131502, 1, 2, "front"), own(122502, 1, 2, "front"), own(130802, 4, 1, "front"),
+      own(131702, 3, 1, "back"), own(130702, 1, 2, "back"),
+      own(131002, 2, 1, "bench"), own(140902, 4, 1, "bench"), own(122402, 1, 1, "bench"),
+    ],
+  };
+  return { open: live, board: live && asked !== "vide" ? board : null };
+}
 
 const screenStatus = (): ScreenStatus => ({
   supported: true, elevated: false, phase: settings.get("screen.enabled") === "1" ? "watching" : "off", message: null,
@@ -345,6 +367,12 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return "The Station (démonstration), HoYoLAB";
     case "screen_diagnostic":
       return "The Station (démonstration)\nOnglet Relics\n  panneau : …";
+    case "live_state":
+      return liveState();
+    case "live_open":
+    case "live_close":
+      live = cmd === "live_open";
+      return null;
     case "screen_status":
       return screenStatus();
     case "builds_list": {

@@ -116,6 +116,28 @@ export async function tour({ page, send, wait, until, port }) {
     facts.push(`Actualités : ${count} publications affichées`);
   });
 
+  if (real) await step("Aide en direct", async () => {
+    await open("Guerres des monnaies");
+    await click("main [role=tab]", "En direct");
+    await click("main button", "Ouvrir l'aide");
+    const found = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page" && t.url.endsWith("#aide"));
+    const target = await until("Petite fenêtre", found, 20);
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, ko) => ((ws.onopen = ok), (ws.onerror = () => ko(new Error("connexion à la petite fenêtre refusée")))));
+    const inside = (expression) => new Promise((ok) => {
+      ws.onmessage = ({ data }) => ok(JSON.parse(data).result?.result?.value);
+      ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
+    });
+    // Sans jeu sur la machine, elle doit le dire : la lecture lui parle donc bien.
+    const text = await until("Message de la petite fenêtre", async () => (await inside("document.querySelector('main')?.innerText"))?.match(/J'attends Star Rail.*/)?.[0], 20);
+    await look("Aide en direct ouverte");
+    await inside("document.querySelector('header button').click()");
+    await until("Fermeture de la petite fenêtre", async () => !(await found()), 15);
+    await until("Bouton « Ouvrir l'aide » revenu", () => page("document.querySelector('main').innerText.includes(\"Ouvrir l'aide\")"), 10);
+    await page("window.__TAURI_INTERNALS__.invoke('core_call', { command: 'setting_set', args: { key: 'screen.enabled', value: '0' } })").catch(() => {});
+    facts.push(`Aide en direct : la petite fenêtre s'ouvre (« ${text} ») et se ferme`);
+  });
+
   await step("Recherche rapide", async () => {
     await open("Accueil");
     // Le nom anglais doit mener à la fiche française : le jeu peut être en anglais.

@@ -2,6 +2,7 @@
 // En développement dans un simple navigateur, un faux cœur prend le relais
 // (voir mock.ts) pour pouvoir travailler l'interface sans l'app.
 
+import type { LiveState } from "./live";
 import type { ScreenStatus, TourChoice } from "./screen";
 import type { ActusPack } from "./actus.svelte";
 import type { CartePack, FoundEntry } from "./carte";
@@ -716,6 +717,9 @@ export const api = {
     core<void>("character_delete", { accountId, characterId }),
 
   screenStatus: () => call<ScreenStatus>("screen_status"),
+  liveState: () => call<LiveState>("live_state"),
+  liveOpen: () => call<void>("live_open"),
+  liveClose: () => call<void>("live_close"),
   screenSamples: () => call<void>("screen_samples"),
   screenTourStart: (what: TourChoice) => call<void>("screen_tour_start", { ...what }),
   screenTourStop: () => call<void>("screen_tour_stop"),

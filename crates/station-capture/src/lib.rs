@@ -118,7 +118,7 @@ mod windows_impl {
         SRCCOPY,
     };
     use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentThread, OpenProcess, OpenProcessToken, SetProcessInformation, SetThreadPriority,
+        GetCurrentProcess, GetCurrentProcessId, GetCurrentThread, OpenProcess, OpenProcessToken, SetProcessInformation, SetThreadPriority,
         WaitForSingleObject, ProcessPowerThrottling, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
         PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_SYNCHRONIZE,
         THREAD_PRIORITY_BELOW_NORMAL,
@@ -126,8 +126,9 @@ mod windows_impl {
     use windows_sys::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetAncestor, GetClientRect, GetCursorPos, GetForegroundWindow, IsIconic, IsWindowVisible,
-        SetCursorPos, WindowFromPoint, GA_ROOT, SW_SHOWNORMAL,
+        FindWindowW, GetAncestor, GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowDisplayAffinity,
+        GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetCursorPos, WindowFromPoint, GA_ROOT, SW_SHOWNORMAL,
+        WDA_EXCLUDEFROMCAPTURE,
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
@@ -159,6 +160,17 @@ mod windows_impl {
         })
     }
 
+    /// Fenêtre de l'app que Windows laisse hors des copies d'écran : le jeu se
+    /// lit à travers elle.
+    fn is_glass(hwnd: HWND) -> bool {
+        let (mut process, mut affinity) = (0, 0);
+        // SAFETY : écrit seulement dans ces deux nombres.
+        unsafe {
+            GetWindowThreadProcessId(hwnd, &mut process);
+            process == GetCurrentProcessId() && GetWindowDisplayAffinity(hwnd, &mut affinity) != 0 && affinity == WDA_EXCLUDEFROMCAPTURE
+        }
+    }
+
     /// Rectangle de l'image du jeu à l'écran (x, y, largeur, hauteur), si la
     /// fenêtre est entièrement visible.
     fn visible_area(hwnd: HWND) -> Option<(i32, i32, i32, i32)> {
@@ -180,7 +192,8 @@ mod windows_impl {
             }
             let clear = PROBES.iter().all(|(fx, fy)| {
                 let p = POINT { x: origin.x + (w as f32 * fx) as i32, y: origin.y + (h as f32 * fy) as i32 };
-                GetAncestor(WindowFromPoint(p), GA_ROOT) == hwnd
+                let top = GetAncestor(WindowFromPoint(p), GA_ROOT);
+                top == hwnd || is_glass(top)
             });
             clear.then_some((origin.x, origin.y, w, h))
         }

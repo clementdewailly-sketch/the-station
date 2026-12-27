@@ -13,10 +13,12 @@
   import Goals from "../components/modes/Goals.svelte";
   import Guide from "../components/modes/Guide.svelte";
   import Items from "../components/modes/Items.svelte";
+  import LiveTab from "../components/modes/LiveTab.svelte";
   import Lineups from "../components/modes/Lineups.svelte";
   import Units from "../components/modes/Units.svelte";
 
-  const tabs = [
+  const all = [
+    { id: "live", label: "En direct", icon: "scan" },
     { id: "compose", label: "Composer", icon: "suggest" },
     { id: "teams", label: "Équipes de joueurs", icon: "characters" },
     { id: "bonds", label: "Synergies", icon: "link" },
@@ -27,7 +29,9 @@
     { id: "goals", label: "Objectifs", icon: "target" },
     { id: "runs", label: "Mes parties", icon: "list" },
   ] as const;
-  type Tab = (typeof tabs)[number]["id"];
+  type Tab = (typeof all)[number]["id"];
+  // L'aide en direct lit l'écran du jeu : sur PC seulement.
+  const tabs = $derived(all.filter((t) => t.id !== "live" || app.screen?.supported));
   const tab = $derived<Tab>(tabs.find((t) => t.id === app.params.tab)?.id ?? "compose");
   const target = $derived(app.params.bond ? { bond: Number(app.params.bond), at: Number(app.params.at) } : undefined);
 
@@ -49,7 +53,8 @@
 {#if modes.pack}
   <Tabs label="Guerres des monnaies" value={tab} {tabs} onchange={(t) => app.setParams({ tab: t, q: "", bond: "", at: "" })} />
   <div class="body rise">
-    {#if tab === "compose"}<Composer {target} />
+    {#if tab === "live"}<LiveTab />
+    {:else if tab === "compose"}<Composer {target} />
     {:else if tab === "teams"}<Lineups />
     {:else if tab === "bonds"}<Bonds query={app.params.q} />
     {:else if tab === "units"}<Units query={app.params.q} />
