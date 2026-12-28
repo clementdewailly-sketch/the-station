@@ -97,13 +97,16 @@ use station_core::combat::setup::{mode_script, ConeRef, MISSING};
 /// Tous les effets des combats en cours et à venir ont leur ligne `mode` dans combat.txt.
 #[test]
 fn les_effets_en_cours_sont_decrits() {
+    use std::io::Write;
     let f = fixtures();
     let missing: Vec<_> = f.rot.effects.keys().filter(|e| !f.lib.scripts.contains_key(&(Kind::Mode, **e))).collect();
-    // Le relevé quotidien publie quand même les nouveaux boss ; les autres contrôles, eux, s'arrêtent :
-    // un effet oublié fausse les combats sans que rien d'autre ne le montre.
+    // Le relevé quotidien et la publication d'une version continuent quand même ; les demandes de
+    // fusion, elles, s'arrêtent : rien d'autre ne montre qu'un effet oublié fausse les combats.
     if std::env::var("EFFETS_INCONNUS").is_ok_and(|v| v == "avertir") {
         for id in &missing {
-            println!("::warning::Effet {id} (« {} ») absent de combat.txt : la simulation l'ignore", f.rot.effects[id].name);
+            // Écrit sans passer par `println!`, que les essais réussis gardent pour eux.
+            let name = &f.rot.effects[id].name;
+            writeln!(std::io::stdout(), "\n::warning::Effet {id} (« {name} ») absent de combat.txt : la simulation l'ignore").unwrap();
         }
         return;
     }

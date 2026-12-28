@@ -121,6 +121,10 @@ jobs:
           cache: controles
 
       - name: Tests du cœur
+        env:
+          # Un effet de combat nouveau, venu des seules données du jour, arrête une
+          # demande de fusion mais jamais une publication.
+          EFFETS_INCONNUS: ${{ github.event_name == 'pull_request' && 'refuser' || 'avertir' }}
         run: cargo test --profile essai -p station-core -p station-ocr
 
       - name: Vérification de l'interface

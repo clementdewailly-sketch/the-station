@@ -99,7 +99,7 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 ## Garde-fous automatiques
 
-- Effet de mode sans ligne `mode` dans `combat.txt` : `les_effets_en_cours_sont_decrits` échoue à chaque contrôle. Le relevé quotidien, lui, avertit et publie quand même (`EFFETS_INCONNUS=avertir`) ; l'app le dit alors à côté du résultat. Un effet impossible à simuler s'écrit avec une `note`.
+- Effet de mode sans ligne `mode` dans `combat.txt` : `les_effets_en_cours_sont_decrits` échoue sur chaque demande de fusion. Le relevé quotidien et la publication d'une version, eux, avertissent et continuent (`EFFETS_INCONNUS=avertir`) ; l'app le dit alors à côté du résultat. Un effet impossible à simuler s'écrit avec une `note`.
 - `classement_fige` (`tests/fiabilite.rs`) : 72 équipes de joueurs contre l'Ombre 3022, données figées et reliques moyennes. Il échoue si le classement ou les temps s'éloignent trop des joueurs.
 
 ## Limites connues
