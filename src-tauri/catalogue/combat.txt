@@ -261,7 +261,9 @@ char 8009 8010 { role support # Pionnier (Allégresse)
 # ============================================================ Souvenir et Chrysos
 
 char 1308 { role dps          # Acheron
-  tech hit each { hit foes 2 atk t 20 }
+  # Chemin de la réalisation : à chaque vague, un point et un cumul rendus après le prochain ultime.
+  var voie max tr(1) ? 3 : 1
+  tech hit each { voie += 1; hit foes 2 atk t 20 }
   special
   cap $1
   over tr(1) ? 3 : 0
@@ -273,7 +275,8 @@ char 1308 { role dps          # Acheron
       hit one $1 atk t 5
       if knot > 0 { hit foes min($5, $2 * (1 + min(3, knot))) atk t 5; knot -= 3 } }
     hit foes $3 atk t 5; if tr(3) { hit rnd 0.25 atk x 6 }
-    knot = 0 }
+    # Les points gardés au-delà de 9 (trois au plus, technique comprise) posent aussi leur cumul.
+    energy self min(voie, max(0, (tr(1) ? 3 : 1) - self.energy)) raw; voie = 0; knot = self.energy }
   # Une fois par action, de n'importe qui, sauf pendant son propre ultime.
   on tainted if !(same(src, self) && is(ult)) { energy self 1 raw; knot += 1 }
   pass noweak.ult 1, pen.ult $2

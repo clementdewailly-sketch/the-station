@@ -95,6 +95,8 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 `crates/station-core/tests/regles.rs` vérifie une règle à la fois, avec un kit de quelques lignes écrit pour l'essai : effets de rupture, dégâts de rupture par niveau, réductions de dégâts qui se multiplient, bonus de dégâts sans effet sur la rupture et les comidégâts. Ajouter un essai ici pour toute règle générale corrigée.
 
+- Mémoire du chaos : à chaque vague, personnages et mnémesprits repartent pour un tour complet, comme au début d'un combat ; énergie, PV et points de compétence restent. Fiction pure : l'ordre d'action continue. Confirmé par l'utilisateur et par un guide HoYoLAB (article 32195936). Non établi : les comptes à rebours et Aha, laissés tels quels.
+
 ## Limites connues
 
 - Les affaiblissements posés par les kits n'ont pas de type : les résistances propres à un effet (gel, choc…) ne comptent que pour les effets de rupture.

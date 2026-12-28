@@ -132,6 +132,13 @@ impl<'a> Sim<'a> {
             self.cut();
             if self.fight.renew {
                 self.lap = self.lap.renewed(self.time, self.fight.first);
+                // Comme au début d'un combat : chacun attend un tour complet. Énergie, PV et points
+                // de compétence restent ; les avances d'action de la nouvelle vague viennent après.
+                for u in &mut self.units[..self.foe0] {
+                    if u.active && !u.timer {
+                        u.rem = GAUGE;
+                    }
+                }
             }
             self.load_wave();
             self.tell(crate::combat::book::On::WaveMonster, Ev::NOTHING);

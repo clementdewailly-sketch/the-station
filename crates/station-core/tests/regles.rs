@@ -38,16 +38,20 @@ fn duel(kit: &str, foes: Vec<Foe>, limit: f64) -> Outcome {
 }
 
 fn duel_at(level: u32, kit: &str, foes: Vec<Foe>, limit: f64) -> Outcome {
+    waves(1102, level, kit, vec![foes], limit, false)
+}
+
+fn waves(id: u32, level: u32, kit: &str, foes: Vec<Vec<Foe>>, limit: f64, renew: bool) -> Outcome {
     let mut f = fixtures();
     f.lib = parse(kit).unwrap_or_else(|e| panic!("{e}"));
-    let b = Build { character: 1102, level, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let b = Build { character: id, level, promotion: 6, traces: Some(Default::default()), ..Default::default() };
     let team = [fighter(&f.data(), &b).unwrap()];
     let fight = Fight {
-        waves: vec![Wave { chip: 0.0, horde: false, foes }],
+        waves: foes.into_iter().map(|foes| Wave { chip: 0.0, horde: false, foes }).collect(),
         modes: Vec::new(),
         limit,
         first: 150.0,
-        renew: false,
+        renew,
         minions: Vec::new(),
         guest_atk: 1.0,
         guest_spd: 1.0,
@@ -207,4 +211,35 @@ fn recompense_de_la_protection() {
     f.lib = parse(&plain).unwrap();
     let without = ults(&f);
     assert!(with.0 > without.0 || with.1 > without.1, "{with:?} contre {without:?}");
+}
+
+/// Mémoire du chaos : une nouvelle vague rend à chacun un tour complet, comme un nouveau combat.
+/// Ailleurs (Fiction pure), chacun garde sa place dans l'ordre d'action.
+#[test]
+fn une_vague_du_chaos_remet_les_valeurs_d_action() {
+    // Le choc achève l'ennemi à son propre tour, au milieu de l'attente du personnage.
+    let kit = "char 1102 { role dps\n use basic\n basic { hit one 0.001 atk; dot one choc 1000 atk el Thunder dur 3 } }";
+    let small = || Foe { hp: 5000.0, toughness: 1e6, speed: 160.0, ..dummy(true) };
+    let next = |renew| {
+        let o = waves(1102, 80, kit, vec![vec![small()], vec![dummy(true)]], 300.0, renew);
+        let wave = o.film.iter().position(|f| f.kind == "wave").expect("seconde vague");
+        let turn = o.film[wave..].iter().find(|f| f.kind == "turn" && f.who == 0).unwrap();
+        let before: Vec<f64> = o.film[..wave].iter().filter(|f| f.kind == "turn" && f.who == 0).map(|f| f.at).collect();
+        (before, o.film[wave].at, turn.at)
+    };
+    let (before, wave, turn) = next(true);
+    let full = before[0];
+    assert!(wave > before[before.len() - 1] + 1.0, "la vague doit finir hors du tour du personnage");
+    assert!((turn - wave - full).abs() < 0.01, "tour complet : {turn:.1} après une vague à {wave:.1}");
+    let (before, _, turn) = next(false);
+    assert!((turn - before[before.len() - 1] - full).abs() < 0.01, "la place dans l'ordre est gardée : {turn:.1}");
+}
+
+/// « Chemin de la réalisation » : la technique d'Achéron rend un point après l'ultime.
+#[test]
+fn la_technique_d_acheron_rend_un_point() {
+    let kit = include_str!("../../../src-tauri/catalogue/combat.txt");
+    let o = waves(1308, 80, kit, vec![vec![dummy(true)]], 2000.0, false);
+    let ults: Vec<f64> = o.film.iter().filter(|f| f.kind == "ult").map(|f| f.state[0].energy).collect();
+    assert_eq!(ults[..2], [1.0, 0.0], "seul l'ultime qui suit la technique rend un point");
 }

@@ -62,22 +62,22 @@ moc-1037-1 film 198.956 foe 5 Lumière noire -0 8475850
 moc-1037-1 film 198.956 foe 6 Flèche du torrent -0 8475200
 moc-1037-1 film 198.956 foe 7 Flèche du torrent -0 8474720
 moc-1037-1 film 198.956 foe 5 Icône de l'Éternuitée -0 9625720
-moc-1037-1 analyse advices [{"agree":1.0,"character":1218,"clear":5245.3,"effort":"cone","from":22000,"gain":0.0997361,"kind":"cone","owner":null,"to":23029},{"agree":1.0,"character":1308,"clear":5623.25,"effort":"cone","from":21001,"gain":0.0348688,"kind":"cone","owner":null,"to":23024},{"agree":0.888889,"character":1203,"clear":5702.9,"effort":"cone","from":21014,"gain":0.0211974,"kind":"cone","owner":null,"to":23008}]
-moc-1037-1 analyse allies [{"assumed":true,"damage":2396400.0,"gaps":[],"healing":1762.16,"id":1308,"kinds":[247813.0,218006.0,1813640.0,0.0,0.0,116942.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000359248,"share":0.26558,"shielding":0.0,"turns":22,"ults":5,"wants":[["SpeedDelta",0.0575485],["CriticalDamageBase",0.0121766],["CriticalChanceBase",0.00961831],["AttackAddedRatio",0.00820849]]},{"assumed":true,"damage":2065410.0,"gaps":[],"healing":2473.57,"id":1218,"kinds":[31429.6,382516.0,651401.0,0.0,466893.0,533172.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000331517,"share":0.228899,"shielding":0.0,"turns":26,"ults":18,"wants":[["SpeedDelta",0.0247205],["BreakDamageAddedRatioBase",0.00657756],["CriticalChanceBase",0.00599026]]},{"assumed":true,"damage":1154310.0,"gaps":[],"healing":800.307,"id":1303,"kinds":[28921.4,0.0,0.0,0.0,0.0,1125390.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000212588,"share":0.127927,"shielding":0.0,"turns":21,"ults":14,"wants":[["SpeedDelta",0.0111362]]},{"assumed":true,"damage":730324.0,"gaps":[],"healing":336350.0,"id":1203,"kinds":[58892.6,0.0,671431.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000299329,"share":0.0809381,"shielding":0.0,"turns":24,"ults":18,"wants":[["SpeedDelta",0.0662454]]}]
-moc-1037-1 analyse best 5450.91
+moc-1037-1 analyse advices [{"agree":1.0,"character":1218,"clear":5390.01,"effort":"cone","from":22000,"gain":0.0764298,"kind":"cone","owner":null,"to":23029},{"agree":0.888889,"character":1303,"clear":5607.29,"effort":"cone","from":21056,"gain":0.0392002,"kind":"cone","owner":null,"to":21018},{"agree":0.888889,"character":1308,"clear":5663.5,"effort":"cone","from":21001,"gain":0.0295673,"kind":"cone","owner":null,"to":23024}]
+moc-1037-1 analyse allies [{"assumed":true,"damage":2362660.0,"gaps":[],"healing":1264.05,"id":1308,"kinds":[262267.0,222807.0,1764570.0,0.0,0.0,113014.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000359248,"share":0.258994,"shielding":0.0,"turns":22,"ults":5,"wants":[["SpeedDelta",0.0492276],["CriticalDamageBase",0.01835],["CriticalChanceBase",0.0119488],["AttackAddedRatio",0.00945566]]},{"assumed":true,"damage":2120250.0,"gaps":[],"healing":2511.6,"id":1218,"kinds":[14847.4,409178.0,654750.0,0.0,466893.0,574578.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000331517,"share":0.232421,"shielding":0.0,"turns":26,"ults":18,"wants":[["SpeedDelta",0.028636],["BreakDamageAddedRatioBase",0.0104392],["AttackAddedRatio",0.00523443]]},{"assumed":true,"damage":1199810.0,"gaps":[],"healing":481.855,"id":1303,"kinds":[31344.1,0.0,0.0,0.0,0.0,1168470.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000212588,"share":0.131523,"shielding":0.0,"turns":21,"ults":15,"wants":[["SpeedDelta",0.0246433]]},{"assumed":true,"damage":727770.0,"gaps":[],"healing":344830.0,"id":1203,"kinds":[61814.0,0.0,665956.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000299329,"share":0.0797781,"shielding":0.0,"turns":24,"ults":18,"wants":[["SpeedDelta",0.059062]]}]
+moc-1037-1 analyse best 5503.16
 moc-1037-1 analyse carry 1308
 moc-1037-1 analyse choice null
 moc-1037-1 analyse choices []
-moc-1037-1 analyse clear 5826.41
+moc-1037-1 analyse clear 5836.06
 moc-1037-1 analyse covered true
-moc-1037-1 analyse damage 9023240.0
-moc-1037-1 analyse findings [{"character":1308,"kind":"element","resisted":1.0},{"breaks":31,"kind":"broken","share":0.511173}]
+moc-1037-1 analyse damage 9122430.0
+moc-1037-1 analyse findings [{"character":1308,"kind":"element","resisted":1.0},{"breaks":32,"kind":"broken","share":0.57066},{"character":1308,"gain":0.0277983,"kind":"hold_ultimates"}]
 moc-1037-1 analyse goal 550.0
 moc-1037-1 analyse hp 28012900.0
 moc-1037-1 analyse odds {"done":0.0205109,"rescues":[],"wins":0.0}
 moc-1037-1 analyse plan null
-moc-1037-1 analyse tests 1465
-moc-1037-1 analyse worst 6081.0
+moc-1037-1 analyse tests 1506
+moc-1037-1 analyse worst 6088.6
 pf-2028-2 combats 400/400 propres 400 temps Some(["127.454", "127.454", "127.454"]) choix Some(3031354) carry 1407
 pf-2028-2 film 0 start 18446744073709551615  -0 1451870
 pf-2028-2 film 0 turn 4  -0 1451870
