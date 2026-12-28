@@ -22,7 +22,7 @@ Règle : **populaire ne veut pas dire meilleur**. Un écart avec une référence
 - `comparer.mjs` : mesure l'accord et liste les écarts dans `bilan.json`. `--avant ancien.json` échoue si un accord baisse de plus de 5 points ; `--questions fichier` exporte les écarts.
 - `trancher.mjs` : propose une décision pour chaque écart d'équipement, d'après la sortie du test `juge`.
 - `decisions.json` : décisions appliquées par `tools/kits/construire.mjs`.
-- `crates/station-core/tests/fiabilite.rs` : `juge` rejoue chaque choix, `equipes` compare deux paquets de kits, `classement` compare le simulateur aux joueurs.
+- `crates/station-core/tests/fiabilite.rs` : `juge` rejoue chaque choix, `equipes` compare deux paquets de kits, `classement` compare le simulateur aux joueurs avec le dernier relevé, `classement_fige` fait de même à chaque contrôle avec des données figées (`tests/temoins/donnees/joueurs.json`).
 
 ## Une décision
 

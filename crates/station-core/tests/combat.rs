@@ -91,11 +91,26 @@ use station_core::combat::setup::{mode_script, ConeRef, MISSING};
             Kind::Set => {}
         }
     }
-    // Sans blocage pour un effet tout nouveau, mais jamais pour ce qui est écrit.
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    // Tous les effets en cours sont décrits, et tous les personnages publiés aussi.
+}
+
+/// Tous les effets des combats en cours et à venir ont leur ligne `mode` dans combat.txt.
+#[test]
+fn les_effets_en_cours_sont_decrits() {
+    use std::io::Write;
+    let f = fixtures();
     let missing: Vec<_> = f.rot.effects.keys().filter(|e| !f.lib.scripts.contains_key(&(Kind::Mode, **e))).collect();
-    println!("effets sans description : {missing:?}");
+    // Le relevé quotidien et la publication d'une version continuent quand même ; les demandes de
+    // fusion, elles, s'arrêtent : rien d'autre ne montre qu'un effet oublié fausse les combats.
+    if std::env::var("EFFETS_INCONNUS").is_ok_and(|v| v == "avertir") {
+        for id in &missing {
+            // Écrit sans passer par `println!`, que les essais réussis gardent pour eux.
+            let name = &f.rot.effects[id].name;
+            writeln!(std::io::stdout(), "\n::warning::Effet {id} (« {name} ») absent de combat.txt : la simulation l'ignore").unwrap();
+        }
+        return;
+    }
+    assert!(missing.is_empty(), "effets sans ligne `mode` dans combat.txt : {missing:?}");
 }
 
 /// Aucun personnage ne bloque la simulation, même seul et à peine monté.

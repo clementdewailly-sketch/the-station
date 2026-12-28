@@ -25,6 +25,10 @@ inherits = "release"
 lto = false
 codegen-units = 16
 
+[profile.essai.package.station-core]
+# Sans elles, `les_valeurs_citees_existent` ne tourne jamais dans les contrôles de GitHub.
+debug-assertions = true
+
 [profile.dev.package."*"]
 # Dépendances optimisées même en développement (SQLite, JSON).
 opt-level = 2

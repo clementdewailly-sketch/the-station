@@ -10,7 +10,7 @@ L'app télécharge les trois ensemble. Un fichier qu'elle ne sait pas lire est r
 
 ## À chaque nouvelle version du jeu
 
-1. Lancer `node tools/combat/construire.mjs`, puis `cargo test -p station-core --test combat -- --nocapture`. Le test « les valeurs citées existent » liste les effets sans description et les paramètres devenus faux ; « chacun peut jouer seul » liste les personnages absents.
+1. Lancer `node tools/combat/construire.mjs`, puis `cargo test -p station-core --test combat -- --nocapture`. Le test « les effets en cours sont décrits » liste les effets sans description, « les valeurs citées existent » les paramètres devenus faux (sans `--release`, ou avec `--profile essai`) ; « chacun peut jouer seul » liste les personnages absents.
 2. Écrire ce qui manque dans `combat.txt`, puis relancer l'étape 1.
 3. Comparer les équipes conseillées entre elles : `MODE=moc cargo test --release -p station-core --test combat -- --ignored --nocapture panorama` (`moc`, `pf`, `as`, `aa`). Un personnage loin de sa réputation signale souvent un kit mal décrit.
 4. Regarder un combat pas à pas : `EQUIPES="1015,1306,1508,1217" NOEUD=0 TRACE=1 cargo test --release -p station-core --test combat -- --ignored --nocapture etalon`.
@@ -97,6 +97,11 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 - Mémoire du chaos : à chaque vague, personnages et mnémesprits repartent pour un tour complet, comme au début d'un combat ; énergie, PV et points de compétence restent. Fiction pure : l'ordre d'action continue. Confirmé par l'utilisateur et par un guide HoYoLAB (article 32195936). Non établi : les comptes à rebours et Aha, laissés tels quels.
 
+## Garde-fous automatiques
+
+- Effet de mode sans ligne `mode` dans `combat.txt` : `les_effets_en_cours_sont_decrits` échoue sur chaque demande de fusion. Le relevé quotidien et la publication d'une version, eux, avertissent et continuent (`EFFETS_INCONNUS=avertir`) ; l'app le dit alors à côté du résultat. Un effet impossible à simuler s'écrit avec une `note`.
+- `classement_fige` (`tests/fiabilite.rs`) : 72 équipes de joueurs contre l'Ombre 3022, données figées et reliques moyennes. Il échoue si le classement ou les temps s'éloignent trop des joueurs.
+
 ## Limites connues
 
 - Les affaiblissements posés par les kits n'ont pas de type : les résistances propres à un effet (gel, choc…) ne comptent que pour les effets de rupture.
@@ -115,7 +120,7 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 - Un personnage dont toutes les équipes sont lentes a sans doute un kit incomplet. C'est ainsi qu'on a vu que Robin Estivaria ne lançait pas son ultime pendant la Liesse (`ultpaused`).
 - Les effets de mode ont aussi un script : `_CreateBattleEvent` dans `StageConfig`, puis `BattleEventData`, puis `Config/ConfigAbility/BattleEventAbility_2.json`. La Turbulence mémorielle (3030150) en vient : `quake n x fois` frappe au hasard sans appartenir à personne.
 - Relevé du 24 décembre 2026, Arbitrage, sans eidolon : 18 équipes sur 22 à moins de 40 % d'écart (en échelle logarithmique, moyenne 0,27). Restent trop lentes : Luciole sans soigneur (×1,9), Himeko Nova avec Welt (×1,5 et ×1,6).
-- Relevé du 28 décembre 2026, Ombre 3022, test `classement` : avec des reliques moyennes (`QUALITE=3`), corrélation 0,94 / 0,84 / 0,83 et temps médian 0,89 fois celui des joueurs. Avec d'excellentes reliques (5, par défaut), 0,93 / 0,60 / 0,86 et 0,76 fois : les joueurs relevés n'ont pas tous un équipement parfait.
+- Relevé du 28 décembre 2026, Ombre 3022, test `classement` : avec des reliques moyennes (`QUALITE=3`, par défaut, comme l'app pour un personnage absent du compte), corrélation 0,94 / 0,84 / 0,83 et temps médian 0,89 fois celui des joueurs. Avec d'excellentes reliques (`QUALITE=5`), 0,93 / 0,60 / 0,86 et 0,76 fois : les joueurs relevés n'ont pas tous un équipement parfait.
 - Avant de chercher une erreur dans une équipe trop lente, la rejouer avec des eidolons : `BUILDS=fichier.json` contenant `{"1310":{"eidolon":2}}`. Avec l'eidolon 2 des attaquants, Luciole passe à ×1,3 et les équipes de Himeko Nova avec Welt tombent entre ×1,0 et ×1,1 ; avec l'eidolon 1 pour tous, 18 équipes sur 22 deviennent plus rapides que la moyenne publique. L'écart restant tient donc en bonne partie à la composition des joueurs relevés.
 - Aiôn ★ Aha reste trop rapide (×0,6 et ×0,8). Son kit suit les scripts du jeu, et la moyenne publique la place derrière le Pionnier de l'Allégresse, ce qui laisse penser à un échantillon peu représentatif : à vérifier sur un vrai combat.
 

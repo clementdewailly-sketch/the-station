@@ -1,7 +1,7 @@
 //! Contrôle interne des conseils : le simulateur rejoue les choix contestés et se
 //! mesure aux résultats de vrais joueurs. Rien de tout cela ne s'affiche dans l'app.
 //!
-//! À lancer à la main, voir tools/fiabilite/LISEZMOI.md :
+//! `classement_fige` tourne à chaque contrôle ; le reste est à lancer à la main, voir tools/fiabilite/LISEZMOI.md :
 //! `cargo test --release -p station-core --test fiabilite -- --ignored --nocapture juge`
 
 use std::collections::{BTreeMap, HashMap};
@@ -43,6 +43,9 @@ struct References {
     teams: HashMap<String, Mode>,
 }
 
+/// Reliques d'un joueur moyen, comme celles que l'app suppose pour un personnage absent du compte.
+const AVERAGE: f64 = 3.0;
+
 struct World {
     cat: Catalogue,
     sheets: Sheets,
@@ -50,6 +53,8 @@ struct World {
     kits: Kits,
     rot: Rotations,
     refs: References,
+    /// Jets utiles par relique, voir `model`.
+    quality: f64,
 }
 
 fn var<T: std::str::FromStr>(k: &str, d: T) -> T {
@@ -57,22 +62,35 @@ fn var<T: std::str::FromStr>(k: &str, d: T) -> T {
 }
 
 impl World {
-    fn load() -> Self {
-        let news = Complement::from_json(include_bytes!("../../../src-tauri/catalogue/complement.json")).unwrap();
-        let mut pack = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fr.json")).unwrap();
+    /// Les données de l'app et le dernier relevé de joueurs.
+    fn load(quality: f64) -> Self {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        Self::read(&format!("{root}/src-tauri/catalogue"), &format!("{root}/tools/fiabilite/references.json"), quality)
+    }
+
+    /// Les données figées des combats témoins et leur relevé : seuls le moteur et les kits changent.
+    fn frozen() -> Self {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/temoins/donnees");
+        Self::read(dir, &format!("{dir}/joueurs.json"), AVERAGE)
+    }
+
+    fn read(dir: &str, refs: &str, quality: f64) -> Self {
+        let read = |f: &str| std::fs::read(format!("{dir}/{f}")).unwrap();
+        let news = Complement::from_json(&read("complement.json")).unwrap();
+        let mut pack = serde_json::from_slice(&read("fr.json")).unwrap();
         news.fill_pack(&mut pack);
-        let mut sheets = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/fiches.json")).unwrap();
+        let mut sheets = serde_json::from_slice(&read("fiches.json")).unwrap();
         news.fill_sheets(&mut sheets);
-        let mut rot = Rotations::from_json(include_bytes!("../../../src-tauri/catalogue/rotations.json")).unwrap();
-        rot.book = Some(Arc::new(Book::from_json(include_bytes!("../../../src-tauri/catalogue/comportements.json")).unwrap()));
-        let refs = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/fiabilite/references.json");
+        let mut rot = Rotations::from_json(&read("rotations.json")).unwrap();
+        rot.book = Some(Arc::new(Book::from_json(&read("comportements.json")).unwrap()));
         Self {
             cat: Catalogue::new(pack),
             sheets: Sheets::new(sheets),
             lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
-            kits: Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap(),
+            kits: Kits::from_json(&read("kits.json")).unwrap(),
             rot,
             refs: serde_json::from_slice(&std::fs::read(refs).unwrap()).unwrap(),
+            quality,
         }
     }
 
@@ -83,7 +101,7 @@ impl World {
     /// Build de joueur avancé : premier cône du kit, très bonnes reliques, traces montées.
     fn build(&self, kits: &CharacterKits, cone: Option<u32>) -> Option<Build> {
         let kit = kits.kits.iter().find(|k| k.tier == Tier::Expert).or(kits.kits.last())?;
-        let mut b = model(&self.data(), kits, Tier::Expert, cone.or(kit.cones.first().copied()), var("QUALITE", 5.0))?;
+        let mut b = model(&self.data(), kits, Tier::Expert, cone.or(kit.cones.first().copied()), self.quality)?;
         let v = self.sheets.character(kits.id)?.latest();
         b.traces = Some(v.points.iter().map(|p| (p.id, p.max_level.min(if p.max_level > 6 { 10 } else { 6 }))).collect());
         Some(b)
@@ -103,6 +121,19 @@ impl World {
                 Bench::new(&fight, &self.lib).play(team).map(|p| p.clear)
             })
             .fold(f64::INFINITY, f64::min)
+    }
+
+    /// Équipes relevées en Ombre, combat par combat, avec leur temps simulé ; le meilleur score d'abord.
+    fn played(&self, nodes: &[Node]) -> Vec<Vec<(&Played, f64)>> {
+        let find = |i: usize, node: &Node| {
+            let all = self.refs.teams["as"].teams.iter().filter(|t| t.node == i + 1 && t.n0 >= var("ASSEZ", 15));
+            let l: Vec<(&Played, Vec<Fighter>)> = all.filter_map(|t| Some((t, t.ids.iter().map(|x| self.fighter(*x)).collect::<Option<_>>()?))).collect();
+            let times = parallel(&l, |(_, f)| self.time(node, f));
+            let mut l: Vec<_> = l.into_iter().map(|x| x.0).zip(times).collect();
+            l.sort_by(|a, b| b.0.mean0.total_cmp(&a.0.mean0));
+            l
+        };
+        nodes.iter().enumerate().map(|(i, n)| find(i, n)).collect()
     }
 
     fn name(&self, id: u32) -> &str {
@@ -133,7 +164,7 @@ fn choose(kits: &CharacterKits, field: &str, choice: &str) -> Option<CharacterKi
 #[test]
 #[ignore]
 fn juge() {
-    let w = World::load();
+    let w = World::load(var("QUALITE", 5.0));
     let d = w.data();
     let only: Vec<u32> = std::env::var("PERSOS").map_or(vec![], |l| l.split(',').filter_map(|x| x.parse().ok()).collect());
     let nodes: Vec<&Node> = w.rot.rotations.iter().filter(|r| r.mode == "moc" || r.id == 3022).flat_map(|r| &r.nodes).collect();
@@ -245,23 +276,44 @@ fn correlation(a: &[f64], b: &[f64]) -> f64 {
 #[test]
 #[ignore]
 fn classement() {
-    let w = World::load();
+    let w = World::load(var("QUALITE", AVERAGE));
     let real = &w.refs.teams["as"];
     println!("{} chez les joueurs", real.name);
     let r = w.rot.rotations.iter().find(|r| r.mode == "as").unwrap();
     println!("{} dans l'app", r.name);
-    for (i, node) in r.nodes.iter().enumerate() {
-        let l: Vec<&Played> = real.teams.iter().filter(|t| t.node == i + 1 && t.n0 >= var("ASSEZ", 15)).collect();
-        let l: Vec<(&Played, Vec<Fighter>)> = l.into_iter().filter_map(|t| Some((t, t.ids.iter().map(|x| w.fighter(*x)).collect::<Option<_>>()?))).collect();
-        let t = parallel(&l, |(_, f)| w.time(node, f));
-        // Un score plus haut, un temps plus court : on oppose les signes.
-        let c = correlation(&l.iter().map(|x| -x.0.mean0).collect::<Vec<_>>(), &t);
-        println!("== {} : {} équipes, corrélation {c:.2}", node.name, l.len());
-        let mut rows: Vec<_> = l.iter().zip(&t).collect();
-        rows.sort_by(|a, b| b.0 .0.mean0.total_cmp(&a.0 .0.mean0));
-        for ((p, _), t) in rows {
+    for (node, l) in r.nodes.iter().zip(w.played(&r.nodes)) {
+        println!("== {} : {} équipes, corrélation {:.2}, temps médian {:.2} fois celui des joueurs", node.name, l.len(), agreement(&l), pace(&l));
+        for (p, t) in l {
             println!("{:5.0} n{:<4} {t:5.0}  {}", p.mean0, p.n0, p.ids.iter().map(|i| w.name(*i)).collect::<Vec<_>>().join(", "));
         }
+    }
+}
+
+/// Un score plus haut, un temps plus court : on oppose les signes.
+fn agreement(l: &[(&Played, f64)]) -> f64 {
+    correlation(&l.iter().map(|x| -x.0.mean0).collect::<Vec<_>>(), &l.iter().map(|x| x.1).collect::<Vec<_>>())
+}
+
+/// Temps simulé rapporté à celui des joueurs, à la médiane. Score de l'Ombre : environ 4000 moins les VA.
+fn pace(l: &[(&Played, f64)]) -> f64 {
+    let mut v: Vec<f64> = l.iter().map(|(p, t)| t / (4000.0 - p.mean0)).collect();
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
+/// Garde-fou, à chaque contrôle : une règle changée ne doit pas éloigner le simulateur des joueurs.
+/// Le 28 décembre 2026 : 0,94, 0,85 et 0,82 ; temps médian 0,75, 0,92 et 1,04.
+/// Avant les corrections de ce jour : 0,89, 0,52 et 0,74.
+/// Si une correction sûre fait passer sous une limite, en chercher la raison avant de la baisser.
+#[test]
+fn classement_fige() {
+    let w = World::frozen();
+    let r = w.rot.rotations.iter().find(|r| r.id == 3022).unwrap();
+    let got: Vec<(f64, f64)> = w.played(&r.nodes).iter().map(|l| (agreement(l), pace(l))).collect();
+    println!("accord et temps par combat : {got:.2?}");
+    for (i, ((c, t), least)) in got.iter().zip([0.90, 0.78, 0.78]).enumerate() {
+        assert!(*c >= least, "combat {} : le classement s'éloigne de celui des joueurs ({c:.2}, au moins {least})", i + 1);
+        assert!((0.65..1.25).contains(t), "combat {} : temps simulé {t:.2} fois celui des joueurs", i + 1);
     }
 }
 
@@ -270,7 +322,7 @@ fn classement() {
 #[test]
 #[ignore]
 fn equipes() {
-    let w = World::load();
+    let w = World::load(var("QUALITE", 5.0));
     let before = Kits::from_json(&std::fs::read(std::env::var("AVANT").expect("AVANT=kits.json")).unwrap()).unwrap();
     let nodes: Vec<&Node> = w.rot.rotations.iter().filter(|r| r.mode == "moc" || r.id == 3022).flat_map(|r| &r.nodes).collect();
     let list = |k: &Kits, id: u32| -> Vec<Vec<u32>> {
