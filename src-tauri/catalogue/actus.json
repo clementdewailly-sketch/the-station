@@ -3,6 +3,12 @@
  "season": 2,
  "news": [
   {
+   "id": "47972807",
+   "kind": "info",
+   "title": "Le site web des Guides de l'Astral Express a été mis à jour ! L'événement concours de guides stratégiques de la version 4.8 bat son plein !",
+   "at": 1798459204
+  },
+  {
    "id": "47950055",
    "kind": "info",
    "title": "Mémoires de Pionnier | Avant de partir pour Terra Innominata",
@@ -115,12 +121,6 @@
    "kind": "info",
    "title": "Aperçu de la version 4.8 « Passagers de la pellicule »",
    "at": 1797649207
-  },
-  {
-   "id": "47838673",
-   "kind": "info",
-   "title": "Sur les traces du Star Rail — Astra Yao : Astra, avec une voix astrale | Honkai : Star Rail",
-   "at": 1797480003
   },
   {
    "id": "47758139",
@@ -2045,99 +2045,6 @@
    ]
   },
   {
-   "id": "6afdfca2f14ddcde8eca8684",
-   "title": "« 6 ATQ à ZdE 4 Rails d'argent pionniers »Welt en main dps écrasé tout sur son passage.",
-   "author": "user_365758946",
-   "version": "4.7",
-   "edited_at": 1795188066,
-   "labels": [
-    "Recherche de cartes Niv. 7"
-   ],
-   "hard": true,
-   "stages": [
-    {
-     "phase": "early",
-     "front": [
-      100402,
-      140102,
-      131302
-     ],
-     "back": [
-      122402,
-      122202
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "middle",
-     "front": [
-      100402,
-      140102,
-      131302
-     ],
-     "back": [
-      122402,
-      122202,
-      140602,
-      800902
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "final",
-     "front": [
-      100402,
-      130802,
-      131302,
-      140102
-     ],
-     "back": [
-      122202,
-      150702,
-      604202,
-      131402,
-      800902
-     ],
-     "carry": [
-      100402,
-      130802
-     ],
-     "items": {
-      "100402": [
-       35030808,
-       35030204,
-       35030308
-      ],
-      "122202": [
-       35030506,
-       35030505,
-       47030508
-      ],
-      "130802": [
-       47030408,
-       35030808,
-       47030102
-      ]
-     },
-     "others": []
-    }
-   ],
-   "strategies": [
-    230601,
-    331701,
-    303101
-   ],
-   "environments": [
-    120,
-    2204,
-    2208
-   ]
-  },
-  {
    "id": "6af6632112a0abef3146dbfb",
    "title": "« 2 Appel des dragons jumeaux 4 Rails d'argent pionniers »Welty Welty",
    "author": "S4L4LM3ND3R",
@@ -2386,6 +2293,99 @@
     101,
     106,
     110
+   ]
+  },
+  {
+   "id": "6afdfca2f14ddcde8eca8684",
+   "title": "« 6 ATQ à ZdE 4 Rails d'argent pionniers »Welt en main dps écrasé tout sur son passage.",
+   "author": "user_365758946",
+   "version": "4.7",
+   "edited_at": 1795188066,
+   "labels": [
+    "Recherche de cartes Niv. 7"
+   ],
+   "hard": true,
+   "stages": [
+    {
+     "phase": "early",
+     "front": [
+      100402,
+      140102,
+      131302
+     ],
+     "back": [
+      122402,
+      122202
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "middle",
+     "front": [
+      100402,
+      140102,
+      131302
+     ],
+     "back": [
+      122402,
+      122202,
+      140602,
+      800902
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "final",
+     "front": [
+      100402,
+      130802,
+      131302,
+      140102
+     ],
+     "back": [
+      122202,
+      150702,
+      604202,
+      131402,
+      800902
+     ],
+     "carry": [
+      100402,
+      130802
+     ],
+     "items": {
+      "100402": [
+       35030808,
+       35030204,
+       35030308
+      ],
+      "122202": [
+       35030506,
+       35030505,
+       47030508
+      ],
+      "130802": [
+       47030408,
+       35030808,
+       47030102
+      ]
+     },
+     "others": []
+    }
+   ],
+   "strategies": [
+    230601,
+    331701,
+    303101
+   ],
+   "environments": [
+    120,
+    2204,
+    2208
    ]
   },
   {
@@ -2796,5 +2796,5 @@
    ]
   }
  ],
- "built_at": 1798440380
+ "built_at": 1798484880
 }
