@@ -539,17 +539,17 @@ char 1404 { role dps          # Mydei
   var charge max 200; var ven; var busy
   use kingslayer if ven > 0
   use skill
-  pass hp% 0.5 if ven > 0
+  pass hp% 0.5, def 0 - self.def if ven > 0
   basic { hit one $1 hp }
   skill { lose self $3 * self.curhp; hit one $1 hp; hit adj $2 hp }
   ab kingslayer skill 9 { lose self $3 * self.curhp; hit one $1 hp; hit adj $2 hp }
-  ab godslayer skill 11 { busy = 1; charge -= $3 * (e(6) ? 0.6667 : 1)
-    if e(1) { hit foes $1 + 0.3 hp } else { hit one $1 hp; hit adj $2 hp }
-    busy = 0 }
+  # Aucune charge ne s'accumule pendant cette attaque, pas même par le coût en PV d'un cône.
+  ab godslayer skill 11 { charge -= $3 * (e(6) ? 0.6667 : 1)
+    if e(1) { hit foes $1 + 0.3 hp } else { hit one $1 hp; hit adj $2 hp } }
   ult { heal self $3 * self.hp; charge += $5; hit one $1 hp; hit adj $2 hp; do check }
   on hploss if same(src, self) && busy == 0 { charge += n / self.hp * 100 * (tr(3) ? 1 + 0.025 * min(40, max(0, self.hp - 4000) / 100) : 1); do check }
   ab check { if ven == 0 && charge >= 100 { ven = 1; charge -= 100; heal self $04.1 * self.hp; adv self 1 }
-    if ven > 0 && charge >= $04.3 * (e(6) ? 0.6667 : 1) { do godslayer } }
+    if ven > 0 && charge >= $04.3 * (e(6) ? 0.6667 : 1) { busy = 1; do godslayer; busy = 0 } }
   t3 { pass cr min(40, max(0, self.hp - 4000) / 100) * 0.012; pass inheal min(40, max(0, self.hp - 4000) / 100) * 0.0075 }
   e2 { pass defign 0.15 if ven > 0; on healed if same(tgt, self) { charge += min(20, 0.4 * n / self.hp * 100) } }
   e4 { pass cd 0.3 if ven > 0; on struck if ven > 0 { heal self 0.1 * w * self.hp } }
@@ -2398,7 +2398,10 @@ mode 3031354 { pass dmg $1 * 0.5 to allies; on allycast if is(basic+skill) { pun
 mode 3031366 { pass dmg.memo $1 * 0.5 to allies; on allyattack if src.ismemo { punch $2 } }
 
 # Ombre de l'Apocalypse
-mode 3110018 { pass vuln.skill $1, vuln.ela $2 to foes }
+# `stage` : la marque que le script du boss lit quand sa Protection inébranlable cède
+# (018 : ultimes prêts, 019 : actions avancées ; contrôles dissipés dans les deux cas).
+mode 3110018 { pass vuln.skill $1, vuln.ela $2 to foes; on start { stage MStrongChallengeEX_BEMark_SP; stage MStrongChallengeEX_BEMark_DispelCTRL } }
+mode 3110019 { pass vuln.basic $1, vuln.ela $2 to foes; on start { stage MStrongChallengeEX_BEMark_ActionDelay; stage MStrongChallengeEX_BEMark_DispelCTRL } }
 mode 3111065 { pass defign u.ismemo ? $1 : 0 to allies }
 mode 3111066 { pass dmg.skill $1 to allies }
 mode 3111067 { on allycast if is(ult) { buff src wbe $1, cd $2 dur $3 id brise } }
@@ -2429,14 +2432,20 @@ mode 3033056 { pass mult 0 - $1 to allies; pass dr $2 to allies }
 mode 3033060 { pass elation $1 to allies; on ahastart { punch $2 } }
 mode 3033066 { pass pen.skill+ult $1 to carry }
 mode 3033072 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
+  on phase if tgt.rank >= 2 { drop foes carapace; debuff foes mark id carapace max $1 add $1 }
   on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
-  pass vuln 0 - $2 * max(0, stk(u, carapace)) to foes }
-mode 3033058 { on allyturn if src.isally { lose src $1 } }
+  pass dr $2 * max(0, stk(u, carapace)) to foes }
+# Une perte de PV qui peut être fatale et que les boucliers absorbent (`ConsumeShield`).
+mode 3033058 { on allyturn if src.isally && !(src.ismemo && charid(owner, 1407)) { suffer src $1 } }
 mode 3033071 { on start { debuff foes mark id carapace max $1 add $1 } on wave { debuff foes mark id carapace max $1 add $1 }
+  on phase if tgt.rank >= 2 { drop foes carapace; debuff foes mark id carapace max $1 add $1 }
   on allyattack { debuff foes mark id carapace max $1 add stk(tgt, carapace) > 0 ? 0 - nhit / nfoes : 0 }
-  pass vuln 0 - $2 * max(0, stk(u, carapace)) to foes }
+  pass dr $2 * max(0, stk(u, carapace)) to foes }
 mode 3033074 { on start { energy chars $1 * u.maxenergy raw } pass dmg.skill+ult $2 to allies }
 mode 3033088 { pass wbe -10 to allies; pass vuln.brk 0 - $1 to foes }
+mode 3033090 { pass cd 0 - $1 to memos }
+# Le boss compte ces attaques comme de l'Allégresse pour l'Engouffrement : son script cherche cet état.
+mode 3033096 { pass pen.basic $1 to chars; on start { stage Modifier_ChallengePeakBattle_BaseAbility_Plugins_0032_02 on chars } }
 mode 3033092 { pass inheal 0 - $1 to allies }
 mode 3033093 { on start { lose chars $1 * u.hp } }
 mode 3033094 { on start { lose chars $1 * u.hp } }

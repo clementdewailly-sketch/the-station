@@ -345,6 +345,7 @@ impl<'a> Sim<'a> {
                             self.refresh(u);
                         }
                         self.mark("phase", u, new as f64);
+                        self.fire(Event::Phase, NONE, u, new as f64, 1.0, 0.0, 0);
                         self.emit(On::MonsterPhaseChanged, u, Ev { value: new as f64, ..Ev::of(u) });
                     }
                 }

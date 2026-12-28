@@ -38,7 +38,8 @@ const FRONT: usize = 5;
 const BREAK_BASE: f64 = 3767.5533;
 /// Dégâts d'allégresse de base au niveau 80.
 const ELATION_BASE: f64 = 7535.107;
-const MAX_DEPTH: u32 = 10;
+/// Réactions emboîtées au plus. Atteindre cette limite trahit un kit qui se relance sans fin.
+const MAX_DEPTH: u32 = 16;
 
 /// Stats hors combat d'une unité.
 #[derive(Debug, Clone)]
@@ -419,9 +420,22 @@ pub struct Sim<'a> {
     souls: Vec<Soul<'a>>,
 }
 
+/// Dégâts de rupture de base à chaque niveau, de 1 à 80 (`AvatarBreakDamage`).
+#[rustfmt::skip]
+const BREAK_LEVELS: [f64; 80] = [
+    54.0, 85.87, 9261.39, 91.49, 97.07, 9261.39, 102.59, 108.06, 113.47, 118.84,
+    124.15, 129.41, 134.62, 58.0, 139.77, 149.33, 158.8, 168.18, 177.46, 186.65,
+    195.75, 204.75, 213.66, 222.48, 62.0, 231.2, 246.43, 261.18, 275.47, 289.32,
+    302.73, 315.71, 328.29, 340.47, 352.26, 67.53, 363.67, 408.12, 451.79, 494.68,
+    536.82, 578.22, 618.92, 658.91, 698.23, 736.89, 70.51, 774.9, 871.06, 964.87,
+    1056.42, 1145.79, 1233.06, 1318.3, 1401.58, 1482.96, 1562.52, 73.52, 1640.31, 1752.32,
+    1861.9, 1969.12, 2074.07, 2176.8, 2277.39, 2375.91, 2472.42, 2566.97, 76.57, 2659.64,
+    2780.3, 2898.6, 3014.6, 3128.37, 3239.98, 3349.47, 3456.92, 3562.38, 3665.91, 79.64,
+];
+
+/// Dégâts de rupture selon le niveau, rapportés au niveau 80.
 fn level_ratio(level: f64) -> f64 {
-    // Dégâts de faille selon le niveau, rapportés au niveau 80.
-    (level / 80.0).powf(2.9)
+    BREAK_LEVELS[(level as usize).clamp(1, 80) - 1] / BREAK_LEVELS[79]
 }
 
 fn reads(e: &Expr, what: Func) -> bool {
@@ -556,6 +570,14 @@ impl<'a> Sim<'a> {
             .unwrap_or(s.carry);
         s.populate();
         s
+    }
+
+    /// Une réaction est abandonnée : à signaler, le combat n'est plus fidèle.
+    fn too_deep(&mut self) {
+        const WHAT: &str = "réactions en chaîne trop longues";
+        if self.out.snags.iter().all(|s| s != WHAT) {
+            self.out.snags.push(WHAT.into());
+        }
     }
 
     /// Joue avec de vrais tirages : critiques, cibles et chances d'effet.

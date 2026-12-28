@@ -6,6 +6,9 @@ impl<'a> Sim<'a> {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn fire(&mut self, ev: Event, src: usize, tgt: usize, n: f64, w: f64, nhit: f64, tags: Mask) {
         if self.depth >= MAX_DEPTH {
+            if !self.handlers[ev as usize].is_empty() {
+                self.too_deep();
+            }
             return;
         }
         let own = matches!(
@@ -64,7 +67,7 @@ impl<'a> Sim<'a> {
             Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. }
             | Stmt::Again { .. } | Stmt::Aha { .. } | Stmt::AhaAdv { .. } | Stmt::Els { .. }
             | Stmt::FreeUlt { .. } | Stmt::Summon { .. } | Stmt::Dismiss { .. } | Stmt::Away { .. }
-            | Stmt::Pause { .. } => self.stmt_flow(s, c),
+            | Stmt::Pause { .. } | Stmt::Stage { .. } => self.stmt_flow(s, c),
             Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. }
             | Stmt::Tough { .. } | Stmt::Shatter { .. } => self.stmt_hit(s, c),
             Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
@@ -115,6 +118,10 @@ impl<'a> Sim<'a> {
                 }
             }
             Stmt::Summon { memo } => self.summon(c, *memo),
+            Stmt::Stage { name, on } => {
+                let who = on.map(|s| self.select(s, c).iter().collect());
+                self.brand(self.names.get(*name), who);
+            }
             Stmt::Dismiss { memo } => {
                 if let Some(u) = self.entity(self.units[c.me].owner, *memo) {
                     if self.units[u].active {
@@ -262,6 +269,8 @@ impl<'a> Sim<'a> {
                         _ => std::mem::take(&mut self.action.single),
                     },
                 };
+                let beside = *sel == Sel::Blast && tough.is_none() && t > 0.0;
+                let side = if beside { std::mem::take(&mut self.action.spread) } else { 0.0 };
                 for f in targets.iter() {
                     let mc = Ctx { u: f, ..c };
                     // Un multiplicateur peut dépendre de la cible touchée.
@@ -274,6 +283,8 @@ impl<'a> Sim<'a> {
                         self.engage(a, f);
                     }
                     self.strike(a, f, m, *scale, el, &c, crit, p);
+                    // Les voisins ont leur propre part de robustesse.
+                    let t = if beside && f != c.tgt { side } else { t };
                     if t > 0.0 {
                         self.reduce(a, f, t, el, &c);
                     }
@@ -452,8 +463,7 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                     let by = self.eval(by, &Ctx { u, ..*c });
-                    let k = if by < 0.0 && self.units[u].boss { 1.0 } else { 1.0 };
-                    self.units[u].rem = (self.units[u].rem - by * k * GAUGE).max(0.0);
+                    self.units[u].rem = (self.units[u].rem - by * GAUGE).max(0.0);
                 }
             }
             Stmt::Energy { sel, filter, n, raw } => {

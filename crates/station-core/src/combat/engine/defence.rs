@@ -25,7 +25,7 @@ impl<'a> Sim<'a> {
             self.cut();
             return;
         }
-        let frozen = dots.iter().any(|d| self.names.get(d.id) == "faille_gel") && !self.units[f].boss;
+        let frozen = dots.iter().any(|d| d.scale == Scale::Break && d.el == 2 && d.mult >= 0.5);
         if self.units[f].broken {
             self.mend(f);
             self.units[f].guard = self.units[f].quirk == Quirk::Sam;

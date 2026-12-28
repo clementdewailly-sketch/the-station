@@ -43,6 +43,7 @@ impl<'a> Sim<'a> {
                 u.broken = false;
                 u.rem = GAUGE;
                 self.souls[f].phase += 1;
+                self.fire(Event::Phase, NONE, f, self.souls[f].phase as f64, 1.0, 0.0, 0);
                 self.claim(f);
                 continue;
             }
