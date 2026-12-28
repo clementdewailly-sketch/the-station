@@ -34,9 +34,13 @@ fn dummy(boss: bool) -> Foe {
 
 /// Un personnage de niveau 80 sans équipement, avec le kit donné, contre ces ennemis.
 fn duel(kit: &str, foes: Vec<Foe>, limit: f64) -> Outcome {
+    duel_at(80, kit, foes, limit)
+}
+
+fn duel_at(level: u32, kit: &str, foes: Vec<Foe>, limit: f64) -> Outcome {
     let mut f = fixtures();
     f.lib = parse(kit).unwrap_or_else(|e| panic!("{e}"));
-    let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let b = Build { character: 1102, level, promotion: 6, traces: Some(Default::default()), ..Default::default() };
     let team = [fighter(&f.data(), &b).unwrap()];
     let fight = Fight {
         waves: vec![Wave { chip: 0.0, horde: false, foes }],
@@ -62,6 +66,28 @@ fn broken(el: &str, foe: Foe) -> Outcome {
 fn tick(o: &Outcome) -> f64 {
     let turn = o.film.iter().position(|f| f.kind == "turn" && f.who != 0).unwrap();
     o.film[turn].blows.iter().find(|b| b.scale == "break").map_or(0.0, |b| b.dmg / 0.5)
+}
+
+/// Quelques niveaux de `AvatarBreakDamage`, dont ceux que les joueurs montent encore.
+#[test]
+fn la_rupture_suit_le_niveau() {
+    let kit = "char 1102 { role dps\n var n\n use basic\n basic { hit one 0.001 atk el Fire t (n == 0 ? 20 : 0); n = 1 } }";
+    let mut last = 0.0;
+    for level in 1..=80 {
+        let o = duel_at(level, kit, vec![dummy(true)], 140.0);
+        let l = level as f64 + 20.0;
+        let base = tick(&o) * 0.5 / (l / (l + 100.0));
+        assert!(base > last, "niveau {level} : {base:.1} après {last:.1}");
+        last = base;
+        let known = match level {
+            1 => 54.0,
+            10 => 85.86844,
+            50 => 774.9041,
+            80 => BREAK,
+            _ => continue,
+        };
+        assert!((base / known - 1.0).abs() < 1e-3, "niveau {level} : {base:.1} au lieu de {known:.1}");
+    }
 }
 
 #[test]
