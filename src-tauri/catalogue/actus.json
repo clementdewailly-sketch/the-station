@@ -2045,103 +2045,6 @@
    ]
   },
   {
-   "id": "6b01b5e312a0abef3146e23c",
-   "title": "« 6 Allégresse 5 Jeux Fabulunaires »Formation All Star",
-   "author": "MidonaPower",
-   "version": "4.7",
-   "edited_at": 1795274211,
-   "labels": [
-    "Boost rapide au Niv. 9"
-   ],
-   "hard": false,
-   "stages": [
-    {
-     "phase": "early",
-     "front": [
-      150102,
-      150602,
-      130602
-     ],
-     "back": [
-      150302,
-      150502
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "middle",
-     "front": [
-      150102,
-      150602,
-      130602
-     ],
-     "back": [
-      150302,
-      150502,
-      131302,
-      150202
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "final",
-     "front": [
-      150102,
-      150602,
-      151112,
-      130602
-     ],
-     "back": [
-      150302,
-      150502,
-      150202,
-      150702,
-      151302,
-      131402
-     ],
-     "carry": [
-      151112,
-      131402
-     ],
-     "items": {
-      "150202": [
-       35030808,
-       35030308,
-       47030108
-      ],
-      "150302": [
-       35030505,
-       35030606,
-       47030508
-      ],
-      "150602": [
-       35030204,
-       47030102,
-       47030306
-      ]
-     },
-     "others": []
-    }
-   ],
-   "strategies": [
-    303801,
-    301001,
-    300801,
-    201101,
-    202501,
-    231701
-   ],
-   "environments": [
-    105,
-    110,
-    123
-   ]
-  },
-  {
    "id": "6afdfca2f14ddcde8eca8684",
    "title": "« 6 ATQ à ZdE 4 Rails d'argent pionniers »Welt en main dps écrasé tout sur son passage.",
    "author": "user_365758946",
@@ -2291,6 +2194,103 @@
     106,
     101,
     110
+   ]
+  },
+  {
+   "id": "6b01b5e312a0abef3146e23c",
+   "title": "« 6 Allégresse 5 Jeux Fabulunaires »Formation All Star",
+   "author": "MidonaPower",
+   "version": "4.7",
+   "edited_at": 1795274211,
+   "labels": [
+    "Boost rapide au Niv. 9"
+   ],
+   "hard": false,
+   "stages": [
+    {
+     "phase": "early",
+     "front": [
+      150102,
+      150602,
+      130602
+     ],
+     "back": [
+      150302,
+      150502
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "middle",
+     "front": [
+      150102,
+      150602,
+      130602
+     ],
+     "back": [
+      150302,
+      150502,
+      131302,
+      150202
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "final",
+     "front": [
+      150102,
+      150602,
+      151112,
+      130602
+     ],
+     "back": [
+      150302,
+      150502,
+      150202,
+      150702,
+      151302,
+      131402
+     ],
+     "carry": [
+      151112,
+      131402
+     ],
+     "items": {
+      "150202": [
+       35030808,
+       35030308,
+       47030108
+      ],
+      "150302": [
+       35030505,
+       35030606,
+       47030508
+      ],
+      "150602": [
+       35030204,
+       47030102,
+       47030306
+      ]
+     },
+     "others": []
+    }
+   ],
+   "strategies": [
+    303801,
+    301001,
+    300801,
+    201101,
+    202501,
+    231701
+   ],
+   "environments": [
+    105,
+    110,
+    123
    ]
   },
   {
@@ -2796,5 +2796,5 @@
    ]
   }
  ],
- "built_at": 1798296993
+ "built_at": 1798440380
 }
