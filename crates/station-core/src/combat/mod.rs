@@ -7,6 +7,7 @@ pub mod engine;
 pub mod lang;
 pub mod live;
 pub mod recruit;
+pub mod plan;
 pub mod rotations;
 pub mod setup;
 pub mod team;

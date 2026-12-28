@@ -5,6 +5,11 @@ use super::*;
 impl<'a> Sim<'a> {
     /// Ultimes disponibles : les soutiens d'abord, l'attaquant principal ensuite.
     pub(super) fn ults(&mut self) {
+        // Une occasion de plus passée pour les ultimes qu'on garde.
+        for i in 0..self.n_chars.min(4) {
+            let ready = self.caps[i].0 > 0.0 && self.units[i].energy + 1e-6 >= self.caps[i].0;
+            self.steps[i].held = if ready { self.steps[i].held.saturating_add(1) } else { 0 };
+        }
         for _ in 0..8 {
             if self.over {
                 return;
@@ -29,6 +34,13 @@ impl<'a> Sim<'a> {
                     if !ok {
                         continue;
                     }
+                }
+                if !self.moment(i) {
+                    continue;
+                }
+                let order = self.order(i, true);
+                if order.is_some_and(|o| self.steps[i].held <= o.wait) {
+                    continue;
                 }
                 // Le tour attendu ne viendra pas si l'autre est tombé.
                 if let Some(c) = self.style.cue.get(i).copied().flatten().map(usize::from) {
@@ -58,7 +70,12 @@ impl<'a> Sim<'a> {
             self.units[pick].energy = (self.units[pick].energy - cap).max(0.0);
             let _ = used;
             let saved = self.ult_begins(pick);
-            let tgt = self.main_foe_for(pick, tag::ULT);
+            let aim = self.order(pick, true).and_then(|o| self.aimed(o));
+            if pick < 4 {
+                self.steps[pick].ults += 1;
+                self.steps[pick].held = 0;
+            }
+            let tgt = aim.unwrap_or_else(|| self.main_foe_for(pick, tag::ULT));
             self.perform_named(pick, ULT, tgt, 0.0, 1.0);
             self.ult_ends(pick, saved);
         }
@@ -88,11 +105,72 @@ impl<'a> Sim<'a> {
         })
     }
 
+    /// Décision du plan pour le tour ou l'ultime à venir de ce personnage.
+    pub(super) fn order(&self, u: usize, ult: bool) -> Option<Order> {
+        let p = self.plan?;
+        let s = self.steps.get(u)?;
+        let (list, n) = if ult { (&p.ults, s.ults) } else { (&p.turns, s.turns) };
+        list.get(&(u as u8, n)).copied()
+    }
+
+    /// Le moment voulu pour cet ultime est-il venu ? Une attente trop longue s'arrête.
+    fn moment(&self, u: usize) -> bool {
+        const PATIENCE: u8 = 24;
+        let Some(when) = self.plan.and_then(|p| *p.when.get(u)?) else { return true };
+        let f = self.main_foe(u);
+        if f == NONE || self.steps[u].held > PATIENCE {
+            return true;
+        }
+        let foe = &self.units[f];
+        match when {
+            When::Broken => foe.broken || foe.max_tough <= 0.0,
+            When::Whole => !foe.broken,
+            When::Above(part) => foe.hp > self.max_hp(f) * part as f64 / 100.0,
+            When::Own => self.current == u,
+        }
+    }
+
+    fn aimed(&self, o: Order) -> Option<usize> {
+        self.foes().nth(o.aim? as usize)
+    }
+
     pub(super) fn choose(&mut self, u: usize) -> Option<Ready> {
         self.foresee = self.horizon(u);
-        let a = self.pick_play(u);
+        let wish = self.order(u, false).map_or(Play::Free, |o| o.play);
+        let forced = match wish {
+            Play::Free => {
+                let floor = self.plan.and_then(|p| *p.spend.get(u)?);
+                floor.filter(|&n| self.sp + 1e-9 >= n as f64).and_then(|_| self.forced(u, tag::SKILL))
+            }
+            Play::Basic => self.forced(u, tag::BASIC),
+            Play::Skill => self.forced(u, tag::SKILL),
+        };
+        let a = forced.or_else(|| self.pick_play(u));
         self.foresee = None;
         a
+    }
+
+    /// Attaque normale ou compétence voulue par le joueur, si elle est permise :
+    /// celle que le kit jouerait dans cet état, sinon sa forme de base.
+    fn forced(&mut self, u: usize, kind: Mask) -> Option<Ready> {
+        let no = self.souls[u].no;
+        if (kind == tag::SKILL && no[1]) || (kind == tag::BASIC && no[2]) {
+            return None;
+        }
+        let plays = self.plays[u].clone();
+        let c = Ctx { tgt: self.main_foe(u), ..self.ctx(self.first_inst(self.units[u].owner), u) };
+        let mut last = None;
+        for (name, cond) in &plays.uses {
+            let Some(a) = plays.abilities.iter().rev().find(|a| a.name == *name).filter(|a| a.tags & kind != 0) else { continue };
+            if -self.eval(&a.sp, &c) > self.sp + 1e-9 {
+                continue;
+            }
+            last = Some(a);
+            if cond.as_ref().is_none_or(|e| self.eval(e, &c) != 0.0) {
+                break;
+            }
+        }
+        last.cloned()
     }
 
     pub(super) fn pick_play(&mut self, u: usize) -> Option<Ready> {
@@ -166,8 +244,13 @@ impl<'a> Sim<'a> {
         }
         if self.units[u].active && !dazed && !(self.units[u].paused && u < self.n_chars) {
             self.action_begins(u);
-            if let Some(a) = self.choose(u) {
-                let tgt = self.main_foe(u);
+            let aim = self.order(u, false).and_then(|o| self.aimed(o));
+            let a = self.choose(u);
+            if u < self.n_chars.min(4) {
+                self.steps[u].turns += 1;
+            }
+            if let Some(a) = a {
+                let tgt = aim.unwrap_or_else(|| self.main_foe(u));
                 self.perform(u, &a, tgt, 0.0, 1.0);
             }
         }

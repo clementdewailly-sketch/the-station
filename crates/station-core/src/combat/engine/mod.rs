@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::book::Book;
 use super::lang::*;
+use super::plan::{Order, Plan, Play, Progress, When};
 use super::setup::{Attack, Fight, Fighter, Foe, Quirk, Shape, Style, Wave};
 
 mod actions;
@@ -417,6 +418,9 @@ pub struct Sim<'a> {
     /// Scripts des ennemis, s'ils sont connus.
     den: Option<Den<'a>>,
     souls: Vec<Soul<'a>>,
+    /// Décisions du joueur, et leur avancement par personnage.
+    plan: Option<&'a Plan>,
+    steps: [Progress; 4],
 }
 
 fn level_ratio(level: f64) -> f64 {
@@ -540,6 +544,8 @@ impl<'a> Sim<'a> {
             parts: [1.0; 9],
             stack: Vec::new(),
             last_aim: None,
+            plan: None,
+            steps: [Progress::default(); 4],
             lap: Lap { from: 0.0, counted: 0.0, len: fight.first, rate: 1.0 },
             guard: 0.0,
             line: Vec::new(),
@@ -556,6 +562,12 @@ impl<'a> Sim<'a> {
             .unwrap_or(s.carry);
         s.populate();
         s
+    }
+
+    /// Suit les décisions d'un joueur au lieu des seules règles de l'équipe.
+    pub fn with_plan(mut self, plan: &'a Plan) -> Self {
+        self.plan = Some(plan);
+        self
     }
 
     /// Joue avec de vrais tirages : critiques, cibles et chances d'effet.
