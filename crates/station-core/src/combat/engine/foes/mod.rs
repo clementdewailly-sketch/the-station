@@ -205,6 +205,8 @@ pub(super) struct Soul<'a> {
     vars: Vec<(i32, f64)>,
     marks: Vec<Mark<'a>>,
     holds: Vec<(u32, usize, Hold<'a>)>,
+    /// États posés par un effet de mode, que les scripts cherchent par leur nom.
+    brands: Vec<Sym>,
     /// Moments écoutés par au moins un état.
     hears: u128,
     // Résumé des états, refait par `refresh`.
@@ -270,6 +272,7 @@ impl Soul<'_> {
             vars: Vec::new(),
             marks: Vec::new(),
             holds: Vec::new(),
+            brands: Vec::new(),
             hears: 0,
             flags: 0,
             stats: [0.0; N_STATS],

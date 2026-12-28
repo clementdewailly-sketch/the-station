@@ -299,6 +299,8 @@ pub enum Stmt {
     FreeUlt { sel: Sel },
     /// `fixed` : robustesse retirée telle quelle, sans bonus ni super faille.
     Tough { sel: Sel, filter: Option<Expr>, n: Expr, fixed: bool },
+    /// État du jeu que les scripts des boss cherchent, posé sur le niveau ou sur des unités.
+    Stage { name: u16, on: Option<Sel> },
     /// Inflige des dégâts de faille comme si l'ennemi venait d'être brisé.
     Shatter { sel: Sel, mult: Expr },
 }
@@ -370,9 +372,11 @@ pub enum Event {
     Fatal,
     /// Un allié reçoit un bouclier.
     Shielded,
+    /// Un ennemi (`tgt`) change de phase.
+    Phase,
 }
 
-pub const N_EVENTS: usize = 39;
+pub const N_EVENTS: usize = 40;
 
 pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -414,6 +418,7 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("hurting", Event::Hurting),
     ("fatal", Event::Fatal),
     ("shielded", Event::Shielded),
+    ("phase", Event::Phase),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -573,3 +578,14 @@ pub const BASIC: u16 = 0;
 pub const SKILL: u16 = 1;
 pub const ULT: u16 = 2;
 pub const ELS: u16 = 3;
+
+/// Effet laissé par une rupture, dans l'ordre des éléments.
+pub const RUPTURES: [&str; 7] = [
+    "faille_saignement",
+    "faille_brulure",
+    "faille_gel",
+    "faille_choc",
+    "faille_erosion",
+    "faille_enchevetrement",
+    "faille_emprisonnement",
+];

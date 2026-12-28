@@ -43,6 +43,7 @@ impl<'a> Sim<'a> {
                 u.broken = false;
                 u.rem = GAUGE;
                 self.souls[f].phase += 1;
+                self.fire(Event::Phase, NONE, f, self.souls[f].phase as f64, 1.0, 0.0, 0);
                 self.claim(f);
                 continue;
             }
@@ -131,6 +132,13 @@ impl<'a> Sim<'a> {
             self.cut();
             if self.fight.renew {
                 self.lap = self.lap.renewed(self.time, self.fight.first);
+                // Comme au début d'un combat : chacun attend un tour complet. Énergie, PV et points
+                // de compétence restent ; les avances d'action de la nouvelle vague viennent après.
+                for u in &mut self.units[..self.foe0] {
+                    if u.active && !u.timer {
+                        u.rem = GAUGE;
+                    }
+                }
             }
             self.load_wave();
             self.tell(crate::combat::book::On::WaveMonster, Ev::NOTHING);

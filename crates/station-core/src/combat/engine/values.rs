@@ -203,10 +203,12 @@ impl<'a> Sim<'a> {
     pub(super) fn stat(&self, u: usize, s: Stat, c: &Ctx) -> f64 {
         let unit = &self.units[u];
         let mut v = unit.st.add[s as usize] + self.souls[u].stats[s as usize];
+        // Les réductions de dégâts se multiplient entre elles ; tout le reste s'ajoute.
+        let mix = |v: f64, x: f64| if s == Stat::Dr { 1.0 - (1.0 - v) * (1.0 - x) } else { v + x };
         for e in unit.effects.iter().filter(|e| e.stats & 1 << s as u32 != 0) {
             for m in &e.mods {
                 if m.0 == s && Self::matches(m.1, c.tags) {
-                    v += m.2 * e.stacks;
+                    v = mix(v, m.2 * e.stacks);
                 }
             }
         }
@@ -230,7 +232,7 @@ impl<'a> Sim<'a> {
                 self.busy.set(now);
             }
             if p.cond.as_ref().is_none_or(|cond| self.eval(cond, &pc) != 0.0) {
-                v += self.eval(&p.value, &pc);
+                v = mix(v, self.eval(&p.value, &pc));
             }
             if p.dynamic {
                 self.busy.set(busy);

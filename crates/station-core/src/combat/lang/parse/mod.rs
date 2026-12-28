@@ -108,6 +108,10 @@ pub fn parse(src: &str) -> Result<Library> {
     for n in ["basic", "skill", "ult", "els"] {
         names.id(n);
     }
+    // Effets de rupture : posés par le moteur, aucun kit ne les cite.
+    for n in RUPTURES {
+        names.id(n);
+    }
     let mut p = Parser { toks: lex(src)?, pos: 0, names, vars: Vec::new(), err_id: 0 };
     let mut scripts = HashMap::new();
     while p.pos < p.toks.len() {

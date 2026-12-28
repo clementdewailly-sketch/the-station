@@ -14,6 +14,17 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.11.1",
+    date: "28 décembre 2026",
+    notes: [
+      "Simulateur : l'effet de la nouvelle saison de Fantômes de l'apocalypse, commencée aujourd'hui, est pris en compte.",
+      "Simulateur : briser un ennemi laisse maintenant sa brûlure, son gel, son choc ou l'effet de son élément. Mydei et Achéron sont corrigés.",
+      "Mémoire du chaos : à chaque nouvelle vague, l'ordre des tours repart de zéro, comme en jeu. L'énergie, les PV et les points de compétence sont gardés.",
+      "Équipes et conseils peuvent changer : le classement suit mieux les vrais résultats de joueurs. Les durées restent optimistes avec un équipement parfait.",
+      "Import depuis le jeu : les traces d'un personnage ne sont plus oubliées quand l'app lit la page trop vite.",
+    ],
+  },
+  {
     version: "0.11.0",
     date: "28 décembre 2026",
     notes: [
