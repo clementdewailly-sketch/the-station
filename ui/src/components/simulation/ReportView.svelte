@@ -27,6 +27,8 @@
   const icon = (id: number) => catalogue.characters.get(id)?.icon ?? "";
   const special = $derived(node.waves.flat().some((f) => f.rank === 2 && f.toughness <= 0));
   const assumed = $derived(report.allies.filter((a) => a.assumed));
+  /** Effets du combat que la simulation ne connaît pas encore : à dire avec le résultat, pas en bas de page. */
+  const ignored = $derived([...node.effects, ...node.choices].filter((e) => !e.simulated).map((e) => `«\u00a0${gendered(e.name)}\u00a0»`));
   const approximations = $derived([
     ...report.allies.flatMap((a) => a.gaps.map((g) => `${who(a.id)} : ${g}`)),
     ...node.waves.flat().filter((f) => f.gaps !== 0).map((f) => (f.gaps === null ? `Le comportement de ${gendered(f.name)} est inconnu.` : `${gendered(f.name)} : ${f.gaps} ${f.gaps > 1 ? "détails de son comportement ne sont" : "détail de son comportement n'est"} pas encore ${f.gaps > 1 ? "reproduits" : "reproduit"}.`)),
@@ -80,6 +82,9 @@
       {/each}
     </div>
   </div>
+  {#if ignored.length}
+    <p class="notice small">Résultat à prendre avec prudence : la simulation ne compte pas encore {new Intl.ListFormat("fr-FR").format(ignored)}, {ignored.length > 1 ? "des effets" : "un effet"} de ce combat.</p>
+  {/if}
   {#if assumed.length}
     <p class="notice small">Reliques inconnues pour {assumed.map((a) => who(a.id)).join(", ")} : un build recommandé est supposé. Importe tes personnages pour un résultat qui te ressemble.</p>
   {/if}
