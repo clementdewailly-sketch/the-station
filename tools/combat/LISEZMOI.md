@@ -140,3 +140,11 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 - `on touch` se déclenche la première fois qu'une attaque alliée touche un ennemi (`tgt`), avant ses dégâts ; `on dottick` à chaque dégât sur la durée reçu, y compris ceux que `proc` provoque (`n` vaut 1 au début du tour de l'ennemi, 0 sinon).
 - `on implant` se déclenche quand quelqu'un pose une faiblesse (`src` la pose, `tgt` la reçoit) ; `tough … n fixed` retire `n` points de robustesse sans bonus d'efficacité ni rupture extrême. « Subit plus de dégâts de la part de X » s'écrit `pass vuln … to foes if … && same(src, self)`, sinon toute l'équipe en profite.
 - Une conversion de stats (« gagne X % de son Allégresse ») lit la stat complète, conversions des autres comprises : `stat()` écarte seulement celle qui est déjà en cours de calcul. Exception : ce que les scripts versent dans `…Convert` ne se convertit pas à son tour. Pour l'Allégresse, l'écrire `elaconv`, et lire `elabase` pour convertir (zone de Yao Guang, soins de Perle).
+
+## Chercher une stratégie
+
+`crates/station-core/src/combat/plan.rs` décrit ce qu'un joueur décide à la place des règles simples de l'équipe : attaque ou compétence à un tour donné, ennemi visé, ultime gardé un certain nombre d'occasions. Sans plan, le moteur joue comme avant. Trois essais de `tests/bosses.rs` s'en servent, avec RANG, COMBAT, EQUIPE, BUILDS, CONES et QUALITE :
+
+- `plan` cherche un plan court et plus rapide (ESSAIS, TIRAGES, GERME, PRIX : gain minimal exigé de chaque décision), puis le vérifie sur 400 combats neufs ;
+- `regles` mesure des règles valables tout le combat ;
+- `essai` rejoue des plans écrits à la main (PLANS), aussi avec 5 % de PV ennemis en plus ou en moins. Un gain qui disparaît à ces PV-là ne vaut que pour cet équipement.

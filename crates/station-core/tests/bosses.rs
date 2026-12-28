@@ -10,7 +10,7 @@ use station_core::combat::live::Duel;
 use station_core::combat::engine::{Outcome, Sim};
 use station_core::combat::lang::{parse, Library, Stat};
 use station_core::combat::rotations::Rotations;
-use station_core::combat::setup::{fighter, ConeRef, Data, Fighter, RelicRef};
+use station_core::combat::setup::{Style, fighter, ConeRef, Data, Fighter, RelicRef};
 use station_core::combat::{builds, team};
 use station_core::kits::{Kits, Tier};
 use station_core::complement::Complement;
@@ -295,5 +295,230 @@ fn fiche() {
             s.base_hp * (1.0 + a(HpP)) + a(Hp), s.base_atk * (1.0 + a(AtkP)) + a(Atk), s.base_def * (1.0 + a(DefP)) + a(Def),
             s.base_spd * (1.0 + a(SpdP)) + a(Spd), 100.0 * a(Cr), 100.0 * a(Cd), 100.0 * a(Be), 100.0 * a(Dmg)
         );
+    }
+}
+
+/// Règles simples valables tout le combat : le gain de chacune seule, puis réunies.
+#[test]
+#[ignore]
+fn regles() {
+    use station_core::combat::advice::parallel;
+    use station_core::combat::plan::{Plan, When};
+    let b = bench(&var("EQUIPE", "1310,1225,1303,1321".to_string()));
+    let n = &b.rot.rotations[var("RANG", 0usize)].nodes[var("COMBAT", 0usize)];
+    let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
+    let style = Duel { fight: &fight, lib: &b.lib, team: &b.team }.style().0;
+    let run = |p: &Plan, from: u64, k: u64| {
+        let seeds: Vec<u64> = (from..from + k).collect();
+        let l = parallel(&seeds, |&s| {
+            let o = Sim::new(&fight, &b.team, &b.lib.names, style, false).with_plan(p).with_dice(s).run();
+            (o.cleared, o.time, if o.cleared { 0.5 * (o.clear_time + o.time) } else { fight.limit * (3.0 - (o.useful / o.total_hp.max(1.0)).min(1.0)) })
+        });
+        let won: Vec<f64> = l.iter().filter(|x| x.0).map(|x| x.1).collect();
+        (l.iter().map(|x| x.2).sum::<f64>() / k as f64, won.len() as f64 / k as f64 * 100.0, won.iter().sum::<f64>() / won.len().max(1) as f64)
+    };
+    let mut rules: Vec<(String, usize, Plan)> = Vec::new();
+    for (i, name) in b.names.iter().enumerate() {
+        for w in [When::Broken, When::Whole, When::Above(10), When::Above(20), When::Above(35), When::Own] {
+            let mut p = Plan::default();
+            p.when[i] = Some(w);
+            rules.push((format!("{name} ultime {w:?}"), i, p));
+        }
+        for s in [1u8, 2, 3, 4, 5, 6] {
+            let mut p = Plan::default();
+            p.spend[i] = Some(s);
+            rules.push((format!("{name} compétence dès {s}"), i + 4, p));
+        }
+    }
+    let show = |t: &str, p: &Plan| {
+        let (c, w, t2) = run(p, 5001, 400);
+        println!("{t:<44} coût {c:7.1} | {w:5.1} % | {t2:6.1} VA");
+    };
+    show("sans règle", &Plan::default());
+    for (t, _, p) in &rules {
+        show(t, p);
+    }
+    // Ajoute la meilleure règle tant qu'elle gagne quelque chose.
+    let (mut p, mut c) = (Plan::default(), run(&Plan::default(), 1, 64).0);
+    loop {
+        let mut top: Option<(f64, Plan, String)> = None;
+        for (t, i, r) in &rules {
+            let mut q = p.clone();
+            if *i < 4 { q.when[*i] = r.when[*i] } else { q.spend[*i - 4] = r.spend[*i - 4] }
+            let d = run(&q, 1, 64).0;
+            if d < c - 1.0 && top.as_ref().is_none_or(|x| d < x.0) {
+                top = Some((d, q, t.clone()));
+            }
+        }
+        let Some((d, q, t)) = top else { break };
+        (c, p) = (d, q);
+        show(&format!("+ {t}"), &p);
+    }
+}
+
+/// Rejoue des plans écrits à la main, séparés par « | » : « T0.9=S2 » (10e tour du
+/// premier : compétence sur le 3e ennemi), « U0.0=12 » (son 1er ultime attend 12 occasions).
+#[test]
+#[ignore]
+fn essai() {
+    use station_core::combat::advice::parallel;
+    use station_core::combat::plan::{Plan, Play};
+    let b = bench(&var("EQUIPE", "1310,1225,1303,1321".to_string()));
+    let n = &b.rot.rotations[var("RANG", 0usize)].nodes[var("COMBAT", 0usize)];
+    let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
+    let style = Duel { fight: &fight, lib: &b.lib, team: &b.team }.style().0;
+    for text in var("PLANS", String::new()).split('|') {
+        let mut p = Plan::default();
+        for word in text.split_whitespace() {
+            let (key, what) = word[1..].split_once('=').unwrap();
+            let (u, k) = key.split_once('.').unwrap();
+            let key = (u.parse().unwrap(), k.parse().unwrap());
+            if word.starts_with('U') {
+                p.ults.entry(key).or_default().wait = what.parse().unwrap();
+            } else {
+                let o = p.turns.entry(key).or_default();
+                o.play = match &what[..1] { "S" => Play::Skill, "B" => Play::Basic, _ => Play::Free };
+                o.aim = what[1..].parse().ok();
+            }
+        }
+        let mut line = String::new();
+        for (hp, delay) in [(1.0, 1.0), (0.95, 1.0), (1.05, 1.0), (1.0, 0.9)] {
+            let style = Style { foe_hp: hp, foe_delay: delay, ..style };
+            let seeds: Vec<u64> = (5001..=5400).collect();
+            let l = parallel(&seeds, |&s| {
+                let o = Sim::new(&fight, &b.team, &b.lib.names, style, false).with_plan(&p).with_dice(s).run();
+                (o.cleared, o.time)
+            });
+            let won: Vec<f64> = l.iter().filter(|x| x.0).map(|x| x.1).collect();
+            line += &format!(" | {:3.0} % {:6.0} VA", won.len() as f64 / 4.0, won.iter().sum::<f64>() / won.len().max(1) as f64);
+        }
+        println!("{line} : {text}");
+        if var("FILM", 0) == 1 {
+            show(&b, &Sim::new(&fight, &b.team, &b.lib.names, style, true).with_plan(&p).with_dice(5001).run());
+        }
+    }
+}
+
+/// Cherche un plan de jeu plus rapide : RANG, COMBAT, EQUIPE, ESSAIS, TIRAGES.
+#[test]
+#[ignore]
+fn plan() {
+    use station_core::combat::advice::parallel;
+    use station_core::combat::plan::{Order, Plan, Play};
+    let b = bench(&var("EQUIPE", "1310,1225,1303,1321".to_string()));
+    let n = &b.rot.rotations[var("RANG", 0usize)].nodes[var("COMBAT", 0usize)];
+    let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
+    let duel = Duel { fight: &fight, lib: &b.lib, team: &b.team };
+    let style = duel.style().0;
+    let play = |p: &Plan, seed: u64, film: bool| Sim::new(&fight, &b.team, &b.lib.names, style, film).with_plan(p).with_dice(seed).run();
+    let price = |o: &Outcome| if o.cleared { 0.5 * (o.clear_time + o.time) } else { fight.limit * (3.0 - (o.useful / o.total_hp.max(1.0)).min(1.0)) };
+    let seeds: Vec<u64> = (1..=var("TIRAGES", 24)).collect();
+    // Chaque décision doit rapporter au moins PRIX : un plan court se retient et s'explique.
+    let fee = |p: &Plan| var("PRIX", 3.0) * (p.turns.len() + p.ults.len()) as f64;
+    let cost = |p: &Plan, stop: f64| {
+        // Les premiers tirages écartent déjà la plupart des mauvais plans.
+        let k = seeds.len() / 4;
+        let a: f64 = parallel(&seeds[..k], |&s| price(&play(p, s, false))).iter().sum();
+        if a / k as f64 + fee(p) > stop * 1.08 {
+            return f64::MAX;
+        }
+        fee(p) + (a + parallel(&seeds[k..], |&s| price(&play(p, s, false))).iter().sum::<f64>()) / seeds.len() as f64
+    };
+    let judge = |p: &Plan| {
+        let fresh: Vec<u64> = (5001..=5400).collect();
+        let l = parallel(&fresh, |&s| {
+            let o = play(p, s, false);
+            (o.cleared, o.time)
+        });
+        let mut t: Vec<f64> = l.iter().filter(|x| x.0).map(|x| x.1).collect();
+        t.sort_by(f64::total_cmp);
+        let q = |p: f64| t.get(((t.len() as f64 - 1.0) * p) as usize).copied().unwrap_or(0.0);
+        format!("{}/{} ; {:.0} / {:.0} / {:.0}, moyenne {:.1}", t.len(), l.len(), q(0.1), q(0.5), q(0.9), t.iter().sum::<f64>() / t.len().max(1) as f64)
+    };
+    let none = Plan::default();
+    let base = cost(&none, f64::MAX);
+    println!("{style:?}\nsans plan {base:.1} | neufs {}", judge(&none));
+    let first = play(&none, 1, false);
+    let mut rng = var("GERME", 7u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut roll = |n: u64| {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        (rng >> 11) % n
+    };
+    let foes = fight.waves.iter().map(|w| w.foes.len()).max().unwrap_or(1) as u64;
+    let (mut now, mut at) = (none.clone(), base);
+    let (mut top, mut best) = (none.clone(), base);
+    let tries = var("ESSAIS", 1500u64);
+    for k in 0..tries {
+        let mut p = now.clone();
+        for _ in 0..1 + roll(3) {
+            let u = roll(4) as u8;
+            let a = &first.allies[u as usize];
+            if roll(5) == 0 && !(p.turns.is_empty() && p.ults.is_empty()) {
+                let i = roll((p.turns.len() + p.ults.len()) as u64) as usize;
+                if i < p.turns.len() {
+                    let key = *p.turns.keys().nth(i).unwrap();
+                    p.turns.remove(&key);
+                } else {
+                    let key = *p.ults.keys().nth(i - p.turns.len()).unwrap();
+                    p.ults.remove(&key);
+                }
+            } else if roll(5) < 3 {
+                let o = p.turns.entry((u, roll(a.turns as u64 + 2) as u16)).or_default();
+                if roll(3) > 0 {
+                    o.play = [Play::Free, Play::Basic, Play::Skill][roll(3) as usize];
+                } else {
+                    o.aim = [None, Some(roll(foes + 2) as u8)][roll(2) as usize];
+                }
+            } else {
+                let o = p.ults.entry((u, roll(a.ults as u64 + 2) as u16)).or_default();
+                o.wait = roll(14) as u8;
+            }
+        }
+        p.turns.retain(|_, o| *o != Order::default());
+        p.ults.retain(|_, o| *o != Order::default());
+        let heat = 0.012 * base * (1.0 - k as f64 / tries as f64).powi(2);
+        let c = cost(&p, at + heat);
+        if c < at + heat * (roll(1000) as f64 / 1000.0) {
+            (now, at) = (p, c);
+            if at < best {
+                (top, best) = (now.clone(), at);
+            }
+        }
+        if k % 500 == 499 {
+            (now, at) = (top.clone(), best);
+        }
+    }
+    // Ne garder que les décisions qui comptent, avec ce que coûte leur oubli.
+    let mut left = true;
+    while left {
+        left = false;
+        for ult in [false, true] {
+            for key in if ult { &top.ults } else { &top.turns }.keys().copied().collect::<Vec<_>>() {
+                let mut p = top.clone();
+                if ult { p.ults.remove(&key) } else { p.turns.remove(&key) };
+                let c = cost(&p, f64::MAX);
+                if c <= best {
+                    (top, best, left) = (p, c, true);
+                }
+            }
+        }
+    }
+    println!("plan {best:.1} | neufs {}", judge(&top));
+    for ult in [false, true] {
+        let list = if ult { &top.ults } else { &top.turns };
+        for (key, o) in list {
+            let mut p = top.clone();
+            if ult { p.ults.remove(key) } else { p.turns.remove(key) };
+            println!("  {} {} n° {} : {o:?} ; sans : {:+.1}", b.names[key.0 as usize], if ult { "ultime" } else { "tour" }, key.1 + 1, cost(&p, f64::MAX) - best);
+        }
+    }
+    println!("{}", serde_json::to_string(&(top.turns.iter().collect::<Vec<_>>(), top.ults.iter().collect::<Vec<_>>())).unwrap());
+    if var("FILM", 1) == 1 {
+        for p in [&none, &top] {
+            println!("=====");
+            show(&b, &play(p, 5001, true));
+        }
     }
 }
