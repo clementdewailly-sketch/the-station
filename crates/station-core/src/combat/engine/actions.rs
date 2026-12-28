@@ -14,7 +14,11 @@ impl<'a> Sim<'a> {
     }
 
     pub(super) fn perform(&mut self, u: usize, a: &Ready, tgt: usize, punch: f64, mult: f64) {
-        if self.depth >= MAX_DEPTH || self.over || (u < self.n_chars && !self.units[u].active) {
+        if self.depth >= MAX_DEPTH {
+            self.too_deep();
+            return;
+        }
+        if self.over || (u < self.n_chars && !self.units[u].active) {
             return;
         }
         self.depth += 1;

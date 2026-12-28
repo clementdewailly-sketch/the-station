@@ -323,6 +323,11 @@ impl Book {
         self.index.get(s).copied().unwrap_or(0)
     }
 
+    /// Drapeau de comportement, par son nom dans le jeu ; 0 si aucun script ne le cite.
+    pub fn flag(&self, s: &str) -> Flags {
+        self.flags.get(s).filter(|i| **i < 128).map_or(0, |i| 1 << i)
+    }
+
     pub fn name(&self, s: Sym) -> &str {
         self.syms.get(s as usize).map_or("", |s| s)
     }

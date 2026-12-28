@@ -244,6 +244,10 @@ impl Parser {
             "useels" => Stmt::Els { sel: self.sel()?, filter: self.filter()?, n: self.expr()? },
             "freeult" => Stmt::FreeUlt { sel: self.sel()? },
             "tough" => Stmt::Tough { sel: self.sel()?, filter: self.filter()?, n: self.expr()?, fixed: self.word("fixed") },
+            "stage" => {
+                let name = self.name()?;
+                Stmt::Stage { name, on: if self.word("on") { Some(self.sel()?) } else { None } }
+            }
             "shatter" => Stmt::Shatter { sel: self.sel()?, mult: self.expr()? },
             v => {
                 let Some(var) = self.vars.iter().position(|x| x.0 == v) else {

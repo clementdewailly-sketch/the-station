@@ -1,0 +1,245 @@
+//! Règles de calcul du jeu, vérifiées une à une avec de petits kits écrits pour l'essai.
+
+mod commun;
+
+use commun::*;
+use station_core::combat::builds;
+use station_core::combat::engine::{Outcome, Sim};
+use station_core::combat::lang::parse;
+use station_core::combat::setup::{fighter, Attack, Build, Fight, Fighter, Foe, Shape, Style, Wave};
+use station_core::kits::{Kits, Tier};
+
+/// Dégâts de rupture de base au niveau 80.
+const BREAK: f64 = 3767.5533;
+
+fn dummy(boss: bool) -> Foe {
+    Foe {
+        id: 1,
+        hp: 1e9,
+        atk: 0.0,
+        speed: 100.0,
+        level: 80.0,
+        weak: 0x7f,
+        res: [0.0; 7],
+        toughness: 60.0,
+        phases: 1,
+        elite: boss,
+        boss,
+        effect_res: 0.0,
+        delay: None,
+        attacks: vec![Attack { mult: 1.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
+        quirk: Default::default(),
+    }
+}
+
+/// Un personnage de niveau 80 sans équipement, avec le kit donné, contre ces ennemis.
+fn duel(kit: &str, foes: Vec<Foe>, limit: f64) -> Outcome {
+    duel_at(80, kit, foes, limit)
+}
+
+fn duel_at(level: u32, kit: &str, foes: Vec<Foe>, limit: f64) -> Outcome {
+    waves(1102, level, kit, vec![foes], limit, false)
+}
+
+fn waves(id: u32, level: u32, kit: &str, foes: Vec<Vec<Foe>>, limit: f64, renew: bool) -> Outcome {
+    let mut f = fixtures();
+    f.lib = parse(kit).unwrap_or_else(|e| panic!("{e}"));
+    let b = Build { character: id, level, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap()];
+    let fight = Fight {
+        waves: foes.into_iter().map(|foes| Wave { chip: 0.0, horde: false, foes }).collect(),
+        modes: Vec::new(),
+        limit,
+        first: 150.0,
+        renew,
+        minions: Vec::new(),
+        guest_atk: 1.0,
+        guest_spd: 1.0,
+        book: None,
+    };
+    Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run()
+}
+
+/// Rompt l'ennemi au premier coup, avec cet élément.
+fn broken(el: &str, foe: Foe) -> Outcome {
+    let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit one 0.001 atk el {el} t (n == 0 ? 20 : 0); n = 1 }} }}");
+    duel(&kit, vec![foe], 140.0)
+}
+
+/// Premier dégât continu de rupture subi par l'ennemi, défense retirée.
+fn tick(o: &Outcome) -> f64 {
+    let turn = o.film.iter().position(|f| f.kind == "turn" && f.who != 0).unwrap();
+    o.film[turn].blows.iter().find(|b| b.scale == "break").map_or(0.0, |b| b.dmg / 0.5)
+}
+
+/// Quelques niveaux de `AvatarBreakDamage`, dont ceux que les joueurs montent encore.
+#[test]
+fn la_rupture_suit_le_niveau() {
+    let kit = "char 1102 { role dps\n var n\n use basic\n basic { hit one 0.001 atk el Fire t (n == 0 ? 20 : 0); n = 1 } }";
+    let mut last = 0.0;
+    for level in 1..=80 {
+        let o = duel_at(level, kit, vec![dummy(true)], 140.0);
+        let l = level as f64 + 20.0;
+        let base = tick(&o) * 0.5 / (l / (l + 100.0));
+        assert!(base > last, "niveau {level} : {base:.1} après {last:.1}");
+        last = base;
+        let known = match level {
+            1 => 54.0,
+            10 => 85.86844,
+            50 => 774.9041,
+            80 => BREAK,
+            _ => continue,
+        };
+        assert!((base / known - 1.0).abs() < 1e-3, "niveau {level} : {base:.1} au lieu de {known:.1}");
+    }
+}
+
+#[test]
+fn la_rupture_laisse_son_effet() {
+    let near = |a: f64, b: f64, what: &str| assert!((a / b - 1.0).abs() < 1e-3, "{what} : {a:.1} au lieu de {b:.1}");
+    near(tick(&broken("Fire", dummy(true))), BREAK, "brûlure");
+    near(tick(&broken("Thunder", dummy(true))), 2.0 * BREAK, "choc");
+    near(tick(&broken("Wind", dummy(true))), 3.0 * BREAK, "érosion d'un boss");
+    near(tick(&broken("Wind", dummy(false))), BREAK, "érosion d'un ennemi ordinaire");
+    near(tick(&broken("Physical", dummy(true))), 2.0 * BREAK, "saignement plafonné");
+    let small = Foe { hp: 20_000.0, ..dummy(true) };
+    near(tick(&broken("Physical", small)), 0.07 * 20_000.0, "saignement d'un boss à peu de PV");
+    let small = Foe { hp: 20_000.0, ..dummy(false) };
+    near(tick(&broken("Physical", small)), 0.16 * 20_000.0, "saignement d'un ennemi ordinaire");
+}
+
+#[test]
+fn le_gel_fait_passer_un_tour() {
+    let hits = |o: &Outcome| o.film.iter().filter(|f| f.kind == "foe").count();
+    let (ice, fire) = (hits(&broken("Ice", dummy(false))), hits(&broken("Fire", dummy(false))));
+    assert!(ice < fire, "gelé : {ice} attaques, brûlé : {fire}");
+}
+
+#[test]
+fn enchevetrement_et_emprisonnement() {
+    // Deux attaques reçues avant le tour de l'ennemi : un cumul au départ, un de plus à chacune.
+    let kit = "char 1102 { role dps\n var n\n use basic\n basic { hit one 0.001 atk el Quantum t (n == 0 ? 20 : 0); n += 1; if n < 3 { adv self 1 } } }";
+    // Le retard de base (25 %) et celui de l'enchevêtrement (20 %) mènent son tour à 145.
+    let o = duel(kit, vec![dummy(true)], 149.0);
+    assert!((tick(&o) / (0.6 * 3.0 * BREAK) - 1.0).abs() < 1e-3, "{}", tick(&o) / BREAK);
+    let o = broken("Imaginary", dummy(true));
+    let foe = |f: &station_core::combat::engine::Frame| f.state.iter().find(|s| s.foe == 1).map(|s| s.speed);
+    assert!(o.film.iter().filter_map(foe).any(|v| (v - 90.0).abs() < 1e-6), "jamais ralenti");
+}
+
+/// Avec 100 % de RÉS aux effets, la rupture ne laisse rien.
+#[test]
+fn resistance_de_l_ennemi() {
+    let tough = || Foe { effect_res: 1.0, ..dummy(true) };
+    assert_eq!(tick(&broken("Fire", tough())), 0.0);
+}
+
+/// Deux réductions de 50 % laissent un quart des dégâts, pas zéro.
+#[test]
+fn les_reductions_se_multiplient() {
+    let hit = |passives: &str| {
+        let o = duel(&format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.001 atk }}\n {passives} }}"), vec![Foe { atk: 100.0, ..dummy(true) }], 140.0);
+        o.allies[0].taken
+    };
+    let ratio = hit("pass dr 0.5\n pass dr 0.5") / hit("");
+    assert!((ratio - 0.25).abs() < 1e-6, "{ratio}");
+}
+
+/// Une compétence de zone n'entame pas autant la robustesse des voisins que celle de la cible.
+#[test]
+fn robustesse_des_voisins() {
+    let mut f = fixtures();
+    f.lib = parse("char 8001 { role dps\n use skill\n basic { hit one 0.001 atk }\n skill sp 0 { hit blast 0.001 atk } }").unwrap();
+    let b = Build { character: 8001, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap()];
+    let foes = vec![Foe { toughness: 300.0, ..dummy(true) }; 3];
+    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+    let shot = o.film.iter().find(|x| x.kind == "skill").unwrap();
+    let mut lost: Vec<f64> = shot.state.iter().filter(|s| s.foe == 1).map(|s| s.max_tough - s.tough).collect();
+    lost.sort_by(f64::total_cmp);
+    assert_eq!(lost, [30.0, 30.0, 60.0]);
+}
+
+fn expert(f: &Fixtures, ids: &[u32]) -> Vec<Fighter> {
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let d = f.data();
+    ids.iter()
+        .map(|i| {
+            let k = kits.character(*i).unwrap();
+            let cone = k.kits.iter().find(|k| k.tier == Tier::Expert).and_then(|k| k.cones.first()).copied();
+            fighter(&d, &builds::model(&d, k, Tier::Expert, cone, 5.0).unwrap()).unwrap()
+        })
+        .collect()
+}
+
+/// Mydei : « Dieu déicide » coûte 150 points de charge et n'en rend aucun, même si
+/// son cône lui retire des PV avant chaque attaque.
+#[test]
+fn mydei_ne_se_relance_pas_sans_fin() {
+    let f = frozen();
+    let team = expert(&f, &[1404, 1415, 1512, 1409]);
+    let mut most = 0;
+    for n in f.rot.rotations.iter().flat_map(|r| &r.nodes) {
+        let fight = f.rot.fight(n, n.choices.first().copied(), &f.lib);
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).with_dice(1).run();
+        assert!(o.snags.is_empty(), "{:?}", o.snags);
+        let mut row = 0;
+        for x in o.film.iter().filter(|x| matches!(x.kind, "turn" | "skill" | "ult")) {
+            row = if x.label == "godslayer" { row + 1 } else { 0 };
+            most = most.max(row);
+        }
+    }
+    assert!((1..=2).contains(&most), "{most} de suite");
+}
+
+/// La Protection inébranlable du boss, une fois rompue, rend leur ultime à toute l'équipe.
+#[test]
+fn recompense_de_la_protection() {
+    let mut f = frozen();
+    let n = f.rot.rotations.iter().find(|r| r.id == 3022).unwrap().nodes[1].clone();
+    assert!(n.effects.contains(&3110018));
+    let ults = |f: &Fixtures| {
+        let team = expert(f, &[1501, 1511, 1502, 1503]);
+        let fight = f.rot.fight(&n, n.choices.first().copied(), &f.lib);
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        let full = |x: &station_core::combat::engine::Frame| x.state.iter().filter(|s| s.cap > 0.0 && s.energy >= s.cap).count();
+        (o.film.iter().map(full).max().unwrap(), o.allies.iter().map(|a| a.ults).sum::<u32>(), o.time)
+    };
+    let with = ults(&f);
+    let plain = include_str!("../../../src-tauri/catalogue/combat.txt").replace("stage MStrongChallengeEX_BEMark_SP;", "");
+    f.lib = parse(&plain).unwrap();
+    let without = ults(&f);
+    assert!(with.0 > without.0 || with.1 > without.1, "{with:?} contre {without:?}");
+}
+
+/// Mémoire du chaos : une nouvelle vague rend à chacun un tour complet, comme un nouveau combat.
+/// Ailleurs (Fiction pure), chacun garde sa place dans l'ordre d'action.
+#[test]
+fn une_vague_du_chaos_remet_les_valeurs_d_action() {
+    // Le choc achève l'ennemi à son propre tour, au milieu de l'attente du personnage.
+    let kit = "char 1102 { role dps\n use basic\n basic { hit one 0.001 atk; dot one choc 1000 atk el Thunder dur 3 } }";
+    let small = || Foe { hp: 5000.0, toughness: 1e6, speed: 160.0, ..dummy(true) };
+    let next = |renew| {
+        let o = waves(1102, 80, kit, vec![vec![small()], vec![dummy(true)]], 300.0, renew);
+        let wave = o.film.iter().position(|f| f.kind == "wave").expect("seconde vague");
+        let turn = o.film[wave..].iter().find(|f| f.kind == "turn" && f.who == 0).unwrap();
+        let before: Vec<f64> = o.film[..wave].iter().filter(|f| f.kind == "turn" && f.who == 0).map(|f| f.at).collect();
+        (before, o.film[wave].at, turn.at)
+    };
+    let (before, wave, turn) = next(true);
+    let full = before[0];
+    assert!(wave > before[before.len() - 1] + 1.0, "la vague doit finir hors du tour du personnage");
+    assert!((turn - wave - full).abs() < 0.01, "tour complet : {turn:.1} après une vague à {wave:.1}");
+    let (before, _, turn) = next(false);
+    assert!((turn - before[before.len() - 1] - full).abs() < 0.01, "la place dans l'ordre est gardée : {turn:.1}");
+}
+
+/// « Chemin de la réalisation » : la technique d'Achéron rend un point après l'ultime.
+#[test]
+fn la_technique_d_acheron_rend_un_point() {
+    let kit = include_str!("../../../src-tauri/catalogue/combat.txt");
+    let o = waves(1308, 80, kit, vec![vec![dummy(true)]], 2000.0, false);
+    let ults: Vec<f64> = o.film.iter().filter(|f| f.kind == "ult").map(|f| f.state[0].energy).collect();
+    assert_eq!(ults[..2], [1.0, 0.0], "seul l'ultime qui suit la technique rend un point");
+}

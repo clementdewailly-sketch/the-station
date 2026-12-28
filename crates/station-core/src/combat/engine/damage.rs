@@ -27,7 +27,8 @@ impl<'a> Sim<'a> {
         let mult = 1.0 + self.stat(a, Stat::Mult, c);
         let truth = 1.0 + self.stat(a, Stat::True, c);
         let armor = if foe.quirk == Quirk::Shell && !foe.broken { 0.4 } else { 1.0 };
-        [def, res, vuln, shell, mult * truth * armor * soul.taken * self.souls[a].dealt]
+        let less = 1.0 - self.stat(f, Stat::Dr, c);
+        [def, res, vuln, shell, mult * truth * armor * less.max(0.0) * soul.taken * self.souls[a].dealt]
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -124,7 +125,8 @@ impl<'a> Sim<'a> {
             let old = self.factors(a, f, el, c)[2];
             dmg *= (old + v).max(0.01) / old;
         }
-        if d != 0.0 {
+        // Rupture et Allégresse ignorent les bonus de dégâts, comme dans `strike`.
+        if d != 0.0 && c.tags & (tag::BREAK | tag::ELA) == 0 {
             let old = 1.0 + self.stat(a, Stat::Dmg, c) + self.units[a].st.elem[el as usize];
             dmg *= (old + d).max(0.0) / old;
         }
@@ -201,7 +203,7 @@ impl<'a> Sim<'a> {
             return;
         }
         let hc = Ctx { tgt: f, u: a, src: a, tags: c.tags | tag::element(el), ..*c };
-        let amount = if fixed { raw } else { raw * (1.0 + self.stat(a, Stat::Wbe, &hc)) };
+        let amount = if fixed { raw } else { raw * (1.0 + self.stat(a, Stat::Wbe, &hc)).min(3.0) };
         let any = self.stat(a, Stat::NoWeak, &hc);
         let factor = if self.is_weak(f, el) { 1.0 } else { any.min(1.0) };
         if self.units[f].broken {
@@ -248,25 +250,34 @@ impl<'a> Sim<'a> {
         let be = self.stat(a, Stat::Be, &bc);
         let boss = self.units[f].boss || self.units[f].elite;
         let mut delay = 0.25;
-        let elite = if boss { 3.0 } else { 1.0 };
-        let mut dot = |id: &str, mult: f64, dur: i32| {
-            if let Some(id) = self.names.find(id) {
+        // L'effet de l'élément a 150 % de chances de base ; le retard de 25 %, lui, est sûr.
+        let id = self.names.find(RUPTURES[el as usize]);
+        let chance = 1.5 * self.shrug(f, el);
+        let p = self.land(chance, a, f);
+        if let Some(id) = id.filter(|_| p > 0.0) {
+            // Saignement : une part des PV max, plafonnée.
+            let part = if boss { 0.07 } else { 0.16 } * self.top(f) / (BREAK_BASE * level_ratio(self.units[a].level));
+            let (mult, dur, stacks) = match el {
+                0 => (part.min(2.0 * size), 2, 1.0),
+                1 | 2 => (1.0, if el == 1 { 2 } else { 1 }, 1.0),
+                3 => (2.0, 2, 1.0),
+                4 => (1.0, 2, if boss { 3.0 } else { 1.0 }),
+                // Un cumul de plus à chaque attaque reçue, voir `engage`.
+                _ => (0.6 * size, 1, 1.0),
+            };
+            if el < 6 {
                 let u = &mut self.units[f];
                 u.dots.retain(|d| d.id != id);
-                u.dots.push(Dot { id, src: a, el, mult, scale: Scale::Break, dur, stacks: 1.0 });
+                u.dots.push(Dot { id, src: a, el, mult: mult * p, scale: Scale::Break, dur, stacks });
+            } else {
+                self.apply(f, id, a, 1, Tick::Holder, 1.0, 1.0, false, true, vec![(Stat::SpdP, 0, -0.1 * p)]);
             }
-        };
-        match el {
-            0 => dot("faille_saignement", 2.0 * size, 2),
-            1 => dot("faille_brulure", 1.0, 2),
-            2 => dot("faille_gel", 1.0, 1),
-            3 => dot("faille_choc", 2.0, 2),
-            4 => dot("faille_erosion", elite, 2),
-            5 => {
-                dot("faille_enchevetrement", 0.6 * size * 3.0, 1);
-                delay += 0.2 * (1.0 + be);
-            }
-            _ => delay += 0.3 * (1.0 + be),
+            self.action.debuffed = true;
+            delay += match el {
+                5 => 0.2 * (1.0 + be) * p,
+                6 => 0.3 * (1.0 + be) * p,
+                _ => 0.0,
+            };
         }
         if self.units[f].quirk == Quirk::Shell {
             delay += 0.75;
@@ -285,6 +296,22 @@ impl<'a> Sim<'a> {
         if self.units[f].quirk == Quirk::Sam && self.units[f].lit {
             self.douse(f, a, el, c);
         }
+    }
+
+    /// Ce qu'un ennemi laisse passer d'un effet de rupture, selon ses résistances propres.
+    fn shrug(&self, f: usize, el: u8) -> f64 {
+        const FLAGS: [&[&str]; 7] = [
+            &["STAT_DOT_Bleed"],
+            &["STAT_DOT_Burn"],
+            &["STAT_CTRL", "STAT_CTRL_Frozen"],
+            &["STAT_DOT_Electric"],
+            &["STAT_DOT_Poison"],
+            &["STAT_CTRL", "STAT_Entangle"],
+            &["STAT_CTRL", "STAT_Confine"],
+        ];
+        let (Some(d), Some(b)) = (&self.den, self.souls[f].beast) else { return 1.0 };
+        let mask = FLAGS[el as usize].iter().fold(0, |a, n| a | d.book.flag(n));
+        b.resist.iter().filter(|(r, _)| r & mask != 0).map(|(_, x)| (1.0 - x).max(0.0)).product()
     }
 
     pub(super) fn tick_dot(&mut self, f: usize, d: &Dot, frac: f64) {
@@ -307,6 +334,9 @@ impl<'a> Sim<'a> {
                 self.fire(Event::Touch, a, f, 1.0, 1.0, 1.0, 0);
             }
             self.before_attack(a, f, first);
+            if let Some(d) = self.units[f].dots.iter_mut().find(|d| d.scale == Scale::Break && d.el == 5) {
+                d.stacks = (d.stacks + 1.0).min(5.0);
+            }
         }
     }
 

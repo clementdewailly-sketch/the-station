@@ -8,6 +8,14 @@ impl<'a> Sim<'a> {
         Some(Cx { caster: m.caster, owner: u, uid, scope: m.scope, beast: m.beast, target: m.target, targets: Group::one(m.target), ev })
     }
 
+    /// Un état que les scripts des boss cherchent, sur ces unités ou sur le niveau.
+    pub(in crate::combat::engine) fn brand(&mut self, name: &str, who: Option<Group>) {
+        let Some(name) = self.den.as_ref().map(|d| d.book.find(name)).filter(|n| *n != 0) else { return };
+        for u in who.unwrap_or_else(|| Group::one(self.level())).iter() {
+            self.souls[u].brands.push(name);
+        }
+    }
+
     /// Fait réagir les états d'une unité.
     pub(in crate::combat::engine) fn emit(&mut self, on: On, u: usize, ev: Ev) {
         if self.den.is_none() || u == NONE || self.souls[u].hears & on.bit() == 0 {

@@ -56,7 +56,8 @@ impl<'a> Sim<'a> {
         if name == self.den.as_ref().unwrap().known.broken {
             return self.units[u].broken;
         }
-        self.souls[u].marks.iter().any(|m| m.def.name == name && !m.dying && by.is_none_or(|g| g.has(m.caster)))
+        by.is_none() && self.souls[u].brands.contains(&name)
+            || self.souls[u].marks.iter().any(|m| m.def.name == name && !m.dying && by.is_none_or(|g| g.has(m.caster)))
     }
 
     pub(in crate::combat::engine) fn flags(&self, u: usize) -> Flags {
