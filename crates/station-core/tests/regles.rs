@@ -6,7 +6,7 @@ use commun::*;
 use station_core::combat::builds;
 use station_core::combat::engine::{Outcome, Sim};
 use station_core::combat::lang::parse;
-use station_core::combat::setup::{fighter, Attack, Build, Fight, Fighter, Foe, Shape, Style, Wave};
+use station_core::combat::setup::{fighter, mode_script, Attack, Build, Fight, Fighter, Foe, Shape, Style, Wave};
 use station_core::kits::{Kits, Tier};
 
 /// Dégâts de rupture de base au niveau 80.
@@ -242,4 +242,38 @@ fn la_technique_d_acheron_rend_un_point() {
     let o = waves(1308, 80, kit, vec![vec![dummy(true)]], 2000.0, false);
     let ults: Vec<f64> = o.film.iter().filter(|f| f.kind == "ult").map(|f| f.state[0].energy).collect();
     assert_eq!(ults[..2], [1.0, 0.0], "seul l'ultime qui suit la technique rend un point");
+}
+
+/// Cassure (Fiction pure) : posée par l'ATQ normale, elle frappe la cible au début de son
+/// tour, puis disparaît. La Ferveur combative l'étend aux voisins, pour moitié du temps.
+#[test]
+fn cassure_frappe_au_tour_de_l_ennemi() {
+    let run = |modes: &[(u32, &[f64])]| {
+        let mut f = fixtures();
+        let real = include_str!("../../../src-tauri/catalogue/combat.txt");
+        let effects = &real[real.find("mode 3031212").unwrap()..real.find("mode 3031353").unwrap()];
+        f.lib = parse(&format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.001 atk }} }}\n{effects}")).unwrap();
+        let modes = modes.iter().map(|(id, p)| mode_script(&f.lib, *id, p).expect("effet décrit")).collect();
+        let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+        let team = [fighter(&f.data(), &b).unwrap()];
+        let foe = || Foe { toughness: 1e6, speed: 90.0, ..dummy(false) };
+        let waves = vec![Wave { chip: 0.0, horde: false, foes: vec![foe(), foe(), foe()] }];
+        let fight = Fight { waves, modes, limit: 140.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run()
+    };
+    let blows = |o: &Outcome| -> Vec<(usize, f64)> {
+        o.film.iter().flat_map(|f| &f.blows).filter(|b| b.scale == "true").map(|b| (b.to, b.dmg)).collect()
+    };
+    let (truce, fervour): ((u32, &[f64]), (u32, &[f64])) = ((3031213, &[3.0, 0.35]), (3031214, &[0.3, 0.5, 0.25]));
+
+    // Un seul tour chacun : une attaque, puis les trois ennemis jouent.
+    let o = run(&[truce]);
+    assert_eq!(o.film.iter().filter(|f| f.kind == "turn" && f.who != 0).count(), 3);
+    let own = blows(&o);
+    assert!(own.len() == 1 && (own[0].1 - 0.35 * 16944.0).abs() < 1e-6, "seul l'ennemi marqué est frappé : {own:?}");
+    assert_eq!(o.allies[0].by_kind[9], 0.0, "aucun équipier n'en est crédité");
+
+    let both = blows(&run(&[truce, fervour]));
+    let beside: Vec<_> = both.iter().filter(|b| b.0 != own[0].0).collect();
+    assert!(!beside.is_empty() && beside.iter().all(|b| (b.1 - 0.125 * 16944.0).abs() < 1e-6), "{both:?}");
 }

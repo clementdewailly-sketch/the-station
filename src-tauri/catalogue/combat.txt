@@ -2396,6 +2396,30 @@ mode 3031222 { }
 mode 3031223 { note "Les quinze frappes de la comicompétence du niveau ne sont pas comptées."; on kill { punch $3 } }
 mode 3031224 { pass vuln $3 * 0.5 to foes; pass ahaspd $4 * 0.5; on cycle { aha $1 mult $2 }
   note "La Ferveur combative est supposée active la moitié du temps." }
+# Cassure : le script du jeu compte ses dégâts réels en parts des « PV de base » de
+# l'effet, 90 fois le coefficient de PV du niveau (188,2636 au niveau 85) : 16 944. Elle
+# frappe au début du tour de la cible ou à sa mort. Les coups partent de la cible
+# elle-même (`by tgt`) pour n'être crédités à aucun équipier.
+mode 3031212 { }
+mode 3031213 { var arme
+  on allybefore { arme = is(basic+ult) }
+  on touch if arme { debuff tgt mark id cassure max $1 add 1 }
+  on foeturn if stk(tgt, cassure) > 0 { hit tgt $2 * 16944 * stk(tgt, cassure) true by tgt }
+  on foeturnend { drop tgt cassure } }
+mode 3031214 { pass vuln $2 * 0.5 to foes; on cycle { energy allies $1 * u.maxenergy raw }
+  on foeturn if stk(tgt, cassure) > 0 && tgt.hpp > 0 { hit adj $3 * 0.5 * 16944 * stk(tgt, cassure) true by tgt }
+  on kill if stk(tgt, cassure) > 0 { hit adj $3 * 0.5 * 16944 * stk(tgt, cassure) true by tgt }
+  note "La Ferveur combative est supposée active la moitié du temps, et l'énergie qu'elle rend s'arrête au maximum." }
+# La moitié des cumuls part aussitôt, puisque la Ferveur est comptée pour moitié.
+mode 3031335 { var arme
+  on allybefore { arme = is(skill+fua) }
+  on touch if arme && stk(tgt, cassure) > 0 {
+    hit tgt 0.35 * 0.5 * 16944 * stk(tgt, cassure) true by tgt
+    hit adj 0.25 * 0.5 * 16944 * stk(tgt, cassure) true by tgt
+    debuff tgt mark id cassure max 3 add -0.5 * stk(tgt, cassure) } }
+mode 3031336 { pass vuln.brk $3 * 0.5 to foes; on kill if stk(tgt, cassure) > 0 { tough adj $1 * 0.5 fixed } }
+mode 3031337 { on allybefore if is(skill) && src.isally && !src.ismemo { lose src $1 * 0.5 * src.hp }
+  on allycast if is(skill) && src.isally && !src.ismemo { heal src $2 * 0.5 * src.hp } }
 mode 3031353 { pass vuln.ela $1 * 0.5 to foes; pass ahaspd $2 * 0.5 }
 mode 3031354 { pass dmg $1 * 0.5 to allies; on allycast if is(basic+skill) { punch $2 } }
 mode 3031366 { pass dmg.memo $1 * 0.5 to allies; on allyattack if src.ismemo { punch $2 } }
