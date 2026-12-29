@@ -49,6 +49,8 @@ char 1015 { role dps
 - `on phase` : un ennemi (`tgt`) change de phase.
 - Effets laissés par une rupture : `faille_saignement`, `faille_brulure`, `faille_gel`, `faille_choc`, `faille_erosion`, `faille_enchevetrement`, `faille_emprisonnement`. Posés par le moteur, ils comptent comme des affaiblissements ; un kit peut les lire avec `stk(tgt, faille_gel)`.
 - Une attaque qui se relance elle-même doit fermer sa porte avant de partir (`busy = 1; do …; busy = 0`, voir Mydei). Une chaîne de plus de 16 réactions est coupée et signalée dans les accrocs du combat (« réactions en chaîne trop longues »).
+- `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.
+- Contrôles : `debuff … mark id gele_nom dur 1 chance p` fait perdre son tour à l'ennemi ; un nom qui commence par `prison` suit la résistance à l'emprisonnement. `chance` tient compte des résistances propres de l'ennemi, aussi pour `dot`.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang/tree.rs`.
 
 ## Le comportement des ennemis
@@ -110,10 +112,10 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 ## Limites connues
 
-- Les affaiblissements posés par les kits n'ont pas de type : les résistances propres à un effet (gel, choc…) ne comptent que pour les effets de rupture.
+- Seuls le gel, l'emprisonnement et les dégâts sur la durée posés par les kits suivent la résistance propre à leur type ; les autres affaiblissements ne regardent que la RÉS aux effets.
 - Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
-- Les barres de robustesse spéciales (certains boss) ne se vident pas.
+- Barres multiples : vider une barre qui n'est pas la dernière donne ses dégâts de rupture, sans retard ni malus.
 - Le temps exact est indicatif. Les écarts entre deux réglages d'une même équipe sont nettement plus sûrs.
 
 ## Comparer aux résultats publics

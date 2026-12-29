@@ -122,6 +122,7 @@ impl Parser {
                     "spare" => Expr::Spare,
                     "spmax" => Expr::SpMax,
                     "time" => Expr::Time,
+                    "rand" => Expr::Rand,
                     "nready" => Expr::Call(Func::NReady, Who::Me, 0),
                     "nfoes" => Expr::Call(Func::NFoes, Who::Me, 0),
                     "lowhp" => Expr::Call(Func::LowHp, Who::Me, 0),

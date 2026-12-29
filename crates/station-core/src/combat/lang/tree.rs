@@ -168,6 +168,8 @@ pub enum Expr {
     Spare,
     SpMax,
     Time,
+    /// Tirage au sort entre 0 et 1, renouvelé à chaque lecture.
+    Rand,
     Call(Func, Who, u32),
     Fn2(Func, Box<Expr>, Box<Expr>),
     Bin(Op, Box<Expr>, Box<Expr>),

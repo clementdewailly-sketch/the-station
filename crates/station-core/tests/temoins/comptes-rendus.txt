@@ -290,224 +290,201 @@ pf-2028-2 analyse odds {"done":0.388448,"rescues":[],"wins":0.0}
 pf-2028-2 analyse plan null
 pf-2028-2 analyse tests 1570
 pf-2028-2 analyse worst 1239.81
-aa-12-4 combats 1/400 propres 1 temps Some(["764.348", "764.348", "764.348"]) choix Some(3033060) carry 1501
+aa-12-4 combats 0/400 propres 0 temps None choix Some(3033060) carry 1501
 aa-12-4 film 0 start 18446744073709551615  -0 26984900
 aa-12-4 film 0 aha 4  -0 26984900
 aa-12-4 film 0 ela 3 els -0 26984900
-aa-12-4 film 0 ela 2 els 205685 26779300
-aa-12-4 film 0 ela 0 els 288601 26490700
-aa-12-4 film 0 ela 1 els 273304 26217300
-aa-12-4 film 0 skill 2 skill -0 26217300
-aa-12-4 film 18.601 turn 1  -0 26217300
-aa-12-4 film 18.601 fua 1 skill 143394 26074000
-aa-12-4 film 36.158 turn 3  -0 26074000
-aa-12-4 film 36.158 basic 3 star 151622 25924900
-aa-12-4 film 47.348 turn 5  -0 25924900
-aa-12-4 film 47.348 foe 5 Spectacle de marionnettes du destin -0 25923400
-aa-12-4 film 47.348 foe 5 Jeu de mains ! -0 26509400
-aa-12-4 film 65.068 aha 4  -0 26509400
-aa-12-4 film 65.068 ela 3 els -0 26509400
-aa-12-4 film 65.068 ela 2 els 158487 26350900
-aa-12-4 film 65.068 ela 0 els 412267 25938600
-aa-12-4 film 65.068 ela 1 els 306622 25653000
-aa-12-4 film 65.068 foe 9  -0 25651900
-aa-12-4 film 65.068 foe 20 Défaite -0 25606700
-aa-12-4 film 65.068 foe 8  -0 25606700
-aa-12-4 film 68.559 turn 2  -0 25606700
-aa-12-4 film 68.559 basic 2 basic 8694.66 25598000
-aa-12-4 film 68.559 ult 2 ult -0 25598000
-aa-12-4 film 68.559 aha 4  -0 25598000
-aa-12-4 film 68.559 ela 3 els -0 25598000
-aa-12-4 film 68.559 ela 2 els 360543 25237500
-aa-12-4 film 68.559 ela 0 els 651816 24585700
-aa-12-4 film 68.559 ela 1 els 528200 24057500
-aa-12-4 film 81.268 turn 0  -0 24057500
-aa-12-4 film 81.268 basic 0 live 802529 23255000
-aa-12-4 film 81.268 ult 1 ult 2010310 21244700
-aa-12-4 film 94.697 turn 5  -0 21244700
-aa-12-4 film 94.697 foe 5 Sacrement masticatoire -0 21243200
-aa-12-4 film 94.697 foe 5 Jeu de mains ! -0 22415200
-aa-12-4 film 96.42 turn 3  -0 22415200
-aa-12-4 film 96.42 basic 3 star 562621 21855100
-aa-12-4 film 117.122 aha 4  -0 21855100
-aa-12-4 film 117.122 ela 3 els -0 21855100
-aa-12-4 film 117.122 ela 2 els 781243 21073800
-aa-12-4 film 117.122 ela 0 els 1779700 19481100
-aa-12-4 film 117.122 foe 10  -0 19480100
-aa-12-4 film 117.122 foe 11  -0 19479200
-aa-12-4 film 117.122 foe 12  -0 19478400
-aa-12-4 film 117.122 foe 13  -0 19478400
-aa-12-4 film 117.122 ela 1 els 1251250 18227200
-aa-12-4 film 120.75 turn 1  -0 18227200
-aa-12-4 film 120.75 ult 0 ult 399747 17827400
-aa-12-4 film 120.75 fua 1 skill 734313 17093100
-aa-12-4 film 137.118 turn 2  -0 17093100
-aa-12-4 film 137.118 basic 2 basic 16427.7 17076700
-aa-12-4 film 142.045 turn 5  -0 17076700
-aa-12-4 film 142.045 foe 5 Sacrement masticatoire -0 17075300
-aa-12-4 film 142.045 foe 5 Jeu de mains ! -0 18247300
-aa-12-4 film 156.683 turn 3  -0 18247300
-aa-12-4 film 156.683 skill 3 skill -0 18251000
-aa-12-4 film 162.536 turn 0  -0 18251000
-aa-12-4 film 162.536 basic 0 live 814688 17436200
-aa-12-4 film 182.191 aha 4  -0 17436200
-aa-12-4 film 182.191 ela 3 els -0 17436200
-aa-12-4 film 182.191 ela 2 els 869685 16722900
-aa-12-4 film 182.191 foe 9  -0 16721900
-aa-12-4 film 182.191 foe 14  -0 16721900
-aa-12-4 film 182.191 foe 15  -0 16720500
-aa-12-4 film 182.191 foe 16  -0 16719400
-aa-12-4 film 182.191 ela 1 els 610783 16108600
-aa-12-4 film 182.754 turn 1  -0 16108600
-aa-12-4 film 182.754 fua 1 skill 480517 15628100
-aa-12-4 film 189.394 turn 5  -0 15628100
-aa-12-4 film 189.394 foe 5 Sacrement masticatoire -0 15627200
-aa-12-4 film 189.394 foe 5 Jeu de mains ! -0 16799200
-aa-12-4 film 236.742 turn 5  -0 16799200
-aa-12-4 film 236.742 foe 5 Mort et vol à la tire -0 15626600
-aa-12-4 film 244.758 turn 1  -0 15626600
-aa-12-4 film 244.758 fua 1 skill 200337 15426200
-aa-12-4 film 244.758 ult 1 ult 28622.1 15397600
-aa-12-4 film 244.758 aha 4  -0 15397600
-aa-12-4 film 244.758 ela 3 els -0 15397600
-aa-12-4 film 244.758 ela 2 els 384363 15013300
-aa-12-4 film 244.758 ela 1 els 237277 14776000
-aa-12-4 film 245.822 turn 2  -0 14776000
-aa-12-4 film 245.822 skill 2 skill -0 14776000
-aa-12-4 film 264.294 turn 3  -0 14776000
-aa-12-4 film 264.294 skill 3 skill -0 14778800
-aa-12-4 film 295.928 turn 5  46435.1 14732400
-aa-12-4 film 295.928 foe 5 Sacrement masticatoire -0 14731400
-aa-12-4 film 295.928 foe 5 Jeu de mains ! -0 15903400
-aa-12-4 film 300 cycle 18446744073709551615  -0 15903400
-aa-12-4 film 309.997 aha 4  -0 15903400
-aa-12-4 film 309.997 ela 3 els -0 15903400
-aa-12-4 film 309.997 ela 2 els 371170 15532200
-aa-12-4 film 309.997 ela 1 els 403381 15128800
-aa-12-4 film 309.997 foe 20 Défaite -0 14721700
-aa-12-4 film 314.381 turn 2  -0 14721700
-aa-12-4 film 314.381 basic 2 basic 24993.7 14696700
-aa-12-4 film 324.557 turn 3  -0 14696700
-aa-12-4 film 324.557 skill 3 skill -0 14699400
-aa-12-4 film 343.277 turn 5  30393.9 14669000
-aa-12-4 film 343.277 foe 5 Mort et vol à la tire -0 14519100
-aa-12-4 film 354.111 turn 1  -0 14519100
-aa-12-4 film 354.111 fua 1 skill 153857 14365300
-aa-12-4 film 375.235 aha 4  -0 14365300
-aa-12-4 film 375.235 ela 3 els -0 14365300
-aa-12-4 film 375.235 ela 2 els 137296 14228000
-aa-12-4 film 375.235 ela 1 els 182682 14045300
-aa-12-4 film 382.94 turn 2  -0 14045300
-aa-12-4 film 382.94 basic 2 basic 4502.65 14040800
-aa-12-4 film 384.82 turn 3  -0 14040800
-aa-12-4 film 384.82 skill 3 skill -0 14043600
-aa-12-4 film 390.625 turn 5  -0 14043600
-aa-12-4 film 390.625 foe 5 Sacrement masticatoire -0 14042300
-aa-12-4 film 390.625 foe 5 Jeu de mains ! -0 15214300
-aa-12-4 film 400 cycle 18446744073709551615  -0 15214300
-aa-12-4 film 437.973 turn 5  -0 15214300
-aa-12-4 film 437.973 foe 5 Mort et vol à la tire -0 14040800
-aa-12-4 film 440.473 aha 4  -0 14040800
-aa-12-4 film 440.473 ela 3 els -0 14040800
-aa-12-4 film 440.473 ela 2 els 127809 13913000
-aa-12-4 film 440.473 ela 1 els 197914 13715100
-aa-12-4 film 445.083 turn 3  -0 13715100
-aa-12-4 film 445.083 skill 3 skill -0 13717600
-aa-12-4 film 451.498 turn 2  -0 13717600
-aa-12-4 film 451.498 skill 2 skill -0 13717600
-aa-12-4 film 463.463 turn 1  -0 13717600
-aa-12-4 film 463.463 fua 1 skill 157766 13559900
-aa-12-4 film 485.322 turn 5  -0 13559900
-aa-12-4 film 485.322 foe 5 Sacrement masticatoire -0 13558800
-aa-12-4 film 485.322 foe 5 Jeu de mains ! -0 14730800
-aa-12-4 film 500 cycle 18446744073709551615  -0 14730800
-aa-12-4 film 505.345 turn 3  -0 14730800
-aa-12-4 film 505.345 skill 3 skill -0 14733100
-aa-12-4 film 505.712 aha 4  -0 14733100
-aa-12-4 film 505.712 ela 3 els -0 14733100
-aa-12-4 film 505.712 ela 2 els 189457 14543700
-aa-12-4 film 505.712 ela 1 els 279469 14264200
-aa-12-4 film 505.712 foe 20 Défaite -0 13844500
-aa-12-4 film 505.712 ult 1 ult 505907 13384000
-aa-12-4 film 505.712 foe 13  -0 13383300
-aa-12-4 film 505.712 foe 14  -0 13382600
-aa-12-4 film 525.467 turn 1  -0 13382600
-aa-12-4 film 525.467 fua 1 skill 98369.7 13284200
-aa-12-4 film 532.67 turn 5  -0 13284200
-aa-12-4 film 532.67 foe 5 Mort et vol à la tire -0 13276400
-aa-12-4 film 557.902 aha 4  -0 13276400
-aa-12-4 film 557.902 ela 3 els -0 13276400
-aa-12-4 film 557.902 ela 2 els 121182 13155200
-aa-12-4 film 557.902 ela 1 els 164604 12990600
-aa-12-4 film 565.608 turn 3  -0 12990600
-aa-12-4 film 565.608 skill 3 skill -0 12993200
-aa-12-4 film 567.406 turn 2  -0 12993200
-aa-12-4 film 567.406 basic 2 basic 9204.17 12984000
-aa-12-4 film 580.019 turn 5  -0 12984000
-aa-12-4 film 580.019 foe 5 Sacrement masticatoire -0 12982800
-aa-12-4 film 580.019 foe 5 Jeu de mains ! -0 14154700
-aa-12-4 film 587.471 turn 1  -0 14154700
-aa-12-4 film 587.471 fua 1 skill 127590 14027100
-aa-12-4 film 600 cycle 18446744073709551615  -0 14027100
-aa-12-4 film 623.141 aha 4  -0 14027100
-aa-12-4 film 623.141 ela 3 els -0 14027100
-aa-12-4 film 623.141 ela 2 els 193548 13833600
-aa-12-4 film 623.141 ela 1 els 265811 13567800
-aa-12-4 film 623.141 foe 20 Défaite -0 13166300
-aa-12-4 film 627.367 turn 5  -0 13166300
-aa-12-4 film 627.367 foe 5 Mort et vol à la tire -0 12844700
-aa-12-4 film 635.965 turn 2  -0 12844700
-aa-12-4 film 635.965 basic 2 basic 9026.71 12835700
-aa-12-4 film 649.475 turn 1  -0 12835700
-aa-12-4 film 649.475 fua 1 skill 96846.6 12738800
-aa-12-4 film 673.219 turn 3  -0 12738800
-aa-12-4 film 673.219 skill 3 skill -0 12741600
-aa-12-4 film 686.553 turn 5  -0 12741600
-aa-12-4 film 686.553 foe 5 Sacrement masticatoire -0 12740400
-aa-12-4 film 686.553 foe 5 Jeu de mains ! -0 13912300
-aa-12-4 film 688.379 aha 4  -0 13912300
-aa-12-4 film 688.379 ela 3 els -0 13912300
-aa-12-4 film 688.379 ela 2 els 197173 13715200
-aa-12-4 film 688.379 ela 1 els 190116 13525000
-aa-12-4 film 688.379 foe 20 Défaite -0 13322400
-aa-12-4 film 688.379 foe 16  -0 12641600
-aa-12-4 film 700 cycle 18446744073709551615  -0 12641600
-aa-12-4 film 704.524 turn 2  -0 12641600
-aa-12-4 film 704.524 skill 2 skill -0 12641600
-aa-12-4 film 713.305 turn 1  -0 12641600
-aa-12-4 film 713.305 fua 1 skill 98923.2 12542600
-aa-12-4 film 713.305 ult 1 ult 460475 12082200
-aa-12-4 film 733.482 turn 3  -0 12082200
-aa-12-4 film 733.482 skill 3 skill -0 12084700
-aa-12-4 film 733.902 turn 5  -0 12084700
-aa-12-4 film 733.902 foe 5 Sacrement masticatoire -0 12083500
-aa-12-4 film 733.902 foe 5 Jeu de mains ! -0 13255500
-aa-12-4 film 740.57 aha 4  -0 13255500
-aa-12-4 film 740.57 ela 3 els -0 13255500
-aa-12-4 film 740.57 ela 2 els 296120 12959300
-aa-12-4 film 740.57 ela 1 els 404817 12554500
-aa-12-4 film 740.57 foe 20 Défaite -0 12359900
-aa-12-4 film 740.57 foe 9  -0 11938000
-aa-12-4 film 773.082 turn 2  -0 11938000
-aa-12-4 film 773.082 basic 2 basic 11283.8 11926800
-aa-12-4 film 775.309 turn 1  -0 11926800
-aa-12-4 film 775.309 fua 1 skill 140584 11786200
-aa-12-4 film 781.25 turn 5  -0 11786200
-aa-12-4 film 781.25 foe 5 Sacrement masticatoire -0 11784900
-aa-12-4 film 781.25 foe 5 Jeu de mains ! -0 12956900
-aa-12-4 analyse advices [{"agree":1.0,"character":1511,"clear":643.847,"effort":"cone","from":22007,"gain":0.107898,"kind":"cone","owner":null,"to":23065},{"agree":1.0,"character":1502,"clear":678.267,"effort":"cone","from":21064,"gain":0.0602065,"kind":"cone","owner":null,"to":23054},{"agree":0.777778,"character":1503,"clear":705.485,"effort":"cone","from":21064,"gain":0.0224933,"kind":"cone","owner":null,"to":23055}]
-aa-12-4 analyse allies [{"assumed":true,"damage":58392000.0,"gaps":["Les cadeaux au hasard de ses « engagements » comptent pour leur moyenne supposée."],"healing":0.0,"id":1501,"kinds":[561343.0,0.0,196583.0,0.0,0.0,32128.7,0.0,0.0,57602000.0,0.0],"lowest_hp":0.000369552,"share":0.535137,"shielding":0.0,"turns":14,"ults":5,"wants":[["CriticalChanceBase",0.0210858],["SpeedDelta",0.0077306],["AttackAddedRatio",0.00739232],["CriticalDamageBase",0.00641367]]},{"assumed":true,"damage":39800100.0,"gaps":[],"healing":0.0,"id":1511,"kinds":[0.0,0.0,0.0,0.0,0.0,15431.2,0.0,0.0,30293100.0,9491500.0],"lowest_hp":0.000225515,"share":0.36475,"shielding":0.0,"turns":12,"ults":7,"wants":[["SpeedDelta",0.0401339],["CriticalChanceBase",0.0118787],["CriticalDamageBase",0.00596737]]},{"assumed":true,"damage":10856900.0,"gaps":[],"healing":0.0,"id":1502,"kinds":[25502.1,0.0,0.0,0.0,0.0,294867.0,0.0,0.0,10536600.0,0.0],"lowest_hp":0.000270531,"share":0.0994989,"shielding":0.0,"turns":9,"ults":4,"wants":[["SpeedDelta",0.0161779],["CriticalChanceBase",0.00589081],["CriticalDamageBase",0.00504404]]},{"assumed":true,"damage":66939.1,"gaps":[],"healing":30629.1,"id":1503,"kinds":[54720.5,0.0,0.0,0.0,0.0,12218.6,0.0,0.0,0.0,0.0],"lowest_hp":0.000362928,"share":0.000613468,"shielding":0.0,"turns":12,"ults":6,"wants":[]}]
-aa-12-4 analyse best 682.226
+aa-12-4 film 0 ela 2 els 189370 26795600
+aa-12-4 film 0 ela 0 els 310332 26485200
+aa-12-4 film 0 ela 1 els 289374 26195900
+aa-12-4 film 0 skill 2 skill -0 26195900
+aa-12-4 film 18.601 turn 1  -0 26195900
+aa-12-4 film 18.601 fua 1 skill 166739 26029100
+aa-12-4 film 36.158 turn 3  -0 26029100
+aa-12-4 film 36.158 basic 3 star 112101 25919600
+aa-12-4 film 47.348 turn 5  -0 25919600
+aa-12-4 film 47.348 foe 5 Spectacle de marionnettes du destin -0 25918100
+aa-12-4 film 47.348 foe 5 Jeu de mains ! -0 26504100
+aa-12-4 film 65.068 aha 4  -0 26504100
+aa-12-4 film 65.068 ela 3 els -0 26504100
+aa-12-4 film 65.068 ela 2 els 166050 26338000
+aa-12-4 film 65.068 ela 0 els 405533 25932500
+aa-12-4 film 65.068 ela 1 els 259459 25673000
+aa-12-4 film 65.068 foe 20 Défaite -0 25620500
+aa-12-4 film 65.068 foe 8  -0 25607700
+aa-12-4 film 68.559 turn 2  -0 25607700
+aa-12-4 film 68.559 basic 2 basic 20045.4 25587700
+aa-12-4 film 68.559 ult 2 ult -0 25587700
+aa-12-4 film 68.559 aha 4  -0 25587700
+aa-12-4 film 68.559 ela 3 els -0 25587700
+aa-12-4 film 68.559 ela 2 els 377047 25210600
+aa-12-4 film 68.559 ela 0 els 739080 24471500
+aa-12-4 film 68.559 ela 1 els 631502 23840000
+aa-12-4 film 81.268 turn 0  -0 23840000
+aa-12-4 film 81.268 basic 0 live 633260 23206800
+aa-12-4 film 81.268 ult 1 ult 2084180 21122600
+aa-12-4 film 94.697 turn 5  -0 21122600
+aa-12-4 film 94.697 foe 5 Sacrement masticatoire -0 21120900
+aa-12-4 film 94.697 foe 5 Jeu de mains ! -0 22292900
+aa-12-4 film 96.42 turn 3  -0 22292900
+aa-12-4 film 96.42 basic 3 star 562621 21732800
+aa-12-4 film 96.42 ult 3 ult -0 21732800
+aa-12-4 film 96.42 turn 0  -0 21732800
+aa-12-4 film 96.42 basic 0 live 286341 21446500
+aa-12-4 film 96.42 ult 0 ult 591657 20899100
+aa-12-4 film 96.42 foe 10  -0 20898000
+aa-12-4 film 96.42 foe 12  -0 20897000
+aa-12-4 film 117.122 aha 4  -0 20897000
+aa-12-4 film 117.122 ela 3 els -0 20897000
+aa-12-4 film 117.122 ela 2 els 435610 20492000
+aa-12-4 film 117.122 foe 11  -0 20452900
+aa-12-4 film 117.122 ela 0 els 2180220 18272700
+aa-12-4 film 117.122 ela 1 els 1304770 16967900
+aa-12-4 film 120.75 turn 1  -0 16967900
+aa-12-4 film 120.75 fua 1 skill 771828 16196100
+aa-12-4 film 137.118 turn 2  -0 16196100
+aa-12-4 film 137.118 basic 2 basic 48530.6 16147600
+aa-12-4 film 142.045 turn 5  -0 16147600
+aa-12-4 film 142.045 foe 5 Sacrement masticatoire -0 16146200
+aa-12-4 film 142.045 foe 5 Jeu de mains ! -0 17318200
+aa-12-4 film 162.536 turn 0  -0 17318200
+aa-12-4 film 162.536 basic 0 live 804874 16513300
+aa-12-4 film 182.191 aha 4  -0 16513300
+aa-12-4 film 182.191 ela 3 els -0 16513300
+aa-12-4 film 182.191 ela 2 els 420555 16092700
+aa-12-4 film 182.191 ela 0 els 1760340 14542800
+aa-12-4 film 182.191 foe 8  -0 14541700
+aa-12-4 film 182.191 foe 14  -0 14541700
+aa-12-4 film 182.191 foe 15  -0 14540500
+aa-12-4 film 182.191 foe 16  -0 14539600
+aa-12-4 film 182.191 ela 1 els 882368 13657300
+aa-12-4 film 182.754 turn 1  -0 13657300
+aa-12-4 film 182.754 fua 1 skill 473505 13183800
+aa-12-4 film 189.394 turn 5  -0 13183800
+aa-12-4 film 189.394 foe 5 Sacrement masticatoire -0 13183100
+aa-12-4 film 189.394 foe 5 Jeu de mains ! -0 14355100
+aa-12-4 film 196.828 turn 3  -0 14355100
+aa-12-4 film 196.828 basic 3 star 82268 14274200
+aa-12-4 film 236.742 turn 5  -0 14274200
+aa-12-4 film 236.742 foe 5 Mort et vol à la tire -0 13161400
+aa-12-4 film 247.162 aha 4  -0 13161400
+aa-12-4 film 247.162 ela 3 els -0 13161400
+aa-12-4 film 247.162 ela 1 els 283548 12877900
+aa-12-4 film 247.162 ult 1 ult 1116710 11761200
+aa-12-4 film 257.091 turn 3  -0 11761200
+aa-12-4 film 257.091 basic 3 star 42806.4 11719800
+aa-12-4 film 257.091 ult 3 ult -0 11719800
+aa-12-4 film 284.091 turn 5  -0 11719800
+aa-12-4 film 284.091 foe 5 Sacrement masticatoire -0 11719100
+aa-12-4 film 284.091 foe 5 Jeu de mains ! -0 12891100
+aa-12-4 film 299.114 aha 4  -0 12891100
+aa-12-4 film 299.114 ela 3 els -0 12891100
+aa-12-4 film 299.114 ela 1 els 464385 12426700
+aa-12-4 film 299.114 foe 20 Défaite -0 12291300
+aa-12-4 film 299.114 foe 13  -0 11655800
+aa-12-4 film 300 cycle 18446744073709551615  -0 11655800
+aa-12-4 film 307.129 turn 1  -0 11655800
+aa-12-4 film 307.129 fua 1 skill 310321 11345500
+aa-12-4 film 317.354 turn 3  -0 11345500
+aa-12-4 film 317.354 basic 3 star 66997 11279900
+aa-12-4 film 343.277 turn 5  -0 11279900
+aa-12-4 film 343.277 foe 5 Sacrement masticatoire -0 11279200
+aa-12-4 film 343.277 foe 5 Jeu de mains ! -0 12451200
+aa-12-4 film 364.052 aha 4  -0 12451200
+aa-12-4 film 364.052 ela 3 els -0 12451200
+aa-12-4 film 364.052 ela 1 els 318849 12132400
+aa-12-4 film 364.052 foe 20 Défaite -0 11912400
+aa-12-4 film 364.052 foe 16  -0 11240600
+aa-12-4 film 377.616 turn 3  -0 11240600
+aa-12-4 film 377.616 basic 3 star 91140.8 11150800
+aa-12-4 film 389.909 turn 1  -0 11150800
+aa-12-4 film 389.909 fua 1 skill 252911 10897900
+aa-12-4 film 390.625 turn 5  -0 10897900
+aa-12-4 film 390.625 foe 5 Sacrement masticatoire -0 10897100
+aa-12-4 film 390.625 foe 5 Jeu de mains ! -0 12069100
+aa-12-4 film 400 cycle 18446744073709551615  -0 12069100
+aa-12-4 film 428.991 aha 4  -0 12069100
+aa-12-4 film 428.991 ela 3 els -0 12069100
+aa-12-4 film 428.991 ela 1 els 300247 11768900
+aa-12-4 film 428.991 foe 20 Défaite -0 11316200
+aa-12-4 film 437.973 turn 5  -0 11316200
+aa-12-4 film 437.973 foe 5 Mort et vol à la tire -0 10836200
+aa-12-4 film 451.913 turn 1  -0 10836200
+aa-12-4 film 451.913 fua 1 skill 121384 10714900
+aa-12-4 film 451.913 ult 1 ult 425828 10289000
+aa-12-4 film 480.942 aha 4  -0 10289000
+aa-12-4 film 480.942 ela 3 els -0 10289000
+aa-12-4 film 480.942 ela 1 els 129877 10159200
+aa-12-4 film 485.228 turn 3  -0 10159200
+aa-12-4 film 485.228 basic 3 star 76878.4 10083700
+aa-12-4 film 485.322 turn 5  -0 10083700
+aa-12-4 film 485.322 foe 5 Sacrement masticatoire -0 10082900
+aa-12-4 film 485.322 foe 5 Jeu de mains ! -0 11254900
+aa-12-4 film 485.322 ult 3 ult -0 11254900
+aa-12-4 film 500 cycle 18446744073709551615  -0 11254900
+aa-12-4 film 532.67 turn 5  -0 11254900
+aa-12-4 film 532.67 foe 5 Mort et vol à la tire -0 10081800
+aa-12-4 film 545.49 turn 3  -0 10081800
+aa-12-4 film 545.49 basic 3 star 65149.8 10018100
+aa-12-4 film 545.881 aha 4  -0 10018100
+aa-12-4 film 545.881 ela 3 els -0 10018100
+aa-12-4 film 545.881 ela 1 els 230992 9787120
+aa-12-4 film 561.266 turn 1  -0 9787120
+aa-12-4 film 561.266 fua 1 skill 189921 9597200
+aa-12-4 film 580.019 turn 5  -0 9597200
+aa-12-4 film 580.019 foe 5 Sacrement masticatoire -0 9596550
+aa-12-4 film 580.019 foe 5 Jeu de mains ! -0 10768500
+aa-12-4 film 600 cycle 18446744073709551615  -0 10768500
+aa-12-4 film 610.82 aha 4  -0 10768500
+aa-12-4 film 610.82 ela 3 els -0 10768500
+aa-12-4 film 610.82 ela 1 els 252714 10515800
+aa-12-4 film 610.82 foe 20 Défaite -0 10078700
+aa-12-4 film 623.27 turn 1  -0 10078700
+aa-12-4 film 623.27 fua 1 skill 193522 9885180
+aa-12-4 film 627.367 turn 5  -0 9885180
+aa-12-4 film 627.367 foe 5 Mort et vol à la tire -0 9521860
+aa-12-4 film 653.102 turn 3  -0 9521860
+aa-12-4 film 653.102 basic 3 star 98942.3 9424340
+aa-12-4 film 674.716 turn 5  -0 9424340
+aa-12-4 film 674.716 foe 5 Sacrement masticatoire -0 9423700
+aa-12-4 film 674.716 foe 5 Jeu de mains ! -0 10595700
+aa-12-4 film 675.759 aha 4  -0 10595700
+aa-12-4 film 675.759 ela 3 els -0 10595700
+aa-12-4 film 675.759 ela 1 els 167411 10428300
+aa-12-4 film 675.759 foe 20 Défaite -0 9938730
+aa-12-4 film 700 cycle 18446744073709551615  -0 9938730
+aa-12-4 film 713.364 turn 3  -0 9938730
+aa-12-4 film 713.364 basic 3 star 87075.5 9853060
+aa-12-4 film 722.064 turn 5  -0 9853060
+aa-12-4 film 722.064 foe 5 Mort et vol à la tire -0 9373060
+aa-12-4 film 722.064 ult 1 ult 417632 8955430
+aa-12-4 film 727.71 aha 4  -0 8955430
+aa-12-4 film 727.71 ela 3 els -0 8955430
+aa-12-4 film 727.71 ela 1 els 147418 8808010
+aa-12-4 film 732.622 turn 1  -0 8808010
+aa-12-4 film 732.622 fua 1 skill 111405 8696610
+aa-12-4 film 769.413 turn 5  -0 8696610
+aa-12-4 film 769.413 foe 5 Sacrement masticatoire -0 8695960
+aa-12-4 film 769.413 foe 5 Jeu de mains ! -0 9867940
+aa-12-4 film 792.649 aha 4  -0 9867940
+aa-12-4 film 792.649 ela 3 els -0 9867940
+aa-12-4 film 792.649 ela 1 els 157124 9710810
+aa-12-4 film 792.649 foe 20 Défaite -0 9229490
+aa-12-4 film 794.626 turn 1  -0 9229490
+aa-12-4 film 794.626 fua 1 skill 92562.8 9136920
+aa-12-4 analyse advices [{"agree":1.0,"character":1511,"clear":668.348,"effort":"cone","from":22007,"gain":0.139513,"kind":"cone","owner":null,"to":23065},{"agree":1.0,"character":1502,"clear":718.376,"effort":"cone","from":21064,"gain":0.0751025,"kind":"cone","owner":null,"to":23054},{"agree":0.777778,"character":1503,"clear":726.5,"effort":"cone","from":21064,"gain":0.0646429,"kind":"cone","owner":null,"to":23055},{"agree":0.777778,"character":1501,"clear":747.852,"effort":"cone","from":21065,"gain":0.0371526,"kind":"cone","owner":null,"to":23053}]
+aa-12-4 analyse allies [{"assumed":true,"damage":56066300.0,"gaps":[],"healing":0.0,"id":1501,"kinds":[482778.0,0.0,198357.0,0.0,0.0,24437.2,0.0,0.0,55360800.0,0.0],"lowest_hp":0.000369552,"share":0.519492,"shielding":0.0,"turns":14,"ults":5,"wants":[["CriticalChanceBase",0.0496325],["CriticalDamageBase",0.0213852]]},{"assumed":true,"damage":40592700.0,"gaps":[],"healing":0.0,"id":1511,"kinds":[0.0,0.0,0.0,0.0,0.0,25501.5,0.0,0.0,31550800.0,9016390.0],"lowest_hp":0.000225515,"share":0.376118,"shielding":0.0,"turns":13,"ults":7,"wants":[["CriticalChanceBase",0.0204065],["CriticalDamageBase",0.0203046]]},{"assumed":true,"damage":11204500.0,"gaps":[],"healing":0.0,"id":1502,"kinds":[35658.8,0.0,0.0,0.0,0.0,379653.0,0.0,0.0,10789200.0,0.0],"lowest_hp":0.000270531,"share":0.103817,"shielding":0.0,"turns":11,"ults":4,"wants":[["CriticalChanceBase",0.0115196]]},{"assumed":true,"damage":61848.6,"gaps":[],"healing":33159.2,"id":1503,"kinds":[56493.8,0.0,0.0,0.0,0.0,5354.78,0.0,0.0,0.0,0.0],"lowest_hp":0.000362928,"share":0.000573068,"shielding":0.0,"turns":13,"ults":5,"wants":[]}]
+aa-12-4 analyse best 727.976
 aa-12-4 analyse carry 1501
 aa-12-4 analyse choice 3033060
-aa-12-4 analyse choices [{"clear":877.438,"id":3033096},{"clear":721.719,"id":3033060},{"clear":878.309,"id":3033066}]
-aa-12-4 analyse clear 721.719
+aa-12-4 analyse choices [{"clear":927.336,"id":3033096},{"clear":776.709,"id":3033060},{"clear":932.837,"id":3033066}]
+aa-12-4 analyse clear 776.709
 aa-12-4 analyse covered true
-aa-12-4 analyse damage 109116000.0
-aa-12-4 analyse findings [{"character":1501,"kind":"element","resisted":1.0},{"breaks":12,"kind":"broken","share":0.0300299}]
+aa-12-4 analyse damage 107925000.0
+aa-12-4 analyse findings [{"character":1501,"kind":"element","resisted":1.0},{"breaks":13,"kind":"broken","share":0.0373338}]
 aa-12-4 analyse goal 400.0
 aa-12-4 analyse hp 112453000.0
-aa-12-4 analyse odds {"done":0.16973,"rescues":[{"character":1503,"effort":"cone","from":21064,"kind":"cone","owner":null,"to":23055,"wins":0.833333}],"wins":0.0}
+aa-12-4 analyse odds {"done":0.192467,"rescues":[{"character":1503,"effort":"cone","from":21064,"kind":"cone","owner":null,"to":23055,"wins":0.90625}],"wins":0.0}
 aa-12-4 analyse plan null
-aa-12-4 analyse tests 1816
-aa-12-4 analyse worst 771.059
+aa-12-4 analyse tests 1906
+aa-12-4 analyse worst 849.19

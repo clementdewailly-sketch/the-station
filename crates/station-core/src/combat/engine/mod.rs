@@ -425,6 +425,8 @@ pub struct Sim<'a> {
     aha_from: f64,
     /// Tirages au sort ; 0 : tout compte pour sa moyenne.
     dice: u64,
+    /// Graine et rang des tirages propres aux kits (`rand`).
+    fortune: (u64, std::cell::Cell<u64>),
     crits: Option<bool>,
     parts: [f64; 9],
     stack: Vec<usize>,
@@ -573,6 +575,7 @@ impl<'a> Sim<'a> {
             gratis: false,
             aha_from: 0.0,
             dice: 0,
+            fortune: (0, Default::default()),
             crits: None,
             parts: [1.0; 9],
             stack: Vec::new(),
@@ -615,6 +618,7 @@ impl<'a> Sim<'a> {
     /// Joue avec de vrais tirages : critiques, cibles et chances d'effet.
     pub fn with_dice(mut self, seed: u64) -> Self {
         self.dice = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        self.fortune.0 = self.dice;
         if let Some(d) = &mut self.den {
             d.seed(self.dice);
         }

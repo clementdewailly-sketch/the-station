@@ -5,17 +5,21 @@
 
 char 1501 { role dps          # Sparxie
   tech zone { hit foes 0.5 atk; sp 2 }
-  var thrill; var k max 20
+  var thrill; var k; var gros; var petits; var serie
   use live if sp + thrill >= 1
   basic { hit one $1 atk }
   ab live basic 8 sp 0 {
-    # Chaque « engagement » coûte 1 point ; un sur cinq environ en rend 2.
-    k = floor((sp + thrill) / 0.6)
-    sp -(max(0, k * 0.6 - thrill))
-    thrill -= k
-    punch k * 1.2
-    # Ascension de l'Allégresse : le gros cadeau rend plus de Panache selon le Banger.
-    if has(self, faces) { punch k * 0.2 * min((has(self, faces2) ? $929.4 : $29.4), floor(self.banger / (has(self, faces2) ? $929.2 : $29.2)) * (has(self, faces2) ? $929.3 : $29.3)) }
+    # Chaque « engagement » coûte 1 point de Frisson, sinon de compétence. Les cadeaux sortent
+    # d'un sac de 28, dont 3 gros ; après 6 petits de suite, le suivant est gros s'il en reste.
+    k = 0; gros = $02.3; petits = $02.2 - $02.3; serie = 0
+    repeat $02.1 { if sp + thrill >= 1 {
+      k += 1
+      if thrill >= 1 { thrill -= 1 } else { sp -1 }
+      if gros > 0 && (serie >= $02.4 - 1 || rand * (gros + petits) < gros) {
+        gros -= 1; serie = 0; sp $09.1
+        # Ascension de l'Allégresse : le gros cadeau rend plus de Panache selon le Banger.
+        punch $09.3 + (has(self, faces) ? min((has(self, faces2) ? $929.4 : $29.4), floor(self.banger / (has(self, faces2) ? $929.2 : $29.2)) * (has(self, faces2) ? $929.3 : $29.3)) : 0) }
+      else { petits -= 1; serie += 1; punch $09.2 } } }
     if e(2) { buff self cd min(0.4, k * 0.1) dur 2 id ex2 }
     hit one $1 + $09.4 * k atk
     hit adj $2 + $09.5 * k atk
@@ -35,7 +39,6 @@ char 1501 { role dps          # Sparxie
   e1 { on ahaend { punch 5 }  pass pen min(0.15, punch * 0.015) to allies }
   e2 { on ahaend if w > 0 { extra self; thrill += 2 } }
   e6 { pass pen 0.2 }
-  note "Les cadeaux au hasard de ses « engagements » comptent pour leur moyenne supposée."
 }
 
 char 1502 { role support      # Yao Guang
@@ -1309,24 +1312,32 @@ char 1212 { role dps          # Jingliu
 }
 
 char 1201 { role dps          # Qingque
-  tech { tiles += 2 }
-  var tiles
-  basic { if tiles >= 4 { do cerise } else { hit one $1 atk; tiles = max(0, tiles - 0.5) } }
-  use pioche if tiles >= 3.99 
+  # Tuiles en main, par série. Au-delà de quatre, la série la plus courte perd une tuile.
+  tech { do pige; do pige }
+  var qa; var qb; var qc; var de; var k; var rendu; var auto
+  use pioche if max(qa, max(qb, qc)) >= 4
   use tire if sp >= 1
   use basic
-  ab tire skill 2 { k = 1; repeat 3 { if tiles < 4 && sp >= 1 { k += 1; sp -1; tiles += 0.8 } } tiles += 0.8
+  ab pige { de = rand * 3; if de < 1 { qa += 1 } else if de < 2 { qb += 1 } else { qc += 1 }
+    if e(2) { energy self 1 }
+    if qa + qb + qc > 4 { do jette } }
+  ab jette { if qa > 0 && (qb == 0 || qa <= qb) && (qc == 0 || qa <= qc) { qa -= 1 } else if qb > 0 && (qc == 0 || qb <= qc) { qb -= 1 } else if qc > 0 { qc -= 1 } }
+  basic { do jette; hit one $1 atk; if auto > 0 { auto = 0; hit one $1 atk as fua } }
+  ab tire skill 2 { k = 1; do pige; do pige; do chance
+    if tr(1) && rendu == 0 { rendu = 1; sp 1 }
+    repeat 3 { if max(qa, max(qb, qc)) < 4 && sp >= 1 { k += 1; sp -1; do pige; do pige; do chance } }
     buff self dmg min($3, k) * ($2 + (tr(2) ? 0.1 : 0)) dur 1 id mise
-    if tiles >= 3.99 { do cerise } else { do simple } }
-  var k
-  ab simple basic 1 { hit one $1 atk }
+    if max(qa, max(qb, qc)) >= 4 { do cerise } else { do simple } }
+  ab chance { if e(4) && auto == 0 && rand < 0.24 { auto = 1 } }
+  ab simple basic 1 { do jette; hit one $1 atk; if auto > 0 { auto = 0; hit one $1 atk as fua } }
   ab pioche basic 8 { do cerise0 }
-  ab cerise0 { tiles = 0; buff self atk% $04.1 dur 1 id main; hit one $08.1 atk t 20; hit adj $08.2 atk t 10; if e(4) { hit one 0.24 * $08.1 atk as fua } if tr(3) { buff self spd% 0.1 dur 1 id qq3 } if e(6) { sp 1 } }
+  ab cerise0 { qa = 0; qb = 0; qc = 0; buff self atk% $04.1 dur 1 id main; hit one $08.1 atk t 20; hit adj $08.2 atk t 10
+    if auto > 0 { auto = 0; hit one $08.1 atk as fua; hit adj $08.2 atk as fua }
+    if tr(3) { buff self spd% 0.1 dur 1 id qq3 } if e(6) { sp 1 } }
   ab cerise basic 8 { do cerise0 }
-  ult { hit foes $1 atk; tiles = 4 }
-  on allyturn { tiles = min(4, tiles + 0.45); if e(2) { energy self 1 } }
+  ult { hit foes $1 atk; qa = 4; qb = 0; qc = 0 }
+  on allyturn { do pige }
   e1 { pass dmg.ult 0.1 }
-  note "Le tirage des tuiles est remplacé par sa moyenne."
 }
 
 char 1205 { role dps          # Blade
