@@ -91,7 +91,7 @@ impl Parser {
                         break;
                     }
                 }
-                Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times }
+                Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts: None }
             }
             "buff" | "debuff" => {
                 let sel = self.sel()?;

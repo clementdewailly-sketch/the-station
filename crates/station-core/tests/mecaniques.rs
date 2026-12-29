@@ -67,7 +67,7 @@ fn ex_eidolons() {
         Sim::new(&fight, &team, &f.lib.names, station_core::combat::setup::Style::default(), true).with_dice(dice).run()
     };
     let count = |o: &Outcome, label: &str| o.film.iter().filter(|x| x.who == 0 && x.label == label).count();
-    let hits = |o: &Outcome, label: &str| o.film.iter().filter(|x| x.who == 0 && x.label == label).map(|x| x.blows.iter().filter(|h| h.from == 0).count()).max();
+    let hits = |o: &Outcome, label: &str| o.film.iter().filter(|x| x.who == 0 && x.label == label).map(|x| x.blows.iter().filter(|h| h.from == 0 && h.scale == "atk").count()).max();
 
     let acheron = [1308, 1507, 1504, 1409];
     let (without, with) = (play(acheron, false, 0), play(acheron, true, 0));

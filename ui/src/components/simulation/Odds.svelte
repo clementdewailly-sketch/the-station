@@ -11,8 +11,11 @@
   let { live, mode, node }: { live: Live; mode: ModeView["mode"]; node: CombatNode } = $props();
 
   const rate = $derived(live.wins / live.fights);
-  const tone = $derived(rate >= 0.8 ? "ok" : rate >= 0.4 ? "accent" : "danger");
-  const title = $derived(rate >= 0.95 ? "Presque toujours gagné" : rate >= 0.8 ? "Souvent gagné" : rate >= 0.4 ? "Incertain" : rate > 0.02 ? "Rarement gagné" : "Pas encore à portée");
+  const tone = $derived(live.score !== null ? (live.score >= 30_000 ? "ok" : live.score >= 20_000 ? "accent" : "danger") : rate >= 0.8 ? "ok" : rate >= 0.4 ? "accent" : "danger");
+  const title = $derived(live.score !== null ? (live.score >= 39_000 ? "Score maximal" : live.score >= 30_000 ? "Bon score" : live.score >= 20_000 ? "Tout juste" : "Trop faible") : rate >= 0.95 ? "Presque toujours gagné" : rate >= 0.8 ? "Souvent gagné" : rate >= 0.4 ? "Incertain" : rate > 0.02 ? "Rarement gagné" : "Pas encore à portée");
+  /** Fiction pure : ce qui compte est le score, pas de tout vaincre. */
+  const fiction = $derived(live.score !== null);
+  const score = $derived(live.score ?? 0);
   const time = (av: number) => duration(mode, av, live.first);
   const top = $derived(Math.max(1, ...(live.bars?.[2] ?? [])));
   const goalAt = $derived(live.bars ? (node.goal - live.bars[0]) / (live.bars[1] * live.bars[2].length) : -1);
@@ -33,10 +36,12 @@
   <div class="row top">
     <div class="stack lead">
       <span class="tag {tone}">{title}</span>
-      <p class="big-num">{percent(rate)}</p>
-      <p>de victoires sur {live.fights} combats joués contre le vrai comportement des ennemis.</p>
+      <p class="big-num">{fiction ? whole(score) : percent(rate)}</p>
+      <p>{fiction ? `points sur 40 000 : le score médian de ${live.fights} combats joués` : `de victoires sur ${live.fights} combats joués`} contre le vrai comportement des ennemis.</p>
       <p class="small dim">
-        {#if live.times}
+        {#if fiction}
+          {rate > 0 ? `L'équipe marque tous les points dans ${percent(rate)} des combats.` : "Le temps s'arrête avant la fin de la dernière vague."} Trois étoiles demandent environ 30 000 points par équipe.
+        {:else if live.times}
           Victoire typique : {time(live.times[1])}{#if time(live.times[0]) !== time(live.times[2])}, de {time(live.times[0])} à {time(live.times[2])} selon la chance{/if}. {met ? "C'est dans le rythme demandé." : "C'est plus lent que le rythme demandé."}
         {:else if live.done !== null}
           Dans une défaite typique, l'équipe retire {percent(live.done)} des PV adverses.

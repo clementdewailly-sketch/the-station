@@ -480,6 +480,8 @@ export interface Live {
   clean: number;
   /** Part des PV ennemis retirés dans une défaite typique. */
   done: number | null;
+  /** Fiction pure : score médian, sur 40 000. */
+  score: number | null;
   limit: number;
   first: number;
   carry: number;

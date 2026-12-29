@@ -224,6 +224,8 @@ pub enum Stmt {
         punch: Option<Expr>,
         /// Nombre de coups identiques.
         times: Option<Expr>,
+        /// Part de chaque coup de l'attaque, relevée dans le jeu (vide : un seul coup).
+        parts: Option<Arc<[f64]>>,
     },
     Buff {
         sel: Sel,

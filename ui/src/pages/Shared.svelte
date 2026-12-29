@@ -122,7 +122,7 @@
         <div class="row"><span class="tag {v.tone}">{v.title}</span></div>
         <p class="big-num">{duration(s.mode, s.clear, s.first)}</p>
         <p>{modeNames[s.mode]}, {s.title}, {s.fight}{#if s.bossName}. Contre {s.bossName}{/if}</p>
-        <p class="dim">Repère : {duration(s.mode, s.goal, s.first)}.{#if s.choice}{" "}Effet choisi : {s.choice}.{/if} Durée estimée avec les personnages de l'autre joueur.</p>
+        <p class="dim">Repère : {duration(s.mode, s.goal, s.first)}.{#if s.choice}{" "}Effet choisi : {s.choice}.{/if} Résultat estimé avec les personnages de l'autre joueur.</p>
         {#each s.team as id, i (i)}
           <div class="row ally">
             <GameImage path={catalogue.characters.get(id)?.icon ?? ""} alt="" size={44} round />

@@ -6,6 +6,7 @@ use commun::*;
 use station_core::combat::builds;
 use station_core::combat::engine::{Outcome, Sim};
 use station_core::combat::lang::parse;
+use station_core::combat::rotations::foe_def;
 use station_core::combat::setup::{fighter, mode_script, Attack, Build, Fight, Fighter, Foe, Shape, Style, Wave};
 use station_core::kits::{Kits, Tier};
 
@@ -19,6 +20,7 @@ fn dummy(boss: bool) -> Foe {
         atk: 0.0,
         speed: 100.0,
         level: 80.0,
+        def: 1000.0,
         weak: 0x7f,
         res: [0.0; 7],
         toughness: 60.0,
@@ -46,8 +48,8 @@ fn waves(id: u32, level: u32, kit: &str, foes: Vec<Vec<Foe>>, limit: f64, renew:
     f.lib = parse(kit).unwrap_or_else(|e| panic!("{e}"));
     let b = Build { character: id, level, promotion: 6, traces: Some(Default::default()), ..Default::default() };
     let team = [fighter(&f.data(), &b).unwrap()];
-    let fight = Fight {
-        waves: foes.into_iter().map(|foes| Wave { chip: 0.0, horde: false, foes }).collect(),
+    let fight = Fight { fiction: false,
+        waves: foes.into_iter().map(|foes| Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }).collect(),
         modes: Vec::new(),
         limit,
         first: 150.0,
@@ -153,7 +155,7 @@ fn robustesse_des_voisins() {
     let b = Build { character: 8001, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
     let team = [fighter(&f.data(), &b).unwrap()];
     let foes = vec![Foe { toughness: 300.0, ..dummy(true) }; 3];
-    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
     let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
     let shot = o.film.iter().find(|x| x.kind == "skill").unwrap();
     let mut lost: Vec<f64> = shot.state.iter().filter(|s| s.foe == 1).map(|s| s.max_tough - s.tough).collect();
@@ -245,35 +247,95 @@ fn la_technique_d_acheron_rend_un_point() {
 }
 
 /// Cassure (Fiction pure) : posée par l'ATQ normale, elle frappe la cible au début de son
-/// tour, puis disparaît. La Ferveur combative l'étend aux voisins, pour moitié du temps.
+/// tour, puis disparaît. La Ferveur combative l'étend aux voisins, une fois sa jauge pleine
+/// et pendant 100 VA seulement.
 #[test]
 fn cassure_frappe_au_tour_de_l_ennemi() {
-    let run = |modes: &[(u32, &[f64])]| {
+    let run = |basic: &str, modes: &[(u32, &[f64])], limit: f64| {
         let mut f = fixtures();
         let real = include_str!("../../../src-tauri/catalogue/combat.txt");
         let effects = &real[real.find("mode 3031212").unwrap()..real.find("mode 3031353").unwrap()];
-        f.lib = parse(&format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.001 atk }} }}\n{effects}")).unwrap();
+        f.lib = parse(&format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ {basic} }} }}\n{effects}")).unwrap();
         let modes = modes.iter().map(|(id, p)| mode_script(&f.lib, *id, p).expect("effet décrit")).collect();
         let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
         let team = [fighter(&f.data(), &b).unwrap()];
         let foe = || Foe { toughness: 1e6, speed: 90.0, ..dummy(false) };
-        let waves = vec![Wave { chip: 0.0, horde: false, foes: vec![foe(), foe(), foe()] }];
-        let fight = Fight { waves, modes, limit: 140.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        let waves = vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe(), foe(), foe()] }];
+        let fight = Fight { fiction: true, waves, modes, limit, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
         Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run()
     };
-    let blows = |o: &Outcome| -> Vec<(usize, f64)> {
-        o.film.iter().flat_map(|f| &f.blows).filter(|b| b.scale == "true").map(|b| (b.to, b.dmg)).collect()
+    let blows = |o: &Outcome| -> Vec<(f64, usize, f64)> {
+        o.film.iter().flat_map(|f| f.blows.iter().map(|b| (f.at, b))).filter(|(_, b)| b.scale == "true").map(|(at, b)| (at, b.to, b.dmg)).collect()
     };
     let (truce, fervour): ((u32, &[f64]), (u32, &[f64])) = ((3031213, &[3.0, 0.35]), (3031214, &[0.3, 0.5, 0.25]));
 
     // Un seul tour chacun : une attaque, puis les trois ennemis jouent.
-    let o = run(&[truce]);
-    assert_eq!(o.film.iter().filter(|f| f.kind == "turn" && f.who != 0).count(), 3);
-    let own = blows(&o);
-    assert!(own.len() == 1 && (own[0].1 - 0.35 * 16944.0).abs() < 1e-6, "seul l'ennemi marqué est frappé : {own:?}");
-    assert_eq!(o.allies[0].by_kind[9], 0.0, "aucun équipier n'en est crédité");
+    for modes in [&[truce][..], &[truce, fervour]] {
+        let o = run("hit one 0.001 atk", modes, 140.0);
+        assert_eq!(o.film.iter().filter(|f| f.kind == "turn" && f.who != 0).count(), 3);
+        let own = blows(&o);
+        assert!(own.len() == 1 && (own[0].2 - 0.35 * 16944.0).abs() < 1e-6, "seul l'ennemi marqué est frappé : {own:?}");
+        assert_eq!(o.allies[0].by_kind[9], 0.0, "aucun équipier n'en est crédité");
+    }
 
-    let both = blows(&run(&[truce, fervour]));
-    let beside: Vec<_> = both.iter().filter(|b| b.0 != own[0].0).collect();
-    assert!(!beside.is_empty() && beside.iter().all(|b| (b.1 - 0.125 * 16944.0).abs() < 1e-6), "{both:?}");
+    // Douze attaques de suite sur trois ennemis remplissent la jauge : 12 × 3 × 3 = 108.
+    let o = run("hit foes 0.001 atk; n += 1; if n < 12 { adv self 1 }", &[truce, fervour], 300.0);
+    let start = o.film.iter().filter(|f| f.label == "basic").nth(11).unwrap().at;
+    let beside: Vec<_> = blows(&o).into_iter().filter(|b| (b.2 / 16944.0 / 0.25).fract() < 1e-6).collect();
+    assert!(!beside.is_empty() && beside.iter().all(|b| b.0 >= start && b.0 <= start + 100.0), "début à {start} : {beside:?}");
+    let late = blows(&o).into_iter().filter(|b| b.0 > start + 100.0).count();
+    assert!(late > 0, "Cassure continue de frapper sa cible après la Ferveur");
+}
+
+/// Une attaque en plusieurs coups retire dégâts et robustesse coup par coup : la rupture
+/// arrive en cours de route, et les coups suivants frappent un ennemi brisé.
+#[test]
+fn la_rupture_vient_au_milieu_d_une_attaque() {
+    let mut f = fixtures();
+    f.lib = parse("char 1204 { role dps\n use skill\n basic { hit one 0.001 atk }\n skill sp 0 { hit foes 1 atk } }").unwrap();
+    // Compétence de Jing Yuan : 40 %, 30 %, puis 30 %.
+    let total = f.rot.skills[&120402].tough.into_iter().fold(0.0, f64::max);
+    let b = Build { character: 1204, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap()];
+    let foes = vec![Foe { toughness: 0.6 * total, ..dummy(true) }];
+    let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }], modes: Vec::new(), limit: 110.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+    let shot = o.film.iter().find(|x| x.label == "skill").unwrap();
+    let order: Vec<&str> = shot.blows.iter().map(|b| b.scale).collect();
+    assert_eq!(order, ["atk", "atk", "break", "atk"]);
+    let d = |i: usize| shot.blows[i].dmg;
+    assert!((d(1) / d(0) - 0.75).abs() < 1e-6, "30 % après 40 %");
+    assert!((d(3) / d(1) - 1.0 / 0.9).abs() < 1e-6, "le dernier coup frappe un ennemi brisé");
+}
+
+/// La DÉF des ennemis ne monte plus après le niveau 100 : 1200, comme la fiche du jeu.
+#[test]
+fn la_defense_suit_le_niveau() {
+    assert_eq!([80.0, 95.0, 100.0, 120.0].map(foe_def), [1000.0, 1150.0, 1200.0, 1200.0]);
+    let kit = "char 1102 { role dps\n use basic\n basic { hit one 1 atk } }";
+    let hit = |def| duel(kit, vec![Foe { def, ..dummy(true) }], 110.0).allies[0].total;
+    assert!((hit(1200.0) / hit(1000.0) - 2000.0 / 2200.0).abs() < 1e-6);
+}
+
+/// Fiction pure : 5 d'énergie par ennemi vaincu au lieu de 10, 3 % des PV de l'élite en
+/// moins, et un score sur 40 000.
+#[test]
+fn les_regles_de_la_fiction_pure() {
+    let mut f = fixtures();
+    f.lib = parse("char 1102 { role dps\n var n\n use basic\n basic { if n < 1 { hit foes 1000 atk; adv self 1 } if n == 1 { hit rest 1000 atk } n += 1 } }").unwrap();
+    let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap()];
+    let small = Foe { hp: 100.0, toughness: 1e6, ..dummy(false) };
+    let play = |fiction| {
+        let elite = Foe { hp: 1e6, elite: true, ..small.clone() };
+        let wave = |chip, foes| Wave { boost: [1.0; 2], chip, horde: false, foes };
+        let waves = vec![wave(0.0, vec![small.clone()]), wave(0.03, vec![elite, small.clone(), small.clone()])];
+        let fight = Fight { fiction, waves, modes: Vec::new(), limit: 110.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run()
+    };
+    let energy = |o: &Outcome| o.film.iter().find(|x| x.kind == "wave").unwrap().state[0].energy;
+    let (yes, no) = (play(true), play(false));
+    assert_eq!(energy(&no) - energy(&yes), 5.0, "un ennemi vaincu");
+    // Première vague finie (8 000), puis 6 % des PV de l'élite : 24 tranches de 0,25 % à 40 points.
+    assert_eq!(yes.score, 8_960.0);
 }

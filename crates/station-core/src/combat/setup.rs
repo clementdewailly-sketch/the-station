@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::engine::{Prepared, Ready, Statics};
 use super::lang::*;
-use super::rotations::SkillInfo;
+use super::rotations::{Hits, SkillInfo};
 use crate::catalogue::Catalogue;
 use crate::sheets::{promotion_for, Sheet, Sheets, Variant};
 
@@ -134,6 +134,7 @@ pub struct Foe {
     pub atk: f64,
     pub speed: f64,
     pub level: f64,
+    pub def: f64,
     /// Un bit par élément, dans l'ordre de [`tag::ELEMENT_NAMES`].
     pub weak: u8,
     pub res: [f64; 7],
@@ -168,9 +169,13 @@ pub struct Wave {
     pub chip: f64,
     /// Fiction pure : les renforts arrivent sans fin, et la vague finit avec son élite.
     pub horde: bool,
+    /// Multiplicateurs d'ATQ et de PV des ennemis invoqués pendant la vague.
+    pub boost: [f64; 2],
 }
 
 pub struct Fight {
+    /// Fiction pure : un score, et moitié moins d'énergie par ennemi vaincu.
+    pub fiction: bool,
     pub waves: Vec<Wave>,
     pub modes: Vec<Arc<Script>>,
     /// Valeur d'action disponible.
@@ -517,14 +522,17 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
             .iter()
             .map(|a| {
                 let i = (a.skill > 0).then(|| d.skills.get(&skill_id(sheet, a.skill))).flatten();
-                let i = i.copied().unwrap_or_default();
+                let i = i.cloned().unwrap_or_default();
                 Ready::new(
                     a.name,
                     a.tags,
                     a.sp.clone().unwrap_or(Expr::Num(i.sp)),
                     a.energy.clone().unwrap_or(Expr::Num(i.energy)),
                     i.tough,
-                    a.body.clone(),
+                    match &i.hits {
+                        Some(h) => env::spread(&a.body, h),
+                        None => a.body.clone(),
+                    },
                 )
             })
             .collect::<Vec<_>>();

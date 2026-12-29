@@ -84,8 +84,9 @@ impl<'a> Sim<'a> {
         self.out.kills += 1;
         self.wave_left = self.wave_left.saturating_sub(1);
         let owner = self.units.get(by).map_or(NONE, |u| u.owner);
-        self.give_energy(owner, 10.0, false);
-        self.fire(Event::Kill, by, f, 1.0, 1.0, 0.0, 0);
+        self.give_energy(owner, if self.fight.fiction { 5.0 } else { 10.0 }, false);
+        // `w` : 0 pour un ennemi emporté par la chute de l'élite, qui ne remplit pas la Ferveur.
+        self.fire(Event::Kill, by, f, 1.0, if self.swept { 0.0 } else { 1.0 }, 0.0, 0);
         self.units[f].effects.clear();
         self.units[f].dots.clear();
         if self.souls[f].summoner != NONE {
@@ -96,6 +97,7 @@ impl<'a> Sim<'a> {
         let Wave { chip, horde, .. } = self.fight.waves[self.wave];
         if self.units[f].elite && horde {
             self.queue.clear();
+            self.swept = true;
             for g in self.foe0..self.foe0 + FIELD {
                 if self.units[g].active && g != f {
                     if self.scripted() {
@@ -105,6 +107,7 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
+            self.swept = false;
         } else if chip > 0.0 && !self.units[f].elite {
             for g in self.foe0..self.foe0 + FIELD {
                 if self.units[g].active && self.units[g].elite {
@@ -112,6 +115,25 @@ impl<'a> Sim<'a> {
                 }
             }
         }
+    }
+
+    /// Score d'une Fiction pure, sur 40 000 : 400 par ennemi vaincu à la première vague (vingt
+    /// au plus), puis 40 par 0,25 % de PV retirés à l'élite des deux suivantes.
+    pub(super) fn points(&self) -> f64 {
+        let mut n = 0.0;
+        for (i, w) in self.fight.waves.iter().enumerate().take(self.wave + 1) {
+            let done = if i < self.wave || self.over {
+                1.0
+            } else if i == 0 {
+                let left = self.wave_left.saturating_sub(w.foes.len().saturating_sub(20));
+                1.0 - left as f64 / 20.0
+            } else {
+                let elite = (self.foe0..self.foe0 + FIELD).find(|&f| self.units[f].active && self.units[f].elite);
+                elite.map_or(0.0, |f| 1.0 - (self.units[f].hp / self.top(f)).clamp(0.0, 1.0))
+            };
+            n += if i == 0 { 8_000.0 * done } else { 40.0 * (400.0 * done).floor() };
+        }
+        n
     }
 
     pub(super) fn refill(&mut self) {
@@ -190,6 +212,7 @@ impl<'a> Sim<'a> {
         u.st.add[Stat::Eres as usize] = f.effect_res;
         u.hp = u.st.base_hp;
         u.level = f.level;
+        u.def = f.def;
         u.weak = f.weak;
         u.res = f.res;
         u.max_tough = f.toughness;

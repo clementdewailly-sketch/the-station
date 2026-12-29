@@ -14,6 +14,16 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.12.0",
+    date: "29 décembre 2026",
+    notes: [
+      "Pure fiction : le simulateur donne maintenant un score sur 40 000 au lieu d'une durée. Les ennemis ont leurs vrais PV, donc les résultats sont plus bas mais plus proches du jeu.",
+      "Simulateur : la Ferveur combative suit sa vraie jauge, et chaque attaque est jouée coup par coup. Un ennemi peut donc être brisé au milieu d'une attaque.",
+      "Fantômes de l'apocalypse : le combat dure 2 000 valeurs d'action, comme en jeu.",
+      "La Pure fiction du 11 janvier est simulée avec ses effets. Si un effet du jeu n'est pas encore pris en compte, l'app le dit à côté du résultat.",
+    ],
+  },
+  {
     version: "0.11.1",
     date: "28 décembre 2026",
     notes: [

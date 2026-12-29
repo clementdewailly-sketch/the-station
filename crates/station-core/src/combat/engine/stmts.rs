@@ -188,14 +188,16 @@ impl<'a> Sim<'a> {
     /// Coups, dégâts continus et robustesse.
     pub(super) fn stmt_hit(&mut self, s: &Stmt, c: &Ctx) {
         match s {
-            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times } => {
-                let a = self.who(*by, c);
-                if a == NONE {
-                    return;
-                }
+            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts } => {
                 let mut c = Ctx { tags: c.tags | tags, ..*c };
+                let from = self.who(*by, &c);
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe(c.me);
+                }
+                // Un effet sans auteur (`by tgt`) part de l'ennemi visé, même choisi ici.
+                let a = if from == NONE { self.who(*by, &c) } else { from };
+                if a == NONE {
+                    return;
                 }
                 if self.units[a].entity > 0 {
                     c.tags |= tag::MEMO;
@@ -271,22 +273,26 @@ impl<'a> Sim<'a> {
                 };
                 let beside = *sel == Sel::Blast && tough.is_none() && t > 0.0;
                 let side = if beside { std::mem::take(&mut self.action.spread) } else { 0.0 };
-                for f in targets.iter() {
-                    let mc = Ctx { u: f, ..c };
-                    // Un multiplicateur peut dépendre de la cible touchée.
-                    let m = if matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast) {
-                        self.eval(mult, &mc) * times
-                    } else {
-                        m
-                    };
-                    if !quiet {
-                        self.engage(a, f);
-                    }
-                    self.strike(a, f, m, *scale, el, &c, crit, p);
-                    // Les voisins ont leur propre part de robustesse.
-                    let t = if beside && f != c.tgt { side } else { t };
-                    if t > 0.0 {
-                        self.reduce(a, f, t, el, &c);
+                // Coup par coup : chacun porte sa part des dégâts et de la robustesse. La rupture
+                // peut donc venir en cours de route, et chaque coup a son propre critique.
+                for part in parts.as_deref().unwrap_or(&[1.0]) {
+                    for f in targets.iter() {
+                        let mc = Ctx { u: f, ..c };
+                        // Un multiplicateur peut dépendre de la cible touchée.
+                        let m = if matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast) {
+                            self.eval(mult, &mc) * times
+                        } else {
+                            m
+                        };
+                        if !quiet {
+                            self.engage(a, f);
+                        }
+                        self.strike(a, f, m * part, *scale, el, &c, crit, p);
+                        // Les voisins ont leur propre part de robustesse.
+                        let t = if beside && f != c.tgt { side } else { t };
+                        if t > 0.0 {
+                            self.reduce(a, f, t * part, el, &c);
+                        }
                     }
                 }
             }

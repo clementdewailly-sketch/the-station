@@ -203,6 +203,7 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         atk: 0.0,
         speed: 1.0,
         level: 80.0,
+        def: 1000.0,
         weak: 0,
         res: [0.2; 7],
         toughness: 300.0,
@@ -214,7 +215,7 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
     let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
@@ -251,6 +252,7 @@ fn essai(kit: &str, n: usize) -> (f64, Vec<f64>) {
         atk: 0.0,
         speed: 1.0,
         level: 80.0,
+        def: 1000.0,
         weak: 0,
         res: [0.2; 7],
         toughness: 300.0,
@@ -262,7 +264,7 @@ fn essai(kit: &str, n: usize) -> (f64, Vec<f64>) {
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
     };
-    let fight = Fight { waves: vec![Wave { chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+    let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
     let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = team[0].statics.base_atk;
     let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();

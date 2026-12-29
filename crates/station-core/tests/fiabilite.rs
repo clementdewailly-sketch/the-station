@@ -289,6 +289,38 @@ fn classement() {
     }
 }
 
+/// Fiction pure : score simulé face à celui des joueurs sans eidolon.
+/// DONNEES : dossier produit par `construire.mjs … --aussi` avec la saison du relevé.
+#[test]
+#[ignore]
+fn fictions() {
+    let mut w = World::load(var("QUALITE", AVERAGE));
+    let dir = std::env::var("DONNEES").expect("DONNEES=dossier");
+    let read = |f: &str| std::fs::read(format!("{dir}/{f}")).unwrap();
+    w.rot = Rotations::with_scripts(&read("rotations.json"), &read("comportements.json")).unwrap();
+    let r = w.rot.rotations.iter().find(|r| r.mode == "pf" && r.id == var("SAISON", 2027)).unwrap();
+    for (i, node) in r.nodes.iter().enumerate() {
+        let all = w.refs.teams["pf"].teams.iter().filter(|t| t.node == i + 1 && t.n0 >= var("ASSEZ", 15));
+        let l: Vec<(&Played, Vec<Fighter>)> = all.filter_map(|t| Some((t, t.ids.iter().map(|x| w.fighter(*x)).collect::<Option<_>>()?))).collect();
+        let got = parallel(&l, |(_, team)| {
+            let best = node.choices.iter().filter_map(|c| {
+                let fight = w.rot.fight(node, Some(*c), &w.lib);
+                Bench::new(&fight, &w.lib).play(team).map(|p| p.outcome.score)
+            });
+            best.fold(0.0, f64::max)
+        });
+        let real: Vec<f64> = l.iter().map(|x| x.0.mean0).collect();
+        let mut gaps: Vec<f64> = got.iter().zip(&real).map(|(a, b)| a / b).collect();
+        gaps.sort_by(f64::total_cmp);
+        println!("== {} : {} équipes, corrélation {:.2}, score médian {:.2} fois celui des joueurs", node.name, l.len(), correlation(&got, &real), gaps[gaps.len() / 2]);
+        let mut l: Vec<_> = l.iter().zip(got).collect();
+        l.sort_by(|a, b| b.0 .0.mean0.total_cmp(&a.0 .0.mean0));
+        for ((p, _), s) in l {
+            println!("{:6.0} n{:<4} {s:6.0}  {}", p.mean0, p.n0, p.ids.iter().map(|i| w.name(*i)).collect::<Vec<_>>().join(", "));
+        }
+    }
+}
+
 /// Un score plus haut, un temps plus court : on oppose les signes.
 fn agreement(l: &[(&Played, f64)]) -> f64 {
     correlation(&l.iter().map(|x| -x.0.mean0).collect::<Vec<_>>(), &l.iter().map(|x| x.1).collect::<Vec<_>>())

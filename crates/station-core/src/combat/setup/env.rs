@@ -119,7 +119,7 @@ impl Env<'_> {
         let x = |e: &Expr| self.expr(e);
         let o = |e: &Option<Expr>| self.opt(e);
         out.push(match s {
-            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times } => Stmt::Hit {
+            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts } => Stmt::Hit {
                 sel: *sel,
                 mult: x(mult),
                 scale: *scale,
@@ -130,6 +130,7 @@ impl Env<'_> {
                 by: *by,
                 punch: o(punch),
                 times: o(times),
+                parts: parts.clone(),
             },
             Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff } => Stmt::Buff {
                 sel: *sel,
@@ -256,4 +257,48 @@ impl Env<'_> {
             notes: s.notes.clone(),
         })
     }
+}
+
+/// Donne à chaque attaque d'une compétence la part de ses coups.
+///
+/// La n-ième attaque du kit sur une sorte de cible prend la n-ième répartition que le
+/// script du jeu montre pour cette sorte de cible, ou la dernière. Un rebond ou un dégât
+/// ajouté est déjà un coup entier.
+pub(super) fn spread(b: &Block, hits: &Hits) -> Block {
+    spread_from(b, hits, &mut [0; 3])
+}
+
+fn spread_from(b: &Block, hits: &Hits, seen: &mut [usize; 3]) -> Block {
+    b.iter()
+        .map(|s| {
+            let mut s = s.clone();
+            match &mut s {
+                Stmt::Hit { sel, scale, tags, times: None, parts, .. } if *tags & tag::ADD == 0 && *scale != Scale::True => {
+                    let (n, lists) = match sel {
+                        Sel::One(_) => (0, [&hits.one, &hits.any, &hits.all]),
+                        Sel::Adj | Sel::Rest => (1, [&hits.adj, &hits.any, &hits.one]),
+                        Sel::Foes | Sel::Split | Sel::Blast => (2, [&hits.all, &hits.any, &hits.one]),
+                        _ => return s,
+                    };
+                    if let Some(l) = lists.into_iter().find(|l| !l.is_empty()) {
+                        let p = &l[seen[n].min(l.len() - 1)];
+                        *parts = (p.len() > 1).then(|| p.as_slice().into());
+                        seen[n] += 1;
+                    }
+                }
+                Stmt::If { yes, no, .. } => {
+                    // Deux branches qui s'excluent partent du même point.
+                    let mut other = *seen;
+                    *yes = spread_from(yes, hits, seen);
+                    *no = spread_from(no, hits, &mut other);
+                    for (a, b) in seen.iter_mut().zip(other) {
+                        *a = (*a).max(b);
+                    }
+                }
+                Stmt::Repeat { body, .. } => *body = spread_from(body, hits, seen),
+                _ => {}
+            }
+            s
+        })
+        .collect()
 }

@@ -108,6 +108,8 @@ struct Unit {
     bangers: Vec<(f64, i32)>,
     // Ennemis.
     level: f64,
+    /// DÉF de base d'un ennemi.
+    def: f64,
     weak: u8,
     implants: Vec<(u8, i32)>,
     res: [f64; 7],
@@ -313,6 +315,19 @@ pub struct Fall {
     pub label: String,
 }
 
+/// Score d'une Fiction pure menée à son terme.
+pub const FULL: f64 = 40_000.0;
+
+impl Outcome {
+    /// Part du combat accomplie : PV retirés, ou score d'une Fiction pure.
+    pub fn done(&self) -> f64 {
+        if self.score > 0.0 {
+            return self.score / FULL;
+        }
+        (self.useful / self.total_hp.max(1.0)).min(1.0)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Outcome {
     pub falls: Vec<Fall>,
@@ -326,6 +341,8 @@ pub struct Outcome {
     pub damage: f64,
     /// Dégâts comptés seulement sur les PV réellement retirés.
     pub useful: f64,
+    /// Score d'une Fiction pure ; 0 ailleurs.
+    pub score: f64,
     pub total_hp: f64,
     pub allies: Vec<Tally>,
     pub breaks: u32,
@@ -398,6 +415,8 @@ pub struct Sim<'a> {
     /// Une technique est en cours : elle ne coûte pas de point de compétence.
     gratis: bool,
     slot: Slot,
+    /// La chute d'une élite est en train d'emporter sa vague.
+    swept: bool,
     /// Au-delà de ce temps, le combat est abandonné.
     stop: f64,
     /// Dernière compétence lancée par chaque personnage.
@@ -567,6 +586,7 @@ impl<'a> Sim<'a> {
             souls: Vec::new(),
             dealt: 0.0,
             slot: Slot::default(),
+            swept: false,
             stop: f64::INFINITY,
             last_skill: vec![None; n_chars],
         };

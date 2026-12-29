@@ -142,12 +142,15 @@ impl<'a> Sim<'a> {
             }
         }
         self.seal();
+        if self.fight.fiction {
+            self.out.score = self.points();
+        }
         let mut o = self.out;
         o.snags.extend(self.den.take().into_iter().flat_map(|d| d.snags));
         o.cleared = self.over;
         o.time = self.lap.counted(self.time).min(limit);
         o.broken_share = if self.time > 0.0 { self.broken_time / self.time } else { 0.0 };
-        let done = (o.useful / total.max(1.0)).min(1.0);
+        let done = o.done();
         o.clear_time = if o.cleared { self.slot.smooth() } else { (if self.lost { limit } else { o.time }) / done.max(1e-4) };
         o
     }

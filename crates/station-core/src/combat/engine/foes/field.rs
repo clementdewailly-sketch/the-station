@@ -86,7 +86,7 @@ impl<'a> Sim<'a> {
     }
 
     /// Place un ennemi sur le terrain. Ses capacités passives viennent ensuite.
-    pub(in crate::combat::engine) fn admit(&mut self, f: &'a Foe, by: usize, spot: Spot, delay: Option<f64>) -> usize {
+    pub(in crate::combat::engine) fn admit(&mut self, f: &Foe, by: usize, spot: Spot, delay: Option<f64>) -> usize {
         // La place libérée depuis le plus longtemps : un ennemi tout juste vaincu a peut-être encore une action.
         let slot = (self.foe0..self.foe0 + FIELD)
             .filter(|&i| !self.units[i].active)
@@ -291,7 +291,9 @@ impl<'a> Sim<'a> {
                     } as u32;
                     let fight = self.fight;
                     if let Some(f) = fight.minions.iter().find(|f| f.id == id) {
-                        let u = self.admit(f, c.caster, *spot, d);
+                        let [atk, hp] = fight.waves[self.wave].boost;
+                        let f = Foe { atk: f.atk * atk, hp: f.hp * hp, ..f.clone() };
+                        let u = self.admit(&f, c.caster, *spot, d);
                         new.push(u);
                     } else {
                         if id != 0 {
