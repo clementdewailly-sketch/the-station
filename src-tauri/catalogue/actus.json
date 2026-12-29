@@ -3,6 +3,12 @@
  "season": 2,
  "news": [
   {
+   "id": "47979386",
+   "kind": "info",
+   "title": "Galerie de Pom-Pom | Fonds d'écran de téléphone",
+   "at": 1798516807
+  },
+  {
    "id": "47972807",
    "kind": "info",
    "title": "Le site web des Guides de l'Astral Express a été mis à jour ! L'événement concours de guides stratégiques de la version 4.8 bat son plein !",
@@ -115,12 +121,6 @@
    "kind": "info",
    "title": "Beauté à Planarcadia (99/100)",
    "at": 1797652806
-  },
-  {
-   "id": "47867192",
-   "kind": "info",
-   "title": "Aperçu de la version 4.8 « Passagers de la pellicule »",
-   "at": 1797649207
   },
   {
    "id": "47758139",
@@ -2796,5 +2796,5 @@
    ]
   }
  ],
- "built_at": 1798484880
+ "built_at": 1798547947
 }
