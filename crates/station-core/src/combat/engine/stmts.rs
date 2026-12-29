@@ -281,8 +281,8 @@ impl<'a> Sim<'a> {
                     for f in targets.iter() {
                         let mc = Ctx { u: f, ..c };
                         // Un multiplicateur peut dépendre de la cible touchée.
-                        let m = if matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast) {
-                            self.eval(mult, &mc) * times
+                        let m = if matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast | Sel::Rnd | Sel::Split) {
+                            self.eval(mult, &mc) * times * share
                         } else {
                             m
                         };
@@ -400,7 +400,7 @@ impl<'a> Sim<'a> {
                     self.erode(a, u, n, el, &c, *fixed);
                 }
             }
-            Stmt::Shatter { sel, mult } => {
+            Stmt::Shatter { sel, mult, upto } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe(c.me);
@@ -408,7 +408,8 @@ impl<'a> Sim<'a> {
                 let el = self.units[c.me].el;
                 for u in self.select(*sel, &c).iter() {
                     let k = self.eval(mult, &Ctx { u, ..c });
-                    self.shatter(c.me, u, el, k, false, &c);
+                    let most = upto.as_ref().map_or(f64::INFINITY, |x| self.eval(x, &c) * 3.0);
+                    self.burst(c.me, u, el, k, most, &c);
                 }
             }
             _ => unreachable!("instruction d'un autre groupe"),

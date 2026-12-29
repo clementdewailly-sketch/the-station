@@ -93,6 +93,13 @@ impl Dot {
     }
 }
 
+impl Unit {
+    /// Un malus posé sur l'unité touche-t-il une stat de cette façon ?
+    fn cut(&self, hit: impl Fn(Stat, f64) -> bool) -> bool {
+        self.effects.iter().any(|e| e.debuff && e.mods.iter().any(|m| hit(m.0, m.2)))
+    }
+}
+
 /// Unité en jeu : personnage, mémosprite, compte à rebours, Aha ou ennemi.
 #[derive(Debug, Clone)]
 struct Unit {
@@ -350,6 +357,8 @@ pub struct Outcome {
     pub useful: f64,
     /// Score d'une Fiction pure ; 0 ailleurs.
     pub score: f64,
+    /// Part des phases du boss vidées, chaque phase comptant autant.
+    pub stages: f64,
     pub total_hp: f64,
     pub allies: Vec<Tally>,
     pub breaks: u32,

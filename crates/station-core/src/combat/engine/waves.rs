@@ -136,6 +136,20 @@ impl<'a> Sim<'a> {
         n
     }
 
+    /// Part des phases du boss vidées ; la phase en cours compte au prorata de ses PV.
+    pub(super) fn stages(&self) -> f64 {
+        if self.over {
+            return 1.0;
+        }
+        let boss = (self.foe0..self.foe0 + FIELD).find(|&f| self.units[f].active && self.units[f].boss);
+        boss.map_or(0.0, |f| {
+            let all = self.fight.waves[self.wave].foes.iter().filter(|x| x.boss).map(|x| x.phases).max();
+            let all = all.unwrap_or(1).max(self.units[f].phases).max(self.souls[f].beast.map_or(1, |b| b.phases)) as f64;
+            let left = self.units[f].phases as f64 - 1.0 + (self.units[f].hp / self.top(f)).clamp(0.0, 1.0);
+            (1.0 - left / all).clamp(0.0, 1.0)
+        })
+    }
+
     pub(super) fn refill(&mut self) {
         loop {
             self.fill_up();

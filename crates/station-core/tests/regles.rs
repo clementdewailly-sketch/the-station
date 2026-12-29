@@ -518,3 +518,34 @@ fn les_allies_qui_ameliorent_sont_comptes() {
     assert!((one - none - 1.0).abs() < 1e-9, "{none} {one}");
     assert!((count("pass atk% 0.1 to carry if 0 > 1") - none).abs() < 1e-9);
 }
+
+/// Fantômes de l'apocalypse : chaque phase du boss vaut autant, la phase en cours au prorata.
+#[test]
+fn les_phases_du_boss_comptent_au_prorata() {
+    let run = |hp: f64, limit: f64| duel("char 1102 { role dps\n use basic\n basic { hit one 100 flat crit 0, 0 } }", vec![Foe { hp, phases: 2, ..dummy(true) }], limit);
+    let o = run(1e4, 140.0);
+    assert!(!o.cleared && (o.stages - o.damage / 2e4).abs() < 1e-6, "{} {}", o.stages, o.damage);
+    assert_eq!(run(1.0, 90.0).stages, 0.5);
+    assert_eq!(run(1.0, 400.0).stages, 1.0);
+}
+
+/// Même calcul contre les vrais boss des Fantômes de l'apocalypse : plus le combat dure, plus le
+/// score monte, sans jamais dépasser les phases que le boss possède.
+#[test]
+fn le_score_des_fantomes_monte_avec_le_temps() {
+    let f = fixtures();
+    let team = expert(&f, &[1404, 1415, 1512, 1409]);
+    let r = f.rot.rotations.iter().find(|r| r.mode == "as").unwrap();
+    for node in &r.nodes {
+        assert_eq!(node.limit, 2000.0, "le score de l'app repose sur cette durée");
+        let mut before = 0.0;
+        for limit in [150.0, 300.0, 600.0, 1200.0, 2000.0] {
+            let mut fight = f.rot.fight(node, node.choices.first().copied(), &f.lib);
+            fight.limit = limit;
+            let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), false).run();
+            println!("{} {limit} {:.3} {:.3} {}", node.name, o.stages, o.done(), o.cleared);
+            assert!(o.stages >= before - 0.05 && o.stages <= 1.0 && (o.stages == 1.0) == o.cleared, "{} {before}", o.stages);
+            before = o.stages;
+        }
+    }
+}

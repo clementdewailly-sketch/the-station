@@ -194,7 +194,7 @@ impl Env<'_> {
             Stmt::Tough { sel, filter, n, fixed } => {
                 Stmt::Tough { sel: *sel, filter: o(filter), n: x(n), fixed: *fixed }
             }
-            Stmt::Shatter { sel, mult } => Stmt::Shatter { sel: *sel, mult: x(mult) },
+            Stmt::Shatter { sel, mult, upto } => Stmt::Shatter { sel: *sel, mult: x(mult), upto: upto.as_ref().map(x) },
             s => s.clone(),
         });
     }

@@ -252,7 +252,11 @@ impl Parser {
                 let name = self.name()?;
                 Stmt::Stage { name, on: if self.word("on") { Some(self.sel()?) } else { None } }
             }
-            "shatter" => Stmt::Shatter { sel: self.sel()?, mult: self.expr()? },
+            "shatter" => Stmt::Shatter {
+                sel: self.sel()?,
+                mult: self.expr()?,
+                upto: if self.word("upto") { Some(self.expr()?) } else { None },
+            },
             v => {
                 let Some(var) = self.vars.iter().position(|x| x.0 == v) else {
                     return Err(self.fail(&format!("instruction ou variable inconnue : {v}")));

@@ -224,7 +224,7 @@ impl<'a> Sim<'a> {
                 self.units[f].exo -= amount * factor;
                 if self.units[f].exo <= 0.0 {
                     self.units[f].exo = 0.0;
-                    self.shatter(a, f, el, 1.0, true, c);
+                    self.shatter(a, f, el, true, c);
                 }
             }
         } else if factor > 0.0 {
@@ -237,21 +237,30 @@ impl<'a> Sim<'a> {
             if self.units[f].tough <= 0.0 {
                 let bars = self.souls[f].bars;
                 if !self.withstand(f, a) {
-                    self.shatter(a, f, el, 1.0, true, c);
+                    self.shatter(a, f, el, true, c);
                 } else if self.souls[f].bars < bars {
                     // Une barre parmi plusieurs : les dégâts de rupture seuls, sans retard ni malus.
-                    self.shatter(a, f, el, 1.0, false, c);
+                    self.shatter(a, f, el, false, c);
                 }
             }
         }
     }
 
-    /// Faille : dégâts, retard et effet de l'élément.
-    pub(super) fn shatter(&mut self, a: usize, f: usize, el: u8, k: f64, real: bool, c: &Ctx) {
+    /// Dégâts de rupture seuls. `k` vaut 1 pour une vraie rupture : seul un kit qui inflige
+    /// lui-même des dégâts de rupture y met son propre multiplicateur, et parfois une limite
+    /// à la robustesse max prise en compte.
+    pub(super) fn burst(&mut self, a: usize, f: usize, el: u8, k: f64, most: f64, c: &Ctx) {
         const RATIO: [f64; 7] = [2.0, 2.0, 1.0, 1.0, 1.5, 0.5, 0.5];
-        let size = 0.5 + self.units[f].max_tough / 120.0;
+        let size = 0.5 + self.units[f].max_tough.min(most) / 120.0;
         let bc = Ctx { tags: tag::BREAK, ..*c };
         self.strike(a, f, k * RATIO[el as usize] * size, Scale::Break, el, &bc, None, 0.0);
+    }
+
+    /// Faille : dégâts, retard et effet de l'élément.
+    pub(super) fn shatter(&mut self, a: usize, f: usize, el: u8, real: bool, c: &Ctx) {
+        let size = 0.5 + self.units[f].max_tough / 120.0;
+        let bc = Ctx { tags: tag::BREAK, ..*c };
+        self.burst(a, f, el, 1.0, f64::INFINITY, c);
         if !real {
             return;
         }
@@ -365,7 +374,7 @@ impl<'a> Sim<'a> {
         self.mark("eteint", f, 0.0);
         self.change_sp(self.sp_max - self.sp, 0);
         if !self.units[f].broken {
-            self.shatter(a, f, el, 1.0, true, c);
+            self.shatter(a, f, el, true, c);
         }
     }
 }

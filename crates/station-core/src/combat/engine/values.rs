@@ -166,6 +166,10 @@ impl<'a> Sim<'a> {
             Func::Broken => unit.broken as u8 as f64,
             Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
             Func::NDot => unit.dots.iter().filter(|d| d.lasting()).count() as f64,
+            Func::DotOf => unit.dots.iter().any(|d| d.lasting() && tag::element(d.el) & arg != 0) as u8 as f64,
+            Func::Slowed => unit.cut(|s, x| matches!(s, Stat::Spd | Stat::SpdP) && x < 0.0) as u8 as f64,
+            Func::DefCut => unit.cut(|s, x| s == Stat::DefDown && x > 0.0 || s == Stat::DefP && x < 0.0) as u8 as f64,
+            Func::Tough => unit.tough,
             Func::Givers => self.givers(u, c) as f64,
             Func::Stk | Func::Has => {
                 let mut n: f64 = unit.effects.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum();

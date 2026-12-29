@@ -115,6 +115,14 @@ pub enum Func {
     /// Nombre d'affaiblissements sur l'unité.
     NDebuff,
     NDot,
+    /// Porte un dégât sur la durée d'un des éléments donnés : dotof(qui, Fire+Wind).
+    DotOf,
+    /// Ralenti par un malus.
+    Slowed,
+    /// DÉF réduite par un malus.
+    DefCut,
+    /// Robustesse restante.
+    Tough,
     /// Alliés (mnémesprits compris) dont au moins un bonus agit sur l'unité.
     Givers,
     /// Cumuls d'un effet nommé : stk(qui, nom).
@@ -312,7 +320,7 @@ pub enum Stmt {
     /// État du jeu que les scripts des boss cherchent, posé sur le niveau ou sur des unités.
     Stage { name: u16, on: Option<Sel> },
     /// Inflige des dégâts de faille comme si l'ennemi venait d'être brisé.
-    Shatter { sel: Sel, mult: Expr },
+    Shatter { sel: Sel, mult: Expr, upto: Option<Expr> },
 }
 
 pub type Block = Arc<[Stmt]>;
