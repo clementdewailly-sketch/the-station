@@ -7,6 +7,7 @@
 // comportements.json reste ce que le moteur joue : ici, rien de l'IA. Voir LISEZMOI.md.
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { developper } from "./alleger.mjs";
 import { candidats } from "../combat/scripts.mjs";
 import { Lecteur } from "./lire.mjs";
 import { communs, dire, net, publier, source, v } from "./source.mjs";
@@ -102,18 +103,77 @@ async function script(m, t) {
   return lecteur.lire({ fichiers, configs: [config], racines, param });
 }
 
+/** Paramètres d'une version de l'ennemi : les siens d'abord, puis ceux du modèle. */
+function parametres(m, liste) {
+  const change = new Map();
+  for (const o of m.OverrideSkillParams ?? []) {
+    const l = Object.values(o);
+    change.set(l.find((y) => typeof y === "number"), l.find(Array.isArray) ?? []);
+  }
+  return new Map(liste.map((s) => [s.SkillTriggerKey, (change.get(s.SkillID) ?? s.ParamList).map(v)]));
+}
+
+/** Montants que le script passe par une variable illisible : le paramètre qui les porte, vérifié ailleurs (LISEZMOI.md). */
+const repris = JSON.parse(readFileSync(new URL("./ennemis-montants.json", import.meta.url), "utf8"));
+
 const manques = new Map();
 let variables = 0;
+async function attaquesDe(m, t) {
+  const liste = m.SkillList.map((id) => competences.get(id)).filter(Boolean);
+  const params = parametres(m, liste);
+  const lu = await script(m, t);
+  if (!lu) manques.set(t.MonsterTemplateID, "script");
+  if (brut && lu) bruts[m.MonsterID] = lu;
+  return liste.map((s) => {
+    const p = params.get(s.SkillTriggerKey);
+    const a = {
+      id: s.SkillID,
+      fr: dire(FR, s.SkillName),
+      en: dire(EN, s.SkillName),
+      genre: dire(FR, s.SkillTag) || undefined,
+      el: ELEMENTS.indexOf(s.DamageType) >= 0 ? ELEMENTS.indexOf(s.DamageType) : undefined,
+      texte: dire(FR, s.SkillDesc, p) || undefined,
+      energie: v(s.SPHitBase) || undefined,
+      delai: v(s.DelayRatio) !== 1 ? net(v(s.DelayRatio)) : undefined,
+      phases: s.PhaseList?.length ? s.PhaseList : undefined,
+      menace: s.IsThreat || undefined,
+    };
+    const cle = String(s.SkillID);
+    /** Montant d'un coup. Une attaque découpée (« 0.3 * $Skill01.1 » puis « 0.7 * … ») vaut son paramètre entier. */
+    const montant = (x) => {
+      const l = developper(x, lu.variables).map((y) => (typeof y === "string" ? (/^\(?0?\.\d+ \* (\$\w+\.\d+)\)?$/.exec(y)?.[1] ?? /^(\$\w+\.\d+) \* 0?\.\d+$/.exec(y)?.[1] ?? y) : y));
+      const n = l.map((y) => valeur(y, params));
+      return n.includes(null) ? null : valeur(l, params);
+    };
+    for (const c of lu?.actions ?? []) {
+      if (c.a !== "dégâts" || !c.de?.includes(cle)) continue;
+      const sur = vise(c.sur);
+      if (!sur) continue;
+      const x = { sur, pct: montant(c.pct), si: c.si?.length ? 1 : undefined, base: c.base !== "atk" ? c.base : undefined, n: c.parts?.length > 1 ? c.parts.length : undefined };
+      if (x.pct === null) { x.pct = undefined; x.variable = 1; variables++; }
+      if (!(a.coups ??= []).some((y) => JSON.stringify(y) === JSON.stringify(x))) a.coups.push(x);
+    }
+    if (repris[cle] && !a.coups?.some((x) => x.pct !== undefined)) a.coups = repris[cle].map(([sur, i]) => ({ sur, pct: net(p[i - 1]) }));
+    for (const [n, etat] of Object.entries(lu?.etats ?? {})) {
+      const nom = nomEtat(n);
+      if (!nom?.fr) continue;
+      for (const c of etat.poses ?? []) {
+        const sur = vise(c.sur);
+        if (!c.de?.includes(cle) || !sur) continue;
+        const effets = (etat.effets ?? []).filter((y) => y.sur === "porteur" && !y.si?.length).map((y) => ({ f: y.f, el: y.el, v: valeur(y.v, params) })).filter((y) => y.v !== null && y.v !== undefined);
+        const x = { fr: nom.fr, malus: nom.malus || undefined, sur, chance: valeur(c.chance, params) ?? undefined, duree: valeur(c.duree ?? etat.duree, params) || undefined, max: plusieurs(valeur(c.max ?? etat.max, params)), si: c.si?.length ? 1 : undefined, v: effets.length ? effets : undefined };
+        if (!(a.etats ??= []).some((y) => JSON.stringify(y) === JSON.stringify(x))) a.etats.push(x);
+      }
+    }
+    return a;
+  }).filter((a) => a.fr || a.texte);
+}
+
 async function fiche(t, horsBestiaire) {
   const m = monstres.get(t.MonsterTemplateID);
   if (!m) return null;
   const e = elites.get(m.EliteGroup);
   const stat = (n, r) => net(v(t[`${n}Base`]) * v(m[`${n}ModifyRatio`]) * v(e[`${r ?? n}Ratio`]), 6);
-  const liste = m.SkillList.map((id) => competences.get(id)).filter(Boolean);
-  const params = new Map(liste.map((s) => [s.SkillTriggerKey, s.ParamList.map(v)]));
-  const lu = await script(m, t);
-  if (!lu) manques.set(t.MonsterTemplateID, "script");
-  if (brut && lu) bruts[t.MonsterTemplateID] = lu;
   const o = {
     id: t.MonsterTemplateID,
     fr: dire(FR, m.MonsterName) || dire(FR, t.MonsterName),
@@ -141,42 +201,7 @@ async function fiche(t, horsBestiaire) {
     const s = JSON.stringify([x.faible, x.res, x.res_malus]);
     if (!vues.has(s)) (o.phases ??= []).push(x), vues.add(s);
   }
-  o.attaques = liste.map((s) => {
-    const p = s.ParamList.map(v);
-    const a = {
-      id: s.SkillID,
-      fr: dire(FR, s.SkillName),
-      en: dire(EN, s.SkillName),
-      genre: dire(FR, s.SkillTag) || undefined,
-      el: ELEMENTS.indexOf(s.DamageType) >= 0 ? ELEMENTS.indexOf(s.DamageType) : undefined,
-      texte: dire(FR, s.SkillDesc, p) || undefined,
-      energie: v(s.SPHitBase) || undefined,
-      delai: v(s.DelayRatio) !== 1 ? net(v(s.DelayRatio)) : undefined,
-      phases: s.PhaseList?.length ? s.PhaseList : undefined,
-      menace: s.IsThreat || undefined,
-    };
-    const cle = String(s.SkillID);
-    for (const c of lu?.actions ?? []) {
-      if (c.a !== "dégâts" || !c.de?.includes(cle)) continue;
-      const sur = vise(c.sur);
-      if (!sur) continue;
-      const x = { sur, pct: valeur(c.pct, params), si: c.si?.length ? 1 : undefined, base: c.base !== "atk" ? c.base : undefined, n: c.parts?.length > 1 ? c.parts.length : undefined };
-      if (x.pct === null) { x.pct = undefined; x.variable = 1; variables++; }
-      if (!(a.coups ??= []).some((y) => JSON.stringify(y) === JSON.stringify(x))) a.coups.push(x);
-    }
-    for (const [n, etat] of Object.entries(lu?.etats ?? {})) {
-      const nom = nomEtat(n);
-      if (!nom?.fr) continue;
-      for (const c of etat.poses ?? []) {
-        const sur = vise(c.sur);
-        if (!c.de?.includes(cle) || !sur) continue;
-        const effets = (etat.effets ?? []).filter((y) => y.sur === "porteur" && !y.si?.length).map((y) => ({ f: y.f, el: y.el, v: valeur(y.v, params) })).filter((y) => y.v !== null && y.v !== undefined);
-        const x = { fr: nom.fr, malus: nom.malus || undefined, sur, chance: valeur(c.chance, params) ?? undefined, duree: valeur(c.duree ?? etat.duree, params) || undefined, max: plusieurs(valeur(c.max ?? etat.max, params)), si: c.si?.length ? 1 : undefined, v: effets.length ? effets : undefined };
-        if (!(a.etats ??= []).some((y) => JSON.stringify(y) === JSON.stringify(x))) a.etats.push(x);
-      }
-    }
-    return a;
-  }).filter((a) => a.fr || a.texte);
+  o.attaques = await attaquesDe(m, t);
   return o;
 }
 
@@ -191,6 +216,23 @@ for (const id of Object.keys(rotations.monsters)) {
 const ennemis = [];
 for (const t of bestiaire) ennemis.push(await fiche(t, false));
 for (const t of plus.values()) ennemis.push(await fiche(t, true));
+
+// Les ennemis des rotations en cours frappent parfois plus ou moins fort que leur fiche du bestiaire.
+for (const id of Object.keys(rotations.monsters).map(Number)) {
+  const m = monstres.get(id), t = m && modeles.get(m.MonsterTemplateID);
+  const e = t && ennemis.find((x) => x && (x.id === t.MonsterTemplateID || x.autres?.includes(t.MonsterTemplateID)));
+  if (!e || id === e.id) continue;
+  // Une version peut avoir ses propres numéros d'attaques : le déclencheur les rapproche.
+  const cleDe = (n) => competences.get(n)?.SkillTriggerKey;
+  const ici = new Map(e.attaques.map((a) => [cleDe(a.id), a]));
+  const change = {};
+  for (const a of await attaquesDe(m, t)) {
+    const x = ici.get(cleDe(a.id));
+    const chiffre = (y) => y.coups?.some((c) => c.pct !== undefined);
+    if (x && x.fr === a.fr && chiffre(a) && JSON.stringify(x.coups) !== JSON.stringify(a.coups)) change[x.id] = a.coups;
+  }
+  if (Object.keys(change).length) (e.versions ??= {})[id] = change;
+}
 
 const guides = {};
 const tags = par("MonsterGuideTag", "TagID"), phasesG = par("MonsterGuidePhase", "PhaseID");

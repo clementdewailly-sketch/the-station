@@ -49,9 +49,22 @@ porte rien : un équipier n'en profite pas.
 chances d'effet et la RÉS aux effets à ajouter. `base` × `niveaux[niveau - 1]` = statistiques hors
 multiplicateurs du mode de jeu. `robustesse` est celle des fiches (les scripts comptent le triple).
 Éléments : 0 physique, 1 feu, 2 glace, 3 foudre, 4 vent, 5 quantique, 6 imaginaire.
-`coups[].pct` est une part de l'ATQ de l'ennemi, `si` dit que le coup dépend d'une condition,
+`coups[].pct` est une part de l'ATQ de l'ennemi (ou de `base`) pour l'attaque entière, `n` son nombre
+de coups, `si` dit que le coup dépend d'une condition,
 `variable` que son montant dépend du combat. `guide` vient des explications du jeu pour les modes
-de fin de jeu : ses chiffres valent pour ce mode, pas pour l'ennemi partout.
+de fin de jeu : ses chiffres valent pour ce mode, pas pour l'ennemi partout. `versions` donne, pour
+un boss en cours, les coups qui diffèrent de la fiche du bestiaire.
+
+`ennemis-montants.json` désigne le paramètre d'une attaque quand le script le passe par une variable
+que le lecteur ne suit pas : retenu seulement si le wiki Fandom donne le même montant.
+
+## Contrôles du 30 décembre 2026
+
+Fiches du bestiaire comparées au wiki Fandom (faits seulement) : PV, VIT, robustesse, faiblesses et RÉS
+identiques, sauf quelques pages qui décrivent une autre version de l'ennemi ou donnent la robustesse brute.
+Multiplicateurs identiques pour plus de 300 attaques ; les écarts restants viennent des DGT sur la durée,
+que le wiki range avec l'attaque, et de versions différentes. Huit ennemis ont 0 de RÉS aux effets de base
+dans les tables et 10 à 20 % sur le wiki : les tables font foi ici, à vérifier en jeu.
 
 ## Pièges
 
