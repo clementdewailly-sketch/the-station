@@ -49,7 +49,7 @@ char 1502 { role support      # Yao Guang
   use basic
   basic { hit one $1 atk; hit adj $2 atk; punch $02.3 }
   skill { zone = $1 + 1; punch $3 }
-  on turn if n == 0 { zone -= 1 }
+  on turn { zone -= 1 }
   pass elaconv $02.2 * self.elabase to allies if zone > 0
   ult { punch $1; buff allies pen $2 dur $3; if has(self, faces) { energy self (has(self, faces2) ? $929.2 : $29.2) raw; punch (has(self, faces2) ? $929.4 : $29.4) }
     aha e(1) ? 40 : $4 mult e(4) ? 1.5 : 1 }
@@ -545,13 +545,14 @@ char 1402 { role dps          # Aglaea
     ab snare memo 101 { hit one $1 atk; hit adj $2 atk; fast += 1; if e(1) { energy owner 20 } }
     use snare
   }
-  timer rebours spd $03.4 { on turn { stance = 0; dismiss tailleur; dismiss rebours; fast = tr(2) ? 1 : 0; energy owner $106.1 } }
+  timer rebours spd $03.4 { on turn { stance = 0; dismiss tailleur; dismiss rebours; drop foes couture; fast = tr(2) ? 1 : 0; energy owner $106.1 } }
   on memocome if same(src, self) { adv mem 9 }
   pass spd $103.1 * fast to mem
   pass spd% $03.1 * fast if stance > 0
   t1 { pass atk 7.2 * owner.spd + 3.6 * mem.spd to pair if stance > 0 }
   t3 { on start { energy self max(0, 0.5 * self.maxenergy - self.energy) raw } }
-  e1 { pass vuln 0.15 to foes if mem.active }
+  # Un seul ennemi porte Point de couture : le dernier attaqué.
+  e1 { on before if mem.active && is(basic) { drop foes couture; debuff one vuln 0.15 id couture } }
   e2 { pass defign 0.42 to pair }
   e6 { pass pen.Thunder 0.2 to pair if stance > 0; pass dmg.basic (max(owner.spd, mem.spd) > 320 ? 0.6 : max(owner.spd, mem.spd) > 240 ? 0.3 : max(owner.spd, mem.spd) > 160 ? 0.1 : 0) to pair if stance > 0 }
 }
@@ -738,7 +739,8 @@ char 1306 { role support      # Sparkle
   on start { spmax $04.3 + (e(4) ? 1 : 0) }
   on spused { debuff foes vuln $04.2 + 0, defdown e(2) ? 0.1 : 0 dur $04.1 id chimere max $04.4 add n
     if tr(1) && has(src, reve) { energy self n } if tr(2) && n >= 3 { free = 1 } }
-  pass vuln $03.3 * 3 to foes if has(carry, chiffre) && tgt.ndebuff > 0
+  # Le supplément ne vaut que pour les coups des alliés qui portent Énigme.
+  pass vuln $03.3 * stk(u, chimere) to foes if has(src, chiffre)
   t3 { pass atk% 0.45 to allies }
   e1 { pass atk% 0.4 to allies if has(u, chiffre) }
 }
@@ -916,7 +918,7 @@ char 1301 { role sustain      # Gallagher
 
 char 1310 { role dps          # Luciole
   tech hit each { implant foes el Fire dur 2; hit foes 2 atk }
-  var burn; var delays; var bonus
+  var burn; var delays; var bonus; var assaut; var perce
   ultif burn == 0
   use sam if burn > 0 && (sp >= 1 || e(1))
   use samb if burn > 0
@@ -926,17 +928,23 @@ char 1310 { role dps          # Luciole
   skill { lose self $2 * self.hp; energy self $3 * self.maxenergy raw; hit one $1 atk; adv self $4 }
   ult { burn = 1; delays = 0; bonus = 1; adv self 1; summon sablier }
   timer sablier spd $03.4 { on turn { burn = 0; dismiss sablier } }
-  pass spd $03.3, eres 0.3 if burn > 0
+  pass spd $03.3, eres $04.4 + (e(4) ? 0.5 : 0) if burn > 0
   pass dr 0.4 * (burn > 0 ? 1 : min(1, (1 - self.hpp) / 0.8))
-  ab samb basic 8 { heal self $2 * self.hp; hit one $1 atk }
-  ab sam skill 9 sp e(1) ? 0 : -1 { heal self 0.25 * self.hp; implant blast el Fire dur 2
-    hit one $5 * min($7, self.be) + $1 atk; hit adj $6 * min($7, self.be) + $2 atk }
-  pass wbe.basic+skill $03.2 + (e(6) ? 0.5 : 0), defign.skill+brk e(1) ? 0.15 : 0, pen.Fire e(6) ? 0.2 : 0 if burn > 0
-  # Le script l'ajoute aux DGT subis par la cible, pour les seules ruptures de Luciole.
-  pass vuln.brk $03.1 to foes if burn > 0 && same(src, self)
+  # `assaut` : une attaque renforcée est en cours ; `perce` : c'est la compétence.
+  ab samb basic 8 { assaut = 1; heal self $2 * self.hp; hit one $1 atk; assaut = 0 }
+  ab sam skill 9 sp e(1) ? 0 : -1 { assaut = 1; perce = 1; heal self 0.25 * self.hp; implant blast el Fire dur 2
+    hit one $5 * min($7, self.be) + $1 atk; hit adj $6 * min($7, self.be) + $2 atk; assaut = 0; perce = 0 }
+  pass wbe $03.2 + (e(6) ? 0.5 : 0) if assaut > 0
+  # Un bonus de Luciole seule, le temps de son attaque renforcée : rupture et rupture extrême, pas
+  # la brûlure. Le script le range avec les DGT subis par la cible, d'où `vuln`, mais ce n'est pas
+  # un malus : aucun allié n'en profite.
+  pass vuln.brk $03.1 to foes if assaut > 0 && same(src, self)
   on start { energy self max(0, $2 * self.maxenergy - self.energy) raw }
   on turn { bonus = 1 }
-  on break if same(src, self) && burn > 0 { if tr(1) && delays < 3 { delays += 1; adv mem -0.1 } if e(2) && bonus > 0 { bonus = 0; extra self } }
+  on break if same(src, self) && assaut > 0 { if tr(1) && delays < 3 { delays += 1; adv mem -0.1 } if e(2) && bonus > 0 { bonus = 0; extra self } }
+  on kill if same(src, self) && assaut > 0 && e(2) && bonus > 0 { bonus = 0; extra self }
+  e1 { pass defign 0.15 if perce > 0 }
+  e6 { pass pen.Fire 0.2 if burn > 0 }
   t1 { pass be 0.25 if burn > 0 }
   t2 { pass sbreak self.be >= 3 ? 1.5 : self.be >= 1.5 ? 1 : 0 if burn > 0 }
   t3 { pass be max(0, floor((self.atk - 1800) / 10)) * 0.008 }
@@ -1003,7 +1011,7 @@ char 1406 { role sub          # Cipher
   on turn { trig = 0 }
   t1 { pass cr self.spd >= 170 ? 0.5 : self.spd >= 140 ? 0.25 : 0 }
   t3 { pass cd.fua 1; pass vuln 0.4 to foes }
-  e2 { pass vuln 0.3 to foes }
+  e2 { on before if is(basic+fua) { debuff one vuln 0.3 dur 2 id ci2 chance 1.2 } on before if is(skill+ult) { debuff blast vuln 0.3 dur 2 id ci2 chance 1.2 } }
   e6 { pass dmg.fua 3.5 }
 }
 
@@ -1367,7 +1375,7 @@ char 1205 { role dps          # Blade
   use basic
   basic { hit one $1 hp }
   ab entre skill 2 { lose self $1 * self.hp; hell = $2 + 1; do forest }
-  on turn if n == 0 { hell -= 1 }
+  on turn { hell -= 1 }
   pass dmg $02.4, aggro 5, cr e(2) ? 0.15 : 0 if hell > 0
   ab forest basic 8 { lose self $1 * self.hp; hit one $2 hp; if e(1) { hit one 1.5 * tally flat } hit adj $3 hp }
   ult { hit one $1 * self.hp + ($5 + (e(1) ? 1.5 : 0)) * tally flat; hit adj $3 * self.hp + $6 * tally flat; tally = tr(1) ? tally * 0.5 : 0; lose self max(0, self.curhp - 0.5 * self.hp) }
@@ -1426,7 +1434,7 @@ char 1102 { role dps          # Seele
   ult { amp = $04.2 + 1; hit one $1 atk; if e(6) { hit one 0.3 * $1 atk as add } }
   on allyattack if auto > 0 && tgt.hpp <= $02.4 { auto = 0; do rappel }
   ab rappel skill 2 sp 0 en 0 { buff self spd% $2 dur $3 id seele max e(2) ? 2 : 1; hit one $1 atk }
-  on turn { if n == 0 { amp -= 1 } auto = 1; extra1 = n }
+  on turn { amp -= 1; auto = 1; extra1 = 0 }
   var extra1
   on kill if same(src, self) { if tr(1) { buff self dmg 0.5 dur 3 id se1 max 3 } if e(4) { energy self 15 } if extra1 == 0 { extra1 = 1; amp = $2 + 1; extra self } }
   pass dmg $04.1, pen tr(2) ? 0.25 : 0 if amp > 0
@@ -1953,15 +1961,15 @@ char 1223 { role sub          # Moze
   use skill if spare >= 3
   use basic
   basic { hit one $1 atk }
-  skill { debuff one mark id proie; hit one $1 atk; charge = $2 }
+  skill { drop foes proie; debuff one mark id proie; hit one $1 atk; charge = $2 }
   ult { if e(4) { buff self dmg 0.3 dur 2 id mo4 } hit one $1 atk as fua; do suivi }
   on allyattack if charge > 0 { hit tgt $1 atk as add; if e(1) { energy self 2 } charge -= 1; used += 1; if used >= $2 { used = 0; do suivi } if charge <= 0 { if tr(2) { adv self 0.2 } } }
   ab suivi fua 4 { hit one $3 + (e(6) ? 0.25 : 0) atk; if tr(1) && cool <= 0 { cool = 1; sp 1 } }
   on turn { cool -= 1 }
   t2 { on start { adv self 0.3 } on wave { adv self 0.3 } }
-  t3 { pass vuln.fua 0.25 to foes if charge > 0 }
+  t3 { pass vuln.fua has(u, proie) ? 0.25 : 0 to foes if charge > 0 }
   e1 { on start { energy self 20 } }
-  e2 { pass cd 0.4 to allies if charge > 0 }
+  e2 { pass cd has(tgt, proie) ? 0.4 : 0 to allies if charge > 0 }
 }
 
 char 1013 { role sub          # Herta
@@ -2225,7 +2233,7 @@ cone 23021 { var flame; on start { buff mates cr $5, cd $2 dur $6 id c23021 own 
 cone 23022 { pass atk% $2 * min($4, tgt.ndot), defign.dot $3 * $4 }
 cone 23023 { on cast if is(skill+ult) { buff self cd $2 dur $3 id c23023 } on attack if is(fua) { debuff tgt vuln $5 dur $6 id c23023b own chance $4 } }
 cone 23024 { pass dmg $2, dmg.ult $3 }
-cone 23025 { on break { debuff tgt vuln.brk $2, spd% -$3 dur $4 id c23025 } on attack if tgt.broken { debuff tgt vuln.brk $2, spd% -$3 dur $4 id c23025 } }
+cone 23025 { on break { debuff tgt spd% -$3 dur $4 id c23025 } on attack if tgt.broken { debuff tgt spd% -$3 dur $4 id c23025 } pass vuln.brk has(u, c23025) ? $2 : 0 to foes if same(src, self) }
 cone 23026 { var can max $2; on allyattack { can += 1 } pass err $1 * can; on before if is(ult) { can = 0; buff self atk% $4 dur $5 id c23026; buff allies dmg $3 dur $5 id c23026b own } }
 cone 23027 { pass defign.brk $3, spd% self.be >= $2 ? $4 : 0 }
 cone 23028 { pass dmg.fua $4 * min($5, max(0, floor((self.cd - $2) / $3))); on start { buff self defign.ult+fua $6 dur $7 id c23028 } on cast if is(basic) { buff self defign.ult+fua $6 dur $7 id c23028 } }

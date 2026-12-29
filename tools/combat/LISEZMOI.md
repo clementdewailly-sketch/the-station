@@ -54,6 +54,8 @@ char 1015 { role dps
 - `dotof(tgt, Fire+Physical)`, `tgt.slowed`, `tgt.defcut`, `tgt.tough` : brûlé ou saignant, ralenti, DÉF réduite, robustesse restante. À préférer à `ndot` et `ndebuff` quand le texte nomme le malus.
 - `shatter sel k upto n` : dégâts de rupture donnés par un kit, `k` fois ceux d'une rupture normale, avec au plus `n` points de robustesse max comptés. La rupture normale, elle, n'a aucun multiplicateur.
 - Étiquette `assist` : compétence de soutien (Himeko Nova) ; elle compte aussi comme compétence.
+- `OnBeforeHitAll` agit du côté de l'attaquant : le porteur seul en profite (`if same(src, self)`), même si le facteur est celui des DGT subis (Luciole, cône 23025). `OnBeforeBeingHitAll` est un vrai malus, utile à toute l'équipe. Un effet ajouté puis retiré par la même capacité ne vaut que pendant elle : une variable mise à 1 puis à 0 autour des coups.
+- `on turn` est le `OnPhase1` des scripts : il ne se produit pas dans un tour supplémentaire.
 - Avant d'écrire un facteur, lire sa condition dans le script (`ModifyDamageData`, `ByAttackType`) : `Attacker_AllDamageTypeAddedRatio` = `dmg`, `Defender_AllDamageTypeTakenRatio` = `vuln` (même posé par l'attaquant), `Attacker_BaseDamageMultiRatio` et `IndependentDamageAddedRatio` = `mult`, `BreakDamageExtraAddedRatio` = `brkdmg`. Le tableau facteur par type de dégâts est dans `tests/facteurs.rs`.
 - `self.givers` : nombre d’alliés dont au moins un bonus agit sur l’unité (première trace d’Ellen).
 - `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.

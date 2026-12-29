@@ -224,7 +224,11 @@ impl<'a> Sim<'a> {
                 return;
             }
         }
-        self.fire(Event::Turn, u, NONE, extra as u8 as f64, 1.0, 0.0, 0);
+        // Dans les scripts, un tour supplémentaire n'a pas de début de tour (`OnPhase1`) : rien ne s'y
+        // décompte et rien ne s'y recharge.
+        if !extra {
+            self.fire(Event::Turn, u, NONE, 0.0, 1.0, 0.0, 0);
+        }
         if !self.units[u].timer {
             if !extra {
                 self.tick_source(u);

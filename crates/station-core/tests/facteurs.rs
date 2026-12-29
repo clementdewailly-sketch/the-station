@@ -6,7 +6,7 @@
 mod commun;
 
 use commun::*;
-use station_core::combat::engine::Sim;
+use station_core::combat::engine::{Outcome, Sim};
 use station_core::combat::lang::parse;
 use station_core::combat::setup::{fighter, Attack, Build, Fight, Foe, Shape, Style, Wave};
 
@@ -204,4 +204,65 @@ fn la_robustesse_touche_tout_sauf_les_degats_reels() {
     let kit = "basic { hit one 0.0001 atk el Quantum t 100 }\n pass sbreak 1";
     let (brk, extra) = (blows(kit, 60.0, "break")[0], blows(kit, 60.0, "super")[0]);
     assert!((extra / brk - 7.0 / (0.5 * 0.9)).abs() < 1e-9, "{extra} {brk}");
+}
+
+/// Combat de 1500 VA avec les vrais kits, contre trois ennemis sans autre malus.
+fn real(ids: &[(u32, u32)]) -> Outcome {
+    let f = fixtures();
+    let team: Vec<_> = ids
+        .iter()
+        .map(|&(character, eidolon)| {
+            let b = Build { character, eidolon, level: 80, promotion: 6, traces: None, ..Default::default() };
+            fighter(&f.data(), &b).unwrap()
+        })
+        .collect();
+    let foes = (0..3).map(|_| foe(120.0)).collect();
+    let fight = Fight {
+        fiction: false,
+        waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }],
+        modes: Vec::new(),
+        limit: 1500.0,
+        first: 150.0,
+        renew: false,
+        minions: Vec::new(),
+        guest_atk: 1.0,
+        guest_spd: 1.0,
+        book: None,
+    };
+    Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run()
+}
+
+/// Ultime de Luciole : « augmente de 20 % les DGT de rupture que SAM inflige, jusqu'à la fin de
+/// cette attaque ». Dans une équipe sans autre vulnérabilité, seules ses propres ruptures et
+/// ruptures extrêmes en profitent : ni ses autres coups, ni la brûlure, ni les alliés.
+#[test]
+fn les_20_pour_cent_de_luciole_ne_servent_qu_a_elle() {
+    // Luciole, Trailblazer Harmonie, Ruan Mei, Asta : tous infligent des dégâts de rupture.
+    let o = real(&[(1310, 0), (8006, 0), (1303, 0), (1009, 0)]);
+    // 17,5 % au niveau d'ultime supposé ici, 20 % au niveau 10.
+    let bonus = 1.175;
+    let (mut own, mut allies, mut burns) = (0, 0, 0);
+    for (f, b) in o.film.iter().flat_map(|f| f.blows.iter().map(move |b| (f, b))) {
+        let rupture = b.scale == "break" || b.scale == "super";
+        let foe_turn = f.kind == "turn" && f.who >= 4;
+        // Ses deux attaques renforcées ; hors de l'ultime, sa compétence n'a pas ce bonus.
+        let assault = matches!(f.label.as_str(), "sam" | "samb");
+        let want = if rupture && b.from == 0 && assault { bonus } else { 1.0 };
+        if b.from < 4 {
+            assert!((b.parts[6] - want).abs() < 1e-9, "{} de {} : {:?}", f.kind, f.who, b);
+        }
+        own += (want > 1.0) as u32;
+        allies += (rupture && (1..4).contains(&b.from)) as u32;
+        burns += (rupture && b.from == 0 && foe_turn) as u32;
+    }
+    assert!(own > 5 && allies > 5 && burns > 0, "{own} {allies} {burns}");
+}
+
+/// Eidolon 2 de Luciole : un tour supplémentaire par tour, jamais une suite sans fin.
+#[test]
+fn luciole_n_enchaine_pas_les_tours_supplementaires() {
+    let o = real(&[(1310, 2), (8006, 0), (1303, 0), (1009, 0)]);
+    let turns: Vec<usize> = o.film.iter().filter(|f| f.kind == "turn" && f.who == 0).map(|f| f.attack).collect();
+    assert!(turns.contains(&1), "aucun tour supplémentaire");
+    assert!(turns.windows(2).all(|w| w != [1, 1]), "{turns:?}");
 }
