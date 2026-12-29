@@ -184,3 +184,24 @@ fn l_arbitrage_suit_le_compte_a_rebours_du_jeu() {
     assert!(rest.iter().all(|n| n.first == 300.0 && n.limit == 900.0), "nœuds ordinaires");
     assert_eq!((last.first, last.limit), (300.0, 500.0), "Désespérance");
 }
+
+/// Robustesse : 0,9 tant que la barre tient, 1 sans barre ou en faille, sauf pour les dégâts réels.
+#[test]
+fn la_robustesse_touche_tout_sauf_les_degats_reels() {
+    let up = 1.0 / 0.9;
+    for (act, scale, want) in [
+        ("hit one 1 atk", "atk", up),
+        ("hit one 1 atk as add", "atk", up),
+        ("dot one poison 1 atk el Fire dur 3", "atk", up),
+        ("hit one 1 ela punch 100", "ela", up),
+        ("hit one 1000 true", "true", 1.0),
+    ] {
+        let first = |tough: f64| blows(&format!("basic {{ {act} }}"), tough, scale)[0];
+        assert!((first(0.0) / first(6000.0) - want).abs() < 1e-9, "{act}");
+    }
+    // La première part de l'attaque (30 %) vide la barre : sa rupture est à 0,9. Les 70 % qui
+    // suivent, soit 210 de robustesse, donnent une rupture extrême de 210 / 30, à 1.
+    let kit = "basic { hit one 0.0001 atk el Quantum t 100 }\n pass sbreak 1";
+    let (brk, extra) = (blows(kit, 60.0, "break")[0], blows(kit, 60.0, "super")[0]);
+    assert!((extra / brk - 7.0 / (0.5 * 0.9)).abs() < 1e-9, "{extra} {brk}");
+}
