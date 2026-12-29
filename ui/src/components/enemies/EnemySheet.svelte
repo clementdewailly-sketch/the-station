@@ -9,14 +9,14 @@
   import GameImage from "../GameImage.svelte";
   import Icon from "../Icon.svelte";
 
-  let { enemy, pack, places }: { enemy: Enemy; pack: EnemyPack; /** Modes de fin de jeu où il se trouve en ce moment. */ places: string[] } = $props();
+  let { enemy, pack, places, version = "" }: { enemy: Enemy; pack: EnemyPack; /** Numéro du monstre dans le combat en cours, quand on vient de là. */ version?: string; /** Modes de fin de jeu où il se trouve en ce moment. */ places: string[] } = $props();
   let level = $state(95);
   const s = $derived(enemyStats(pack, enemy, level));
   const element = (i: number) => catalogue.elements.get(elementIds[i]);
   const pct = (n: number) => `${int(n * 100)} %`;
   /** Une phase n'est montrée que si elle change quelque chose. */
   const phases = $derived((enemy.phases ?? []).filter((p) => String(p.faible) !== String(enemy.faible) || String(p.res) !== String(enemy.res)));
-  const attacks = $derived(enemy.attaques.filter((a) => a.texte || a.coups?.some((h) => h.pct !== undefined) || a.etats?.length));
+  const attacks = $derived(enemy.attaques.map((a) => ({ ...a, coups: enemy.versions?.[version]?.[a.id] ?? a.coups })).filter((a) => a.texte || a.coups?.some((h) => h.pct !== undefined) || a.etats?.length));
   const guard = $derived(Object.entries(enemy.res_malus ?? {}));
 
   const hit = (h: EnemyHit) => `${percentText(h.pct!)} ${h.base === "pv" ? "des PV max" : "de son ATQ"} sur ${hitTarget(h.sur)}${h.n ? `, en ${h.n} coups` : ""}${h.si ? ", sous condition" : ""}`;
@@ -64,6 +64,7 @@
   <div class="stack all">
     <section class="panel stack">
       <h2>Attaques et capacités</h2>
+      {#if enemy.versions?.[version]}<p class="notice small">Montants de la version affrontée en ce moment, différents de l'ennemi de base.</p>{/if}
       {#each attacks as a (a.id)}
         <article class="stack">
           <div class="row head">

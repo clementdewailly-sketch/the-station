@@ -55,7 +55,7 @@
 </script>
 
 {#if open && pack}
-  {#key open.id}<EnemySheet enemy={open} {pack} places={[...(places.get(open.id) ?? [])]} />{/key}
+  {#key open.id}<EnemySheet enemy={open} {pack} version={app.params.foe} places={[...(places.get(open.id) ?? [])]} />{/key}
 {:else}
   <PageHeader title={pageTitle("enemies")}>Faiblesses, statistiques et attaques de tous les ennemis du jeu.</PageHeader>
 
