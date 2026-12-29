@@ -287,6 +287,122 @@ fn cassure_frappe_au_tour_de_l_ennemi() {
     assert!(late > 0, "Cassure continue de frapper sa cible après la Ferveur");
 }
 
+/// Bonus « Délire » (Fiction pure) : chaque ennemi touché par une ATQ normale ajoute 3 points
+/// à la jauge, et le point de Panache 2 de plus. Trois ennemis : 11 points par attaque.
+#[test]
+fn delire_remplit_la_ferveur() {
+    let first_boosted = |choice: u32, p: &[f64]| {
+        let mut f = fixtures();
+        let real = include_str!("../../../src-tauri/catalogue/combat.txt");
+        let part = |a: &str, b: &str| &real[real.find(a).unwrap()..real.find(b).unwrap()];
+        let effects = [part("mode 3031224", "# Jauge remplie par les malus"), part("mode 3031353", "mode 3031366")].concat();
+        f.lib = parse(&format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit foes 0.001 atk; n += 1; if n < 14 {{ adv self 1 }} }} }}\n{effects}")).unwrap();
+        let modes = vec![mode_script(&f.lib, 3031224, &[20.0, 0.5, 0.5, 40.0]).unwrap(), mode_script(&f.lib, choice, p).unwrap()];
+        let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+        let team = [fighter(&f.data(), &b).unwrap()];
+        let foe = || Foe { toughness: 1e6, speed: 90.0, ..dummy(false) };
+        let waves = vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe(), foe(), foe()] }];
+        let fight = Fight { fiction: true, waves, modes, limit: 140.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        let dmg: Vec<f64> = o.film.iter().filter(|x| x.label == "basic").map(|x| x.blows.iter().map(|b| b.dmg).sum()).collect();
+        assert!(dmg.len() >= 12, "{dmg:?}");
+        dmg.iter().position(|d| *d > 1.2 * dmg[0])
+    };
+    assert_eq!(first_boosted(3031354, &[0.5, 1.0, 3.0]), Some(10), "110 points après la dixième attaque");
+    assert_eq!(first_boosted(3031353, &[0.3, 20.0, 0.0]), None, "Euphorie n'ajoute rien à la jauge");
+}
+
+/// Un effet reçu pendant son propre tour ne compte pas ce tour, sauf `now` ; `early` baisse au
+/// début du tour du porteur, et non à la fin.
+#[test]
+fn les_durees_suivent_le_moment_du_script() {
+    let hits = |word: &str| {
+        let kit = format!("use basic\n basic {{ hit one 1 atk; if n == 0 {{ buff self dmg 1 dur 1 {word} id essai }} n += 1; hit one 1 atk }}");
+        let o = duel(&format!("char 1102 {{ role dps\n var n\n {kit} }}"), vec![dummy(false)], 400.0);
+        o.film.iter().filter(|x| x.label == "basic").take(3).map(|x| {
+            // Le jeu coupe chaque coup de ce kit en deux parts.
+            let own: Vec<f64> = x.blows.iter().filter(|b| b.scale == "atk").map(|b| b.dmg).collect();
+            own.chunks(2).map(|p| p.iter().sum::<f64>().round()).collect::<Vec<_>>()
+        }).collect::<Vec<_>>()
+    };
+    let up = |w: &str| hits(w).iter().flatten().map(|d| (d / hits(w)[0][0]).round() as u32).collect::<Vec<_>>();
+    assert_eq!(up(""), [1, 2, 2, 2, 1, 1], "le tour de pose ne compte pas");
+    assert_eq!(up("now"), [1, 2, 1, 1, 1, 1], "le tour de pose compte");
+    assert_eq!(up("early"), [1, 2, 1, 1, 1, 1], "fini au début du tour suivant");
+}
+
+/// Coups lus à l'écran par Prydwen (« Damage formula », Tingyun et Qingque au niveau 50).
+#[test]
+fn les_vrais_coups_tombent_au_point_pres() {
+    // ATQ, multiplicateur, bonus de dégâts, RÉS, brisé, nombre affiché en jeu.
+    for (atk, mult, more, res, open, seen) in [
+        (1062.0, 0.6, 0.358, 0.2, false, 312.0),
+        (1062.0, 0.6, 0.358, 0.2, true, 346.0),
+        (1062.0, 0.6, 0.358, 0.0, false, 390.0),
+        (1432.0, 0.7, 0.436, 0.2, false, 518.0),
+        (1432.0, 0.7, 0.436, 0.0, false, 648.0),
+    ] {
+        let foe = Foe { level: 50.0, def: 700.0, res: [res; 7], toughness: if open { 0.0 } else { 60.0 }, ..dummy(false) };
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ hit one {} flat crit 0, 0 }}\n pass dmg {more} }}", atk * mult);
+        let o = duel_at(50, &kit, vec![foe], 140.0);
+        let shot = o.film.iter().find(|x| x.label == "basic").unwrap();
+        let sum: f64 = shot.blows.iter().map(|b| b.dmg).sum();
+        // L'ATQ affichée est arrondie : un point d'écart au plus.
+        assert!((sum - seen).abs() <= 1.0, "{sum} au lieu de {seen}");
+    }
+}
+
+/// Ruptures lues à l'écran (HoYoLAB 18525394) : attaquant de niveau 60, ennemi de niveau 50.
+#[test]
+fn les_vraies_ruptures_tombent_au_point_pres() {
+    for (el, be, tough, seen) in [("Quantum", 0.046, 20.0, 412.0), ("Physical", 0.425, 20.0, 2244.0), ("Wind", 0.353, 100.0, 4794.0)] {
+        // Le moteur compte la robustesse en unités du jeu, trois fois le nombre de la fiche.
+        let foe = Foe { level: 50.0, def: 700.0, toughness: 3.0 * tough, weak: 0x7f, ..dummy(true) };
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.0001 atk el {el} t 100 }}\n pass be {be} }}");
+        let o = duel_at(60, &kit, vec![foe], 300.0);
+        let blows: Vec<f64> = o.film.iter().flat_map(|x| &x.blows).filter(|b| b.scale == "break").map(|b| b.dmg).collect();
+        assert!((blows[0] - seen).abs() <= 1.0, "{el} : {} au lieu de {seen}", blows[0]);
+        if el == "Wind" {
+            // Faille du vent, trois cumuls sur un ennemi brisé.
+            assert!((blows[1] - 3551.0).abs() <= 1.0, "{} au lieu de 3551", blows[1]);
+        }
+    }
+}
+
+/// Les DGT supplémentaires prennent les bonus à tous les dégâts, pas ceux du type d'attaque
+/// qui les déclenche.
+#[test]
+fn les_degats_supplementaires_ignorent_les_bonus_de_type() {
+    let ratio = |bonus: &str| {
+        let o = duel(&format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 1 atk; hit one 1 atk as add }}\n pass {bonus} 1 }}"), vec![dummy(false)], 140.0);
+        let shot = o.film.iter().find(|x| x.label == "basic").unwrap();
+        let (add, basic) = shot.blows.split_last().unwrap();
+        add.dmg / basic.iter().map(|b| b.dmg).sum::<f64>()
+    };
+    assert!((ratio("dmg") - 1.0).abs() < 1e-9);
+    assert!((ratio("dmg.basic") - 0.5).abs() < 1e-9);
+}
+
+/// La brûlure d'une rupture suit la vulnérabilité aux dégâts continus, le gel aucune des deux,
+/// et ni l'un ni l'autre ne prend les bonus de dégâts de rupture.
+#[test]
+fn les_effets_d_une_rupture_ont_leur_propre_formule() {
+    let after = |el: &str, pass: &str| {
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.0001 atk el {el} t 100 }}\n {pass} }}");
+        let o = duel(&kit, vec![Foe { weak: 0x7f, ..dummy(false) }], 300.0);
+        let blows: Vec<f64> = o.film.iter().flat_map(|x| &x.blows).filter(|b| b.scale == "break").map(|b| b.dmg).collect();
+        (blows[0], blows[1])
+    };
+    for el in ["Fire", "Ice"] {
+        let plain = after(el, "");
+        let brk = after(el, "pass vuln.brk 0.5 to foes; pass brkdmg 0.4");
+        let dot = after(el, "pass vuln.dot 0.5 to foes");
+        assert!((brk.0 / plain.0 - 1.5 * 1.4).abs() < 1e-9 && (brk.1 / plain.1 - 1.0).abs() < 1e-9, "{el} {plain:?} {brk:?}");
+        let burn = if el == "Fire" { 1.5 } else { 1.0 };
+        assert!((dot.0 / plain.0 - 1.0).abs() < 1e-9 && (dot.1 / plain.1 - burn).abs() < 1e-9, "{el} {plain:?} {dot:?}");
+    }
+}
+
 /// Une attaque en plusieurs coups retire dégâts et robustesse coup par coup : la rupture
 /// arrive en cours de route, et les coups suivants frappent un ennemi brisé.
 #[test]
@@ -338,4 +454,98 @@ fn les_regles_de_la_fiction_pure() {
     assert_eq!(energy(&no) - energy(&yes), 5.0, "un ennemi vaincu");
     // Première vague finie (8 000), puis 6 % des PV de l'élite : 24 tranches de 0,25 % à 40 points.
     assert_eq!(yes.score, 8_960.0);
+}
+
+/// Plusieurs barres de robustesse : vider l'une des premières donne ses dégâts de rupture,
+/// mais ni retard, ni malus, ni état brisé. Seule la dernière brise l'ennemi.
+#[test]
+fn les_barres_de_robustesse_se_vident_une_a_une() {
+    let mut f = fixtures();
+    f.lib = parse("char 1102 { role dps\n var n\n use basic\n basic { hit one 0.001 atk t 30; n += 1; if n < 3 { adv self 1 } } }").unwrap();
+    let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap()];
+    let node = &f.rot.rotations[0].nodes[0];
+    let mut fight = f.rot.fight(node, None, &f.lib);
+    // « Immortel crépusculaire » a trois barres.
+    let foe = Foe { id: 202401604, toughness: 30.0, ..dummy(true) };
+    fight.waves = vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe] }];
+    (fight.modes, fight.limit) = (Vec::new(), 110.0);
+    let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+    let shots: Vec<_> = o.film.iter().filter(|x| x.label == "basic").collect();
+    let seen: Vec<_> = shots.iter().map(|x| {
+        let foe = x.state.iter().find(|s| s.foe == 202401604).unwrap();
+        (x.blows.iter().filter(|b| b.scale == "break").count(), foe.broken)
+    }).collect();
+    assert_eq!(seen, [(1, false), (1, false), (1, true)], "{seen:?}");
+}
+
+/// Un gel posé par un kit fait perdre son tour à l'ennemi, sauf s'il résiste aux contrôles.
+#[test]
+fn le_gel_d_un_kit_fait_perdre_un_tour() {
+    let kit = |chance: f64| format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit one 0.001 atk; if n == 0 {{ debuff one mark id gele_test dur 1 chance {chance} }} n = 1 }} }}");
+    let first = |chance, eres| {
+        let o = duel(&kit(chance), vec![Foe { effect_res: eres, toughness: 1e6, ..dummy(false) }], 210.0);
+        o.film.iter().find(|f| f.kind == "foe").unwrap().at
+    };
+    // Le tour perdu avance le suivant de moitié.
+    assert_eq!((first(0.0, 0.0), first(1.0, 0.0), first(1.0, 1.0)), (100.0, 150.0, 100.0));
+}
+
+/// « Chaque coéquipier qui accorde un bonus » : on compte les alliés, pas les bonus, et un bonus
+/// éteint ne compte pas (première trace d'Ellen).
+#[test]
+fn les_allies_qui_ameliorent_sont_comptes() {
+    let count = |second: &str| {
+        let mut f = fixtures();
+        f.lib = parse(&format!(
+            "char 1102 {{ role dps\n use basic\n basic {{ hit one 1 atk }}\n pass dmg self.givers }}
+             char 1001 {{ role support\n use basic\n basic {{ hit one 0 atk }}\n pass cd 0.1 to allies; pass cr 0.1 to allies }}
+             char 1002 {{ role support\n use basic\n basic {{ hit one 0 atk }}\n {second} }}"
+        ))
+        .unwrap_or_else(|e| panic!("{e}"));
+        let team: Vec<_> = [1102, 1001, 1002]
+            .map(|id| fighter(&f.data(), &Build { character: id, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() }).unwrap())
+            .into();
+        let fight = Fight {
+            fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![dummy(false)] }], modes: Vec::new(),
+            limit: 140.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None,
+        };
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        let x = o.film.iter().find(|x| x.label == "basic" && x.who == 0).unwrap();
+        x.blows[0].parts[2]
+    };
+    let (none, one) = (count(""), count("pass atk% 0.1 to carry"));
+    assert!((one - none - 1.0).abs() < 1e-9, "{none} {one}");
+    assert!((count("pass atk% 0.1 to carry if 0 > 1") - none).abs() < 1e-9);
+}
+
+/// Fantômes de l'apocalypse : chaque phase du boss vaut autant, la phase en cours au prorata.
+#[test]
+fn les_phases_du_boss_comptent_au_prorata() {
+    let run = |hp: f64, limit: f64| duel("char 1102 { role dps\n use basic\n basic { hit one 100 flat crit 0, 0 } }", vec![Foe { hp, phases: 2, ..dummy(true) }], limit);
+    let o = run(1e4, 140.0);
+    assert!(!o.cleared && (o.stages - o.damage / 2e4).abs() < 1e-6, "{} {}", o.stages, o.damage);
+    assert_eq!(run(1.0, 90.0).stages, 0.5);
+    assert_eq!(run(1.0, 400.0).stages, 1.0);
+}
+
+/// Même calcul contre les vrais boss des Fantômes de l'apocalypse : plus le combat dure, plus le
+/// score monte, sans jamais dépasser les phases que le boss possède.
+#[test]
+fn le_score_des_fantomes_monte_avec_le_temps() {
+    let f = fixtures();
+    let team = expert(&f, &[1404, 1415, 1512, 1409]);
+    let r = f.rot.rotations.iter().find(|r| r.mode == "as").unwrap();
+    for node in &r.nodes {
+        assert_eq!(node.limit, 2000.0, "le score de l'app repose sur cette durée");
+        let mut before = 0.0;
+        for limit in [150.0, 300.0, 600.0, 1200.0, 2000.0] {
+            let mut fight = f.rot.fight(node, node.choices.first().copied(), &f.lib);
+            fight.limit = limit;
+            let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), false).run();
+            println!("{} {limit} {:.3} {:.3} {}", node.name, o.stages, o.done(), o.cleared);
+            assert!(o.stages >= before - 0.05 && o.stages <= 1.0 && (o.stages == 1.0) == o.cleared, "{} {before}", o.stages);
+            before = o.stages;
+        }
+    }
 }

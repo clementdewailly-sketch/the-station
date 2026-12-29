@@ -189,7 +189,9 @@ impl<'a> Sim<'a> {
     pub(super) fn stmt_hit(&mut self, s: &Stmt, c: &Ctx) {
         match s {
             Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts } => {
-                let mut c = Ctx { tags: c.tags | tags, ..*c };
+                // Des DGT supplémentaires ne prennent pas les bonus du type d'attaque qui les déclenche.
+                let kind = if tags & tag::ADD != 0 { 0 } else { c.tags };
+                let mut c = Ctx { tags: kind | tags, ..*c };
                 let from = self.who(*by, &c);
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe(c.me);
@@ -279,8 +281,8 @@ impl<'a> Sim<'a> {
                     for f in targets.iter() {
                         let mc = Ctx { u: f, ..c };
                         // Un multiplicateur peut dépendre de la cible touchée.
-                        let m = if matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast) {
-                            self.eval(mult, &mc) * times
+                        let m = if matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast | Sel::Rnd | Sel::Split) {
+                            self.eval(mult, &mc) * times * share
                         } else {
                             m
                         };
@@ -307,7 +309,9 @@ impl<'a> Sim<'a> {
                 let dur = self.eval(dur, &c) as i32;
                 for u in targets.iter() {
                     let uc = Ctx { u, ..c };
-                    let p = share * chance.as_ref().map_or(1.0, |ch| self.land(self.eval(ch, &uc), c.me, u));
+                    // Une résistance propre à ce malus (brûlure…) s'ajoute à la RÉS aux effets.
+                    let known = if matches!(el, 0 | 1 | 3 | 4) { self.shrug(u, el) } else { 1.0 };
+                    let p = share * chance.as_ref().map_or(1.0, |ch| self.land(self.eval(ch, &uc) * known, c.me, u));
                     if p <= 0.0 {
                         continue;
                     }
@@ -339,7 +343,7 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                     let dots = self.units[u].dots.clone();
-                    for d in dots.iter().filter(|d| id.is_none_or(|i| i == d.id)) {
+                    for d in dots.iter().filter(|d| d.lasting() && id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
                         self.fire(Event::DotTick, d.src, u, 0.0, share, 0.0, tag::DOT);
                     }
@@ -396,7 +400,7 @@ impl<'a> Sim<'a> {
                     self.erode(a, u, n, el, &c, *fixed);
                 }
             }
-            Stmt::Shatter { sel, mult } => {
+            Stmt::Shatter { sel, mult, upto } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe(c.me);
@@ -404,7 +408,8 @@ impl<'a> Sim<'a> {
                 let el = self.units[c.me].el;
                 for u in self.select(*sel, &c).iter() {
                     let k = self.eval(mult, &Ctx { u, ..c });
-                    self.shatter(c.me, u, el, k, false, &c);
+                    let most = upto.as_ref().map_or(f64::INFINITY, |x| self.eval(x, &c) * 3.0);
+                    self.burst(c.me, u, el, k, most, &c);
                 }
             }
             _ => unreachable!("instruction d'un autre groupe"),
@@ -434,7 +439,13 @@ impl<'a> Sim<'a> {
                     let add = add.as_ref().map_or(1.0, |a| self.eval(a, &uc));
                     let mut p = share;
                     if let Some(ch) = chance {
-                        p *= self.land(self.eval(ch, &uc), c.me, u);
+                        let hold = control(self.names.get(*id));
+                        let known = hold.map_or(1.0, |el| self.shrug(u, el));
+                        p *= self.land(self.eval(ch, &uc) * known, c.me, u);
+                        // Combat moyen : un contrôle a lieu en entier ou pas du tout.
+                        if hold.is_some() {
+                            p = p.round();
+                        }
                     }
                     if p <= 0.0 || add <= 0.0 {
                         continue;
@@ -493,7 +504,7 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            Stmt::Shield { sel, n, dur, id, cap } => {
+            Stmt::Shield { sel, n, dur, id, cap, now } => {
                 let dur = self.eval(dur, c) as i32;
                 for u in self.select(*sel, c).iter() {
                     if self.units[u].timer {
@@ -506,7 +517,7 @@ impl<'a> Sim<'a> {
                     if owner < self.n_chars {
                         self.out.allies[owner].shielding += n;
                     }
-                    let fresh = (u == self.current) as i32;
+                    let fresh = (u == self.current && !now) as i32;
                     let sh = &mut self.units[u].shield;
                     match sh.iter_mut().find(|s| s.0 == *id) {
                         Some(s) => {
@@ -568,5 +579,15 @@ impl<'a> Sim<'a> {
             }
             _ => unreachable!("instruction d'un autre groupe"),
         }
+    }
+}
+
+/// Contrôle posé par un kit, reconnu à son nom (`gele…`, `prison…`) : élément dont il
+/// partage la résistance avec l'effet de rupture.
+pub(super) fn control(name: &str) -> Option<u8> {
+    match name {
+        n if n.starts_with("gele") => Some(2),
+        n if n.starts_with("prison") => Some(6),
+        _ => None,
     }
 }

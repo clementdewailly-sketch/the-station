@@ -223,6 +223,8 @@ pub(super) struct Soul<'a> {
     dates: Vec<(Sym, f64)>,
     pub guard: u8,
     pub hidden: bool,
+    /// Allié que les ennemis ne visent jamais (Pollux, Démiurge).
+    pub untouchable: bool,
     /// Tient debout avec des PV négatifs.
     pub below: bool,
     pub base_speed: Option<f64>,
@@ -284,6 +286,7 @@ impl Soul<'_> {
             dates: Vec::new(),
             guard: 0,
             hidden: false,
+            untouchable: false,
             below: false,
             base_speed: None,
             speed_is: None,

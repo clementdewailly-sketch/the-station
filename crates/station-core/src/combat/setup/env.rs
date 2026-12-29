@@ -176,8 +176,8 @@ impl Env<'_> {
             Stmt::Sp(n) => Stmt::Sp(x(n)),
             Stmt::SpMax(n) => Stmt::SpMax(x(n)),
             Stmt::Heal { sel, n } => Stmt::Heal { sel: *sel, n: x(n) },
-            Stmt::Shield { sel, n, dur, id, cap } => {
-                Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id, cap: o(cap) }
+            Stmt::Shield { sel, n, dur, id, cap, now } => {
+                Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id, cap: o(cap), now: *now }
             }
             Stmt::Absorb(n) => Stmt::Absorb(x(n)),
             Stmt::Suffer { sel, n } => Stmt::Suffer { sel: *sel, n: x(n) },
@@ -194,7 +194,7 @@ impl Env<'_> {
             Stmt::Tough { sel, filter, n, fixed } => {
                 Stmt::Tough { sel: *sel, filter: o(filter), n: x(n), fixed: *fixed }
             }
-            Stmt::Shatter { sel, mult } => Stmt::Shatter { sel: *sel, mult: x(mult) },
+            Stmt::Shatter { sel, mult, upto } => Stmt::Shatter { sel: *sel, mult: x(mult), upto: upto.as_ref().map(x) },
             s => s.clone(),
         });
     }

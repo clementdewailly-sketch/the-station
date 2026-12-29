@@ -9,7 +9,7 @@ impl<'a> Sim<'a> {
         let el = self.units[a].el;
         let c = self.ctx(0, a);
         self.units[f].tough = 0.0;
-        self.shatter(a, f, el, 1.0, true, &c);
+        self.shatter(a, f, el, true, &c);
     }
 
     pub(super) fn chip(&mut self, f: usize, n: f64, by: usize) {
