@@ -173,3 +173,14 @@ fn les_conditions_lisent_le_bon_malus() {
         assert_eq!(gain(setup, cond), want, "{setup} / {cond}");
     }
 }
+
+/// Arbitrage d'anomalie : le compte à rebours du jeu donne 900 VA, 500 en Désespérance, et
+/// la montée des dégâts commence à 500 VA, donc jamais en Désespérance.
+#[test]
+fn l_arbitrage_suit_le_compte_a_rebours_du_jeu() {
+    let f = fixtures();
+    let aa = f.rot.rotations.iter().find(|r| r.mode == "aa").unwrap();
+    let (last, rest) = aa.nodes.split_last().unwrap();
+    assert!(rest.iter().all(|n| n.first == 300.0 && n.limit == 900.0), "nœuds ordinaires");
+    assert_eq!((last.first, last.limit), (300.0, 500.0), "Désespérance");
+}

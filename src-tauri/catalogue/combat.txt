@@ -2565,8 +2565,8 @@ mode 3111083 { pass pen.ela $1 to allies; on break { punch $2 }
 mode 3111084 { on allycast if is(ult) { buff src cd.skill $1 dur $2 id colere } }
 
 # Arbitrage d'anomalie
-# Après deux cycles, les dégâts finaux augmentent de 50 % à chaque cycle.
-mode 900001 { var n; on cycle { n += 1 } pass mult 0.5 * max(0, n - 1) to allies }
+# Au troisième passage de cycle (500 VA), puis à chaque suivant : 50 % des dégâts initiaux en plus. Pas en Désespérance.
+mode 900001 { var n; on cycle { n += 1 } pass mult 0.5 * max(0, n - 2) to allies }
 mode 3033008 { on healed if !same(src, tgt) { buff tgt dr $1, pen $2 dur $3 id abri } }
 mode 3033025 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }
 mode 3033026 { note "Les retards aléatoires infligés par les ennemis ne sont pas comptés." }

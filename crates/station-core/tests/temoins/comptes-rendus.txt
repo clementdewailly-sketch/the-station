@@ -489,19 +489,19 @@ aa-12-4 film 796.761 aha 4  -0 10428700
 aa-12-4 film 796.761 ela 3 els -0 10428700
 aa-12-4 film 796.761 ela 2 els 155434 10273200
 aa-12-4 film 796.761 foe 20 Défaite -0 9780150
-aa-12-4 analyse advices [{"agree":1.0,"character":1511,"clear":669.477,"effort":"cone","from":22007,"gain":0.0954922,"kind":"cone","owner":null,"to":23065},{"agree":1.0,"character":1502,"clear":692.273,"effort":"cone","from":21064,"gain":0.0646925,"kind":"cone","owner":null,"to":23054},{"agree":0.888889,"character":1501,"clear":723.445,"effort":"cone","from":21065,"gain":0.0225771,"kind":"cone","owner":null,"to":23053}]
-aa-12-4 analyse allies [{"assumed":true,"damage":57544400.0,"gaps":[],"healing":0.0,"id":1501,"kinds":[515651.0,0.0,207869.0,0.0,0.0,37483.4,0.0,0.0,56783400.0,0.0],"lowest_hp":0.000369552,"share":0.528913,"shielding":0.0,"turns":15,"ults":5,"wants":[["SpeedDelta",0.0206521],["CriticalChanceBase",0.0204396]]},{"assumed":true,"damage":40573200.0,"gaps":[],"healing":0.0,"id":1511,"kinds":[0.0,0.0,0.0,0.0,0.0,36312.2,0.0,0.0,30974100.0,9562820.0],"lowest_hp":0.000225515,"share":0.372924,"shielding":0.0,"turns":14,"ults":8,"wants":[["SpeedDelta",0.0429329]]},{"assumed":true,"damage":10612300.0,"gaps":[],"healing":0.0,"id":1502,"kinds":[42129.6,0.0,0.0,0.0,45515.6,45515.6,0.0,0.0,10479200.0,0.0],"lowest_hp":0.000270531,"share":0.097542,"shielding":0.0,"turns":12,"ults":4,"wants":[["SpeedDelta",0.0224872],["CriticalChanceBase",0.0108924],["CriticalDamageBase",0.0106195]]},{"assumed":true,"damage":67485.8,"gaps":[],"healing":34318.9,"id":1503,"kinds":[56776.2,0.0,0.0,0.0,0.0,10709.6,0.0,0.0,0.0,0.0],"lowest_hp":0.000362928,"share":0.000620288,"shielding":0.0,"turns":13,"ults":6,"wants":[]}]
-aa-12-4 analyse best 682.24
+aa-12-4 analyse advices [{"agree":1.0,"character":1511,"clear":735.353,"effort":"cone","from":22007,"gain":0.151317,"kind":"cone","owner":null,"to":23065},{"agree":1.0,"character":1503,"clear":771.219,"effort":"cone","from":21064,"gain":0.109923,"kind":"cone","owner":null,"to":23055},{"agree":1.0,"character":1502,"clear":799.225,"effort":"cone","from":21064,"gain":0.0776015,"kind":"cone","owner":null,"to":23054}]
+aa-12-4 analyse allies [{"assumed":true,"damage":49685800.0,"gaps":[],"healing":0.0,"id":1501,"kinds":[425233.0,0.0,167848.0,0.0,0.0,32128.7,0.0,0.0,49060600.0,0.0],"lowest_hp":0.000369552,"share":0.497155,"shielding":0.0,"turns":14,"ults":5,"wants":[["CriticalChanceBase",0.0514372],["SpeedDelta",0.0193208]]},{"assumed":true,"damage":40400100.0,"gaps":[],"healing":0.0,"id":1511,"kinds":[0.0,0.0,0.0,0.0,0.0,48298.5,0.0,0.0,31147500.0,9204350.0],"lowest_hp":0.000225515,"share":0.404242,"shielding":0.0,"turns":13,"ults":8,"wants":[["SpeedDelta",0.0395966]]},{"assumed":true,"damage":9800250.0,"gaps":[],"healing":0.0,"id":1502,"kinds":[30785.6,0.0,0.0,0.0,45515.6,45515.6,0.0,0.0,9678430.0,0.0],"lowest_hp":0.000270531,"share":0.0980609,"shielding":0.0,"turns":11,"ults":4,"wants":[["CriticalChanceBase",0.0232646],["CriticalDamageBase",0.0117789]]},{"assumed":true,"damage":54190.8,"gaps":[],"healing":34374.6,"id":1503,"kinds":[48836.1,0.0,0.0,0.0,0.0,5354.78,0.0,0.0,0.0,0.0],"lowest_hp":0.000362928,"share":0.000542231,"shielding":0.0,"turns":13,"ults":5,"wants":[["SpeedDelta",0.0148584]]}]
+aa-12-4 analyse best 833.107
 aa-12-4 analyse carry 1501
 aa-12-4 analyse choice 3033060
-aa-12-4 analyse choices [{"clear":939.432,"id":3033096},{"clear":740.156,"id":3033060},{"clear":941.659,"id":3033066}]
-aa-12-4 analyse clear 740.156
+aa-12-4 analyse choices [{"clear":1027.28,"id":3033096},{"clear":866.464,"id":3033060},{"clear":1040.55,"id":3033066}]
+aa-12-4 analyse clear 866.464
 aa-12-4 analyse covered true
-aa-12-4 analyse damage 108797000.0
-aa-12-4 analyse findings [{"character":1501,"kind":"element","resisted":1.0},{"breaks":11,"kind":"broken","share":0.0934783}]
+aa-12-4 analyse damage 99940400.0
+aa-12-4 analyse findings [{"character":1501,"kind":"element","resisted":1.0},{"breaks":14,"kind":"broken","share":0.0366163},{"kind":"wasted","points":19.0}]
 aa-12-4 analyse goal 400.0
 aa-12-4 analyse hp 112453000.0
-aa-12-4 analyse odds {"done":0.195732,"rescues":[],"wins":0.0}
+aa-12-4 analyse odds {"done":0.191546,"rescues":[{"character":1503,"effort":"cone","from":21064,"kind":"cone","owner":null,"to":23055,"wins":0.739583}],"wins":0.0}
 aa-12-4 analyse plan null
-aa-12-4 analyse tests 1795
-aa-12-4 analyse worst 772.318
+aa-12-4 analyse tests 1753
+aa-12-4 analyse worst 928.304
