@@ -5,13 +5,14 @@
 
 char 1501 { role dps          # Sparxie
   tech zone { hit foes 0.5 atk; sp 2 }
-  var thrill; var k; var gros; var petits; var serie
+  var thrill; var k; var gros; var petits; var serie = 4
   use live if sp + thrill >= 1
   basic { hit one $1 atk }
   ab live basic 8 sp 0 {
     # Chaque « engagement » coûte 1 point de Frisson, sinon de compétence. Les cadeaux sortent
-    # d'un sac de 28, dont 3 gros ; après 6 petits de suite, le suivant est gros s'il en reste.
-    k = 0; gros = $02.3; petits = $02.2 - $02.3; serie = 0
+    # d'un sac de 28, dont 3 gros, refait à chaque stream. Après 6 petits de suite, le suivant est
+    # gros s'il en reste ; ce compte passe d'un stream à l'autre, et commence à 4 au combat.
+    k = 0; gros = $02.3; petits = $02.2 - $02.3
     repeat $02.1 { if sp + thrill >= 1 {
       k += 1
       if thrill >= 1 { thrill -= 1 } else { sp -1 }
@@ -340,13 +341,16 @@ char 1408 { role dps          # Phainon
   cap $4
   over e(6) ? 60 : $3
   ultif form == 0
-  var form; var scourge; var turns; var brule; var frappes
+  var form; var scourge; var turns; var brule; var frappes; var eternel
+  on attack if eternel > 0 && form == 1 { hit rnd 0.1 atk el Fire as add x 5 }
   skill { energy self $3 raw; hit one $1 atk; hit adj $2 atk }
   basic { hit one $1 atk }
-  ult { form = 1; turns = $4; scourge = $05.1; brule = 0; retire mates; retire memos; pause self; summon khaslana; implant foes el Physical dur 9
+  ult { form = 1; eternel = has(self, ode); turns = $4; scourge = $05.1; brule = 0; retire mates; retire memos; pause self; summon khaslana; implant foes el Physical dur 9
     if e(1) { buff self cd 0.5 dur 3 id ph1 } }
   timer khaslana spd $03.4 * (e(1) ? 0.72 : $03.3) * owner.basespd {
     on turn { turns -= 1; if brule > 0 { do contre }
+      # Ode au Porte-Monde (Cyrene) : la transformation ne finit plus, au prix de PV.
+      if eternel > 0 { lose owner 0.15 * owner.curhp; if turns <= 0 { turns = $03.4; do final; scourge += 4 } }
       if turns <= 0 { do fin }
       else if scourge >= 4 { do verdict } else if nfoes >= 3 { do edit } else { do creation } } }
   ab creation basic 8 { drop self riposte; hit one $1 atk; hit adj $2 atk; scourge += $3; heal self $05.7 * self.hp }
@@ -356,6 +360,8 @@ char 1408 { role dps          # Phainon
   on foeturnend if brule > 0 { if frappes == 0 { brule += 1 } frappes = 0; if nready == 0 { do contre } }
   ab contre skill 9 { buff self mark id riposte; hit foes $1 * (1 + $5 * brule) atk; hit rnd $4 * (1 + $5 * brule) atk x $3; brule = 0; drop self calcine; heal self $05.7 * self.hp }
   ab verdict skill 11 { drop self riposte; cleanse self 9; hit rnd $2 atk x $3 * 4; hit split $1 atk; scourge -= 4; heal self $05.7 * self.hp; if e(2) { turns += 1 } }
+  # Coup final seul : KQM, le tour suivant part aussitôt sans finir la transformation.
+  ab final ult 3 { hit split $1 atk }
   ab fin ult 3 { drop self riposte; hit split $1 * (1 - $05.3 * max(0, turns)) atk; form = 0; brule = 0; if self.curhp > self.hp { lose self self.curhp - self.hp } drop self calcine; dismiss khaslana; rejoin mates; rejoin memos; resume self
     energy self (tr(1) ? 3 : 0) raw; buff allies spd% $05.6 dur 1 id aube; ralliement = 2 }
   on fatal if same(src, self) && form == 1 { heal self $05.2 * self.hp; do fin }
@@ -447,7 +453,7 @@ char 1415 { role support      # Cyrene
   special
   cap $4
   over $3
-  var zone; var ripple; var futur; var marks; var story; var ode
+  var zone; var ripple; var futur; var marks; var story; var ode; var tribbie; var cerydra; var hyacine; var autre
   use love if ripple > 0
   use skill if zone <= 1 && spare >= 1
   use basic
@@ -471,23 +477,33 @@ char 1415 { role support      # Cyrene
     hit rnd $126.1 hp by mem as memo x npath(Remembrance) + 2 + (e(1) ? 12 : 0)
     if e(1) { energy self 6 raw }
     # Une ode permanente ne se donne qu'une fois : les suivantes vont aux autres Héritiers.
-    ode += 1
-    if charid(carry, 1408) { energy carry $121.8 raw; buff carry cr $121.1, cd $121.7 id ode }
+    ode += 1; autre = 0
+    if ode > 1 && (charid(carry, 1408) || charid(carry, 1406) || charid(carry, 1407) || charid(carry, 1413) || charid(carry, 8007) || charid(carry, 8008)) {
+      if tribbie == 1 { tribbie = 2; autre = 1; buff mates where charid(u, 1403) defign $115.2 id ode }
+      else if cerydra == 1 { cerydra = 2; autre = 1; buff carry cd $123.1 id odeloi } }
+    if autre == 1 { }
+    else if charid(carry, 1408) { energy carry $121.8 raw; buff carry cr $121.1, cd 3 * $121.6 id ode }
     else if charid(carry, 1402) { energy carry $114.1; buff carry dmg $114.2, defign $114.3 dur 3 id ode; buff memos dmg $114.2, defign $114.3 dur 3 id ode }
     else if charid(carry, 1404) { adv carry 1; buff carry cd $116.1 dur 1 id ode }
     else if charid(carry, 1407) {
-      if ode == 1 { buff carry mark id odecas } else if ode == 2 { buff mates where charid(u, 1413) mark id odetemps } else { energy mates where charid(u, 1409) $119.2 } }
+      if ode == 1 { buff carry mark id odecas } else if !has(carry, odetemps) && ode == 2 { buff mates where charid(u, 1413) mark id odetemps } else { energy mates where charid(u, 1409) $119.2 } }
     else if charid(carry, 1413) { if ode == 1 { buff carry mark id odetemps } else { energy mates where charid(u, 1409) $119.2 } }
     else if charid(carry, 1410) { energy carry $122.4; buff carry dmg $122.1 id ode }
     else if charid(carry, 1405) { sp 1; adv carry 1; buff carry atk% $118.3, dmg.skill $118.2 + 0.6 dur 1 id ode }
     else if charid(carry, 1406) { buff carry dmg $120.1 id ode; debuff foes defdown $120.3 id odec }
+    else if charid(carry, 8007) || charid(carry, 8008) { buff carry atk $113.1 * mem.hp, cr $113.2 * mem.cr id ode; buff memos where same(u, cmem) atk $113.1 * mem.hp, cr $113.2 * mem.cr id ode }
     else { buff carry dmg $102.2 dur $102.3 id ode; buff memos where !same(u, mem) dmg $102.2 dur $102.3 id ode }
     if e(6) { debuff foes defdown 0.2 id cy6; adv allies 0.24 } }
   memo demiurge hp owner.hp spd 0 { }
   t2 { on start { energy self npath(Remembrance) >= 4 ? 6 : npath(Remembrance) == 3 ? 3 : 2 raw } }
   t3 { pass dmg 0.2 to allies if self.spd >= 180; pass pen.Ice min(60, self.spd - 180) * 0.02 to pair if self.spd >= 180 }
   e2 { on start { energy self 12 raw } }
-  note "Les odes propres à chaque Héritier de Chrysos sont simplifiées."
+  on allyturn { if charid(src, 1403) && tribbie == 0 { tribbie = 1 } if charid(src, 1412) && cerydra == 0 { cerydra = 1 } }
+  # Phaénon : 15 Flammes au plus avant l'eidolon 6, donc 3 en excédent pour les DGT critiques.
+  # Ode aux Océans : les dégâts continus des cibles attaquées tombent aussitôt.
+  on allyattack if charid(src, 1410) && has(src, ode) && is(basic) { proc foes $122.2 * nhit / nfoes }
+  on allyattack if charid(src, 1410) && has(src, ode) && is(skill) { proc foes $122.3 * nhit / nfoes }
+  note "Des odes, restent simplifiées celles d'Aglaé, d'Anaxa et de Mydei."
   on memocome if same(src, self) { cleanse chars 1 }
 }
 
