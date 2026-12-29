@@ -2442,6 +2442,8 @@ mode 3031224 { var jauge; var onde max 30; var fin
   pass vuln $3 to foes if time < fin
   pass ahaspd $4 if time < fin
   on punchgain if time >= fin { jauge += 2 }
+  # « Délire » et « Fan de devinettes » : 3 points par ennemi touché.
+  on allyattack if time >= fin && ((has(carry, delire) && is(basic+skill)) || (has(carry, devinettes) && src.ismemo)) { jauge += 3 * nhit }
   on kill if w > 0 && tgt.rank < 1 { if time < fin { onde += 5 } else { jauge += 5 } }
   on allyturn if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; aha $1 mult $2 } }
   on allyturnend if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; aha $1 mult $2 } }
@@ -2459,16 +2461,23 @@ mode 3031229 { var jauge; var onde max 30; var fin
   on debuffed if nhit <= 1 { if time >= fin && stk(tgt, compte) < 10 * nfoes { jauge += 1 }
     buff foes mark id compte max 99 add 1; debuff tgt resdown $3 dur $4 id abattement max $5 add 1 }
   on kill if w > 0 && tgt.rank < 1 { if time < fin { onde += 5 } else { jauge += 5 } }
+  # Toccata, Cadence joyeuse et Fugato ajoutent chacune leurs points.
+  on allyattack if time >= fin && has(carry, toccata) && is(ult+fua) { jauge += nhit }
+  on allyattack if time >= fin && has(carry, cadence) && is(basic+skill) { jauge += 3 * nhit }
+  on dottick if time >= fin && has(carry, fugato) { jauge += 1 }
   on allyturn if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; hit foes $1 * 16944 * u.ndebuff true by tgt } }
   on allyturnend if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; hit foes $1 * 16944 * u.ndebuff true by tgt } }
   on foeturnend if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; hit foes $1 * 16944 * u.ndebuff true by tgt } }
   on allybefore if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; hit foes $1 * 16944 * u.ndebuff true by tgt } }
 }
-mode 3031359 { pass dmg.ult+fua $1 to allies
+mode 3031359 { on start { buff chars mark id toccata }
+  pass dmg.ult+fua $1 to allies
   on debuffed if has(carry, ferveur) { debuff foes resdown 0.01 dur 2 id abattement max $3 add 1 } }
-mode 3031362 { on allycast if is(els) { debuff foes vuln $1 dur $2 id indulgence own }
+mode 3031362 { on start { buff chars mark id cadence }
+  on allycast if is(els) { debuff foes vuln $1 dur $2 id indulgence own }
   var haut; on allyturnend { if has(carry, ferveur) { if haut == 0 { haut = 1; punch $3 } } else { haut = 0 } } }
-mode 3031360 { on allyattack if has(carry, ferveur) { proc foes $1 / max(1, tgt.ndot) } }
+mode 3031360 { on start { buff chars mark id fugato }
+  on allyattack if has(carry, ferveur) { proc foes $1 / max(1, tgt.ndot) } }
 # Cassure : le script du jeu compte ses dégâts réels en parts des « PV de base » de
 # l'effet, 90 fois le coefficient de PV du niveau (188,2636 au niveau 85) : 16 944. Elle
 # frappe au début du tour de la cible ou à sa mort. Les coups partent de la cible
@@ -2479,9 +2488,16 @@ mode 3031213 { var arme
   on touch if arme { debuff tgt mark id cassure max $1 add 1 }
   on foeturn if stk(tgt, cassure) > 0 { hit tgt $2 * 16944 * stk(tgt, cassure) true by tgt }
   on foeturnend { drop tgt cassure } }
-mode 3031214 { var jauge; var onde max 30; var fin
+mode 3031214 { var jauge; var onde max 30; var fin; var subi
   pass vuln $2 to foes if time < fin
   on allyattack if time >= fin && is(basic+ult) { jauge += 3 * nhit }
+  # Manifestation, Gnosis et Santé mentale ajoutent chacune leurs points.
+  on allyattack if time >= fin && has(carry, manifeste) && is(skill+fua) { jauge += 2 * nhit }
+  on break if time >= fin && has(carry, gnosis) { jauge += 3 }
+  # Un coup qui retire des PV ne compte qu'une fois ; un coup paré par un bouclier compte aussi.
+  on foeturn { subi = 0 }
+  on hploss if time >= fin && has(carry, sante) && src.isally && !src.ismemo { jauge += 2 * w; subi = 1 }
+  on allystruck if time >= fin && has(carry, sante) && !src.ismemo { if subi == 0 { jauge += 2 * w } subi = 0 }
   on foeturn if time < fin && stk(tgt, cassure) > 0 && tgt.hpp > 0 { hit adj $3 * 16944 * stk(tgt, cassure) true by tgt }
   on kill if time < fin && stk(tgt, cassure) > 0 { hit adj $3 * 16944 * stk(tgt, cassure) true by tgt }
   on kill if w > 0 && tgt.rank < 1 { if time < fin { onde += 5 } else { jauge += 5 } }
@@ -2493,18 +2509,23 @@ mode 3031214 { var jauge; var onde max 30; var fin
   on allybefore if time >= fin { if fin > 0 { jauge += onde; onde = 0; fin = 0; drop chars ferveur } if jauge >= 100 { jauge = 0; fin = time + 100; buff chars mark id ferveur; buff chars mark id reserve max 9999 add max(0, u.energy + ($1 - 1) * u.maxenergy); energy chars $1 * u.maxenergy raw } }
 }
 mode 3031335 { var arme
+  on start { buff chars mark id manifeste }
   on allybefore { arme = is(skill+fua) && has(carry, ferveur) }
   on touch if arme && stk(tgt, cassure) > 0 {
     hit tgt 0.35 * 16944 * stk(tgt, cassure) true by tgt
     hit adj 0.25 * 16944 * stk(tgt, cassure) true by tgt
     drop tgt cassure } }
-mode 3031336 { pass vuln.brk $3 to foes if has(carry, ferveur)
+mode 3031336 { on start { buff chars mark id gnosis }
+  pass vuln.brk $3 to foes if has(carry, ferveur)
   on kill if has(carry, ferveur) && stk(tgt, cassure) > 0 { tough adj $1 fixed } }
-mode 3031337 { on allybefore if has(carry, ferveur) && is(skill) && src.isally && !src.ismemo { lose src $1 * src.curhp }
+mode 3031337 { on start { buff chars mark id sante }
+  on allybefore if has(carry, ferveur) && is(skill) && src.isally && !src.ismemo { lose src $1 * src.curhp }
   on allycast if has(carry, ferveur) && is(skill) && src.isally && !src.ismemo { heal src $2 * src.hp } }
 mode 3031353 { pass vuln.ela $1 to foes if has(carry, ferveur); pass ahaspd $2 if has(carry, ferveur) }
-mode 3031354 { pass dmg $1 to allies if has(carry, ferveur); on allycast if is(basic+skill) { punch $2 } }
-mode 3031366 { pass dmg.memo $1 to allies if has(carry, ferveur); on allyattack if src.ismemo { punch $2 } }
+mode 3031354 { on start { buff chars mark id delire }
+  pass dmg $1 to allies if has(carry, ferveur); on allycast if is(basic+skill) { punch $2 } }
+mode 3031366 { on start { buff chars mark id devinettes }
+  pass dmg.memo $1 to allies if has(carry, ferveur); on allyattack if src.ismemo { punch $2 } }
 
 # Ombre de l'Apocalypse
 # `stage` : la marque que le script du boss lit quand sa Protection inébranlable cède

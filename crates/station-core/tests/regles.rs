@@ -287,6 +287,31 @@ fn cassure_frappe_au_tour_de_l_ennemi() {
     assert!(late > 0, "Cassure continue de frapper sa cible après la Ferveur");
 }
 
+/// Bonus « Délire » (Fiction pure) : chaque ennemi touché par une ATQ normale ajoute 3 points
+/// à la jauge, et le point de Panache 2 de plus. Trois ennemis : 11 points par attaque.
+#[test]
+fn delire_remplit_la_ferveur() {
+    let first_boosted = |choice: u32, p: &[f64]| {
+        let mut f = fixtures();
+        let real = include_str!("../../../src-tauri/catalogue/combat.txt");
+        let part = |a: &str, b: &str| &real[real.find(a).unwrap()..real.find(b).unwrap()];
+        let effects = [part("mode 3031224", "# Jauge remplie par les malus"), part("mode 3031353", "mode 3031366")].concat();
+        f.lib = parse(&format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit foes 0.001 atk; n += 1; if n < 14 {{ adv self 1 }} }} }}\n{effects}")).unwrap();
+        let modes = vec![mode_script(&f.lib, 3031224, &[20.0, 0.5, 0.5, 40.0]).unwrap(), mode_script(&f.lib, choice, p).unwrap()];
+        let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+        let team = [fighter(&f.data(), &b).unwrap()];
+        let foe = || Foe { toughness: 1e6, speed: 90.0, ..dummy(false) };
+        let waves = vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe(), foe(), foe()] }];
+        let fight = Fight { fiction: true, waves, modes, limit: 140.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        let dmg: Vec<f64> = o.film.iter().filter(|x| x.label == "basic").map(|x| x.blows.iter().map(|b| b.dmg).sum()).collect();
+        assert!(dmg.len() >= 12, "{dmg:?}");
+        dmg.iter().position(|d| *d > 1.2 * dmg[0])
+    };
+    assert_eq!(first_boosted(3031354, &[0.5, 1.0, 3.0]), Some(10), "110 points après la dixième attaque");
+    assert_eq!(first_boosted(3031353, &[0.3, 20.0, 0.0]), None, "Euphorie n'ajoute rien à la jauge");
+}
+
 /// Une attaque en plusieurs coups retire dégâts et robustesse coup par coup : la rupture
 /// arrive en cours de route, et les coups suivants frappent un ennemi brisé.
 #[test]
