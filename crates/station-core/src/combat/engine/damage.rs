@@ -13,7 +13,7 @@ impl<'a> Sim<'a> {
         let ign = self.stat(a, Stat::DefIgn, c) + self.stat(f, Stat::DefDown, c);
         let level = self.units[a].level;
         let soul = &self.souls[f];
-        let def = (foe.level + 20.0) * (1.0 - ign + soul.stats[Stat::DefP as usize]).max(0.0);
+        let def = foe.def / 10.0 * (1.0 - ign + soul.stats[Stat::DefP as usize]).max(0.0);
         let def = (level + 20.0) / (def + level + 20.0);
         let res = foe.res[el as usize] + soul.res[el as usize] - self.stat(f, Stat::ResDown, c) - self.stat(a, Stat::Pen, c);
         let res = 1.0 - res.clamp(-1.0, 0.9);

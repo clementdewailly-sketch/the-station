@@ -163,7 +163,7 @@
                     <span class="grow"></span>
                     {#if picks[index] === t && view.distinct > 1 && index < view.distinct}<span class="tag accent" title="Chaque personnage ne sert qu'une fois entre les combats">Retenue</span>{/if}
                     <span class="num">{time(t.clear)}</span>
-                    {#if t.wins !== null && t.wins < 0.5}<span class="tag danger word" title="Part des combats gagnés contre le vrai comportement des ennemis">{percent(t.wins)} gagnés</span>
+                    {#if view.mode !== "pf" && t.wins !== null && t.wins < 0.5}<span class="tag danger word" title="Part des combats gagnés contre le vrai comportement des ennemis">{percent(t.wins)} gagnés</span>
                     {:else}<span class="tag {v.tone} word">{v.title}</span>{/if}
                   </button>
                 </li>

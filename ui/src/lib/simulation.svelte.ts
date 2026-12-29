@@ -102,8 +102,13 @@ export const cyclesFor = (av: number, first: number) => (av <= first ? 1 : 1 + M
 /** Les modes notés en points n'ont pas de limite en cycles. */
 export const inCycles = (mode: Mode) => mode === "moc" || mode === "aa";
 
-/** Durée du combat, dans l'unité du mode. */
+/** Fiction pure : quatre cycles pour marquer 40 000 points au plus. Le moteur rend le temps qu'il faudrait pour les marquer tous. */
+const FICTION = { av: 450, points: 40_000 };
+export const points = (av: number) => Math.min(1, FICTION.av / av) * FICTION.points;
+
+/** Durée du combat, dans l'unité du mode ; score en Fiction pure. */
 export function duration(mode: Mode, av: number, first: number): string {
+  if (mode === "pf") return `${nf0.format(points(av))} points`;
   if (!inCycles(mode)) return `${nf0.format(Math.min(av, 9999))} VA`;
   const n = cyclesFor(av, first);
   return n > 30 ? "plus de 30 cycles" : `${n} cycle${n > 1 ? "s" : ""}`;
@@ -114,6 +119,13 @@ export interface Verdict { title: string; tone: "ok" | "accent" | "danger"; text
 /** Lecture du résultat, avec une marge : un vrai combat est rarement parfait. */
 export function verdict(clear: number, goal: number, mode: Mode): Verdict {
   const x = clear / goal;
+  if (mode === "pf") {
+    const text = "Ce mode se joue au score : 60 000 points à deux équipes, donc 30 000 chacune, donnent trois étoiles.";
+    if (x <= 0.75) return { title: "Score maximal", tone: "ok", text };
+    if (x <= 1) return { title: "Bon score", tone: "ok", text };
+    if (x <= 1.35) return { title: "Tout juste", tone: "accent", text };
+    return { title: "Trop faible", tone: "danger", text };
+  }
   const target = mode === "moc" || mode === "aa" ? "la note maximale" : "un très bon score";
   if (x <= 0.75) return { title: "Prête", tone: "ok", text: `Assez rapide pour ${target}, avec de la marge pour quelques erreurs.` };
   if (x <= 1) return { title: "Possible", tone: "accent", text: `Assez rapide pour ${target} si le combat est bien joué.` };

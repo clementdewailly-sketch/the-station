@@ -119,6 +119,7 @@ impl<'a> Sim<'a> {
             dots: Vec::new(),
             bangers: Vec::new(),
             level: 80.0,
+            def: 1000.0,
             weak: 0,
             implants: Vec::new(),
             res: [0.0; 7],
@@ -166,7 +167,8 @@ impl<'a> Sim<'a> {
                 self.plays.push(f.plays_of(k + 1));
             }
         }
-        if fighters.iter().any(|f| f.path == ELATION) {
+        let aha = |s: &Arc<Script>| s.main.handlers.iter().any(|h| starts_aha(&h.body));
+        if fighters.iter().any(|f| f.path == ELATION) || self.fight.modes.iter().any(aha) {
             let mut u = Self::blank(0);
             u.timer = true;
             u.active = false;
@@ -269,4 +271,13 @@ impl<'a> Sim<'a> {
             mult: 1.0,
         }
     }
+}
+
+/// Un effet de mode qui donne un Moment d'Aha le fait pour toute équipe, même sans Allégresse.
+fn starts_aha(b: &Block) -> bool {
+    b.iter().any(|s| match s {
+        Stmt::Aha { .. } => true,
+        Stmt::If { yes, no, .. } => starts_aha(yes) || starts_aha(no),
+        _ => false,
+    })
 }

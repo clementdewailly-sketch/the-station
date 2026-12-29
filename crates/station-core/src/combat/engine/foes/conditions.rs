@@ -17,7 +17,7 @@ impl<'a> Sim<'a> {
             Prop::BaseAttack => x.st.base_atk,
             Prop::Defence => {
                 if x.foe {
-                    (x.level + 20.0) * 10.0
+                    x.def
                 } else {
                     self.total(u, Scale::Def, &c)
                 }

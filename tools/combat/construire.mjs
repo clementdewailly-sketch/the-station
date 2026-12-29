@@ -1,7 +1,7 @@
 // Construit le paquet des combats de fin de jeu (src-tauri/catalogue/rotations.json)
 // et, à côté, le comportement des ennemis (comportements.json, voir scripts.mjs).
 //
-// Usage : node tools/combat/construire.mjs [sortie] [--local dossier]
+// Usage : node tools/combat/construire.mjs [sortie] [--local dossier] [--aussi 2027,3022]
 //
 // Source : tables du jeu publiées par DimbreathBot/TurnBasedGameData, déjà utilisées
 // pour les kits. On en tire les boss et les effets de chaque mode, leurs dates, les
@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { repartitions } from "./coups.mjs";
 import { comportements } from "./scripts.mjs";
 
 const FORMAT = 1;
@@ -30,6 +31,8 @@ const JOUR = 86_400_000;
 const args = process.argv.slice(2);
 const iL = args.indexOf("--local");
 const local = iL >= 0 ? args.splice(iL, 2)[1] : null;
+const iA = args.indexOf("--aussi");
+const aussiListe = iA >= 0 ? args.splice(iA, 2)[1] : "";
 const sortie = args[0] ?? "src-tauri/catalogue/rotations.json";
 const sortieScripts = path.join(path.dirname(sortie), "comportements.json");
 
@@ -68,6 +71,7 @@ const noms = [
   "ChallengeMazeTierce", "ChallengeStoryMazeTierce", "ChallengeBossMazeTierce",
   "ChallengeStoryGroupExtra", "ChallengeBossGroupExtra",
   "ChallengePeakGroupConfig", "ChallengePeakConfig", "ChallengePeakBossConfig", "BattleTargetConfig",
+  "AvatarConfig", "AvatarConfigLD", "AvatarConfigEnhanced", "AvatarServantConfig",
   "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig", "BattleEventConfig", "BattleEventData", "BattleEventSkillConfig",
 ];
 const T = Object.fromEntries(await Promise.all(noms.map(async (n) => [n, await excel(n)])));
@@ -155,7 +159,7 @@ function fiche(id) {
 }
 
 /** Ennemi d'un étage : [fiche, PV, ATQ, VIT, robustesse, résistance aux effets]. */
-function ennemi(id, etage, groupe) {
+function ennemi(id, etage, groupe, plus = [0, 0]) {
   fiche(id);
   const m = monstres.get(id);
   const t = modeles.get(m.MonsterTemplateID);
@@ -164,8 +168,8 @@ function ennemi(id, etage, groupe) {
   const x = (k) => v(h[k] ?? 1) * v(e[k] ?? 1);
   return [
     id,
-    Math.round(v(t.HPBase) * v(m.HPModifyRatio) * x("HPRatio")),
-    Math.round(v(t.AttackBase) * v(m.AttackModifyRatio) * x("AttackRatio")),
+    Math.round(v(t.HPBase) * v(m.HPModifyRatio) * x("HPRatio") * (1 + plus[1])),
+    Math.round(v(t.AttackBase) * v(m.AttackModifyRatio) * x("AttackRatio") * (1 + plus[0])),
     arrondi(v(t.SpeedBase) * v(m.SpeedModifyRatio) * x("SpeedRatio")),
     arrondi(v(t.StanceBase) * v(m.StanceModifyRatio) * x("StanceRatio")),
     arrondi(v(t.StatusResistanceBase) + v(h.StatusResistance)),
@@ -191,7 +195,14 @@ function invoques(foes, etage, groupe) {
   return out;
 }
 
-function deroule(id) {
+/** DÉF de base de tout ennemi : 1000 au niveau 80, 1200 à partir du niveau 100. */
+const DEF_BASE = 210;
+
+/**
+ * Combat d'un étage. `part` : en Fiction pure, part des PV de l'élite que retire chaque
+ * petit ennemi vaincu.
+ */
+function deroule(id, part = 0) {
   const s = exiger(etages.get(id), `étage ${id}`);
   const reglages = new Map(s.StageConfigData.map((x) => Object.values(x)));
   const infini = Number(reglages.get("_StageInfiniteGroup") ?? 0);
@@ -199,11 +210,16 @@ function deroule(id) {
   if (infini) {
     waves = groupes.get(infini).WaveIDList.map((w) => {
       const g = exiger(vagues.get(w), `vague ${w}`);
+      // « FantasticStory_Wave_Ability » : bonus d'ATQ et de PV de tous les ennemis de la vague.
+      // L'Arbitrage n'en a pas.
+      const plus = g.Ability ? g.ParamList.map(v) : [0, 0];
+      if (g.Ability && (!/^FantasticStory_Wave_Ability_/.test(g.Ability) || plus.length !== 2)) throw new Error(`vague ${w} : aptitude ${g.Ability} inconnue`);
       return {
-        chip: v(g.ParamList?.[0]),
+        chip: part,
+        ...(plus.some(Boolean) ? { boost: plus.map((x) => arrondi(1 + x)) } : {}),
         foes: g.MonsterGroupIDList.flatMap((l) => {
           const lot = exiger(lots.get(l), `lot ${l}`);
-          return lot.MonsterList.map((m) => ennemi(m, s, lot.EliteGroup));
+          return lot.MonsterList.map((m) => ennemi(m, s, lot.EliteGroup, plus));
         }),
       };
     });
@@ -214,10 +230,11 @@ function deroule(id) {
     }));
   }
   const minions = invoques(waves.flatMap((w) => w.foes), s, s.EliteGroup);
+  const niveau = exiger(niveaux.get(`${s.HardLevelGroup}/${s.Level}`), `niveau ${s.Level}`);
   return {
-    level: s.Level, waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}),
-    power: arrondi(v(niveaux.get(`${s.HardLevelGroup}/${s.Level}`)?.AttackRatio ?? 1)),
-    pace: arrondi(v(niveaux.get(`${s.HardLevelGroup}/${s.Level}`)?.SpeedRatio ?? 1)),
+    level: s.Level, def: Math.round(DEF_BASE * v(niveau.DefenceRatio)), waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}),
+    power: arrondi(v(niveau.AttackRatio ?? 1)),
+    pace: arrondi(v(niveau.SpeedRatio ?? 1)),
   };
 }
 
@@ -244,6 +261,8 @@ const liste = (ids) => (ids ?? []).map(effet).filter(Boolean);
 const bits = (l) => (l ?? []).map((e) => ELEMENTS.indexOf(e)).filter((e) => e >= 0);
 const maintenant = Date.now();
 const heure = (s) => Date.parse(`${s.replace(" ", "T")}Z`);
+// --aussi 2027,3022 : garde aussi ces rotations passées, pour les comparer aux relevés de joueurs.
+const aussi = new Set(iA >= 0 ? aussiListe.split(",").map(Number) : []);
 const garder = (d) => heure(d.EndTime) + JOUR > maintenant && heure(d.BeginTime) < maintenant + 14 * JOUR;
 const rotations = [];
 
@@ -255,10 +274,10 @@ function troisieme(liste, id) {
   return { event: exiger(t[TIERCE.events]?.[0], "étage de la 3e équipe"), types: t[TIERCE.types] };
 }
 
-function mode(cle, horaires, groupesMode, labyrinthes, tierces, { limite, objectif, communs, choix }) {
-  for (const d of horaires.filter(garder)) {
+function mode(cle, horaires, groupesMode, labyrinthes, tierces, { limite, objectif, communs, choix, part = () => 0 }) {
+  for (const d of horaires) {
     const g = groupesMode.find((x) => x.ScheduleDataID === d.ID);
-    if (!g) continue;
+    if (!g || !(garder(d) || aussi.has(g.GroupID))) continue;
     const etage = labyrinthes
       .filter((m) => m.GroupID === g.GroupID)
       .sort((a, b) => b.Floor - a.Floor)[0];
@@ -281,7 +300,7 @@ function mode(cle, horaires, groupesMode, labyrinthes, tierces, { limite, object
         goal: objectif,
         effects: liste(communs(g, etage)),
         choices: liste(choix(g, i)),
-        ...deroule(c.event),
+        ...deroule(c.event, part(g)),
       })),
     });
   }
@@ -295,12 +314,22 @@ mode("moc", T.ScheduleDataChallengeMaze, T.ChallengeGroupConfig, T.ChallengeMaze
   communs: (g, e) => [e.MazeBuffID], choix: () => [],
 });
 mode("pf", T.ScheduleDataChallengeStory, T.ChallengeStoryGroupConfig, T.ChallengeStoryMazeConfig, T.ChallengeStoryMazeTierce, {
-  limite: valeur(4), objectif: valeur(4),
+  // Quatre cycles ; le repère vaut 30 000 points sur 40 000, la moitié des trois étoiles à deux équipes.
+  limite: valeur(4), objectif: valeur(4) / 0.75,
   communs: (g) => T.ChallengeStoryGroupExtra.find((x) => x.GroupID === g.GroupID)?.SubMazeBuffList,
   choix: (g) => T.ChallengeStoryGroupExtra.find((x) => x.GroupID === g.GroupID)?.BuffList,
+  // Règles communes de la Ferveur, juste avant les effets affichés : jauge, puis part
+  // d'une Résonance, part de l'élite, gains par ennemi vaincu, VIT du compte à rebours.
+  part: (g) => {
+    const id = T.ChallengeStoryGroupExtra.find((x) => x.GroupID === g.GroupID).SubMazeBuffList[0] - 1;
+    const p = exiger(buffs.get(`${id}/1`), `règles ${id}`).ParamList.map(v);
+    if (p.join() !== "100,0.3,0.03,0.05,0.05,100") throw new Error(`règles de la Ferveur ${id} changées : ${p}`);
+    return p[2];
+  },
 });
 mode("as", T.ScheduleDataChallengeBoss, T.ChallengeBossGroupConfig, T.ChallengeBossMazeConfig, T.ChallengeBossMazeTierce, {
-  limite: valeur(15), objectif: valeur(5),
+  // 2000 valeurs d'action par nœud (Strong_Challenge_Battle_MaxDelaySliceScore).
+  limite: 2000, objectif: valeur(5),
   communs: (g, e) => [e.MazeBuffID],
   choix: (g, i) => T.ChallengeBossGroupExtra.find((x) => x.GroupID === g.GroupID)?.[`BuffList${i + 1}`],
 });
@@ -354,6 +383,18 @@ for (const s of [...T.AvatarSkillConfig, ...T.AvatarSkillConfigLD, ...T.AvatarSe
   const l = [v(s.SPBase), cout > 0 ? -cout : gain, tough[0] ?? 0, tough[1] ?? 0, tough[2] ?? 0].map((x) => arrondi(x));
   if (l.some(Boolean)) skills[s.SkillID] = l;
 }
+// Part de chaque coup des attaques en plusieurs coups (voir coups.mjs).
+const cles = new Map([...T.AvatarSkillConfig, ...T.AvatarSkillConfigLD, ...T.AvatarServantSkillConfig].map((s) => [s.SkillID, s.SkillTriggerKey]));
+const porteurs = [...T.AvatarConfig, ...T.AvatarConfigLD, ...T.AvatarConfigEnhanced].filter((a) => sortis.has(a.AvatarID));
+const facultatif = (f) => table(f).catch((e) => (/code 404/.test(e.message) ? null : Promise.reject(e)));
+const { hits, flous } = await repartitions(
+  [
+    ...porteurs.map((a) => ({ chemin: a.JsonPath, liste: a.SkillList })),
+    ...T.AvatarServantConfig.filter((a) => sortis.has(a.ServantID - 10_000)).map((a) => ({ chemin: a.Config, liste: a.SkillIDList })),
+  ].map(({ chemin, liste }) => ({ chemin, competences: liste.map((id) => ({ id, cle: cles.get(id) })) })),
+  facultatif,
+);
+if (flous.length) console.log(`Coups non répartis (joués en un seul coup) :\n  ${flous.join("\n  ")}`);
 const elation = {};
 for (const e of T.ElationSkill) {
   const perso = Math.floor((e.ElationSkillID ?? e.SkillID ?? 0) / 100);
@@ -394,9 +435,10 @@ for (const m of ["moc", "pf", "as", "aa"]) {
     }
   }
 }
+if (Object.keys(hits).length < 100) throw new Error("répartition des coups trop courte");
 if (Object.keys(skills).length < 400) throw new Error("table des compétences trop courte");
 
-const contenu = { rotations, monsters: fiches, effects: effets, skills, elation };
+const contenu = { rotations, monsters: fiches, effects: effets, skills, hits, elation };
 // La description des effets part avec les rotations : si l'une change, l'app
 // doit reprendre les deux.
 const effetsEcrits = readFileSync(new URL("../../src-tauri/catalogue/combat.txt", import.meta.url));

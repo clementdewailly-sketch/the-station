@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::advice::parallel;
-use super::engine::{Fall, Frame, Outcome, Sim};
+use super::engine::{Fall, Frame, Outcome, Sim, FULL};
 use super::lang::Library;
 use super::rotations::{Node, Rotations};
 use super::setup::{Fight, Fighter, Style};
@@ -46,7 +46,7 @@ pub struct Bout {
 
 impl Bout {
     pub fn new(seed: u64, o: Outcome) -> Self {
-        Self { seed, won: o.cleared, time: o.time, done: (o.useful / o.total_hp.max(1.0)).min(1.0), falls: o.falls }
+        Self { seed, won: o.cleared, time: o.time, done: o.done(), falls: o.falls }
     }
 
     /// Plus c'est bas, mieux c'est : une victoire rapide, sinon le plus de dégâts.
@@ -199,6 +199,8 @@ pub struct Live {
     pub clean: u32,
     /// Part des PV ennemis retirés dans une défaite typique.
     pub done: Option<f64>,
+    /// Fiction pure : score médian de tous les combats, sur 40 000.
+    pub score: Option<f64>,
     pub limit: f64,
     pub first: f64,
     /// Personnage mis en avant, et façon de jouer retenue.
@@ -292,6 +294,11 @@ pub fn live(rot: &Rotations, lib: &Library, node: &Node, ids: &[u32], team: &[Fi
         bars: bars(&times),
         clean,
         done: lost.get(lost.len() / 2).map(|b| b.done),
+        score: fight.fiction.then(|| {
+            let mut l: Vec<f64> = bouts.iter().map(|b| b.done).collect();
+            l.sort_by(f64::total_cmp);
+            (l[l.len() / 2] * FULL).round()
+        }),
         limit: fight.limit,
         first: fight.first,
         carry: ids[style.carry],

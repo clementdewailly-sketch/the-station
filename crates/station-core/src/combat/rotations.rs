@@ -24,7 +24,7 @@ pub struct RotationsInfo {
 }
 
 /// Énergie, points de compétence et robustesse d'une compétence.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(from = "[f64; 5]", into = "[f64; 5]")]
 pub struct SkillInfo {
     pub energy: f64,
@@ -32,11 +32,29 @@ pub struct SkillInfo {
     pub sp: f64,
     /// Cible unique, tous les ennemis, voisins.
     pub tough: [f64; 3],
+    /// Part de chaque coup, rangée à part dans le paquet.
+    pub hits: Option<Arc<Hits>>,
+}
+
+/// Répartition des coups d'une compétence : une liste de parts par attaque différente,
+/// dans l'ordre du script du jeu.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
+pub struct Hits {
+    /// Cible principale, voisins, tous les ennemis.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub one: Vec<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub adj: Vec<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub all: Vec<Vec<f64>>,
+    /// Chaque ennemi d'une boucle du script : cible, voisins ou tous.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub any: Vec<Vec<f64>>,
 }
 
 impl From<[f64; 5]> for SkillInfo {
     fn from(v: [f64; 5]) -> Self {
-        Self { energy: v[0], sp: v[1], tough: [v[2], v[3], v[4]] }
+        Self { energy: v[0], sp: v[1], tough: [v[2], v[3], v[4]], hits: None }
     }
 }
 
@@ -82,7 +100,12 @@ pub type FoeRow = (u32, f64, f64, f64, f64, f64);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WaveRow {
+    /// Fiction pure : part des PV max de l'élite retirée par petit ennemi vaincu.
     pub chip: f64,
+    /// Multiplicateurs d'ATQ et de PV de la vague, déjà comptés dans ses ennemis ; il
+    /// reste à les appliquer à ceux qu'ils invoquent.
+    #[serde(default = "plain")]
+    pub boost: [f64; 2],
     pub foes: Vec<FoeRow>,
 }
 
@@ -102,6 +125,12 @@ pub struct Node {
     /// Mémoire du chaos : une nouvelle vague rend un premier cycle entier.
     #[serde(skip)]
     pub renew: bool,
+    /// Fiction pure.
+    #[serde(skip)]
+    pub fiction: bool,
+    /// DÉF des ennemis ; absente des anciens paquets.
+    #[serde(default)]
+    pub def: Option<f64>,
     /// Effets toujours actifs, puis effets au choix.
     pub effects: Vec<u32>,
     pub choices: Vec<u32>,
@@ -119,6 +148,15 @@ pub struct Node {
 
 fn one() -> f64 {
     1.0
+}
+
+fn plain() -> [f64; 2] {
+    [1.0; 2]
+}
+
+/// DÉF d'un ennemi : 1000 au niveau 80, et plus rien de gagné après le niveau 100.
+pub fn foe_def(level: f64) -> f64 {
+    200.0 + 10.0 * level.min(100.0)
 }
 
 fn first_cycle() -> f64 {
@@ -155,6 +193,9 @@ pub struct Rotations {
     pub monsters: BTreeMap<u32, Monster>,
     pub effects: BTreeMap<u32, Effect>,
     pub skills: HashMap<u32, SkillInfo>,
+    /// Attaques en plusieurs coups, par compétence (`tools/combat/coups.mjs`).
+    #[serde(default)]
+    pub hits: HashMap<u32, Hits>,
     pub elation: HashMap<u32, i32>,
     /// Scripts des ennemis, chargés à part.
     #[serde(skip)]
@@ -195,6 +236,16 @@ impl Rotations {
         let mut r: Self = serde_json::from_slice(bytes)?;
         for rot in r.rotations.iter_mut().filter(|r| r.mode == "moc") {
             rot.nodes.iter_mut().for_each(|n| n.renew = true);
+        }
+        for rot in r.rotations.iter_mut().filter(|r| r.mode == "pf") {
+            rot.nodes.iter_mut().for_each(|n| n.fiction = true);
+        }
+        for (id, h) in &r.hits {
+            let whole = |p: &Vec<f64>| !p.is_empty() && (p.iter().sum::<f64>() - 1.0).abs() < 0.03;
+            if ![&h.one, &h.adj, &h.all, &h.any].into_iter().flatten().all(whole) {
+                return Err(Error::Catalogue(format!("compétence {id} : coups mal répartis")));
+            }
+            r.skills.entry(*id).or_default().hits = Some(Arc::new(h.clone()));
         }
         if r.info.format != ROTATIONS_FORMAT {
             return Err(Error::Catalogue(format!("format de rotations {} non pris en charge", r.info.format)));
@@ -238,7 +289,7 @@ impl Rotations {
             .waves
             .iter()
             .map(|w| {
-                let mut foes: Vec<Foe> = w.foes.iter().map(|f| self.foe(f, n.level)).collect();
+                let mut foes: Vec<Foe> = w.foes.iter().map(|f| self.foe(f, n)).collect();
                 let horde = w.foes.len() > HORDE;
                 let mut chip = w.chip;
                 if horde && foes[0].id == GATHERING {
@@ -246,13 +297,13 @@ impl Rotations {
                     foes.truncate(1 + GATHERED);
                     if self.book.is_some() {
                         foes[0].hp = foes[1..].iter().map(|f| f.hp).sum();
-                        foes.extend(w.foes[1 + GATHERED..].iter().map(|f| self.foe(f, n.level)));
+                        foes.extend(w.foes[1 + GATHERED..].iter().map(|f| self.foe(f, n)));
                         chip = 1.0 / GATHERED as f64;
                     } else {
                         foes.remove(0);
                     }
                 }
-                Wave { chip, foes, horde: horde && chip > 0.0 }
+                Wave { chip, foes, horde: horde && chip > 0.0, boost: w.boost }
             })
             .collect();
         let modes = n
@@ -263,8 +314,8 @@ impl Rotations {
             .chain((n.first > 150.0).then_some(MAYHEM))
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
-        let minions = n.minions.iter().map(|f| self.foe(f, n.level)).collect();
-        Fight { waves, modes, limit: n.limit, first: n.first, renew: n.renew, minions, guest_atk: n.power, guest_spd: n.pace, book: self.book.clone() }
+        let minions = n.minions.iter().map(|f| self.foe(f, n)).collect();
+        Fight { waves, modes, limit: n.limit, first: n.first, renew: n.renew, fiction: n.fiction, minions, guest_atk: n.power, guest_spd: n.pace, book: self.book.clone() }
     }
 
     /// PV d'un ennemi, toutes ses phases comprises.
@@ -274,7 +325,7 @@ impl Rotations {
         f.1 * (1..=phases).map(|p| beast.map_or(1.0, |b| b.size(p)[0])).sum::<f64>()
     }
 
-    fn foe(&self, f: &FoeRow, level: u32) -> Foe {
+    fn foe(&self, f: &FoeRow, n: &Node) -> Foe {
         let m = &self.monsters[&f.0];
         let attacks: Arc<[Attack]> = m
             .attacks
@@ -301,7 +352,8 @@ impl Rotations {
             hp: f.1,
             atk: f.2,
             speed: f.3,
-            level: level as f64,
+            level: n.level as f64,
+            def: n.def.unwrap_or_else(|| foe_def(n.level as f64)),
             weak: m.weak.iter().fold(0, |a, e| a | 1 << e),
             res: m.res,
             toughness: f.4,

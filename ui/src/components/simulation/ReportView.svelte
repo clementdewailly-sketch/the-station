@@ -20,6 +20,7 @@
   const spread = $derived(
     inCycles(mode)
       ? cyclesFor(report.best, node.first) === cyclesFor(report.worst, node.first) ? "" : `Entre ${cyclesFor(report.best, node.first)} et ${time(report.worst)} selon le déroulé.`
+      : mode === "pf" ? `Entre ${time(report.worst)} et ${time(report.best)} selon le déroulé.`
       : `Entre ${Math.round(report.best)} et ${Math.round(report.worst)} VA selon le déroulé.`,
   );
   const builds: Advice[] = $derived(report.advices.filter((a) => a.kind !== "swap"));
@@ -65,9 +66,9 @@
     <div class="grow stack" style="gap: var(--s1)">
       <span class="tag {v.tone}">{v.title}</span>
       <p class="big-num">{time(report.clear)}</p>
-      <p class="small dim">Rythme moyen, si personne ne tombe</p>
+      <p class="small dim">{mode === "pf" ? "Score" : "Rythme"} moyen, si personne ne tombe</p>
       <p>{v.text}</p>
-      <p class="small dim">Repère : {time(report.goal)}{inCycles(mode) ? " pour ce combat" : ", notre estimation d'un très bon rythme (VA : valeur d'action, le temps du combat)"}. {spread}</p>
+      <p class="small dim">Repère : {time(report.goal)}{inCycles(mode) || mode === "pf" ? " pour ce combat" : ", notre estimation d'un très bon rythme (VA : valeur d'action, le temps du combat)"}. {spread}</p>
     </div>
     <div class="allies">
       {#each report.allies as a (a.id)}
@@ -90,11 +91,11 @@
   {/if}
 </section>
 
-{#if report.odds.wins < 0.95}
+{#if report.odds.wins < 0.95 && !(mode === "pf" && !report.odds.rescues.length)}
   <section class="panel stack">
     <header>
-      <h2>Pour gagner plus souvent</h2>
-      <p class="small dim">Chaque changement a été rejoué avec les mêmes tirages que l'équipe actuelle, qui gagne {percent(report.odds.wins)} du temps.</p>
+      <h2>{mode === "pf" ? "Pour marquer tous les points plus souvent" : "Pour gagner plus souvent"}</h2>
+      <p class="small dim">Chaque changement a été rejoué avec les mêmes tirages que l'équipe actuelle, {mode === "pf" ? `qui marque tous les points dans ${percent(report.odds.wins)} des combats` : `qui gagne ${percent(report.odds.wins)} du temps`}.</p>
     </header>
     {#if report.odds.rescues.length}
       <ol class="stagger">{#each report.odds.rescues as a, i (i)}{@render row(a, i + 1)}{/each}</ol>
@@ -108,14 +109,14 @@
 
 <section class="panel stack">
   <header>
-    <h2>{report.odds.wins < 0.95 ? "Pour aller plus vite" : "À améliorer pour ce combat"}</h2>
-    <p class="small dim">Chaque conseil a été essayé en simulation. Le gain est la baisse mesurée de la durée du combat, et le classement tient compte de l'effort demandé.</p>
+    <h2>{mode === "pf" ? "Pour un meilleur score" : report.odds.wins < 0.95 ? "Pour aller plus vite" : "À améliorer pour ce combat"}</h2>
+    <p class="small dim">Chaque conseil a été essayé en simulation. Le gain est la baisse mesurée {mode === "pf" ? "du temps qu'il faudrait pour marquer tous les points" : "de la durée du combat"}, et le classement tient compte de l'effort demandé.</p>
   </header>
   {#if builds.length}
     <ol class="stagger">{#each all ? builds : builds.slice(0, first) as a, i (i)}{@render row(a, i + 1)}{/each}</ol>
     {#if builds.length > first}<button class="more" onclick={() => (all = !all)}>{all ? "Voir moins" : `Voir les ${builds.length - first} autres conseils`}</button>{/if}
     {#if report.plan}
-      <p class="fill"><strong>En suivant les conseils {planned}</strong>, le combat passe de {time(report.clear)} à {time(report.plan.clear)}, soit −{percent(1 - report.plan.clear / report.clear)}.</p>
+      <p class="fill"><strong>En suivant les conseils {planned}</strong>, {mode === "pf" ? "le score" : "le combat"} passe de {time(report.clear)} à {time(report.plan.clear)}{mode === "pf" ? "" : `, soit −${percent(1 - report.plan.clear / report.clear)}`}.</p>
     {/if}
   {:else}
     <p class="dim">Aucun changement essayé ne fait gagner un temps net et régulier. {swaps.length ? "Le gain le plus sûr est dans la composition de l'équipe." : "Cette équipe est déjà bien réglée pour ce combat."}</p>

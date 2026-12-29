@@ -46,4 +46,11 @@ AVANT=anciens-kits.json cargo test --release -p station-core --test fiabilite eq
 cargo test --release -p station-core --test fiabilite classement -- --ignored --nocapture
 ```
 
+`fictions` compare les scores de Fiction pure à ceux des joueurs d'une saison passée. Relever d'abord cette saison dans un dossier à part, puis le donner au test :
+
+```
+node tools/combat/construire.mjs /tmp/passe --aussi 2027
+DONNEES=/tmp/passe SAISON=2027 cargo test --release -p station-core --test fiabilite fictions -- --ignored --nocapture
+```
+
 `juge` prend environ 6 minutes pour tous ; `PERSOS=1005,1308` limite à quelques personnages. `equipes` prend environ une minute et demie. Relire les changements avant de publier : `trancher.mjs` ne connaît pas les styles de jeu (Himeko en surcharge, par exemple).

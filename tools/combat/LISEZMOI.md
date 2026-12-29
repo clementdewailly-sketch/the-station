@@ -97,6 +97,12 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 - Mémoire du chaos : à chaque vague, personnages et mnémesprits repartent pour un tour complet, comme au début d'un combat ; énergie, PV et points de compétence restent. Fiction pure : l'ordre d'action continue. Confirmé par l'utilisateur et par un guide HoYoLAB (article 32195936). Non établi : les comptes à rebours et Aha, laissés tels quels.
 
+- Coup par coup : `coups.mjs` lit dans les scripts du jeu (`HitSplitRatio`) la part de chaque coup d'une compétence, et `construire.mjs` la range dans `hits`. Chaque coup porte sa part des dégâts et de la robustesse et a son propre critique : la rupture peut donc venir au milieu d'une attaque. Rien à écrire dans `combat.txt`.
+- DÉF des ennemis : 200 + 10 × niveau, arrêtée au niveau 100 (1200), multipliée par `DefenceRatio` de l'étage.
+- Fiction pure : l'ATQ et les PV de chaque vague sont multipliés par les paramètres de sa `Ability` (`FantasticStory_Wave_Ability_*`) : ce ne sont pas des parts retirées à l'élite, qui valent 3 % par petit ennemi vaincu. Un ennemi vaincu rend 5 d'énergie au lieu de 10. Score sur 40 000 par équipe (`Outcome::score`) : la première vague vaut 8 000, les PV de l'élite des deux suivantes 16 000 chacune. Trois étoiles : 30 000 par équipe en moyenne.
+- Ferveur combative : jauge de 100, +5 par petit ennemi vaincu (pas ceux qu'emporte la chute de l'élite), 100 VA de durée ; ce qui est gagné pendant la Ferveur revient à la jauge suivante, 30 au plus.
+- Ombre apocalyptique : 2000 VA par combat.
+
 ## Garde-fous automatiques
 
 - Effet de mode sans ligne `mode` dans `combat.txt` : `les_effets_en_cours_sont_decrits` échoue sur chaque demande de fusion. Le relevé quotidien et la publication d'une version, eux, avertissent et continuent (`EFFETS_INCONNUS=avertir`) ; l'app le dit alors à côté du résultat. Un effet impossible à simuler s'écrit avec une `note`.
@@ -105,8 +111,6 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 ## Limites connues
 
 - Les affaiblissements posés par les kits n'ont pas de type : les résistances propres à un effet (gel, choc…) ne comptent que pour les effets de rupture.
-- Toute la robustesse retirée par une action l'est au premier coup.
-
 - Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
 - Les barres de robustesse spéciales (certains boss) ne se vident pas.
@@ -123,6 +127,8 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 - Relevé du 28 décembre 2026, Ombre 3022, test `classement` : avec des reliques moyennes (`QUALITE=3`, par défaut, comme l'app pour un personnage absent du compte), corrélation 0,94 / 0,84 / 0,83 et temps médian 0,89 fois celui des joueurs. Avec d'excellentes reliques (`QUALITE=5`), 0,93 / 0,60 / 0,86 et 0,76 fois : les joueurs relevés n'ont pas tous un équipement parfait.
 - Avant de chercher une erreur dans une équipe trop lente, la rejouer avec des eidolons : `BUILDS=fichier.json` contenant `{"1310":{"eidolon":2}}`. Avec l'eidolon 2 des attaquants, Luciole passe à ×1,3 et les équipes de Himeko Nova avec Welt tombent entre ×1,0 et ×1,1 ; avec l'eidolon 1 pour tous, 18 équipes sur 22 deviennent plus rapides que la moyenne publique. L'écart restant tient donc en bonne partie à la composition des joueurs relevés.
 - Aiôn ★ Aha reste trop rapide (×0,6 et ×0,8). Son kit suit les scripts du jeu, et la moyenne publique la place derrière le Pionnier de l'Allégresse, ce qui laisse penser à un échantillon peu représentatif : à vérifier sur un vrai combat.
+
+- Relevé du 29 décembre 2026, Fiction pure 2027 (`fictions`, voir `tools/fiabilite/LISEZMOI.md`) : score simulé 0,83 / 1,00 / 0,90 fois celui des joueurs sans eidolon, corrélation 0,46 / 0,81 / 0,89, sans aucun réglage. Le premier combat classe donc moins bien les équipes que les deux autres.
 
 ## Comparer à un vrai combat
 
