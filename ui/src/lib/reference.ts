@@ -113,6 +113,8 @@ export interface Enemy {
   autres?: number[];
   phases?: EnemyPhase[];
   attaques: EnemyAttack[];
+  /** Boss en cours dont les coups diffèrent de cette fiche : numéro du monstre dans rotations.json, puis de l'attaque. */
+  versions?: Record<string, Record<string, EnemyHit[]>>;
   /** Mécanismes expliqués par le jeu en fin de jeu (Fantômes de l'apocalypse, Arbitre de l'instable). */
   guide?: { de: number; mecanismes: { fr: string; texte: string }[]; phases: { fr: string; texte: string; reponse: string }[] };
 }

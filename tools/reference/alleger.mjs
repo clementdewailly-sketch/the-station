@@ -6,6 +6,20 @@ const uniq = (l) => [...new Set(l)];
 const COMPTE = /(Layer|Layers|Count|Stack|_Num)$/;
 const seul = (l) => (l.length > 1 ? l : l[0]);
 
+const NOM = /[A-Za-z_][\w]*/g;
+/** Remplace une variable du script par ce qu'il y range ; plusieurs branches donnent plusieurs valeurs. */
+export function developper(x, variables = {}, fond = 0) {
+  if (Array.isArray(x)) return uniq(x.flatMap((y) => developper(y, variables, fond)));
+  if (typeof x !== "string" || fond > 3) return [x];
+  const nom = (x.match(NOM) ?? []).find((n) => variables[n] && !COMPTE.test(n) && !new RegExp(`[$.]${n}`).test(x));
+  if (!nom) return [x.replace(NOM, (n, i) => (x[i - 1] !== "$" && COMPTE.test(n) ? "n" : n))];
+  let l = uniq(variables[nom].map((d) => d.v));
+  if (l.some((d) => typeof d === "string" && (/^[+*-]=/.test(d) || new RegExp(`\\b${nom}\\b`).test(d)))) return [x];
+  // Une remise à zéro n'est pas une valeur de plus.
+  if (l.some((d) => d !== 0)) l = l.filter((d) => d !== 0);
+  return l.length > 4 ? [x] : uniq(l.flatMap((d) => developper(x.replace(new RegExp(`\\b${nom}\\b`, "g"), typeof d === "string" && /[ ]/.test(d) && x !== nom ? `(${d})` : String(d)), variables, fond + 1)));
+}
+
 /** Bénéficiaire d'un effet : « soi », « équipe », « coéquipiers », « allié », « ennemi », « ennemis »,
  *  « voisins », « esprit » (mnémesprit), « maître » ; suivi de « ? » si le script choisit parmi eux. */
 function qui(sur, malus) {
@@ -56,23 +70,10 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
     }
     return s;
   };
-  /** Remplace une variable du script par ce qu'il y range ; plusieurs branches donnent plusieurs valeurs. */
-  const NOM = /[A-Za-z_][\w]*/g;
-  const developper = (x, fond = 0) => {
-    if (Array.isArray(x)) return uniq(x.flatMap((y) => developper(y, fond)));
-    if (typeof x !== "string" || fond > 3) return [x];
-    const nom = (x.match(NOM) ?? []).find((n) => kit.variables?.[n] && !COMPTE.test(n) && !new RegExp(`[$.]${n}`).test(x));
-    if (!nom) return [x.replace(NOM, (n, i) => (x[i - 1] !== "$" && COMPTE.test(n) ? "n" : n))];
-    let l = uniq(kit.variables[nom].map((d) => d.v));
-    if (l.some((d) => typeof d === "string" && (/^[+*-]=/.test(d) || new RegExp(`\\b${nom}\\b`).test(d)))) return [x];
-    // Une remise à zéro n'est pas une valeur de plus.
-    if (l.some((d) => d !== 0)) l = l.filter((d) => d !== 0);
-    return l.length > 4 ? [x] : uniq(l.flatMap((d) => developper(x.replace(new RegExp(`\\b${nom}\\b`, "g"), typeof d === "string" && /[ ]/.test(d) && x !== nom ? `(${d})` : String(d)), fond + 1)));
-  };
   /** Une valeur lisible ne contient que des nombres, des paramètres et « n », le nombre de cumuls. */
   const lisible = (x) => (Array.isArray(x) ? x : [x]).every((y) => typeof y === "number" || (typeof y === "string" && /^([\d\s+\-*/().]|\$c|\$ex|\$|\bn\b)+$/.test(y)));
   const valeur = (x) => {
-    const l = x === undefined || x === null ? [x] : uniq(developper(x).map(chiffrer));
+    const l = x === undefined || x === null ? [x] : uniq(developper(x, kit.variables).map(chiffrer));
     const y = seul(l);
     if (y === undefined || y === null) return {};
     return lisible(y) ? { v: y } : { var: 1 };
