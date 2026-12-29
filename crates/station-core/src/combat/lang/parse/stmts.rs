@@ -108,6 +108,10 @@ impl Parser {
                         own = true;
                     } else if self.word("srctick") {
                         tick = Tick::Source;
+                    } else if self.word("now") {
+                        tick = Tick::Now;
+                    } else if self.word("early") {
+                        tick = Tick::Early;
                     } else if self.word("id") {
                         id = Some(self.name()?);
                     } else if self.word("max") {
@@ -197,7 +201,7 @@ impl Parser {
                 let n = self.expr()?;
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
                 let cap = if self.word("cap") { Some(self.expr()?) } else { None };
-                Stmt::Shield { sel, n, dur, cap, id: self.names.id(&format!("bouclier{}", self.err_id)) }
+                Stmt::Shield { sel, n, dur, cap, now: self.word("now"), id: self.names.id(&format!("bouclier{}", self.err_id)) }
             }
             "absorb" => Stmt::Absorb(self.expr()?),
             "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },

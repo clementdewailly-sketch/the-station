@@ -205,6 +205,10 @@ pub struct Mod {
 pub enum Tick {
     /// Fin du tour du porteur.
     Holder,
+    /// Fin du tour du porteur, tour de pose compris (`LifeStepImmediately`).
+    Now,
+    /// Début du tour du porteur (`ModifierPhase1End`).
+    Early,
     /// Début du tour de l'auteur.
     Source,
 }
@@ -268,7 +272,7 @@ pub enum Stmt {
     SpMax(Expr),
     Heal { sel: Sel, n: Expr },
     /// `cap` : les boucliers reçus de la même source s'ajoutent jusqu'à ce total.
-    Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr> },
+    Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr>, now: bool },
     /// Retire une part des dégâts en train d'être subis (pendant « hurting »).
     Absorb(Expr),
     /// Dégâts reportés sur une autre unité : ni réduits, ni reportés à nouveau.

@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Vulnérabilité la plus haute : le facteur entier s'arrête à 3,5 (`DamageTakenRatioMax`).
+const VULN_MAX: f64 = 2.5;
+
 impl<'a> Sim<'a> {
     /// Multiplicateurs communs : défense, résistance, vulnérabilité, robustesse.
     pub(super) fn common(&self, a: usize, f: usize, el: u8, c: &Ctx) -> f64 {
@@ -22,13 +25,13 @@ impl<'a> Sim<'a> {
             _ if foe.open => 0.5,
             _ => 0.0,
         };
-        let vuln = 1.0 + (own + self.stat(f, Stat::Vuln, c)).clamp(-0.99, 3.5);
+        let vuln = 1.0 + (own + self.stat(f, Stat::Vuln, c)).clamp(-0.99, VULN_MAX);
         let shell = if foe.broken || foe.max_tough == 0.0 { 1.0 } else { 0.9 };
         let mult = 1.0 + self.stat(a, Stat::Mult, c);
         let truth = 1.0 + self.stat(a, Stat::True, c);
         let armor = if foe.quirk == Quirk::Shell && !foe.broken { 0.4 } else { 1.0 };
         let less = 1.0 - self.stat(f, Stat::Dr, c);
-        [def, res, vuln, shell, mult * truth * armor * less.max(0.0) * soul.taken * self.souls[a].dealt]
+        [def, res, vuln, shell, mult * truth * armor * less.max(0.0) * soul.taken]
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -49,7 +52,9 @@ impl<'a> Sim<'a> {
                 let base = BREAK_BASE * level_ratio(self.units[a].level);
                 self.parts[0] = base;
                 self.parts[2] = 1.0 + be;
-                mult * base * (1.0 + be) * (1.0 + self.stat(a, Stat::BrkDmg, &c)) * self.common(a, f, el, &c)
+                // Les effets laissés par une rupture ne prennent pas les bonus de dégâts de rupture.
+                let more = if c.tags & tag::BREAK != 0 { 1.0 + self.stat(a, Stat::BrkDmg, &c) } else { 1.0 };
+                mult * base * (1.0 + be) * more * self.common(a, f, el, &c)
             }
             _ => {
                 let (cr, cd) =
@@ -82,13 +87,15 @@ impl<'a> Sim<'a> {
                     };
                     let dmg = 1.0 + self.stat(a, Stat::Dmg, &c) + self.units[a].st.elem[el as usize];
                     self.parts[0] = base;
-                    self.parts[2] = dmg;
-                    base * mult * dmg
+                    // L'affaiblissement ne touche ni la rupture ni les comidégâts.
+                    let weary = self.souls[a].dealt;
+                    self.parts[2] = dmg * weary;
+                    base * mult * dmg * weary
                 };
                 raw * crit * self.common(a, f, el, &c) * c.mult
             }
         };
-        let dmg = self.tuned(dmg, &tune, a, f, el, &c);
+        let dmg = self.tuned(dmg, &tune, a, f, el, scale, &c);
         if self.trace {
             if let Some(&i) = self.stack.last() {
                 let mut parts = self.parts;
@@ -115,18 +122,19 @@ impl<'a> Sim<'a> {
     }
 
     /// Applique ce que les états de l'ennemi changent au coup en cours.
-    pub(super) fn tuned(&self, dmg: f64, t: &Tune, a: usize, f: usize, el: u8, c: &Ctx) -> f64 {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn tuned(&self, dmg: f64, t: &Tune, a: usize, f: usize, el: u8, scale: Scale, c: &Ctx) -> f64 {
         if let Some(x) = t.fixed {
             return x;
         }
         let mut dmg = dmg * t.scale;
         let (v, d) = (t.add[Stat::Vuln as usize], t.add[Stat::Dmg as usize]);
-        if v != 0.0 {
+        if v != 0.0 && scale != Scale::True {
             let old = self.factors(a, f, el, c)[2];
-            dmg *= (old + v).max(0.01) / old;
+            dmg *= (old + v).clamp(0.01, 1.0 + VULN_MAX) / old;
         }
         // Rupture et Allégresse ignorent les bonus de dégâts, comme dans `strike`.
-        if d != 0.0 && c.tags & (tag::BREAK | tag::ELA) == 0 {
+        if d != 0.0 && !matches!(scale, Scale::Break | Scale::Super | Scale::Ela | Scale::True) {
             let old = 1.0 + self.stat(a, Stat::Dmg, c) + self.units[a].st.elem[el as usize];
             dmg *= (old + d).max(0.0) / old;
         }
@@ -321,9 +329,10 @@ impl<'a> Sim<'a> {
     }
 
     pub(super) fn tick_dot(&mut self, f: usize, d: &Dot, frac: f64) {
-        let c = Ctx { tags: tag::DOT, ..self.ctx(0, d.src) };
+        // Le gel et l'enchevêtrement laissés par une rupture donnent des DGT supplémentaires.
+        let tags = if d.lasting() { tag::DOT } else { tag::ADD };
+        let c = Ctx { tags, ..self.ctx(0, d.src) };
         if d.scale == Scale::Break {
-            let c = Ctx { tags: tag::DOT | tag::BREAK, ..c };
             self.strike(d.src, f, d.mult * d.stacks * frac, Scale::Break, d.el, &c, None, 0.0);
         } else {
             self.strike(d.src, f, d.mult * d.stacks * frac, d.scale, d.el, &c, None, 0.0);

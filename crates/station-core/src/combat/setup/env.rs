@@ -176,8 +176,8 @@ impl Env<'_> {
             Stmt::Sp(n) => Stmt::Sp(x(n)),
             Stmt::SpMax(n) => Stmt::SpMax(x(n)),
             Stmt::Heal { sel, n } => Stmt::Heal { sel: *sel, n: x(n) },
-            Stmt::Shield { sel, n, dur, id, cap } => {
-                Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id, cap: o(cap) }
+            Stmt::Shield { sel, n, dur, id, cap, now } => {
+                Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id, cap: o(cap), now: *now }
             }
             Stmt::Absorb(n) => Stmt::Absorb(x(n)),
             Stmt::Suffer { sel, n } => Stmt::Suffer { sel: *sel, n: x(n) },

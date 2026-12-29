@@ -156,6 +156,7 @@ impl<'a> Sim<'a> {
                 self.lap = self.lap.renewed(self.time, self.fight.first);
                 // Comme au début d'un combat : chacun attend un tour complet. Énergie, PV et points
                 // de compétence restent ; les avances d'action de la nouvelle vague viennent après.
+                // Aha et les autres comptes à rebours (`timer`) gardent leur place.
                 for u in &mut self.units[..self.foe0] {
                     if u.active && !u.timer {
                         u.rem = GAUGE;

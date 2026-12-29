@@ -230,9 +230,15 @@ impl<'a> Sim<'a> {
                 self.tick_source(u);
             }
             self.fire(Event::AllyTurn, u, NONE, extra as u8 as f64, 1.0, 0.0, 0);
+            if !extra {
+                self.tick_early(u);
+            }
         }
         self.bury(u);
-        self.ults();
+        // Aucun ultime ne part pendant un tour supplémentaire : il attend la fin.
+        if !extra {
+            self.ults();
+        }
         if self.over {
             self.current = saved;
             self.cut();
@@ -299,6 +305,17 @@ impl<'a> Sim<'a> {
             let max = self.max_hp(u);
             self.units[u].hp = self.units[u].hp.min(max);
         }
+    }
+
+    /// Effets dont la durée baisse au début du tour du porteur.
+    pub(super) fn tick_early(&mut self, u: usize) {
+        self.units[u].effects.retain_mut(|e| {
+            if e.tick != Tick::Early || e.dur < 0 {
+                return true;
+            }
+            e.dur -= 1;
+            e.dur > 0
+        });
     }
 
     pub(super) fn tick_source(&mut self, src: usize) {

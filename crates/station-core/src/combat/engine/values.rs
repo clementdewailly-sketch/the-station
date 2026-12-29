@@ -165,7 +165,7 @@ impl<'a> Sim<'a> {
             Func::MaxEnergy => self.caps.get(u).map_or(0.0, |c| c.0),
             Func::Broken => unit.broken as u8 as f64,
             Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
-            Func::NDot => unit.dots.len() as f64,
+            Func::NDot => unit.dots.iter().filter(|d| d.lasting()).count() as f64,
             Func::Stk | Func::Has => {
                 let mut n: f64 = unit.effects.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum();
                 n += unit.dots.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum::<f64>();
@@ -302,7 +302,8 @@ impl<'a> Sim<'a> {
         let mut v: Vec<f64> =
             (0..self.n_chars).filter(|&i| self.fighters[i].path == ELATION).map(|i| self.speed(i)).collect();
         v.sort_by(|a, b| b.total_cmp(a));
-        let base = self.fighters.iter().find(|f| f.id == AHA).map_or(80.0, |f| f.statics.base_spd);
+        let base = self.fighters.iter().find(|f| f.id == AHA).map(|f| f.statics.base_spd);
+        let base = base.unwrap_or_else(|| self.fighters.iter().map(|f| f.aha_spd).fold(80.0, f64::max));
         let c = self.ctx(0, 0);
         base + v.iter().zip([0.2, 0.1, 0.05, 0.025]).map(|(s, k)| s * k).sum::<f64>()
             + self.stat(0, Stat::AhaSpd, &c)

@@ -86,6 +86,13 @@ struct Dot {
     stacks: f64,
 }
 
+impl Dot {
+    /// Vrais dégâts sur la durée : ni gel ni enchevêtrement de rupture.
+    fn lasting(&self) -> bool {
+        self.scale != Scale::Break || !matches!(self.el, 2 | 5)
+    }
+}
+
 /// Unité en jeu : personnage, mémosprite, compte à rebours, Aha ou ennemi.
 #[derive(Debug, Clone)]
 struct Unit {

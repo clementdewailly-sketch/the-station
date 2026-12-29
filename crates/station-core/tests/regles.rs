@@ -312,6 +312,97 @@ fn delire_remplit_la_ferveur() {
     assert_eq!(first_boosted(3031353, &[0.3, 20.0, 0.0]), None, "Euphorie n'ajoute rien à la jauge");
 }
 
+/// Un effet reçu pendant son propre tour ne compte pas ce tour, sauf `now` ; `early` baisse au
+/// début du tour du porteur, et non à la fin.
+#[test]
+fn les_durees_suivent_le_moment_du_script() {
+    let hits = |word: &str| {
+        let kit = format!("use basic\n basic {{ hit one 1 atk; if n == 0 {{ buff self dmg 1 dur 1 {word} id essai }} n += 1; hit one 1 atk }}");
+        let o = duel(&format!("char 1102 {{ role dps\n var n\n {kit} }}"), vec![dummy(false)], 400.0);
+        o.film.iter().filter(|x| x.label == "basic").take(3).map(|x| {
+            // Le jeu coupe chaque coup de ce kit en deux parts.
+            let own: Vec<f64> = x.blows.iter().filter(|b| b.scale == "atk").map(|b| b.dmg).collect();
+            own.chunks(2).map(|p| p.iter().sum::<f64>().round()).collect::<Vec<_>>()
+        }).collect::<Vec<_>>()
+    };
+    let up = |w: &str| hits(w).iter().flatten().map(|d| (d / hits(w)[0][0]).round() as u32).collect::<Vec<_>>();
+    assert_eq!(up(""), [1, 2, 2, 2, 1, 1], "le tour de pose ne compte pas");
+    assert_eq!(up("now"), [1, 2, 1, 1, 1, 1], "le tour de pose compte");
+    assert_eq!(up("early"), [1, 2, 1, 1, 1, 1], "fini au début du tour suivant");
+}
+
+/// Coups lus à l'écran par Prydwen (« Damage formula », Tingyun et Qingque au niveau 50).
+#[test]
+fn les_vrais_coups_tombent_au_point_pres() {
+    // ATQ, multiplicateur, bonus de dégâts, RÉS, brisé, nombre affiché en jeu.
+    for (atk, mult, more, res, open, seen) in [
+        (1062.0, 0.6, 0.358, 0.2, false, 312.0),
+        (1062.0, 0.6, 0.358, 0.2, true, 346.0),
+        (1062.0, 0.6, 0.358, 0.0, false, 390.0),
+        (1432.0, 0.7, 0.436, 0.2, false, 518.0),
+        (1432.0, 0.7, 0.436, 0.0, false, 648.0),
+    ] {
+        let foe = Foe { level: 50.0, def: 700.0, res: [res; 7], toughness: if open { 0.0 } else { 60.0 }, ..dummy(false) };
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ hit one {} flat crit 0, 0 }}\n pass dmg {more} }}", atk * mult);
+        let o = duel_at(50, &kit, vec![foe], 140.0);
+        let shot = o.film.iter().find(|x| x.label == "basic").unwrap();
+        let sum: f64 = shot.blows.iter().map(|b| b.dmg).sum();
+        // L'ATQ affichée est arrondie : un point d'écart au plus.
+        assert!((sum - seen).abs() <= 1.0, "{sum} au lieu de {seen}");
+    }
+}
+
+/// Ruptures lues à l'écran (HoYoLAB 18525394) : attaquant de niveau 60, ennemi de niveau 50.
+#[test]
+fn les_vraies_ruptures_tombent_au_point_pres() {
+    for (el, be, tough, seen) in [("Quantum", 0.046, 20.0, 412.0), ("Physical", 0.425, 20.0, 2244.0), ("Wind", 0.353, 100.0, 4794.0)] {
+        // Le moteur compte la robustesse en unités du jeu, trois fois le nombre de la fiche.
+        let foe = Foe { level: 50.0, def: 700.0, toughness: 3.0 * tough, weak: 0x7f, ..dummy(true) };
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.0001 atk el {el} t 100 }}\n pass be {be} }}");
+        let o = duel_at(60, &kit, vec![foe], 300.0);
+        let blows: Vec<f64> = o.film.iter().flat_map(|x| &x.blows).filter(|b| b.scale == "break").map(|b| b.dmg).collect();
+        assert!((blows[0] - seen).abs() <= 1.0, "{el} : {} au lieu de {seen}", blows[0]);
+        if el == "Wind" {
+            // Faille du vent, trois cumuls sur un ennemi brisé.
+            assert!((blows[1] - 3551.0).abs() <= 1.0, "{} au lieu de 3551", blows[1]);
+        }
+    }
+}
+
+/// Les DGT supplémentaires prennent les bonus à tous les dégâts, pas ceux du type d'attaque
+/// qui les déclenche.
+#[test]
+fn les_degats_supplementaires_ignorent_les_bonus_de_type() {
+    let ratio = |bonus: &str| {
+        let o = duel(&format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 1 atk; hit one 1 atk as add }}\n pass {bonus} 1 }}"), vec![dummy(false)], 140.0);
+        let shot = o.film.iter().find(|x| x.label == "basic").unwrap();
+        let (add, basic) = shot.blows.split_last().unwrap();
+        add.dmg / basic.iter().map(|b| b.dmg).sum::<f64>()
+    };
+    assert!((ratio("dmg") - 1.0).abs() < 1e-9);
+    assert!((ratio("dmg.basic") - 0.5).abs() < 1e-9);
+}
+
+/// La brûlure d'une rupture suit la vulnérabilité aux dégâts continus, le gel aucune des deux,
+/// et ni l'un ni l'autre ne prend les bonus de dégâts de rupture.
+#[test]
+fn les_effets_d_une_rupture_ont_leur_propre_formule() {
+    let after = |el: &str, pass: &str| {
+        let kit = format!("char 1102 {{ role dps\n use basic\n basic {{ hit one 0.0001 atk el {el} t 100 }}\n {pass} }}");
+        let o = duel(&kit, vec![Foe { weak: 0x7f, ..dummy(false) }], 300.0);
+        let blows: Vec<f64> = o.film.iter().flat_map(|x| &x.blows).filter(|b| b.scale == "break").map(|b| b.dmg).collect();
+        (blows[0], blows[1])
+    };
+    for el in ["Fire", "Ice"] {
+        let plain = after(el, "");
+        let brk = after(el, "pass vuln.brk 0.5 to foes; pass brkdmg 0.4");
+        let dot = after(el, "pass vuln.dot 0.5 to foes");
+        assert!((brk.0 / plain.0 - 1.5 * 1.4).abs() < 1e-9 && (brk.1 / plain.1 - 1.0).abs() < 1e-9, "{el} {plain:?} {brk:?}");
+        let burn = if el == "Fire" { 1.5 } else { 1.0 };
+        assert!((dot.0 / plain.0 - 1.0).abs() < 1e-9 && (dot.1 / plain.1 - burn).abs() < 1e-9, "{el} {plain:?} {dot:?}");
+    }
+}
+
 /// Une attaque en plusieurs coups retire dégâts et robustesse coup par coup : la rupture
 /// arrive en cours de route, et les coups suivants frappent un ennemi brisé.
 #[test]

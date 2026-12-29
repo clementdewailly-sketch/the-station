@@ -189,7 +189,9 @@ impl<'a> Sim<'a> {
     pub(super) fn stmt_hit(&mut self, s: &Stmt, c: &Ctx) {
         match s {
             Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts } => {
-                let mut c = Ctx { tags: c.tags | tags, ..*c };
+                // Des DGT supplémentaires ne prennent pas les bonus du type d'attaque qui les déclenche.
+                let kind = if tags & tag::ADD != 0 { 0 } else { c.tags };
+                let mut c = Ctx { tags: kind | tags, ..*c };
                 let from = self.who(*by, &c);
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe(c.me);
@@ -341,7 +343,7 @@ impl<'a> Sim<'a> {
                         continue;
                     }
                     let dots = self.units[u].dots.clone();
-                    for d in dots.iter().filter(|d| id.is_none_or(|i| i == d.id)) {
+                    for d in dots.iter().filter(|d| d.lasting() && id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
                         self.fire(Event::DotTick, d.src, u, 0.0, share, 0.0, tag::DOT);
                     }
@@ -501,7 +503,7 @@ impl<'a> Sim<'a> {
                     }
                 }
             }
-            Stmt::Shield { sel, n, dur, id, cap } => {
+            Stmt::Shield { sel, n, dur, id, cap, now } => {
                 let dur = self.eval(dur, c) as i32;
                 for u in self.select(*sel, c).iter() {
                     if self.units[u].timer {
@@ -514,7 +516,7 @@ impl<'a> Sim<'a> {
                     if owner < self.n_chars {
                         self.out.allies[owner].shielding += n;
                     }
-                    let fresh = (u == self.current) as i32;
+                    let fresh = (u == self.current && !now) as i32;
                     let sh = &mut self.units[u].shield;
                     match sh.iter_mut().find(|s| s.0 == *id) {
                         Some(s) => {

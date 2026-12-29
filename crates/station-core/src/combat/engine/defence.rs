@@ -13,12 +13,15 @@ impl<'a> Sim<'a> {
         let dots = self.units[f].dots.clone();
         for d in &dots {
             self.tick_dot(f, d, 1.0);
-            self.fire(Event::DotTick, d.src, f, 1.0, 1.0, 0.0, tag::DOT);
+            if d.lasting() {
+                self.fire(Event::DotTick, d.src, f, 1.0, 1.0, 0.0, tag::DOT);
+            }
         }
         self.units[f].dots.retain_mut(|d| {
             d.dur -= 1;
             d.dur > 0
         });
+        self.tick_early(f);
         self.bury(dots.first().map_or(0, |d| d.src));
         if self.over || !self.units[f].active {
             self.current = NONE;
@@ -171,7 +174,7 @@ impl<'a> Sim<'a> {
         let c = self.ctx(0, f);
         let power = self.units[f].st.base_atk * a.mult * (1.0 - self.stat(f, Stat::DmgDown, &c)).max(0.05);
         let level = self.units[f].level;
-        let targets: Vec<usize> = (0..self.foe0).filter(|&i| self.units[i].active && !self.units[i].timer).collect();
+        let targets: Vec<usize> = (0..self.foe0).filter(|&i| self.units[i].active && !self.units[i].timer && !self.souls[i].hidden).collect();
         let aggro: Vec<f64> = targets
             .iter()
             .map(|&i| {
