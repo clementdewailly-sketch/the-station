@@ -4,12 +4,15 @@
   import { catalogue } from "../../lib/store.svelte";
   import { gendered } from "../../lib/format";
   import { boost, skillCaps, skillGroups } from "../../lib/sheets";
+  import { effectRows } from "../../lib/effects";
+  import { sheetParams, type KitLine } from "../../lib/reference";
   import type { Skill, Variant } from "../../lib/types";
   import GameImage from "../GameImage.svelte";
   import Segmented from "../Segmented.svelte";
+  import EffectLines from "./EffectLines.svelte";
   import GameText from "./GameText.svelte";
 
-  let { variant, owned }: { variant: Variant; owned?: OwnedCharacter } = $props();
+  let { variant, owned, lines }: { variant: Variant; owned?: OwnedCharacter; /** Effets lus dans les scripts du jeu. */ lines?: KitLine[] } = $props();
   type Preset = "start" | "max" | "eidolons" | "mine" | "";
 
   const mine = $derived(new Map((owned?.traces ?? []).map(([id, n]) => [id % 1000, n])));
@@ -35,6 +38,10 @@
     if (preset === "mine") return Math.min((mine.get(s.point % 1000) ?? 1) + boost(variant, s, owned?.eidolon ?? 0), caps.full);
     return caps.natural;
   }
+  const params = $derived(sheetParams(variant, (id) => {
+    const s = variant.skills.find((x) => x.id === id);
+    return s ? levelOf(s) : 1;
+  }));
 </script>
 
 <div class="row tools">
@@ -66,6 +73,7 @@
               {/if}
             </div>
             <GameText desc={s.desc} rows={s.params} {level} />
+            <EffectLines rows={effectRows(lines, String(s.id), params)} />
           </div>
         </article>
       {/each}

@@ -157,6 +157,9 @@ export function sheetParams(variant: Pick<Variant, "skills">, level: (skill: num
   };
 }
 
+/** Paramètres au niveau habituel d'un personnage monté : 6 pour l'attaque normale, 10 pour le reste. */
+export const topParams = (variant: Pick<Variant, "skills">) => sheetParams(variant, (_, max) => (max <= 9 ? 6 : 10));
+
 /** Une valeur dite au joueur : « 30 % », « 12 % par cumul » ; `null` s'il manque un paramètre. */
 export function valueText(v: RefValue | undefined, flat: boolean, params: Params, cone?: number[]): string | null {
   if (v === undefined) return null;
