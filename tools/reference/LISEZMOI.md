@@ -1,0 +1,62 @@
+# Base de référence
+
+Ce que le jeu fait vraiment, lu dans ses scripts : les effets de chaque kit et la fiche de
+chaque ennemi. `combat.txt` reste ce que le simulateur joue ; cette base sert à le contrôler
+et à montrer les faits dans l'app. Elle ne se corrige pas à la main : on corrige le lecteur.
+
+| Fichier | Rôle |
+| --- | --- |
+| `source.mjs` | Lit les tables et les scripts (dépôt public DimbreathBot/TurnBasedGameData, ou `--local dossier`). |
+| `lire.mjs` | Suit un script et relève ses états, effets, conditions et actions. |
+| `alleger.mjs` | Réduit un kit à une ligne par effet. |
+| `construire.mjs` | Personnages, cônes, ensembles : `src-tauri/catalogue/reference.json`. |
+| `ennemis.mjs` | Ennemis : `src-tauri/catalogue/ennemis.json`. |
+
+`--brut fichier` garde en plus la lecture complète (états internes, conditions du script), utile
+pour comprendre une ligne. `--seul 1310,cones` limite `construire.mjs` à ces kits, sans rien publier.
+Le relevé tourne chaque jour (`reference.yml`) ; les tests sont dans `crates/station-core/tests/reference.rs`.
+
+## `reference.json`
+
+`persos` (numéro ; la version renforcée porte son numéro devant : `11005`), `cones`, `ensembles`
+(puis « 2 » ou « 4 » pièces) : une liste de lignes. Exemple, l'ultime de Luciole :
+
+```json
+{"de":["131008","131009"],"f":"vuln","v":"$131003.1","sur":"soi","coups":"donnés","champ":"ennemi","types":["brk"],"pendant":true}
+```
+
+Pendant ses attaques renforcées seulement (`pendant`), les dégâts de Rupture (`types`) qu'elle
+donne elle-même (`sur`, `coups`) comptent +20 % dans le facteur « DGT subis » (`f`). L'ennemi ne
+porte rien : un équipier n'en profite pas.
+
+| Champ | Sens |
+| --- | --- |
+| `de` | Compétences (`131003`), traces `t1` à `t3`, eidolons `e1` à `e6`, `ex`, `c` (cône), `s2`, `s4`. |
+| `f` ou `a` | Facteur du calcul (`factorNames` dans `ui/src/lib/reference.ts`), ou action : dégâts, soin, bouclier, action, énergie, pc, purge, perte. |
+| `v` | Nombre, ou formule : `$131003.1` = 1er paramètre de cette compétence à son niveau (fiches.json), `$c.1` = du cône, `n` = cumuls. Une liste = une valeur par cas. |
+| `var` | Le montant dépend du combat (statistique convertie, coups précédents…). |
+| `sur` | Qui le reçoit : soi, équipe, coéquipiers, allié, esprit (mnémesprit), maître, ennemi, ennemis, voisins. « ? » : le script choisit parmi eux. |
+| `coups` | Effet lu pendant un coup : ceux que le porteur donne, ou ceux qu'il reçoit. |
+| `champ` | « ennemi » : modifie les valeurs de l'ennemi, mais pour les seuls coups du porteur. |
+| `types`, `type` | Types de dégâts touchés, ou infligés : basic, skill, ult, fua, dot, brk, sup, memo, ela, reel, tech, assist. |
+| `duree`, `baisse` | Tours, comptés à la fin du tour, ou au « début ». |
+| `chance`, `max`, `parPorteur` | Chance de base, cumuls max, se cumule entre deux porteurs. |
+| `si`, `reste` | Conditions en clair, et nombre de conditions non traduites (le texte de la compétence les dit). |
+
+## `ennemis.json`
+
+`niveaux` donne pour chaque niveau (1 à 100) les multiplicateurs de PV, ATQ, DÉF, VIT, puis les
+chances d'effet et la RÉS aux effets à ajouter. `base` × `niveaux[niveau - 1]` = statistiques hors
+multiplicateurs du mode de jeu. `robustesse` est celle des fiches (les scripts comptent le triple).
+Éléments : 0 physique, 1 feu, 2 glace, 3 foudre, 4 vent, 5 quantique, 6 imaginaire.
+`coups[].pct` est une part de l'ATQ de l'ennemi, `si` dit que le coup dépend d'une condition,
+`variable` que son montant dépend du combat. `guide` vient des explications du jeu pour les modes
+de fin de jeu : ses chiffres valent pour ce mode, pas pour l'ennemi partout.
+
+## Pièges
+
+- `EquipmemtAbility.json` et `RelicAbility.json` à la racine de `Config/ConfigAbility` sont de
+  vieilles copies ; les bonnes sont dans `Equip/`.
+- `OnBeforeHitAll` agit du côté de l'attaquant, `OnBeforeBeingHitAll` du côté de celui qui subit :
+  le nom du champ (« DGT subis ») ne suffit pas à dire qui en profite.
+- Sans `AttackType`, des dégâts prennent le type de la compétence ; `Normal` n'est pas le défaut.
