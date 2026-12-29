@@ -339,3 +339,38 @@ fn les_regles_de_la_fiction_pure() {
     // Première vague finie (8 000), puis 6 % des PV de l'élite : 24 tranches de 0,25 % à 40 points.
     assert_eq!(yes.score, 8_960.0);
 }
+
+/// Plusieurs barres de robustesse : vider l'une des premières donne ses dégâts de rupture,
+/// mais ni retard, ni malus, ni état brisé. Seule la dernière brise l'ennemi.
+#[test]
+fn les_barres_de_robustesse_se_vident_une_a_une() {
+    let mut f = fixtures();
+    f.lib = parse("char 1102 { role dps\n var n\n use basic\n basic { hit one 0.001 atk t 30; n += 1; if n < 3 { adv self 1 } } }").unwrap();
+    let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap()];
+    let node = &f.rot.rotations[0].nodes[0];
+    let mut fight = f.rot.fight(node, None, &f.lib);
+    // « Immortel crépusculaire » a trois barres.
+    let foe = Foe { id: 202401604, toughness: 30.0, ..dummy(true) };
+    fight.waves = vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe] }];
+    (fight.modes, fight.limit) = (Vec::new(), 110.0);
+    let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+    let shots: Vec<_> = o.film.iter().filter(|x| x.label == "basic").collect();
+    let seen: Vec<_> = shots.iter().map(|x| {
+        let foe = x.state.iter().find(|s| s.foe == 202401604).unwrap();
+        (x.blows.iter().filter(|b| b.scale == "break").count(), foe.broken)
+    }).collect();
+    assert_eq!(seen, [(1, false), (1, false), (1, true)], "{seen:?}");
+}
+
+/// Un gel posé par un kit fait perdre son tour à l'ennemi, sauf s'il résiste aux contrôles.
+#[test]
+fn le_gel_d_un_kit_fait_perdre_un_tour() {
+    let kit = |chance: f64| format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit one 0.001 atk; if n == 0 {{ debuff one mark id gele_test dur 1 chance {chance} }} n = 1 }} }}");
+    let first = |chance, eres| {
+        let o = duel(&kit(chance), vec![Foe { effect_res: eres, toughness: 1e6, ..dummy(false) }], 210.0);
+        o.film.iter().find(|f| f.kind == "foe").unwrap().at
+    };
+    // Le tour perdu avance le suivant de moitié.
+    assert_eq!((first(0.0, 0.0), first(1.0, 0.0), first(1.0, 1.0)), (100.0, 150.0, 100.0));
+}

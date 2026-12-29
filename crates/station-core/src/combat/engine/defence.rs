@@ -26,6 +26,8 @@ impl<'a> Sim<'a> {
             return;
         }
         let frozen = dots.iter().any(|d| d.scale == Scale::Break && d.el == 2 && d.mult >= 0.5);
+        // Gel posé par un kit : même tour perdu que le gel d'une rupture.
+        let frozen = frozen || self.units[f].effects.iter().any(|e| self.names.get(e.id).starts_with("gele"));
         if self.units[f].broken {
             self.mend(f);
             self.units[f].guard = self.units[f].quirk == Quirk::Sam;
@@ -153,6 +155,18 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Attention de base (`AggroBase`) : celle de sa voie pour un personnage, la sienne pour un
+    /// mnémesprit, soit 125 pour ceux d'Aglaé et d'Éverescence, 100 pour les autres.
+    pub(super) fn taunt(&self, i: usize) -> f64 {
+        if i < self.n_chars {
+            return self.fighters[i].taunt;
+        }
+        match self.fighters.get(self.units[i].owner).map(|f| f.id) {
+            Some(1402 | 1413) => 125.0,
+            _ => 100.0,
+        }
+    }
+
     pub(super) fn foe_attack(&mut self, f: usize, a: Attack, name: &str) {
         let c = self.ctx(0, f);
         let power = self.units[f].st.base_atk * a.mult * (1.0 - self.stat(f, Stat::DmgDown, &c)).max(0.05);
@@ -161,7 +175,7 @@ impl<'a> Sim<'a> {
         let aggro: Vec<f64> = targets
             .iter()
             .map(|&i| {
-                let base = if i < self.n_chars { self.fighters[i].taunt } else { 100.0 };
+                let base = self.taunt(i);
                 base * (1.0 + self.stat(i, Stat::Aggro, &self.ctx(0, i))).max(0.05)
             })
             .collect();

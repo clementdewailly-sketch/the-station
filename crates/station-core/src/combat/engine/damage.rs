@@ -226,8 +226,14 @@ impl<'a> Sim<'a> {
                 self.strike(a, f, sb * amount * factor / 30.0, Scale::Super, el, &sc, None, 0.0);
             }
             self.units[f].tough -= amount * factor;
-            if self.units[f].tough <= 0.0 && !self.withstand(f, a) {
-                self.shatter(a, f, el, 1.0, true, c);
+            if self.units[f].tough <= 0.0 {
+                let bars = self.souls[f].bars;
+                if !self.withstand(f, a) {
+                    self.shatter(a, f, el, 1.0, true, c);
+                } else if self.souls[f].bars < bars {
+                    // Une barre parmi plusieurs : les dégâts de rupture seuls, sans retard ni malus.
+                    self.shatter(a, f, el, 1.0, false, c);
+                }
             }
         }
     }
@@ -299,7 +305,7 @@ impl<'a> Sim<'a> {
     }
 
     /// Ce qu'un ennemi laisse passer d'un effet de rupture, selon ses résistances propres.
-    fn shrug(&self, f: usize, el: u8) -> f64 {
+    pub(super) fn shrug(&self, f: usize, el: u8) -> f64 {
         const FLAGS: [&[&str]; 7] = [
             &["STAT_DOT_Bleed"],
             &["STAT_DOT_Burn"],

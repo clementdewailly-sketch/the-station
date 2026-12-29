@@ -307,7 +307,9 @@ impl<'a> Sim<'a> {
                 let dur = self.eval(dur, &c) as i32;
                 for u in targets.iter() {
                     let uc = Ctx { u, ..c };
-                    let p = share * chance.as_ref().map_or(1.0, |ch| self.land(self.eval(ch, &uc), c.me, u));
+                    // Une résistance propre à ce malus (brûlure…) s'ajoute à la RÉS aux effets.
+                    let known = if matches!(el, 0 | 1 | 3 | 4) { self.shrug(u, el) } else { 1.0 };
+                    let p = share * chance.as_ref().map_or(1.0, |ch| self.land(self.eval(ch, &uc) * known, c.me, u));
                     if p <= 0.0 {
                         continue;
                     }
@@ -434,7 +436,13 @@ impl<'a> Sim<'a> {
                     let add = add.as_ref().map_or(1.0, |a| self.eval(a, &uc));
                     let mut p = share;
                     if let Some(ch) = chance {
-                        p *= self.land(self.eval(ch, &uc), c.me, u);
+                        let hold = control(self.names.get(*id));
+                        let known = hold.map_or(1.0, |el| self.shrug(u, el));
+                        p *= self.land(self.eval(ch, &uc) * known, c.me, u);
+                        // Combat moyen : un contrôle a lieu en entier ou pas du tout.
+                        if hold.is_some() {
+                            p = p.round();
+                        }
                     }
                     if p <= 0.0 || add <= 0.0 {
                         continue;
@@ -568,5 +576,15 @@ impl<'a> Sim<'a> {
             }
             _ => unreachable!("instruction d'un autre groupe"),
         }
+    }
+}
+
+/// Contrôle posé par un kit, reconnu à son nom (`gele…`, `prison…`) : élément dont il
+/// partage la résistance avec l'effet de rupture.
+pub(super) fn control(name: &str) -> Option<u8> {
+    match name {
+        n if n.starts_with("gele") => Some(2),
+        n if n.starts_with("prison") => Some(6),
+        _ => None,
     }
 }
