@@ -42,12 +42,14 @@ impl<'a> Sim<'a> {
             None
         };
         let fresh = u == self.current && tick == Tick::Holder;
+        let tick = if tick == Tick::Now { Tick::Holder } else { tick };
         let effects = &mut self.units[u].effects;
         match effects.iter_mut().find(|e| e.id == id && (!own || e.src == src)) {
             Some(e) => {
                 e.dur = if dur < 0 || e.dur < 0 { dur } else { dur.max(e.dur) };
                 e.stacks = (e.stacks + if max > 1.0 { add } else { 0.0 }).min(max);
                 e.fresh = fresh;
+                e.tick = tick;
                 e.src = src;
                 // Un effet refait garde la valeur la plus forte.
                 if mods.iter().map(|m| m.2.abs()).sum::<f64>() >= e.mods.iter().map(|m| m.2.abs()).sum::<f64>() * 0.999 || max <= 1.0 {
@@ -100,6 +102,9 @@ impl<'a> Sim<'a> {
         unit.effects.clear();
         unit.paused = spd <= 0.0;
         unit.hp = 1.0;
+        // Pollux et le Démiurge sont hors d'atteinte des ennemis.
+        let far = matches!(self.fighters[owner].id, 1407 | 1415);
+        (self.souls[u].hidden, self.souls[u].untouchable) = (far, far);
         self.units[u].hp = self.max_hp(u);
         if !self.units[u].timer {
             self.fire(Event::MemoCome, owner, NONE, 1.0, 1.0, 0.0, 0);

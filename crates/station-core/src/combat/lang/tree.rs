@@ -115,6 +115,16 @@ pub enum Func {
     /// Nombre d'affaiblissements sur l'unité.
     NDebuff,
     NDot,
+    /// Porte un dégât sur la durée d'un des éléments donnés : dotof(qui, Fire+Wind).
+    DotOf,
+    /// Ralenti par un malus.
+    Slowed,
+    /// DÉF réduite par un malus.
+    DefCut,
+    /// Robustesse restante.
+    Tough,
+    /// Alliés (mnémesprits compris) dont au moins un bonus agit sur l'unité.
+    Givers,
     /// Cumuls d'un effet nommé : stk(qui, nom).
     Stk,
     /// L'effet nommé est présent.
@@ -168,6 +178,8 @@ pub enum Expr {
     Spare,
     SpMax,
     Time,
+    /// Tirage au sort entre 0 et 1, renouvelé à chaque lecture.
+    Rand,
     Call(Func, Who, u32),
     Fn2(Func, Box<Expr>, Box<Expr>),
     Bin(Op, Box<Expr>, Box<Expr>),
@@ -203,6 +215,10 @@ pub struct Mod {
 pub enum Tick {
     /// Fin du tour du porteur.
     Holder,
+    /// Fin du tour du porteur, tour de pose compris (`LifeStepImmediately`).
+    Now,
+    /// Début du tour du porteur (`ModifierPhase1End`).
+    Early,
     /// Début du tour de l'auteur.
     Source,
 }
@@ -266,7 +282,7 @@ pub enum Stmt {
     SpMax(Expr),
     Heal { sel: Sel, n: Expr },
     /// `cap` : les boucliers reçus de la même source s'ajoutent jusqu'à ce total.
-    Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr> },
+    Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr>, now: bool },
     /// Retire une part des dégâts en train d'être subis (pendant « hurting »).
     Absorb(Expr),
     /// Dégâts reportés sur une autre unité : ni réduits, ni reportés à nouveau.
@@ -304,7 +320,7 @@ pub enum Stmt {
     /// État du jeu que les scripts des boss cherchent, posé sur le niveau ou sur des unités.
     Stage { name: u16, on: Option<Sel> },
     /// Inflige des dégâts de faille comme si l'ennemi venait d'être brisé.
-    Shatter { sel: Sel, mult: Expr },
+    Shatter { sel: Sel, mult: Expr, upto: Option<Expr> },
 }
 
 pub type Block = Arc<[Stmt]>;

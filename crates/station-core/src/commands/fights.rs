@@ -69,7 +69,10 @@ pub(super) fn with_player<T>(
         skills: &game.fights.rotations.skills,
         elation: &game.fights.rotations.elation,
     };
-    let roster: Vec<Build> = characters.iter().map(|c| owned(&data, game.kits.character(c.character_id), c)).collect();
+    let mut roster: Vec<Build> = characters.iter().map(|c| owned(&data, game.kits.character(c.character_id), c)).collect();
+    if roster.iter().any(|b| b.character == crate::combat::engine::AHA) {
+        roster.iter_mut().for_each(|b| b.aha = true);
+    }
     let ctx = Context { data: &data, kits: &game.kits, rotations: &game.fights.rotations };
     f(&Player { ctx: &ctx, roster: &roster, played: &played, offset })
 }

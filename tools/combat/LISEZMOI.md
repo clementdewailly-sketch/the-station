@@ -49,6 +49,17 @@ char 1015 { role dps
 - `on phase` : un ennemi (`tgt`) change de phase.
 - Effets laissés par une rupture : `faille_saignement`, `faille_brulure`, `faille_gel`, `faille_choc`, `faille_erosion`, `faille_enchevetrement`, `faille_emprisonnement`. Posés par le moteur, ils comptent comme des affaiblissements ; un kit peut les lire avec `stk(tgt, faille_gel)`.
 - Une attaque qui se relance elle-même doit fermer sa porte avant de partir (`busy = 1; do …; busy = 0`, voir Mydei). Une chaîne de plus de 16 réactions est coupée et signalée dans les accrocs du combat (« réactions en chaîne trop longues »).
+- Durées : un effet vieillit au début du tour de son porteur sans compter le tour de pose. `now` après `dur` : le tour de pose compte ; `early` : retiré au début du tour, avant d'agir (`LifeStepMoment` du script). `adv 9` = « agit immédiatement ».
+- Formules (`engine/damage.rs`) : `as add` ne prend que les bonus à tous les dégâts et d'élément, jamais ceux du type d'attaque. Les effets laissés par une rupture suivent l'effet de rupture, sans bonus de dégâts de rupture ; gel et enchevêtrement ne sont pas des dégâts sur la durée. L'affaiblissement épargne rupture et comidégâts. Vulnérabilité limitée à +250 %. Neuf coups lus en jeu servent de test (`les_vrais_coups…`, `les_vraies_ruptures…`).
+- `dotof(tgt, Fire+Physical)`, `tgt.slowed`, `tgt.defcut`, `tgt.tough` : brûlé ou saignant, ralenti, DÉF réduite, robustesse restante. À préférer à `ndot` et `ndebuff` quand le texte nomme le malus.
+- `shatter sel k upto n` : dégâts de rupture donnés par un kit, `k` fois ceux d'une rupture normale, avec au plus `n` points de robustesse max comptés. La rupture normale, elle, n'a aucun multiplicateur.
+- Étiquette `assist` : compétence de soutien (Himeko Nova) ; elle compte aussi comme compétence.
+- `OnBeforeHitAll` agit du côté de l'attaquant : le porteur seul en profite (`if same(src, self)`), même si le facteur est celui des DGT subis (Luciole, cône 23025). `OnBeforeBeingHitAll` est un vrai malus, utile à toute l'équipe. Un effet ajouté puis retiré par la même capacité ne vaut que pendant elle : une variable mise à 1 puis à 0 autour des coups.
+- `on turn` est le `OnPhase1` des scripts : il ne se produit pas dans un tour supplémentaire.
+- Avant d'écrire un facteur, lire sa condition dans le script (`ModifyDamageData`, `ByAttackType`) : `Attacker_AllDamageTypeAddedRatio` = `dmg`, `Defender_AllDamageTypeTakenRatio` = `vuln` (même posé par l'attaquant), `Attacker_BaseDamageMultiRatio` et `IndependentDamageAddedRatio` = `mult`, `BreakDamageExtraAddedRatio` = `brkdmg`. Le tableau facteur par type de dégâts est dans `tests/facteurs.rs`.
+- `self.givers` : nombre d’alliés dont au moins un bonus agit sur l’unité (première trace d’Ellen).
+- `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.
+- Contrôles : `debuff … mark id gele_nom dur 1 chance p` fait perdre son tour à l'ennemi ; un nom qui commence par `prison` suit la résistance à l'emprisonnement. `chance` tient compte des résistances propres de l'ennemi, aussi pour `dot`.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang/tree.rs`.
 
 ## Le comportement des ennemis
@@ -110,10 +121,10 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 ## Limites connues
 
-- Les affaiblissements posés par les kits n'ont pas de type : les résistances propres à un effet (gel, choc…) ne comptent que pour les effets de rupture.
+- Seuls le gel, l'emprisonnement et les dégâts sur la durée posés par les kits suivent la résistance propre à leur type ; les autres affaiblissements ne regardent que la RÉS aux effets.
 - Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
-- Les barres de robustesse spéciales (certains boss) ne se vident pas.
+- Barres multiples : vider une barre qui n'est pas la dernière donne ses dégâts de rupture, sans retard ni malus.
 - Le temps exact est indicatif. Les écarts entre deux réglages d'une même équipe sont nettement plus sûrs.
 
 ## Comparer aux résultats publics

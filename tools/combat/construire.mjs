@@ -339,7 +339,9 @@ mode("as", T.ScheduleDataChallengeBoss, T.ChallengeBossGroupConfig, T.ChallengeB
   const g = T.ChallengePeakGroupConfig.at(-1);
   // Particularité du mode : le premier cycle dure 300 au lieu de 150.
   const first = 300;
-  const cycles = (n) => first + 100 * (n - 1);
+  // Le compte à rebours part de 7 (3 en Désespérance) et baisse à 300, 400, 500… : défaite à 900 ou 500.
+  // « En n cycles » laisse donc 300 + 100 n (BattleEventAbility_ChallengePeakBattle_CountDown).
+  const cycles = (n) => first + 100 * n;
   const niveau = (id) => exiger(T.ChallengePeakConfig.find((x) => x.ID === id), `arbitrage ${id}`);
   const tours = (ids) => {
     const l = ids.map((i) => cibles.get(i)).filter((c) => /TurnLimit/.test(c?.AbilityName ?? "")).map((c) => c.TargetParam);
@@ -357,7 +359,7 @@ mode("as", T.ScheduleDataChallengeBoss, T.ChallengeBossGroupConfig, T.ChallengeB
   });
   if (dur) {
     noeuds.push({
-      name: dire(dur.HardTitle), advised: bits(roi.DamageType), limit: cycles(6), goal: cycles(cibles.get(dur.HardTarget)?.TargetParam ?? 2),
+      name: dire(dur.HardTitle), advised: bits(roi.DamageType), limit: cycles(2), goal: cycles(cibles.get(dur.HardTarget)?.TargetParam ?? 2),
       first, effects: liste(dur.HardTagList), choices: liste(dur.BuffList), ...deroule(dur.HardEventIDList[0]),
     });
   }

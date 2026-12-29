@@ -122,6 +122,7 @@ impl Parser {
                     "spare" => Expr::Spare,
                     "spmax" => Expr::SpMax,
                     "time" => Expr::Time,
+                    "rand" => Expr::Rand,
                     "nready" => Expr::Call(Func::NReady, Who::Me, 0),
                     "nfoes" => Expr::Call(Func::NFoes, Who::Me, 0),
                     "lowhp" => Expr::Call(Func::LowHp, Who::Me, 0),
@@ -159,6 +160,10 @@ impl Parser {
             "broken" => Func::Broken,
             "ndebuff" => Func::NDebuff,
             "ndot" => Func::NDot,
+            "slowed" => Func::Slowed,
+            "defcut" => Func::DefCut,
+            "tough" => Func::Tough,
+            "givers" => Func::Givers,
             "active" => Func::Active,
             "ismemo" => Func::IsMemo,
             "isally" => Func::IsAlly,
@@ -224,6 +229,15 @@ impl Parser {
                 let w = self.who()?;
                 self.need(",")?;
                 Expr::Call(if f == "el" { Func::El } else { Func::Weak }, w, self.element()? as u32)
+            }
+            "dotof" => {
+                let w = self.who()?;
+                self.need(",")?;
+                let mut m = tag::element(self.element()?);
+                while self.eat("+") {
+                    m |= tag::element(self.element()?);
+                }
+                Expr::Call(Func::DotOf, w, m)
             }
             "same" => {
                 let a = self.who()?;

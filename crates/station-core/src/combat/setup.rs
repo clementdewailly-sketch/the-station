@@ -62,6 +62,8 @@ pub struct Build {
     pub shown: Option<HashMap<String, f64>>,
     /// Le build est une supposition (personnage dont on ne connaît pas l'équipement).
     pub assumed: bool,
+    /// Le compte possède Aiôn ★ Aha : le Moment d'Aha part de sa VIT de base, même sans elle dans l'équipe.
+    pub aha: bool,
 }
 
 impl Build {
@@ -250,6 +252,8 @@ pub struct Fighter {
     pub gear: Vec<Arc<Script>>,
     pub plays: Vec<Prepared>,
     pub els_priority: i32,
+    /// VIT de base du Moment d'Aha pour ce compte.
+    pub aha_spd: f64,
     /// Ce que la simulation ne reproduit pas pour ce personnage.
     pub gaps: Vec<String>,
     /// Le kit est décrit : sinon, seules ses attaques de base comptent.
@@ -550,6 +554,7 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
     };
     let plays = std::iter::once(&kit.main).chain(&kit.memos).map(prepare).collect();
     Some(Fighter {
+        aha_spd: d.sheets.character(super::engine::AHA).filter(|_| b.aha).map_or(80.0, |c| c.speed),
         id: b.character,
         role: kit.role,
         path: path_index(&info.path).unwrap_or(0),

@@ -311,7 +311,7 @@ impl Rotations {
             .iter()
             .copied()
             .chain(choice)
-            .chain((n.first > 150.0).then_some(MAYHEM))
+            .chain((n.first > 150.0 && n.limit > n.first + 200.0).then_some(MAYHEM))
             .filter_map(|id| mode_script(lib, id, self.effects.get(&id).map_or(&[][..], |e| &e.params)))
             .collect();
         let minions = n.minions.iter().map(|f| self.foe(f, n)).collect();

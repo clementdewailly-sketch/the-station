@@ -47,6 +47,9 @@
           Dans une défaite typique, l'équipe retire {percent(live.done)} des PV adverses.
         {/if}
       </p>
+      {#if live.shadow !== null}
+        <p>Score typique : <strong>{whole(live.shadow)}</strong> sur 4 000. <span class="small dim">Trois étoiles demandent environ 3 300 points par équipe.</span></p>
+      {/if}
     </div>
     {#if live.bars && live.wins >= 10}
       <figure class="grow">

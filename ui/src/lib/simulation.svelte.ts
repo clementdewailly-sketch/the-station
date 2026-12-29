@@ -96,8 +96,8 @@ export function remaining(end: number): string {
 // Résultat
 // ---------------------------------------------------------------------------
 
-/** Nombre de cycles entamés pour une valeur d'action donnée. */
-export const cyclesFor = (av: number, first: number) => (av <= first ? 1 : 1 + Math.ceil((av - first) / 100));
+/** Nombre de cycles entamés pour une valeur d'action donnée. L'Arbitrage (premier cycle de 300) compte à partir de 0, comme dans le jeu. */
+export const cyclesFor = (av: number, first: number) => (first > 150 ? 0 : 1) + Math.max(0, Math.ceil((av - first) / 100));
 
 /** Les modes notés en points n'ont pas de limite en cycles. */
 export const inCycles = (mode: Mode) => mode === "moc" || mode === "aa";
