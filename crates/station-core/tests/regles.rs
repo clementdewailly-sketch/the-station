@@ -490,3 +490,31 @@ fn le_gel_d_un_kit_fait_perdre_un_tour() {
     // Le tour perdu avance le suivant de moitié.
     assert_eq!((first(0.0, 0.0), first(1.0, 0.0), first(1.0, 1.0)), (100.0, 150.0, 100.0));
 }
+
+/// « Chaque coéquipier qui accorde un bonus » : on compte les alliés, pas les bonus, et un bonus
+/// éteint ne compte pas (première trace d'Ellen).
+#[test]
+fn les_allies_qui_ameliorent_sont_comptes() {
+    let count = |second: &str| {
+        let mut f = fixtures();
+        f.lib = parse(&format!(
+            "char 1102 {{ role dps\n use basic\n basic {{ hit one 1 atk }}\n pass dmg self.givers }}
+             char 1001 {{ role support\n use basic\n basic {{ hit one 0 atk }}\n pass cd 0.1 to allies; pass cr 0.1 to allies }}
+             char 1002 {{ role support\n use basic\n basic {{ hit one 0 atk }}\n {second} }}"
+        ))
+        .unwrap_or_else(|e| panic!("{e}"));
+        let team: Vec<_> = [1102, 1001, 1002]
+            .map(|id| fighter(&f.data(), &Build { character: id, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() }).unwrap())
+            .into();
+        let fight = Fight {
+            fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![dummy(false)] }], modes: Vec::new(),
+            limit: 140.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None,
+        };
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        let x = o.film.iter().find(|x| x.label == "basic" && x.who == 0).unwrap();
+        x.blows[0].parts[2]
+    };
+    let (none, one) = (count(""), count("pass atk% 0.1 to carry"));
+    assert!((one - none - 1.0).abs() < 1e-9, "{none} {one}");
+    assert!((count("pass atk% 0.1 to carry if 0 > 1") - none).abs() < 1e-9);
+}

@@ -1710,8 +1710,7 @@ char 1514 { role dps          # Ellen
   on cast if is(ult) && duo > 0 { gratuit = 1; do plongee }
   on allycast if is(ult) && charid(src, 1515) { do basic; croc = 1; do croque; gratuit = 1; do plongee }
   pass pen (e(1) ? 0.2 : 0) + (e(6) ? 0.2 : 0), defign e(4) ? 0.24 : 0, cd prochaine > 0 ? 0.4 : 0 if plonge > 0
-  t1 { pass cd 0.64 * 2, dmg 0.48 }
-  note "On compte deux coéquipiers qui lui accordent un bonus, le maximum utile."
+  t1 { pass cd 0.64 * min(2, self.givers), dmg self.givers >= 2 ? 0.48 : 0 }
 }
 
 char 1515 { role support      # Astra Yao
@@ -1863,13 +1862,13 @@ char 1509 { role dps          # Gilgamesh
 
 char 1510 { role dps          # Himeko • Nova
   tech hit each { do skill }
-  var sem; var uses max e(2) ? 2 : 1; var etat; var ulti; var charge; var libre max $22.8; var gratuit
+  var sem; var uses max e(2) ? 2 : 1; var etat; var ulti; var charge; var libre max $22.8 + (e(1) ? 1 : 0); var gratuit
   use skill if sem <= 0 && sp >= 1
   use assist
   basic { hit one $1 atk }
   # La compétence n'inflige rien : elle rend les assistances et ouvre le Sémaphore.
   skill { sem = $2; uses = 2 }
-  on start { uses = 1; libre = $22.8 }
+  on start { uses = 1; libre = $22.8 + (e(1) ? 1 : 0) }
   on turn { if tr(1) && uses >= (e(2) ? 2 : 1) { energy self 5 } sem -= 1; if sem > 0 { uses += e(2) ? 2 : 1 } }
   ab assist skill 22 { hit foes $4 * (e(2) ? 1.3 : 1) atk; hit rnd $6 * (e(2) ? 1.3 : 1) atk x $5 + (e(1) ? 1 : 0) t 5 }
   ab offerte skill 22 sp 0 { hit foes $4 * (e(2) ? 1.3 : 1) atk; hit rnd $6 * (e(2) ? 1.3 : 1) atk x $5 + (e(1) ? 1 : 0) t 5 }
@@ -1877,16 +1876,17 @@ char 1510 { role dps          # Himeko • Nova
   pass dmg $02.1 to allies if sem > 0
   pass pen $04.2, cd $04.1, noweak 1
   # Six rayons et trois impulsions : trois points d'énergie au départ, puis un par rayon.
-  ult { libre = $22.8; repeat 3 { hit foes $09.1 * (e(2) ? 1.3 : 1) atk t 2
+  ult { libre = $22.8 + (e(1) ? 1 : 0); repeat 3 { hit foes $09.1 * (e(2) ? 1.3 : 1) atk t 2
       hit rnd ($09.3 + (tr(3) ? 0.3 : 0)) * (e(2) ? 1.3 : 1) atk x (e(6) ? 6 : 3) t 1
       if e(6) { hit foes 1.6 * (e(2) ? 1.3 : 1) atk t 0 }
       hit foes $08.1 * 2 * (e(2) ? 1.3 : 1) atk t 4 }
     hit rnd $7 * (e(2) ? 1.3 : 1) atk x $6 t 4 }
   # Un compagnon pionnier assiste au début de son tour, sans le perdre, et choisit l'état :
   # 1, Verdict (Pionnier, Dan Heng, Sunday) ; 2, Anéantissement (March 7th, Welt, Himeko, Nocterna).
-  on allyturn if uses >= 1 && src.isally && !src.ismemo {
+  on allyturn if uses >= 1 && src.isally && !src.ismemo && !same(src, self) {
     if charid(src, 1313) || charid(src, 1414) || charid(src, 1213) || charid(src, 1002) || charid(src, 8001) || charid(src, 8002) || charid(src, 8003) || charid(src, 8004) || charid(src, 8005) || charid(src, 8006) || charid(src, 8007) || charid(src, 8008) || charid(src, 8009) || charid(src, 8010) { uses -= 1; etat = 1; do aide; energy src $04.3 }
-    else if charid(src, 1004) || charid(src, 1001) || charid(src, 1224) || charid(src, 1003) || charid(src, 1413) { uses -= 1; etat = 2; do aide; energy src $04.3 } }
+    else if charid(src, 1004) || charid(src, 1001) || charid(src, 1224) || charid(src, 1003) || charid(src, 1413) { uses -= 1; etat = 2; do aide; energy src $04.3 } 
+    else if e(2) { uses -= 1; do aide; energy src $04.3 } }
   pass dmg $25.8, dmg.ult $25.10 if etat == 1
   pass cd $26.8 to allies if etat == 2
   pass cd.skill $26.10 if etat == 2
@@ -1896,37 +1896,46 @@ char 1510 { role dps          # Himeko • Nova
   on allycast if etat == 2 && libre >= 1 && gratuit == 0 && charge >= $26.9 - (e(1) ? 3 : 0) { charge = 0; libre -= 1; gratuit = 1; do offerte; gratuit = 0 }
   e4 { pass pen $04.2 to mates; pass pen 0.1 }
   e6 { pass pen.Fire 0.2, dmg.skill 0.75 }
-  note "Seuls les compagnons pionniers utilisent l'assistance : un autre équipier y perdrait son action."
+  # Un autre équipier y perdrait son action : les guides le déconseillent, sauf avec l'eidolon 2 qui la rend.
 }
 
 char 1512 { role support      # Robin • Summeretto
   tech { adv self 0.2; vibes += 6; buff allies dmg 0.3 dur 2 id tech }
-  var vibes max $04.5 + (e(2) ? 20 : 0); var fever; var groove; var vb; var note1; var note2
-  # Pendant la Liesse elle ne joue plus, mais son ultime reste disponible.
+  var vibes max $04.5 + (e(2) ? 20 : 0); var membres; var fever; var groove; var note2; var rec; var vrai; var entree
+  # Pendant la Fièvre elle ne joue plus, mais son ultime reste disponible.
   ultpaused
+  over e(6) ? self.maxenergy : 0
   use skill
   basic { hit one $1 hp }
-  skill { summon oiseaux; vibes += $2; if e(6) || fever == 0 { do fievre } }
-  ult { if fever == 0 { extrau = 0 } adv carry $1; energy carry $3 * carry.maxenergy raw; buff carry mark id invite dur 2 }
-  var extrau
-  ab fievre { fever = 1; pause self; summon rebours; if e(4) { vibes += 12 } energy self $105.1 }
-  on allyattack { vibes += 1 + (has(src, invite) ? $03.2 : 0) + (e(2) ? 1 : 0); do rythme
-    if tr(1) { if src.atk > self.atk { buff src atk (0.16 + 0.004 * vibes) * self.hp dur 2 id rose } else { buff src cd 0.4 + 0.015 * vibes dur 2 id rose2 } } }
+  # Le premier oiseau arrive sans donner de Vibes ; s'il est déjà là, il est soigné et en donne 6.
+  skill { if membres == 0 { membres = 1; summon oiseaux; pause mem; energy self $105.1 } else { heal mem $1 * mem.hp; vibes += $2 } if membres > 0 && fever == 0 { do arrivee } }
+  ult { adv carry $1; energy carry $3 * carry.maxenergy raw; buff carry mark id invite dur 2 }
+  # Deuxième oiseau à 6 Vibes, troisième à 12 : la Fièvre commence alors.
+  ab arrivee { if membres > 0 && fever == 0 { if vibes >= $04.6 { membres = max(2, membres) } if vibes >= $04.7 { membres = 3; do fievre } } }
+  ab fievre { fever = 1; cleanse self 9; pause self; resume mem; summon rebours; if e(4) { vibes += 12 } if e(6) && entree == 0 { energy self 140 raw } entree = 1 }
+  # Une attaque donne toujours des Vibes ; un soin ou un bouclier, une fois par allié et par tour.
+  on allyattack { rec += e(1) ? dealt - vrai : 0; vrai = 0
+    vibes += 1 + (has(src, invite) || same(src, cmem) && has(carry, invite) ? $03.2 : 0); if e(2) && !has(src, elan) { vibes += 2; buff src mark id elan dur 9 } if tr(2) && groove > 0 && note2 == 0 { do rythme }
+    if tr(1) { if src.atk > self.atk { buff src atk (0.16 + 0.004 * vibes) * self.hp dur 2 id rose } else { buff src cd 0.4 + 0.015 * vibes dur 2 id rose2 } } if membres > 0 && fever == 0 { do arrivee } }
   on healed if tr(2) && (same(tgt, self) || same(tgt, mem)) && !same(src, self) { groove = 12 }
   on shielded if tr(2) && (same(tgt, self) || same(tgt, mem)) && !same(src, self) { groove = 12 }
-  # Un point par tour, quel que soit le joueur, pour le premier soin ou bouclier.
-  on healed if src.isally && !same(src, self) && note1 == 0 { note1 = 1; vibes += 1; do rythme }
-  on shielded if src.isally && !same(src, self) && note1 == 0 { note1 = 1; vibes += 1; do rythme }
-  ab rythme { if tr(2) && groove > 0 && note2 == 0 { note2 = 1; groove -= 1; energy self 3 raw } }
-  on allyturn { note1 = 0; note2 = 0 }
-  on foeturn { note1 = 0; note2 = 0 }
-  timer rebours spd $103.9 { on turn { vibes -= max($103.6, $103.10 * vibes); if vibes <= 0 { fever = 0; dismiss oiseaux; dismiss rebours; resume owner; adv owner $106.1 } } }
-  memo oiseaux hp $04.1 * owner.hp spd $04.2 * owner.spd { use chant; ab chant memo skill 101 { hit foes $2 * (e(6) ? 2 : 1) hp } }
-  pass defign $04.8 + vibes * $04.9, pen e(2) ? 0.18 : 0 to allies if fever > 0
+  on healed if src.isally && !has(src, note1) { buff src mark id note1 dur 9; vibes += 1; if e(2) && !has(src, elan) { vibes += 2; buff src mark id elan dur 9 } if tr(2) && groove > 0 && note2 == 0 { do rythme }
+    if tr(1) { if src.atk > self.atk { buff src atk (0.16 + 0.004 * vibes) * self.hp dur 2 id rose } else { buff src cd 0.4 + 0.015 * vibes dur 2 id rose2 } } if membres > 0 && fever == 0 { do arrivee } }
+  on shielded if src.isally && !has(src, note1) { buff src mark id note1 dur 9; vibes += 1; if e(2) && !has(src, elan) { vibes += 2; buff src mark id elan dur 9 } if tr(2) && groove > 0 && note2 == 0 { do rythme }
+    if tr(1) { if src.atk > self.atk { buff src atk (0.16 + 0.004 * vibes) * self.hp dur 2 id rose } else { buff src cd 0.4 + 0.015 * vibes dur 2 id rose2 } } if membres > 0 && fever == 0 { do arrivee } }
+  ab rythme { note2 = 1; groove -= 1; energy self 3 raw }
+  on allyturn { drop allies note1; drop allies elan; note2 = 0 }
+  on foeturn { drop allies note1; drop allies elan; note2 = 0 }
+  timer rebours spd $103.9 { on turn { if e(6) { energy owner 140 raw } vibes -= max($103.6, $103.10 * vibes)
+    if vibes <= 0 { fever = 0; membres = 0; dismiss oiseaux; dismiss rebours; resume owner; adv owner $106.1 } } }
+  memo oiseaux hp $04.1 * owner.hp spd $04.2 * owner.spd { use chant
+    ab chant memo skill 101 { hit foes $2 * (e(6) ? 2 : 1) hp; if e(1) { vrai = (0.11 + 0.001 * vibes) * rec; rec = 0.5 * rec; hit one vrai true } } }
+  pass defign $04.8 + vibes * $04.9 to allies if fever > 0
   pass dmg $103.1 + vibes * $103.2 to pair if fever > 0
-  pass vuln $103.5 to foes if fever > 0
+  pass vuln membres == 3 ? $103.5 : membres == 2 ? $103.4 : $103.3 to foes if membres > 0
   t3 { pass cr 0.5 to pair }
-  note "L'ordre d'arrivée des oiseaux est simplifié : la fièvre commence dès l'invocation."
+  e2 { pass pen 0.18 to allies }
+  e4 { pass spd% 0.2 + 0.005 * vibes to mem if fever > 0 }
 }
 
 # ============================================================ Quatre étoiles et Pionnier

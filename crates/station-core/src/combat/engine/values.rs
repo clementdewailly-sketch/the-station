@@ -166,6 +166,7 @@ impl<'a> Sim<'a> {
             Func::Broken => unit.broken as u8 as f64,
             Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
             Func::NDot => unit.dots.iter().filter(|d| d.lasting()).count() as f64,
+            Func::Givers => self.givers(u, c) as f64,
             Func::Stk | Func::Has => {
                 let mut n: f64 = unit.effects.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum();
                 n += unit.dots.iter().filter(|e| e.id as u32 == arg).map(|e| e.stacks).sum::<f64>();
@@ -212,6 +213,38 @@ impl<'a> Sim<'a> {
         let t = mask & tag::TAGS;
         let e = mask & tag::ELEMENTS;
         (t == 0 || t & tags != 0) && (e == 0 || e & tags != 0)
+    }
+
+    /// Nombre d'alliés dont au moins un bonus agit sur `u` : effets posés ou passifs actifs.
+    fn givers(&self, u: usize, c: &Ctx) -> usize {
+        let mut from = 0u64;
+        for e in self.units[u].effects.iter().filter(|e| !e.debuff && e.src < 64) {
+            from |= 1 << e.src;
+        }
+        let busy = self.busy.get();
+        for (s, list) in self.passives.iter().enumerate() {
+            for (k, p) in list.iter().enumerate() {
+                let id = ((s as u32) << 16) | (k as u32 + 1);
+                if p.me == u || p.me >= 64 || from & 1 << p.me != 0 || !self.units[p.me].active || !self.covers(p.sel, p.me, u, c) {
+                    continue;
+                }
+                let depth = c.depth as usize + 1;
+                if p.dynamic && (depth >= busy.len() || busy.contains(&id)) {
+                    continue;
+                }
+                if p.dynamic {
+                    let mut now = busy;
+                    now[depth] = id;
+                    self.busy.set(now);
+                }
+                let pc = Ctx { inst: p.inst, me: p.me, u, depth: c.depth + 1, ..*c };
+                if p.cond.as_ref().is_none_or(|cond| self.eval(cond, &pc) != 0.0) && self.eval(&p.value, &pc) > 0.0 {
+                    from |= 1 << p.me;
+                }
+                self.busy.set(busy);
+            }
+        }
+        (0..self.foe0.min(64)).filter(|&i| i != u && from & 1 << i != 0 && self.units[i].active && !self.units[i].timer).count()
     }
 
     /// Somme d'une stat : équipement, effets temporaires et effets passifs.

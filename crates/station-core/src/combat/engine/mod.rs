@@ -498,6 +498,7 @@ fn is_dynamic(e: &Expr) -> bool {
                 | Func::Ela
                 | Func::ElaBase
                 | Func::Ohb
+                | Func::Givers
         ),
         Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => is_dynamic(a) || is_dynamic(b),
         Expr::Not(a) => is_dynamic(a),

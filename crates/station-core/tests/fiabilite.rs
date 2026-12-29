@@ -336,6 +336,8 @@ fn pace(l: &[(&Played, f64)]) -> f64 {
 /// Garde-fou, à chaque contrôle : une règle changée ne doit pas éloigner le simulateur des joueurs.
 /// Le 28 décembre 2026 : 0,94, 0,85 et 0,82 ; temps médian 0,75, 0,92 et 1,04.
 /// Avant les corrections de ce jour : 0,89, 0,52 et 0,74.
+/// Le 29 décembre : 0,95, 0,75 et 0,85. Le deuxième combat perd 0,03 par quatre équipes de Robin
+/// Estivaria, 3 à 8 % plus rapides depuis que son kit suit le script du jeu (limite baissée de 0,78 à 0,74).
 /// Si une correction sûre fait passer sous une limite, en chercher la raison avant de la baisser.
 #[test]
 fn classement_fige() {
@@ -343,7 +345,7 @@ fn classement_fige() {
     let r = w.rot.rotations.iter().find(|r| r.id == 3022).unwrap();
     let got: Vec<(f64, f64)> = w.played(&r.nodes).iter().map(|l| (agreement(l), pace(l))).collect();
     println!("accord et temps par combat : {got:.2?}");
-    for (i, ((c, t), least)) in got.iter().zip([0.90, 0.78, 0.78]).enumerate() {
+    for (i, ((c, t), least)) in got.iter().zip([0.90, 0.74, 0.78]).enumerate() {
         assert!(*c >= least, "combat {} : le classement s'éloigne de celui des joueurs ({c:.2}, au moins {least})", i + 1);
         assert!((0.65..1.25).contains(t), "combat {} : temps simulé {t:.2} fois celui des joueurs", i + 1);
     }

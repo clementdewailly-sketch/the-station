@@ -115,6 +115,8 @@ pub enum Func {
     /// Nombre d'affaiblissements sur l'unité.
     NDebuff,
     NDot,
+    /// Alliés (mnémesprits compris) dont au moins un bonus agit sur l'unité.
+    Givers,
     /// Cumuls d'un effet nommé : stk(qui, nom).
     Stk,
     /// L'effet nommé est présent.

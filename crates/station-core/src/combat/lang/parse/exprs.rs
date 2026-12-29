@@ -160,6 +160,7 @@ impl Parser {
             "broken" => Func::Broken,
             "ndebuff" => Func::NDebuff,
             "ndot" => Func::NDot,
+            "givers" => Func::Givers,
             "active" => Func::Active,
             "ismemo" => Func::IsMemo,
             "isally" => Func::IsAlly,
