@@ -17,7 +17,7 @@ const targets: Record<string, string> = {
 };
 const bases: Record<string, string> = {
   atk: "de l'ATQ", pv: "des PV max", def: "de la DÉF", "pv(soigneur)": "de ses PV max", "pv(cible)": "des PV max de la cible", "atk(soigneur)": "de son ATQ", "def(soigneur)": "de sa DÉF", MaxHP: "des PV max", CurrentHP: "des PV actuels",
-  "pv perdus(cible)": "des PV perdus par la cible", rupture: "des dégâts de Rupture", allégresse: "d'allégresse",
+  "pv perdus(cible)": "des PV perdus par la cible", rupture: "des dégâts de Rupture", allégresse: "d'allégresse", bouclier: "du bouclier",
 };
 /** Facteurs qui baissent d'eux-mêmes : le signe est déjà dans leur nom. */
 const lessens = new Set(["reduction", "affaiblissement"]);
@@ -93,6 +93,7 @@ function whatOf(l: KitLine, params: Params): string {
     case "pc": return value ? `${less ? "−" : "+"}${bare} point${bare === "1" ? "" : "s"} de compétence` : "Points de compétence";
     case "action": return value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
     case "purge": return l.v === "tous" ? "Retire tous les malus" : "Retire des effets";
+    case "détail": return `${capital(l.nom ?? "")} : ${share}`;
     default: return "";
   }
 }

@@ -56,3 +56,8 @@ ensemble 124 cr 1 : montant | pareil | 20 % ou 32 % fixés en début de combat, 
 ensemble 124 tc 0.2 : absent du simulateur | pareil | voir la ligne du dessus
 ensemble 130 cr 1 : montant | pareil | 10 % ou 18 % fixés en début de combat, gardés dans une variable
 ensemble 130 tc 0.18 : absent du simulateur | pareil | voir la ligne du dessus
+1203 soins 0.3 : absent du simulateur | simulateur | E2 : soin +30 % sous la moitié des PV ; au-dessus, un bouclier de 18 % de l'ATQ + 240
+1220 initiaux 1 : absent du simulateur | simulateur | E1 : le bonus vient après chaque coup (script AfterDamageCheck), soit 1,25 en moyenne sur les six premiers ; le simulateur écrit 1,3
+1304 controle 1 : absent du simulateur | simulateur | résiste aux contrôles une fois tous les deux tours, sous son bouclier
+1510 initiaux 1.3 : absent du simulateur | pareil | écrit dans chaque coup : « e(2) ? 1.3 : 1 »
+1513 vit 25 : absent du simulateur | pareil | écrit « ahaspd 25 », la VIT d'Aha seule

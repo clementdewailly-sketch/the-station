@@ -79,16 +79,19 @@ const ALTERATIONS = {
 const DOT = { brûlure: "Fire", stupéfaction: "Thunder", "faille du vent": "Wind", saignement: "Physical" };
 
 /** Montants que le script calcule pendant le combat, écrits à la main d'après le texte du jeu
- *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var », ce qui change ou null], ou [« + », ligne]. */
+ *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var » (`reste` : a des tests non traduits), ce qui change ou null], ou [« + », ligne].
+ *  `quand` : condition écrite en clair, ajoutée à celles de la ligne ; elle remplace les tests du script non traduits (`reste`). */
 function completer(lignes, formules, id) {
   let l = lignes;
   const va = (x, y) => (Array.isArray(x) ? x : [x]).map(String).includes(y);
-  for (const [choix, mets] of formules) {
-    if (choix === "+") { l = [...l, mets]; continue; }
-    const tests = choix.split(" ").map((t) => (t === "var" ? (x) => x.var : ((c, y) => (x) => va(x[c], y))(t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1).replaceAll("_", " "))));
+  for (const [choix, change] of formules) {
+    if (choix === "+") { l = [...l, change]; continue; }
+    const { quand, ...suite } = change ?? {};
+    const mets = change && suite;
+    const tests = choix.split(" ").map((t) => (t === "var" || t === "reste" ? (x) => x[t] : ((c, y) => (x) => va(x[c], y))(t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1).replaceAll("_", " "))));
     const bon = (x) => tests.every((t) => t(x));
     if (!l.some(bon)) { console.warn(`kits-formules.json : ${id} « ${choix} » ne correspond plus à rien`); continue; }
-    l = l.flatMap((x) => (!bon(x) ? [x] : mets === null ? [] : [Object.fromEntries(Object.entries({ ...x, ...("v" in mets ? { var: undefined } : {}), ...mets }).filter(([, y]) => y !== null && y !== undefined))]));
+    l = l.flatMap((x) => (!bon(x) ? [x] : mets === null ? [] : [Object.fromEntries(Object.entries({ ...x, ...("v" in mets ? { var: undefined } : {}), ...mets, ...(quand ? { si: uniq([...(mets.si ?? x.si ?? []), quand]), reste: undefined } : {}) }).filter(([, y]) => y !== null && y !== undefined))]));
   }
   return l;
 }

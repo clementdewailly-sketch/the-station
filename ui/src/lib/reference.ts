@@ -32,7 +32,7 @@ export interface KitLine {
   de: string[];
   /** Effet : le facteur du calcul où il entre. */
   f?: string;
-  /** Action : dégâts, soin, bouclier, action, énergie, pc, purge, perte, altération. */
+  /** Action : dégâts, soin, bouclier, action, énergie, pc, purge, perte, altération, détail (`nom` : ce que vaut `v`). */
   a?: string;
   /** Altération posée : brûlure, stupéfaction, faille du vent, saignement, gel, faiblesse, provocation… */
   nom?: string;
@@ -167,7 +167,7 @@ export const factorNames: Record<string, string> = {
   "crit.force": "coup critique garanti", dc: "DGT CRIT", "dc.conv": "DGT CRIT convertis", "dc.fixe": "DGT CRIT imposés", dgt: "DGT infligés", "dgt.dot": "DGT sur la durée", "dgt.rupture": "DGT de Rupture",
   initiaux: "part des DGT initiaux", "mult+": "multiplicateur de l'attaque", controle: "résistance aux effets de contrôle", transfert: "des DGT subis reportés sur ce personnage", barre: "de la robustesse max, en barre supplémentaire", vuln: "DGT subis", reduction: "réduction des DGT subis", affaiblissement: "affaiblissement", pen: "PÉN de RÉS", res: "RÉS", er: "effet de Rupture", "er.conv": "effet de Rupture converti",
   efficacite: "efficacité de Rupture de faiblesse", "robustesse.hors.faiblesse": "robustesse réduite hors faiblesse", "robustesse.subie": "robustesse perdue", ehr: "chances d'application des effets", eres: "RÉS aux effets",
-  regen: "régénération d'énergie", "energie.max": "énergie max", "jauge.max": "jauge max", "jauge2.max": "jauge max", soins: "soins prodigués", "soins.conv": "soins prodigués convertis", "soins.recus": "soins reçus",
+  regen: "régénération d'énergie", "energie.max": "énergie max", jauge: "gain de jauge", "jauge.max": "jauge max", "jauge2.max": "jauge max", soins: "soins prodigués", "soins.conv": "soins prodigués convertis", "soins.recus": "soins reçus",
   boucliers: "boucliers donnés", "agressivite%": "agressivité", "agressivite.base": "agressivité de base", allegresse: "allégresse", "allegresse.conv": "allégresse convertie", egaiement: "DGT d'allégresse",
   "panache.compte": "Panache compté", "panache.compte+": "Panache compté", "panache.actif": "Panache pris en compte", montant: "DGT ajoutés",
 };
