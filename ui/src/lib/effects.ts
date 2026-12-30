@@ -17,7 +17,7 @@ const targets: Record<string, string> = {
 };
 const bases: Record<string, string> = {
   atk: "de l'ATQ", pv: "des PV max", def: "de la DÉF", "pv(soigneur)": "de ses PV max", "pv(cible)": "des PV max de la cible", "atk(soigneur)": "de son ATQ", "def(soigneur)": "de sa DÉF", MaxHP: "des PV max", CurrentHP: "des PV actuels",
-  "pv perdus(cible)": "des PV perdus par la cible", rupture: "des dégâts de Rupture", allégresse: "d'allégresse",
+  "pv(maître)": "des PV max du personnage", "atk(lanceur)": "de son ATQ", "def(lanceur)": "de sa DÉF", pvm: "des PV manquants", "pv perdus(cible)": "des PV perdus par la cible", rupture: "des dégâts de Rupture", allégresse: "d'allégresse",
 };
 /** Facteurs qui baissent d'eux-mêmes : le signe est déjà dans leur nom. */
 const lessens = new Set(["reduction", "affaiblissement"]);
@@ -25,7 +25,7 @@ const lessens = new Set(["reduction", "affaiblissement"]);
 const list = new Intl.ListFormat("fr-FR", { type: "conjunction" });
 const either = new Intl.ListFormat("fr-FR", { type: "disjunction" });
 const element = (id: string | number | undefined) => catalogue.elements.get(typeof id === "number" ? elementIds[id] : (id ?? ""))?.name ?? "";
-const minus = (s: string) => s.replace(/-(?=\d)/g, "−");
+const minus = (s: string) => s.replace(/-(?=\d)/g, "−").replace(/\+ −/g, "− ");
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function condition(s: string): string {
@@ -44,7 +44,7 @@ function whoOf(l: KitLine): string {
   const names = [...new Set(all.map((s) => targets[s.replace("?", "")]).filter(Boolean))];
   // Un « malus » lu dans les seuls coups du porteur n'aide personne d'autre.
   if (l.champ === "ennemi" && l.coups === "donnés") return all.length === 1 && all[0] === "soi" ? "Ses propres coups seulement" : `Coups donnés : ${list.format(names).toLowerCase()}`;
-  if (l.f && all.length && all.every((s) => /^(ennemis?|voisins)\??$/.test(s))) return `${list.format(names)} : toute l'équipe en profite`;
+  if (l.f && l.f !== "barre" && all.length && all.every((s) => /^(ennemis?|voisins)\??$/.test(s))) return `${list.format(names)} : toute l'équipe en profite`;
   return names.length ? names.join(", ").replace(/, (\p{Lu})/gu, (_, c: string) => ` ou ${c.toLowerCase()}`) : "";
 }
 
@@ -75,6 +75,8 @@ function whatOf(l: KitLine, params: Params): string {
     const el = element(l.el);
     const kinds = l.types?.map((t) => typeNames[t]).filter(Boolean) ?? [];
     const sign = value && /^\d/.test(value) && !lessens.has(l.f) && !/fixe$|force$/.test(l.f) ? "+" : "";
+    // Un montant tiré d'une stat est déjà une phrase : le nom de l'effet passe devant.
+    if (value && l.v && typeof l.v === "object" && !Array.isArray(l.v)) return `${capital(name)}${el ? ` (${el})` : ""}${on}${kinds.length ? `, pour : ${list.format(kinds)}` : ""} : ${sign}${value}`;
     return `${value ? `${sign}${value} ` : ""}${value ? name : capital(name)}${el ? ` (${el})` : ""}${on}${kinds.length ? `, pour : ${list.format(kinds)}` : ""}${value ? "" : ", montant selon le combat"}`;
   }
   const share = value ?? "Montant selon le combat";
@@ -93,6 +95,13 @@ function whatOf(l: KitLine, params: Params): string {
     case "pc": return value ? `${less ? "−" : "+"}${bare} point${bare === "1" ? "" : "s"} de compétence` : "Points de compétence";
     case "action": return value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
     case "purge": return l.v === "tous" ? "Retire tous les malus" : "Retire des effets";
+    case "altération": {
+      if (!l.nom) return "";
+      // Les altérations sans dégâts (gel, imprisonnement…) n'ont pas de montant.
+      if (!value) return capital(l.nom);
+      const most = l.plafond === undefined ? null : valueText(l.plafond, false, params);
+      return `${capital(l.nom)} : ${value} ${l.nom === "saignement" ? "des PV max de la cible" : "de l'ATQ"} par tour${most ? `, au plus ${most} de l'ATQ` : ""}`;
+    }
     default: return "";
   }
 }
