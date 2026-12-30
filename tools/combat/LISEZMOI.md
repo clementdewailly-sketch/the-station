@@ -58,6 +58,7 @@ char 1015 { role dps
 - `on turn` est le `OnPhase1` des scripts : il ne se produit pas dans un tour supplémentaire.
 - Avant d'écrire un facteur, lire sa condition dans le script (`ModifyDamageData`, `ByAttackType`) : `Attacker_AllDamageTypeAddedRatio` = `dmg`, `Defender_AllDamageTypeTakenRatio` = `vuln` (même posé par l'attaquant), `Attacker_BaseDamageMultiRatio` et `IndependentDamageAddedRatio` = `mult`, `BreakDamageExtraAddedRatio` = `brkdmg`. Le tableau facteur par type de dégâts est dans `tests/facteurs.rs`.
 - `self.givers` : nombre d’alliés dont au moins un bonus agit sur l’unité (première trace d’Ellen).
+- `nbroken` : ennemis en état de Rupture. `u.baseatk` : ATQ de base, que les bonus en pourcentage multiplient. `on dottick if is(Fire)` : l'élément du dégât sur la durée se lit comme une étiquette.
 - `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.
 - Contrôles : `debuff … mark id gele_nom dur 1 chance p` fait perdre son tour à l'ennemi ; un nom qui commence par `prison` suit la résistance à l'emprisonnement. `chance` tient compte des résistances propres de l'ennemi, aussi pour `dot`.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang/tree.rs`.

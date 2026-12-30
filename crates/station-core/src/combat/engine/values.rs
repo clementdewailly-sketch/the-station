@@ -111,6 +111,7 @@ impl<'a> Sim<'a> {
             Func::NReady => {
                 return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
             }
+            Func::NBroken => return self.foes().filter(|&f| self.units[f].broken).count() as f64,
             Func::NAllies => return self.units[..self.foe0].iter().filter(|x| x.active && !x.timer).count() as f64,
             Func::NShield => return (0..self.n_chars).filter(|&i| self.units[i].active && !self.units[i].shield.is_empty()).count() as f64,
             Func::MaxWeak => return self.foes().map(|f| self.nweak(f)).max().unwrap_or(0) as f64,
@@ -211,6 +212,7 @@ impl<'a> Sim<'a> {
                 if f == Func::Lone { (aim == 2) as u8 as f64 } else { (aim > 0) as u8 as f64 }
             }
             Func::MaxTough => unit.max_tough,
+            Func::BaseAtk => unit.st.base_atk,
             Func::Rank => unit.boss as u8 as f64 + (unit.elite || unit.boss) as u8 as f64,
             Func::CarryRole => (u < self.n_chars && self.fighters[u].role == Role::Dps) as u8 as f64,
             Func::ShieldHp => unit.shield.iter().map(|s| s.1).fold(0.0, f64::max),

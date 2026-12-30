@@ -14,7 +14,7 @@ impl<'a> Sim<'a> {
         for d in &dots {
             self.tick_dot(f, d, 1.0);
             if d.lasting() {
-                self.fire(Event::DotTick, d.src, f, 1.0, 1.0, 0.0, tag::DOT);
+                self.fire(Event::DotTick, d.src, f, 1.0, 1.0, 0.0, tag::DOT | tag::element(d.el));
             }
         }
         self.units[f].dots.retain_mut(|d| {

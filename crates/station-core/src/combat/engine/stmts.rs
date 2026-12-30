@@ -368,7 +368,7 @@ impl<'a> Sim<'a> {
                     let dots = self.units[u].dots.clone();
                     for d in dots.iter().filter(|d| d.lasting() && id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
-                        self.fire(Event::DotTick, d.src, u, 0.0, share, 0.0, tag::DOT);
+                        self.fire(Event::DotTick, d.src, u, 0.0, share, 0.0, tag::DOT | tag::element(d.el));
                     }
                 }
             }

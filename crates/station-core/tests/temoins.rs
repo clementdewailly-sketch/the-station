@@ -191,3 +191,20 @@ fn comptes_rendus() {
     }
     check("comptes-rendus.txt", now);
 }
+
+/// Chaos 1036, équipe 1 : la mort d'un ennemi y relançait sa propre mort, sans
+/// fin. Les fichiers de ce combat sont figés à part, ses règles ayant disparu.
+#[test]
+fn mort_en_boucle() {
+    let mut w = world();
+    let read = |f: &str| std::fs::read(folder().join("chaos-1036").join(f)).unwrap();
+    w.rot = Rotations::with_scripts(&read("rotations.json"), &read("comportements.json")).unwrap();
+    let team: Vec<Fighter> = [1222, 1225, 1310, 1321].iter().map(|id| fighter(&w.data(), &w.build(*id, None)).unwrap()).collect();
+    let nodes = w.nodes();
+    assert!(!nodes.is_empty());
+    for (name, n) in nodes {
+        let fight = w.rot.fight(n, n.choices.first().copied(), &w.lib);
+        let o = Sim::new(&fight, &team, &w.lib.names, Style::default(), false).run();
+        assert!(o.time > 0.0, "{name}");
+    }
+}
