@@ -113,6 +113,8 @@ struct Unit {
     el: u8,
     st: Statics,
     rem: f64,
+    /// Rang de sa dernière avance, si elle l'a amené à 0 : le dernier avancé joue le premier.
+    rush: u32,
     hp: f64,
     shield: Vec<(u16, f64, i32)>,
     energy: f64,
@@ -200,6 +202,8 @@ struct Ctx {
     bare: bool,
     /// Punchlines prises en compte par une compétence d'allégresse.
     punch: f64,
+    /// Allégresse la plus basse prise en compte pour ce coup.
+    least: f64,
     /// Multiplicateur imposé par le tour d'Aha.
     mult: f64,
 }
@@ -412,6 +416,8 @@ pub struct Sim<'a> {
     over: bool,
     hp_scale: f64,
     dealt: f64,
+    /// Dégâts infligés jusqu'ici, DGT réels exclus : la base des effets « x % des DGT totaux ».
+    pure: f64,
     /// Un soigneur choisit son action : temps qui le sépare de son prochain tour.
     foresee: Option<f64>,
     /// Moments déjà écoutés par au moins une unité du combat.
@@ -495,6 +501,7 @@ fn is_dynamic(e: &Expr) -> bool {
             f,
             Func::Atk
                 | Func::MaxHp
+                | Func::TeamHp
                 | Func::CurHp
                 | Func::Hpp
                 | Func::Def
@@ -605,6 +612,7 @@ impl<'a> Sim<'a> {
             den: fight.book.as_deref().map(|b: &Book| Den::new(b)),
             souls: Vec::new(),
             dealt: 0.0,
+            pure: 0.0,
             slot: Slot::default(),
             swept: false,
             stop: f64::INFINITY,

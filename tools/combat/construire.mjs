@@ -232,7 +232,7 @@ function deroule(id, part = 0) {
   const minions = invoques(waves.flatMap((w) => w.foes), s, s.EliteGroup);
   const niveau = exiger(niveaux.get(`${s.HardLevelGroup}/${s.Level}`), `niveau ${s.Level}`);
   return {
-    level: s.Level, def: Math.round(DEF_BASE * v(niveau.DefenceRatio)), waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}),
+    level: s.Level, def: Math.round(DEF_BASE * v(niveau.DefenceRatio)), ...(v(niveau.StatusProbability) ? { proba: arrondi(v(niveau.StatusProbability)) } : {}), waves: waves.filter((w) => w.foes.length), ...(minions.length ? { minions } : {}),
     power: arrondi(v(niveau.AttackRatio ?? 1)),
     pace: arrondi(v(niveau.SpeedRatio ?? 1)),
   };

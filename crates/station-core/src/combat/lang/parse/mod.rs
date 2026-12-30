@@ -344,6 +344,16 @@ impl Parser {
                         "cap" => s.cap = Some(self.expr()?),
                         "over" => s.overflow = Some(self.expr()?),
                         "ultpaused" => s.ult_paused = true,
+                        "vise" => {
+                            while let Some(k) = ["skill", "ult"].iter().position(|w| self.word(w)) {
+                                s.aims[k] = match self.ident()?.as_str() {
+                                    "soi" => 1,
+                                    "un" => 2,
+                                    "tous" => 3,
+                                    r => return Err(self.fail(&format!("cible inconnue : {r}"))),
+                                };
+                            }
+                        }
                         "ultif" => s.ult_if = Some(self.expr()?),
                         "tech" => {
                             let kind = if self.word("zone") {

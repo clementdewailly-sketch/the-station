@@ -157,10 +157,14 @@ const connus = (l) => l.map((x) => {
   }
   return x;
 });
+/** Formules écrites à la main, par personnage, cône ou ensemble (« 303.2 »). */
+const formules = JSON.parse(readFileSync(new URL("./kits-formules.json", import.meta.url)));
 const leger = { persos: {}, cones: {}, ensembles: {} };
-for (const [id, k] of Object.entries(sortieBase.persos)) leger.persos[id] = connus(alleger(k, undefined, genres));
-for (const [id, k] of Object.entries(sortieBase.cones)) leger.cones[id] = alleger(k, {});
-for (const [id, l] of Object.entries(sortieBase.ensembles)) leger.ensembles[id] = Object.fromEntries(Object.entries(l).map(([n, k]) => [n, alleger(k, { [`s${n}`]: k.parametres })]));
+for (const [id, k] of Object.entries(sortieBase.persos)) leger.persos[id] = connus(alleger(k, undefined, genres, { id, formules: formules[id], connus }));
+// La Pionnière du Souvenir partage le script et le mnémesprit du Pionnier : seuls les numéros de ses compétences changent.
+if (leger.persos["8007"]) leger.persos["8008"] = JSON.parse(JSON.stringify(leger.persos["8007"]).replace(/(?<!\d)8007(?=\d\d(?!\d))/g, "8008"));
+for (const [id, k] of Object.entries(sortieBase.cones)) leger.cones[id] = alleger(k, {}, undefined, { formules: formules[id] });
+for (const [id, l] of Object.entries(sortieBase.ensembles)) leger.ensembles[id] = Object.fromEntries(Object.entries(l).map(([n, k]) => [n, alleger(k, { [`s${n}`]: k.parametres }, undefined, { formules: formules[`${id}.${n}`] })]));
 if (!seul) publier(sortie, leger);
 const m = new Map();
 for (const g of ["persos", "cones"]) for (const [id, k] of Object.entries(sortieBase[g])) for (const [n, c] of Object.entries(k.manques)) m.set(n, [...(m.get(n) ?? []), id]);
