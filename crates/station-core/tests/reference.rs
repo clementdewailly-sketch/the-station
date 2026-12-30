@@ -91,3 +91,97 @@ fn current_bosses_have_a_sheet() {
     assert!(missing.len() * 10 <= known.len(), "sans fiche : {missing:?}");
     eprintln!("sans fiche : {missing:?}");
 }
+
+/// Nombres écrits dans un effet de la base, tels quels.
+fn numbers(v: &Value, out: &mut Vec<f64>) {
+    match v {
+        Value::Number(x) => out.extend(x.as_f64().map(f64::abs)),
+        Value::String(s) => out.extend(s.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|w| w.trim_end_matches('.').parse::<f64>().ok())),
+        Value::Array(l) => l.iter().for_each(|x| numbers(x, out)),
+        Value::Object(o) => o.iter().filter(|(k, _)| *k != "de").for_each(|(_, x)| numbers(x, out)),
+        _ => {}
+    }
+}
+
+/// Pourcentages d'un texte : (numéro du paramètre, ou nombre écrit en clair).
+fn percents(text: &str) -> Vec<Result<usize, f64>> {
+    let mut out = Vec::new();
+    for (i, _) in text.match_indices('%') {
+        let before = text[..i].trim_end();
+        if let Some(open) = before.strip_suffix(']').and_then(|b| b.rfind('[')) {
+            let digits = before[..open].rsplit('#').next().unwrap_or("");
+            out.extend(digits.parse().ok().map(Ok));
+        } else {
+            let start = before.rfind(|c: char| !c.is_ascii_digit() && c != '.' && c != ',').map_or(0, |j| j + before[j..].chars().next().unwrap().len_utf8());
+            out.extend(before[start..].replace(',', ".").parse().ok().map(Err));
+        }
+    }
+    out
+}
+
+/// Chaque pourcentage d'un texte du jeu (compétences, traces, eidolons, cônes, ensembles) a sa ligne
+/// dans la base : un effet oublié, ou une version du jeu mal relue, se voit ici.
+#[test]
+fn every_percentage_of_the_texts_is_in_the_base() {
+    // Déjà dits autrement dans la base.
+    const KNOWN: [&str; 7] = [
+        "1225 trace 1225103 #5",    // additionné : 6 % + 12 % = 18 %
+        "1306 trace 1306103 #1",    // additionné : 15 % pour tous, puis 5, 15 ou 30 %
+        "1407 1140712 #1",          // la même explosion que 1140706
+        "1407 1140712 #3",          // le même soin que 1140706
+        "1511 trace 1511601 #1",    // la même Dette d'Allégresse que 151131
+        "1511 trace 1511601 #3",    // le même plafond que 151131
+        "1512 e1 0.1 %",            // dans la note de la ligne
+    ];
+    let base = json("reference.json");
+    let sheets = json("fiches.json");
+    let (mut missing, mut seen) = (Vec::new(), 0);
+    let mut look = |who: String, text: &str, lines: &[&Value], prefix: &str, params: &[f64]| {
+        let written: String = lines.iter().map(|l| l.to_string()).collect();
+        let mut values = Vec::new();
+        lines.iter().for_each(|l| numbers(l, &mut values));
+        let has = |x: f64| values.iter().any(|v| [x, x * 100.0, 1.0 + x, 1.0 - x].iter().any(|y| (v - y).abs() < 1e-6));
+        for p in percents(text) {
+            seen += 1;
+            let (ok, name) = match p {
+                Ok(n) => {
+                    let near = written.match_indices(&format!("${prefix}.{n}")).any(|(i, s)| !written[i + s.len()..].starts_with(|c: char| c.is_ascii_digit()));
+                    (near || params.get(n - 1).is_none_or(|&x| has(x)), format!("#{n}"))
+                }
+                Err(x) => (has(x / 100.0) || x == 100.0, format!("{x} %")),
+            };
+            let key = format!("{who} {name}");
+            if !ok && !KNOWN.contains(&key.as_str()) {
+                missing.push(key);
+            }
+        }
+    };
+    let floats = |v: &Value| v.as_array().map(|l| l.iter().filter_map(Value::as_f64).collect::<Vec<_>>()).unwrap_or_default();
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    for c in list(&sheets["characters"]) {
+        for (version, id) in [("base", c["id"].to_string()), ("enhanced", format!("1{}", c["id"]))] {
+            let Some(lines) = base["persos"][&id].as_array() else { continue };
+            let all: Vec<&Value> = lines.iter().collect();
+            let from = |test: &dyn Fn(&str) -> bool| lines.iter().filter(|l| l["de"].as_array().unwrap().iter().any(|d| test(d.as_str().unwrap()))).collect::<Vec<_>>();
+            for s in list(&c[version]["skills"]) {
+                let params = list(&s["params"]);
+                let row = params.get(params.len().min(10).max(1) - 1).map(&floats).unwrap_or_default();
+                look(format!("{id} {}", s["id"]), s["desc"].as_str().unwrap_or(""), &all, &s["id"].to_string(), &row);
+            }
+            for p in list(&c[version]["points"]) {
+                look(format!("{id} trace {}", p["id"]), p["desc"].as_str().unwrap_or(""), &from(&|d| d.starts_with('t')), "-", &floats(&p["params"]));
+            }
+            for e in list(&c[version]["eidolons"]) {
+                let name = format!("e{}", e["rank"]);
+                look(format!("{id} {name}"), e["desc"].as_str().unwrap_or(""), &from(&|d| d == name), "-", &[]);
+            }
+        }
+    }
+    for c in list(&sheets["cones"]) {
+        if let Some(lines) = base["cones"][c["id"].to_string()].as_array() {
+            look(format!("cône {}", c["id"]), c["desc"].as_str().unwrap_or(""), &lines.iter().collect::<Vec<_>>(), "c", &floats(&c["params"][0]));
+        }
+    }
+    assert!(seen > 2500, "{seen} pourcentages lus");
+    assert!(missing.is_empty(), "{} pourcentages sur {seen} sans ligne dans la base :\n{}", missing.len(), missing.join("\n"));
+}

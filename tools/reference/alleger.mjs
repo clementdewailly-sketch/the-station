@@ -92,7 +92,7 @@ const ALTERATIONS = {
 const DOT = { brûlure: "Fire", stupéfaction: "Thunder", "faille du vent": "Wind", saignement: "Physical" };
 
 /** Montants que le script calcule pendant le combat, écrits à la main d'après le texte du jeu
- *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var » (`reste` : a des tests non traduits), ce qui change ou null], ou [« + », ligne].
+ *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var » (`reste` : a des tests non traduits ; `nu` : aucune condition hors traces et eidolons), ce qui change ou null], ou [« + », ligne].
  *  `quand` : condition écrite en clair, ajoutée à celles de la ligne ; elle remplace les tests du script non traduits (`reste`). */
 function completer(lignes, formules, id, nom) {
   let l = lignes;
@@ -101,7 +101,7 @@ function completer(lignes, formules, id, nom) {
     if (choix === "+") { l = [...l, change]; continue; }
     const { quand, ...suite } = change ?? {};
     const mets = change && suite;
-    const tests = choix.split(" ").map((t) => (t === "var" || t === "reste" ? (x) => x[t] : ((c, y) => (x) => va(x[c], y))(t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1).replaceAll("_", " "))));
+    const tests = choix.split(" ").map((t) => (t === "var" || t === "reste" ? (x) => x[t] : t === "nu" ? (x) => !x.reste && (x.si ?? []).every((y) => /^(sans )?[TE]\d$/.test(y)) : ((c, y) => (x) => va(x[c], y))(t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1).replaceAll("_", " "))));
     const bon = (x) => tests.every((t) => t(x));
     if (!l.some(bon)) { console.warn(`kits-formules.json : ${nom ?? id} « ${choix} » ne correspond plus à rien`); continue; }
     l = l.flatMap((x) => (!bon(x) ? [x] : mets === null ? [] : [Object.fromEntries(Object.entries({ ...x, ...("v" in mets ? { var: undefined } : {}), ...mets, ...(quand ? { si: uniq([...(mets.si ?? x.si ?? []), quand]), reste: undefined } : {}) }).filter(([, y]) => y !== null && y !== undefined))]));
@@ -269,7 +269,13 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
   l = l.filter((x) => !(x.a === "altération" && x.nom === "dégâts sur la durée" && x.v === undefined));
   // Les dégâts d'une technique ne valent qu'au combat qu'elle ouvre.
   for (const x of l) if (x.a === "dégâts" && x.type === "tech" && x.reste) { x.si = uniq([...(x.si ?? []), "technique utilisée"]); delete x.reste; }
-  l = completer(connus(l), formules, id, nom).map((x) => ({ ...x, v: chiffrer(x.v), plus: chiffrer(x.plus), max: chiffrer(x.max), duree: chiffrer(x.duree), chance: chiffrer(x.chance) }));
+  // Une ligne qui ne vient que d'une trace ou d'un eidolon dit toujours laquelle.
+  const nomme = (x) => {
+    const [d, ...autres] = x.de ?? [];
+    const e = /^[te]\d$/.test(d ?? "") && !autres.length && d.toUpperCase();
+    return e && !(x.si ?? []).includes(e) ? { ...x, si: [e, ...(x.si ?? [])] } : x;
+  };
+  l = completer(connus(l), formules, id, nom).map(nomme).map((x) => ({ ...x, v: chiffrer(x.v), plus: chiffrer(x.plus), max: chiffrer(x.max), duree: chiffrer(x.duree), chance: chiffrer(x.chance) }));
   // Ce qu'un eidolon ou une trace ajoute à une compétence se lit aussi depuis cet eidolon ou cette trace.
   for (const x of l) for (const c of x.si ?? []) if (/^[ET]\d$/.test(c) && x.de && !x.de.includes(c.toLowerCase())) x.de = [...x.de, c.toLowerCase()];
   // Une ligne sans origine vient d'une capacité que rien n'appelle : elle n'apprend rien au joueur.
