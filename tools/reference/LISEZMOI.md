@@ -82,8 +82,8 @@ Kits comparés aux textes du jeu : chaque pourcentage cité par un texte est che
 il en reste une centaine sans ligne, surtout des seuils, des chances, des plafonds et des ressources propres à un kit.
 Kits comparés à Prydwen (bénéficiaire, moment, durée, valeur) : Luciole, Ruan Mei, Tribbie, Sunday, Robin,
 Cérydra, Hyacine, Dahlia, Louve d'argent, Castorice, Cipher, Fugue, Hysilens, Cyrène, Jiaoqiu, Hanabi, Aglaé,
-Cygne noir, Achéron, Anaxa, Lingsha, Phaénon, Mydei. Les bénéficiaires de tous les kits ont été relus face
-aux textes. Les autres valeurs n'ont que le jeu pour source.
+Cygne noir, Achéron, Anaxa, Lingsha, Phaénon, Mydei. Une recherche par mots-clés a repéré les lignes dont
+le bénéficiaire ne collait pas au texte ; celles-là ont été relues une à une. Les autres valeurs n'ont que le jeu pour source.
 
 ## Pièges
 
