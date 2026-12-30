@@ -50,9 +50,18 @@ function qui(sur, malus) {
   return "autre";
 }
 
-/** Condition du script dite en clair ; null si elle n'a pas de traduction sûre. */
+/** Tests du script qui ne changent rien à l'effet : affichage, cible encore valable, camp déjà dit par « sur ». */
+const NEUTRES = /^!?\(?(SimulateSpeedUp\(\)|TargetValid\(\w+\)|HitAllCallBackStack\(\)|ConvertDamage\(\)|ContainsParamFlag\(CallBack_\w+\)|camp\(\w+, (ennemi|allié)\)|_originalDamage > 0)\)?$/;
+const FIXES = {
+  "flag(lanceur, ElationEchoPoint)": "Banger absolu actif", "flag(lanceur, Shield)": "protégé par un bouclier", "flag(défenseur, STAT_SpeedDown)": "cible ralentie",
+  "WaveCount(>, 1)": "vagues suivantes", "action(Elation)": "comicompétence", "action(Assist)": "compétence de soutien",
+  "TurnOwnerEntity(lanceur)": "pendant son tour", "!(TurnOwnerEntity(lanceur))": "hors de son tour", "TurnOwnerActionPhaseEnd()": "à la fin de son action",
+  "!(InsertAction() || InsertAction(UltraSkill))": "hors ultime et action insérée",
+};
+
+/** Condition du script dite en clair ; vide si elle ne change rien, null si elle n'a pas de traduction sûre. */
 export function clair(s) {
-  if (s.startsWith("!(") && s.endsWith(")")) { const c = clair(s.slice(2, -1)); return c && (/^(sans|hors) /.test(c) ? null : `sans ${c}`); }
+  if (s.startsWith("!(") && s.endsWith(")")) { const c = clair(s.slice(2, -1)); if (c === "") return c; return c && (/^(sans|hors|cible|vagues|à|pendant|protégé|contre) /.test(c) ? null : `sans ${c}`); }
   let m;
   if ((m = /^e\((\d)\)$/.exec(s))) return `E${m[1]}`;
   if ((m = /^tr\((\d)\)$/.exec(s))) return `T${m[1]}`;
@@ -60,6 +69,10 @@ export function clair(s) {
   if (/^MazeSkillAffectCurrentWave\(\)( && WaveCount\(==, 1\))?$/.test(s)) return "technique utilisée";
   if (/^action\((Normal|Skill|Ultra)\)( \|\| action\((Normal|Skill|Ultra)\))*$/.test(s)) return [...s.matchAll(/\((\w+)\)/g)].map((x) => ({ Normal: "ATQ normale", Skill: "compétence", Ultra: "ultime" })[x[1]]).join(" ou ");
   if (s === "type(fua)") return "attaque de suivi";
+  if (NEUTRES.test(s)) return "";
+  if (FIXES[s] !== undefined) return FIXES[s];
+  if ((m = /^StatusCount\((?:autre|cible|défenseur), >=, (\d)\)$/.exec(s))) return m[1] === "1" ? "cible affectée d'un malus" : `cible à ${m[1]} malus ou plus`;
+  if ((m = /^!faible\((?:autre|cible|défenseur), (\w+)\)$/.exec(s))) return `cible sans faiblesse (${m[1]})`;
   if ((m = /^(vit|pv|atk|dc|tc|rupture|energie)\((porteur|lanceur|autre|cible)\) (>=|<=|>|<) (-?[\d.]+)$/.exec(s))) {
     const pct = m[1] === "pv" && Number(m[4]) <= 1;
     return `${{ vit: "VIT", pv: "PV", atk: "ATQ", dc: "DGT crit.", tc: "taux crit.", rupture: "effet de rupture", energie: "énergie" }[m[1]]}${m[2] === "autre" || m[2] === "cible" ? " de la cible" : ""} ${{ ">=": "≥", "<=": "≤" }[m[3]] ?? m[3]} ${pct ? `${Math.round(m[4] * 100)} %` : m[4].replace(".", ",")}`;
@@ -78,23 +91,68 @@ const ALTERATIONS = {
 
 const DOT = { brûlure: "Fire", stupéfaction: "Thunder", "faille du vent": "Wind", saignement: "Physical" };
 
+/** Un coup entier répété (`n` : la valeur vaut pour chacun), ou une valeur partagée entre plusieurs coups
+ *  (`parts`, dont la somme fait 1). Un partage incomplet dans le script n'est pas dit. */
+function frappes(parts) {
+  if (!(parts?.length > 1)) return {};
+  const p = parts.map((x) => (typeof x === "string" && /^1 \/ \d+$/.test(x) ? 1 / Number(x.slice(4)) : x));
+  if (p.every((x) => x === 1)) return { n: p.length };
+  const total = p.reduce((s, x) => s + (typeof x === "number" ? x : NaN), 0);
+  return Math.abs(total - 1) < 0.011 ? { parts: p.map((x) => Math.round(x * 1000) / 1000) } : {};
+}
+
 /** Montants que le script calcule pendant le combat, écrits à la main d'après le texte du jeu
- *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var », ce qui change ou null], ou [« + », ligne]. */
-function completer(lignes, formules, id) {
+ *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var » (`reste` : a des tests non traduits ; `nu` : aucune condition hors traces et eidolons), ce qui change ou null], ou [« + », ligne].
+ *  `quand` : condition écrite en clair, ajoutée à celles de la ligne ; elle remplace les tests du script non traduits (`reste`). */
+function completer(lignes, formules, id, nom) {
   let l = lignes;
   const va = (x, y) => (Array.isArray(x) ? x : [x]).map(String).includes(y);
-  for (const [choix, mets] of formules) {
-    if (choix === "+") { l = [...l, mets]; continue; }
-    const tests = choix.split(" ").map((t) => (t === "var" ? (x) => x.var : ((c, y) => (x) => va(x[c], y))(t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1).replaceAll("_", " "))));
+  for (const [choix, change] of formules) {
+    if (choix === "+") { l = [...l, change]; continue; }
+    const { quand, ...suite } = change ?? {};
+    const mets = change && suite;
+    const tests = choix.split(" ").map((t) => (t === "var" || t === "reste" ? (x) => x[t] : t === "nu" ? (x) => !x.reste && (x.si ?? []).every((y) => /^(sans )?[TE]\d$/.test(y)) : ((c, y) => (x) => va(x[c], y))(t.slice(0, t.indexOf("=")), t.slice(t.indexOf("=") + 1).replaceAll("_", " "))));
     const bon = (x) => tests.every((t) => t(x));
-    if (!l.some(bon)) { console.warn(`kits-formules.json : ${id} « ${choix} » ne correspond plus à rien`); continue; }
-    l = l.flatMap((x) => (!bon(x) ? [x] : mets === null ? [] : [Object.fromEntries(Object.entries({ ...x, ...("v" in mets ? { var: undefined } : {}), ...mets }).filter(([, y]) => y !== null && y !== undefined))]));
+    if (!l.some(bon)) { console.warn(`kits-formules.json : ${nom ?? id} « ${choix} » ne correspond plus à rien`); continue; }
+    l = l.flatMap((x) => (!bon(x) ? [x] : mets === null ? [] : [Object.fromEntries(Object.entries({ ...x, ...("v" in mets ? { var: undefined } : {}), ...mets, ...(quand ? { si: uniq([...(mets.si ?? x.si ?? []), quand]), reste: undefined } : {}) }).filter(([, y]) => y !== null && y !== undefined))]));
   }
   return l;
 }
 
+const FIN_DE_TOUR = ["pendant son tour", "à la fin de son action"];
+/** Une même ligne n'est dite qu'une fois : le script l'écrit parfois deux fois (avance reportée à la fin de
+ *  l'action, branche avec et sans un eidolon, deux compétences qui font la même chose). */
+function reunir(lignes) {
+  const cle = (x, si) => JSON.stringify(Object.entries({ ...x, de: 0, si: si?.length ? [...si].sort() : 0 }).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const joindre = (l) => {
+    const m = new Map();
+    for (const x of l) {
+      const c = cle(x, x.si);
+      const y = m.get(c);
+      if (y) y.de = uniq([...(y.de ?? []), ...(x.de ?? [])]);
+      else m.set(c, { ...x });
+    }
+    return [...m.values()];
+  };
+  let l = joindre(lignes);
+  const cles = new Set(l.map((x) => cle(x, x.si)));
+  l = l.filter((x) => !(x.si?.some((s) => FIN_DE_TOUR.includes(s)) && cles.has(cle(x, x.si.filter((s) => !FIN_DE_TOUR.includes(s))))));
+  // Avec et sans l'eidolon, tout le reste égal : l'eidolon n'y change rien.
+  for (const x of [...l]) {
+    const e = x.si?.find((s) => /^sans [TE]\d$/.test(s) && x.si.filter((y) => /^sans /.test(y)).length === 1);
+    if (!e) continue;
+    const autre = x.si.map((s) => (s === e ? e.slice(5) : s));
+    const y = l.find((z) => cle(z, z.si) === cle(x, autre));
+    if (!y) continue;
+    l = l.filter((z) => z !== y);
+    x.si = x.si.filter((s) => s !== e);
+    if (!x.si.length) delete x.si;
+  }
+  return joindre(l);
+}
+
 /** `constantes` : paramètres qui ne changent pas avec le niveau (traces, eidolons, ensembles). */
-export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map(), { id = "", formules = [], connus = (x) => x } = {}) {
+export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map(), { id = "", nom, formules = [], connus = (x) => x } = {}) {
   const chiffrer = (x) => {
     if (Array.isArray(x)) return uniq(x.map(chiffrer));
     if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([c, y]) => [c, chiffrer(y)]));
@@ -155,7 +213,7 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
   };
   const conditions = (l) => {
     const dit = [], reste = [];
-    for (const s of uniq(l)) { const c = clair(chiffrer(s)); (c ? dit : reste).push(c ?? s); }
+    for (const s of uniq(l)) { const c = clair(chiffrer(s)); if (c !== "") (c ? dit : reste).push(c ?? s); }
     // « E6 » et « sans E6 » dans la même liste : deux branches du script, donc aucune condition.
     return { si: dit.filter((c) => !dit.includes(`sans ${c}`) && !(c.startsWith("sans ") && dit.includes(c.slice(5)))), reste: reste.length };
   };
@@ -237,7 +295,7 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
       part: energie && a.v === undefined && a.fixe === undefined && a.partFixe !== undefined ? 1 : undefined,
       fixe: energie && (a.fixe ?? a.partFixe) !== undefined ? 1 : undefined,
       mode: a.a === "action" && a.mode === "Set" ? "fixe" : undefined,
-      n: a.parts?.length > 1 ? a.parts.length : undefined,
+      ...frappes(a.parts),
       si: c.si.length ? c.si : undefined, reste: c.reste || undefined,
     };
     if (montant === "tous") lignes.push({ ...ligne, v: "tous" });
@@ -249,7 +307,18 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
   // Dans une compétence du mnémesprit, « soi » est le mnémesprit.
   const memo2 = (d) => /^\d{7}$/.test(d) && !d.startsWith(id);
   if (id) for (const x of l) if (x.de?.length && x.de.every(memo2)) x.sur = typeof x.sur === "string" ? x.sur.replace(/^soi$/, "esprit") : x.sur?.map((y) => (y === "soi" ? "esprit" : y));
-  l = completer(connus(l), formules, id).map((x) => ({ ...x, v: chiffrer(x.v), plus: chiffrer(x.plus), max: chiffrer(x.max), duree: chiffrer(x.duree), chance: chiffrer(x.chance) }));
+  // Un cumul ajouté à des dégâts sur la durée déjà dits n'en est pas une autre.
+  l = l.filter((x) => !(x.a === "altération" && x.nom === "dégâts sur la durée" && x.v === undefined));
+  // Les dégâts d'une technique ne valent qu'au combat qu'elle ouvre.
+  for (const x of l) if (x.a === "dégâts" && x.type === "tech" && x.reste) { x.si = uniq([...(x.si ?? []), "technique utilisée"]); delete x.reste; }
+  // Une ligne qui ne vient que d'une trace ou d'un eidolon dit toujours laquelle.
+  const nomme = (x) => {
+    const [d, ...autres] = x.de ?? [];
+    const e = /^[te]\d$/.test(d ?? "") && !autres.length && d.toUpperCase();
+    return e && !(x.si ?? []).includes(e) ? { ...x, si: [e, ...(x.si ?? [])] } : x;
+  };
+  l = completer(connus(l), formules, id, nom).map(nomme).map((x) => ({ ...x, v: chiffrer(x.v), plus: chiffrer(x.plus), max: chiffrer(x.max), duree: chiffrer(x.duree), chance: chiffrer(x.chance) }));
+  l = reunir(l);
   // Ce qu'un eidolon ou une trace ajoute à une compétence se lit aussi depuis cet eidolon ou cette trace.
   for (const x of l) for (const c of x.si ?? []) if (/^[ET]\d$/.test(c) && x.de && !x.de.includes(c.toLowerCase())) x.de = [...x.de, c.toLowerCase()];
   // Une ligne sans origine vient d'une capacité que rien n'appelle : elle n'apprend rien au joueur.
