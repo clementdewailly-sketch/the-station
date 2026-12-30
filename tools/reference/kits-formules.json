@@ -12,6 +12,8 @@
   ["+", {"de": ["100602"], "f": "res", "v": "-$100602.4", "sur": "ennemi", "malus": true, "duree": "$100602.3", "chance": "$100602.2", "si": ["pour le type de la faiblesse posée, si l'ennemi ne l'avait pas"]}]],
  "1008": [
   ["f=dgt", {"v": {"stat": "pvm", "taux": "$100804.1"}, "reste": null}]],
+ "1013": [
+  ["f=dgt si=T3", {"sur": "soi", "coups": "donnés", "types": ["ult"], "parPorteur": null, "pendant": null, "reste": null, "si": ["T3", "cible gelée"]}]],
  "1014": [
   ["a=dégâts sur=ennemi var", {"v": {"n": "$101402.1 + n * $101402.4", "par": "point de Résonance cardinale consommé"}, "n": null}],
   ["a=dégâts sur=voisins var", {"v": {"n": "$101402.2 + n * $101402.4", "par": "point de Résonance cardinale consommé"}, "n": null}],
@@ -37,6 +39,9 @@
   ["f=atk", {"v": {"stat": "pv", "taux": "$e4.1"}}]],
  "1111": [
   ["+", {"de": ["111104"], "a": "dégâts", "el": "Physical", "type": "dot", "v": {"n": "$111104.2", "note": "du Saignement déjà posé"}, "sur": "ennemi"}]],
+ "1112": [
+  ["f=dc types=fua", {"v": "$e1.1 * n", "max": "$e1.2"}],
+  ["f=vuln types=fua", {"parPorteur": null}]],
  "1202": [
   ["f=atk var", {"v": {"stat": "atk.base", "de": "cible", "taux": "$120202.2", "plafond": {"stat": "atk", "taux": "$120202.4"}}, "sur": "allié", "duree": "$120202.3", "pendant": null, "si": null}]],
  "1204": [
@@ -83,7 +88,8 @@
   ["+", {"de": ["122003"], "f": "efficacite", "v": "$122003.2", "sur": "soi", "pendant": true, "si": ["cible pas encore en Rupture de faiblesse"]}]],
  "1222": [
   ["f=atk.conv", {"f": "atk%", "de": ["t1"], "v": {"stat": "er", "taux": "$t1.1", "max": "$t1.3"}}],
-  ["f=soins.conv", {"de": ["t1"], "v": {"stat": "er", "taux": "$t1.2", "max": "$t1.4"}}]],
+  ["f=soins.conv", {"de": ["t1"], "v": {"stat": "er", "taux": "$t1.2", "max": "$t1.4"}}],
+  ["f=def% si=E1", {"sur": "ennemis", "malus": true, "parPorteur": null, "si": ["E1", "ennemi en Rupture de faiblesse"]}]],
  "1224": [
   ["+", {"de": ["122402"], "a": "dégâts", "type": "sup", "base": "atk", "v": "$122402.2", "sur": "ennemi", "si": ["Maître : Érudition, Destruction, Chasse, Souvenir ou Allégresse"]}],
   ["+", {"de": ["122402"], "f": "efficacite", "v": "$122402.3", "sur": "soi", "si": ["Maître : Harmonie, Nihilité, Préservation ou Abondance"]}]],
@@ -110,7 +116,18 @@
   ["+", {"de": ["e6"], "f": "dc.conv", "v": {"stat": "dc", "taux": "$e6.1"}, "sur": ["allié", "coéquipiers"], "si": ["E6"]}]],
  "1307": [
   ["f=dgt var", {"v": {"stat": "ehr", "taux": "$t3.1", "max": "$t3.2"}}],
-  ["a=dégâts type=dot var", {"v": {"n": "$130704.1 + $130704.3 * n", "par": "cumul d'Arcanes"}, "reste": null}]],
+  ["a=dégâts type=dot var", {"v": {"n": "$130704.1 + $130704.3 * n", "par": "cumul d'Arcanes"}, "reste": null}],
+  ["f=def% types=dot", {"sur": "soi", "coups": "donnés", "champ": "ennemi", "malus": null, "parPorteur": null, "reste": null, "si": ["cible avec assez de cumuls d'Arcanes, voir le texte"], "duree": null}],
+  ["f=res el=Wind coups=reçus", {"sur": "ennemis", "coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par la Faille du vent"]}],
+  ["f=res el=Wind sur=allié", null],
+  ["f=res el=Physical coups=reçus", {"sur": "ennemis", "coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par le Saignement"]}],
+  ["f=res el=Physical sur=allié", null],
+  ["f=res el=Fire coups=reçus", {"sur": "ennemis", "coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par la Brûlure"]}],
+  ["f=res el=Fire sur=allié", null],
+  ["f=res el=Thunder coups=reçus", {"sur": "ennemis", "coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par la Stupéfaction"]}],
+  ["f=res el=Thunder sur=allié", null]],
+ "1308": [
+  ["f=res de=130803", {"si": ["jusqu'à la fin de l'ultime"]}]],
  "1309": [
   ["f=atk.conv", {"de": ["130903"], "v": {"stat": "atk", "taux": "$130903.1", "plus": "$130903.3"}}]],
  "1310": [
@@ -131,7 +148,11 @@
   ["f=dc.conv", {"v": {"stat": "er", "taux": "$t1.3", "max": "$t1.4"}}],
   ["a=dégâts type=brk si=E6 sur=ennemi var", {"de": ["e6"], "v": ["$131504.1 * $e6.1", "$131504.2 * $e6.1", "$131504.3 * $e6.1"], "n": null}],
   ["a=dégâts type=brk si=E6 sur=voisins var", {"de": ["e6"], "v": ["$131504.1 * $e6.2", "$131504.2 * $e6.2", "$131504.3 * $e6.2"], "n": null}],
-  ["a=dégâts type=brk var", {"de": ["131504"], "v": ["$131504.1", "$131504.2", "$131504.3"], "n": null}]],
+  ["a=dégâts type=brk var", {"de": ["131504"], "v": ["$131504.1", "$131504.2", "$131504.3"], "n": null}],
+  ["f=vuln coups=reçus sur=ennemi si=sans_E4", {"sur": "soi", "coups": "donnés", "champ": "ennemi", "malus": null, "parPorteur": null, "reste": null}],
+  ["f=vuln coups=reçus sur=ennemi si=E4", {"sur": "soi", "coups": "donnés", "champ": "ennemi", "malus": null, "parPorteur": null, "reste": null}],
+  ["f=vuln coups=reçus sur=soi si=sans_E4", {"si": ["sans E4", "coups de l'ennemi en Confrontation"], "reste": null}],
+  ["f=vuln coups=reçus sur=soi si=E4", {"si": ["E4", "coups de l'ennemi en Confrontation"], "reste": null}]],
  "1317": [
   ["f=vuln", {"de": ["t3"], "types": ["brk"], "v": {"stat": "atk", "seuil": "$t3.2", "pas": 100, "gain": "$t3.3", "max": "$t3.4", "plus": "$t3.1"}, "duree": "$t3.5", "reste": null}],
   ["a=dégâts de=131712 var", {"de": ["131704"], "v": {"n": "$131704.3 + $131704.5 * n", "par": "point de charge"}}],
@@ -140,7 +161,9 @@
   ["a=dégâts de=131707 var", {"v": "$131707.3", "sur": "voisins"}],
   ["+", {"de": ["131718"], "a": "dégâts", "el": "Imaginary", "type": "basic", "base": "atk", "v": "$131718.1", "sur": "ennemi"}],
   ["+", {"de": ["131718"], "a": "dégâts", "el": "Imaginary", "type": "basic", "base": "atk", "v": "$131718.2", "sur": "voisins"}],
-  ["+", {"de": ["131718"], "a": "dégâts", "el": "Imaginary", "type": "basic", "base": "atk", "v": "$131718.3", "sur": "ennemis"}]],
+  ["+", {"de": ["131718"], "a": "dégâts", "el": "Imaginary", "type": "basic", "base": "atk", "v": "$131718.3", "sur": "ennemis"}],
+  ["f=vuln de=t3 malus=true", null],
+  ["f=vuln de=t3", {"malus": true, "parPorteur": null}]],
  "1321": [
   ["f=er.conv", {"de": ["t1"], "v": {"stat": "er", "taux": "$t1.1", "plus": "$t1.3"}}],
   ["a=énergie de=t3 var", null],
@@ -173,7 +196,9 @@
  "1405": [
   ["f=dgt var", {"v": "$140504.1"}],
   ["f=res var", null],
-  ["+", {"de": ["140504"], "a": "altération", "nom": "faiblesse", "sur": "ennemi", "malus": true, "duree": "$140504.2"}]],
+  ["+", {"de": ["140504"], "a": "altération", "nom": "faiblesse", "sur": "ennemi", "malus": true, "duree": "$140504.2"}],
+  ["f=dgt de=140504", {"sur": "soi", "coups": "donnés", "reste": null, "si": ["cible avec 5 types de faiblesse ou plus"]}],
+  ["f=montant de=e6", {"f": "initiaux", "v": "$e6.1", "si": ["E6"], "reste": null}]],
  "1406": [
   ["+", {"de": ["140603"], "a": "dégâts", "type": "reel", "v": {"n": "$140603.2", "note": "des DGT enregistrés par le talent"}, "sur": "ennemi"}],
   ["+", {"de": ["140603"], "a": "dégâts", "type": "reel", "v": {"n": "$140603.3", "note": "des DGT enregistrés par le talent, à parts égales"}, "sur": ["ennemi", "voisins"]}]],
@@ -293,7 +318,9 @@
  "1504": [
   ["f=def% var", {"v": "-$150402.4"}],
   ["f=res var", {"de": ["e6"], "v": "-$e6.1"}],
-  ["f=dgt types=fua var", {"de": ["t2"], "v": {"n": "$t2.1 + $t2.3 * n", "par": "cumul de Gourmandise"}}]],
+  ["f=dgt types=fua var", {"de": ["t2"], "v": {"n": "$t2.1 + $t2.3 * n", "par": "cumul de Gourmandise"}}],
+  ["f=vuln v=0.36", {"si": ["E1", "cible à 50 % de ses PV ou moins"], "reste": null}],
+  ["f=vuln v=0.24", {"si": ["E1", "cible au-dessus de 50 % de ses PV"], "reste": null}]],
  "1505": [
   ["f=panache.compte", null],
   ["f=allegresse var", {"v": {"stat": "dc", "taux": "$150504.5"}, "reste": null}],
@@ -311,7 +338,8 @@
   ["f=jauge2.max var", null],
   ["f=allegresse var", {"v": {"stat": "vit", "seuil": "$t1.1", "pas": "$t1.3", "gain": "$t1.4", "excedent": "$t1.5", "plus": "$t1.2"}, "reste": null}],
   ["f=panache.compte+", null],
-  ["+", {"de": ["150603"], "a": "dégâts", "type": "reel", "v": {"n": "$150603.5", "note": "des DGT infligés à la cible"}, "sur": "ennemi", "si": ["l'un des effets au hasard"]}]],
+  ["+", {"de": ["150603"], "a": "dégâts", "type": "reel", "v": {"n": "$150603.5", "note": "des DGT infligés à la cible"}, "sur": "ennemi", "si": ["l'un des effets au hasard"]}],
+  ["f=res si=E6", {"si": ["E6", "sa RÉS de base est déjà à 0, sinon elle passe à 0"], "reste": null}]],
  "1508": [
   ["f=dc var", {"v": "$150804.3"}],
   ["+", {"de": ["150805"], "a": "dégâts", "el": "Quantum", "base": "atk", "v": {"n": "$150805.4", "note": "part d'Archer"}, "sur": "ennemis"}]],
@@ -426,7 +454,12 @@
   ["f=vuln var", {"v": "$1130703.3"}],
   ["+", {"de": ["e4"], "f": "vuln", "v": "$e4.1", "sur": "ennemis", "malus": true, "duree": "$1130703.2", "si": ["E4"]}],
   ["f=dgt var", {"v": {"stat": "ehr", "taux": "$t3.1", "max": "$t3.2"}}],
-  ["a=dégâts type=dot var", {"v": {"n": "$1130704.1 + $1130704.3 * n", "par": "cumul d'Arcanes"}}]],
+  ["a=dégâts type=dot var", {"v": {"n": "$1130704.1 + $1130704.3 * n", "par": "cumul d'Arcanes"}}],
+  ["f=res el=Wind", {"coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par la Faille du vent"]}],
+  ["f=res el=Physical", {"coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par le Saignement"]}],
+  ["f=res el=Fire", {"coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par la Brûlure"]}],
+  ["f=res el=Thunder", {"coups": null, "malus": true, "reste": null, "si": ["E1", "ennemi affecté par la Stupéfaction"]}],
+  ["f=def% de=1130704", {"sur": "soi", "coups": "donnés", "champ": "ennemi", "types": ["dot"], "reste": null, "si": ["DGT sur la durée des Arcanes"]}]],
  "11310": [
   ["a=énergie de=1131004 var", {"v": {"n": "$1131004.2", "note": "complète l'énergie jusqu'à ce niveau en début de combat"}, "part": 1, "reste": null}],
   ["f=reduction", {"de": ["1131004"], "v": {"stat": "pvm", "taux": "$1131004.1 / (1 - $1131004.3)", "max": "$1131004.1", "note": "toujours au plus haut en Combustion complète"}}],
@@ -443,6 +476,8 @@
   ["f=dgt", {"v": {"stat": "energie", "pas": 1, "gain": "$c.1", "statMax": "$c.2"}}]],
  "21043": [
   ["f=dgt", {"v": {"n": "$c.2 * n", "par": "personnage sous bouclier"}, "reste": null}]],
+ "23016": [
+  ["f=dc", {"reste": null, "si": ["attaque de suivi"]}]],
  "23018": [
   ["f=dgt", {"v": {"stat": "energie", "pas": 1, "gain": "$c.2", "statMax": "$c.3"}}]],
  "23022": [
@@ -453,6 +488,8 @@
  "23036": [
   ["f=dc", {"v": "$c.4 * n", "sur": "soi+esprit", "max": "$c.2"}],
   ["f=dgt", {"v": "$c.3 * n", "types": ["basic"], "max": "$c.2"}]],
+ "23041": [
+  ["f=dgt", {"si": ["cible avec une faiblesse posée par le porteur"], "reste": null}]],
  "23047": [
   ["f=vuln", {"v": "$c.4 * n", "max": "$c.5"}]],
  "23051": [
@@ -462,6 +499,8 @@
   ["f=vuln", {"v": ["$c.3", "$c.3 * (1 + $c.4)"], "si": ["la seconde valeur avec Vide et Vers"]}]],
  "23058": [
   ["f=regen var", {"v": {"stat": "energie", "seuil": "$c.5", "pas": 10, "gain": "$c.6", "excedent": "$c.7"}}]],
+ "23059": [
+  ["f=dc v=$c.5", {"sur": "soi", "coups": "donnés", "champ": "ennemi", "malus": null, "parPorteur": null, "reste": null, "si": ["cible en Purgatoire"]}]],
  "23062": [
   ["f=dgt", {"v": {"stat": "énergie consommée", "pas": 1, "gain": "$c.3", "max": "$c.6"}, "reste": null}]]
 }
