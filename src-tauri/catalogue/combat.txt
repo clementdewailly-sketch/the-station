@@ -638,7 +638,13 @@ char 1404 { role dps          # Mydei
   var charge max 200; var ven; var busy
   use kingslayer if ven > 0
   use skill
-  pass hp% 0.5, def 0 - self.def if ven > 0
+  # La moitié de tous ses PV max, pas seulement des PV de base (HPConvert).
+  pass hp 0.5 * self.hp, def 0 - self.def if ven > 0
+  # Ses PV max sans ce gain : la troisième trace ne compte que ceux-là.
+  ab mesure { pleins = min(40, max(0, self.hp / (ven > 0 ? 1.5 : 1) - 4000) / 100) }
+  var pleins
+  on start { do mesure }
+  on allyturn { do mesure }
   basic { hit one $1 hp }
   skill { lose self $3 * self.curhp; hit one $1 hp; hit adj $2 hp }
   ab kingslayer skill 9 { lose self $3 * self.curhp; hit one $1 hp; hit adj $2 hp }
@@ -646,11 +652,15 @@ char 1404 { role dps          # Mydei
   ab godslayer skill 11 { if don == 0 { charge -= $3 * (e(6) ? 0.6667 : 1) }
     if e(1) { hit foes $1 + 0.3 hp } else { hit one $1 hp; hit adj $2 hp } }
   ult { heal self $3 * self.hp; charge += $5; hit one $1 hp; hit adj $2 hp; do check }
-  on hploss if same(src, self) && busy == 0 { charge += n / self.hp * 100 * (tr(3) ? 1 + 0.025 * min(40, max(0, self.hp - 4000) / 100) : 1); do check }
+  on hploss if same(src, self) && busy == 0 { charge += n / self.hp * 100 * (tr(3) ? 1 + 0.025 * pleins : 1); do check }
   ab check { if ven == 0 && charge >= 100 { ven = 1; charge -= 100; heal self $04.1 * self.hp; adv self 1 }
     if ven > 0 && charge >= $04.3 * (e(6) ? 0.6667 : 1) { busy = 1; do godslayer; busy = 0 } }
-  t3 { pass cr min(40, max(0, self.hp - 4000) / 100) * 0.012; pass inheal min(40, max(0, self.hp - 4000) / 100) * 0.0075 }
-  e2 { pass defign 0.15 if ven > 0; on healed if same(tgt, self) { charge += min(20, 0.4 * n / self.hp * 100) } }
+  t3 { pass cr pleins * 0.012; pass inheal pleins * 0.0075 }
+  # Quarante points au plus par action.
+  var rendu
+  e2 { pass defign 0.15 if ven > 0
+    on healed if same(tgt, self) && busy == 0 { charge += min(max(0, 40 - rendu), 0.4 * n / self.hp * 100); rendu += 0.4 * n / self.hp * 100; do check }
+    on allycast { rendu = 0 } on foeturnend { rendu = 0 } }
   e4 { pass cd 0.3 if ven > 0; on struck if ven > 0 { heal self 0.1 * w * self.hp } }
   e6 { on start { ven = 1 } }
   var tenu
@@ -782,10 +792,11 @@ char 1309 { role support vise skill soi ult soi      # Robin
   pass dmg $02.1 to allies if skillon > 0
   pass cd $1 to allies
   ultif sing == 0
-  ult { sing = 1; if e(4) { cleanse allies 1 } adv mates 1; pause self; summon concert }
+  var lune
+  ult { sing = 1; lune = 8; if e(4) { cleanse allies 1 } adv mates 1; pause self; summon concert }
   timer concert spd $03.2 { on turn { sing = 0; resume owner; adv owner 9; dismiss concert } }
   pass atk $03.1 * self.atk + $03.3, cd.fua tr(2) ? 0.25 : 0, pen e(1) ? 0.24 : 0, spd% e(2) ? 0.16 : 0 to allies if sing > 0
-  on allyattack { energy self $2 + (e(2) ? 1 : 0); if sing > 0 { hit tgt $03.4 atk as add crit $03.5, $03.6 + (e(6) ? 4.5 : 0) } }
+  on allyattack { energy self $2 + (e(2) ? 1 : 0); if sing > 0 { hit tgt $03.4 atk as add crit $03.5, $03.6 + (e(6) && lune > 0 ? 4.5 : 0); lune -= 1 } }
   t1 { on start { adv self 0.25 } }
   pass steady 1 if sing > 0
   e4 { pass eres 0.5 to allies if sing > 0 }
@@ -1326,14 +1337,15 @@ char 1006 { role support      # Loup d'argent
     repeat 3 { if mis == 0 { do essai } }
     if mis == 0 { mis = -1; do essai } }
   ab essai {
-    if tir == 0 && (mis < 0 || !has(tgt, bugdef)) { mis = 1; debuff tgt defdown $04.2 dur $04.5 id bugdef chance $04.4 }
-    else if tir == 1 && (mis < 0 || !has(tgt, bugatk)) { mis = 1; debuff tgt dmgdown $04.1 dur $04.5 id bugatk chance $04.4 }
-    else if tir == 2 && (mis < 0 || !has(tgt, bugvit)) { mis = 1; debuff tgt spd% -$04.3 dur $04.5 id bugvit chance $04.4 }
+    if tir == 0 && (mis < 0 || !has(tgt, bugdef)) { mis = 1; debuff tgt defdown $04.2 dur $04.5 + (tr(1) ? 1 : 0) id bugdef chance $04.4 }
+    else if tir == 1 && (mis < 0 || !has(tgt, bugatk)) { mis = 1; debuff tgt dmgdown $04.1 dur $04.5 + (tr(1) ? 1 : 0) id bugatk chance $04.4 }
+    else if tir == 2 && (mis < 0 || !has(tgt, bugvit)) { mis = 1; debuff tgt spd% -$04.3 dur $04.5 + (tr(1) ? 1 : 0) id bugvit chance $04.4 }
     tir = tir >= 2 ? 0 : tir + 1 }
   ab bugs { tir = floor(rand * 3)
-    if tir == 0 { debuff foes defdown $04.2 dur $04.5 id bugdef chance $04.4 }
-    else if tir == 1 { debuff foes dmgdown $04.1 dur $04.5 id bugatk chance $04.4 }
-    else { debuff foes spd% -$04.3 dur $04.5 id bugvit chance $04.4 } }
+    # Trace 1 : un tour de plus.
+    if tir == 0 { debuff foes defdown $04.2 dur $04.5 + (tr(1) ? 1 : 0) id bugdef chance $04.4 }
+    else if tir == 1 { debuff foes dmgdown $04.1 dur $04.5 + (tr(1) ? 1 : 0) id bugatk chance $04.4 }
+    else { debuff foes spd% -$04.3 dur $04.5 + (tr(1) ? 1 : 0) id bugvit chance $04.4 } }
   var tir; var mis
   t1 { on break { do bug } }
   t2 { on start { energy self 20 } on turn { energy self 5 } }
