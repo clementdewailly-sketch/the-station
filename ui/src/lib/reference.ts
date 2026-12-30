@@ -32,7 +32,7 @@ export interface KitLine {
   de: string[];
   /** Effet : le facteur du calcul où il entre. */
   f?: string;
-  /** Action : dégâts, soin, bouclier, action, énergie, pc, purge, perte, altération. */
+  /** Action : dégâts, soin, bouclier, action, tour, énergie, pc, purge, perte, altération, détail (`nom` : ce que vaut `v`). */
   a?: string;
   /** Altération posée : brûlure, stupéfaction, faille du vent, saignement, gel, faiblesse, provocation… */
   nom?: string;
@@ -43,6 +43,8 @@ export interface KitLine {
   /** Le montant dépend du combat : la valeur n'est pas donnée. */
   var?: 1;
   plus?: RefValue;
+  /** Détail compté en points, en tours, en cumuls… et non en pourcentage. */
+  unite?: string;
   sur?: string | string[];
   /** Lu pendant le calcul d'un coup : ceux que le porteur donne, ou ceux qu'il reçoit. */
   coups?: "donnés" | "reçus";
@@ -65,8 +67,10 @@ export interface KitLine {
   /** Énergie : `part` = part de l'énergie max ; `fixe` = la régénération d'énergie n'y change rien. */
   fixe?: 1;
   mode?: "fixe";
-  /** Nombre de coups. */
+  /** Donné tant de fois, au montant entier à chaque fois. */
   n?: number;
+  /** Montant partagé entre plusieurs coups : la part de chacun (somme 1). */
+  parts?: number[];
   si?: string[];
   /** Conditions du script sans traduction : le texte de la compétence les dit. */
   reste?: number;
@@ -165,9 +169,9 @@ export const factorNames: Record<string, string> = {
   "atk%": "ATQ", atk: "ATQ fixe", "atk.conv": "ATQ convertie", "def%": "DÉF", def: "DÉF fixe", "def.fixe": "DÉF imposée", "pv%": "PV max", pv: "PV max fixes", "pv.conv": "PV max convertis",
   "pv.bloques": "PV max bloqués", "vit%": "VIT", vit: "VIT fixe", "vit.conv": "VIT convertie", "vit.base": "VIT de base", "vit.fixe": "VIT imposée", tc: "taux CRIT", "tc.conv": "taux CRIT converti", "tc.fixe": "taux CRIT imposé",
   "crit.force": "coup critique garanti", dc: "DGT CRIT", "dc.conv": "DGT CRIT convertis", "dc.fixe": "DGT CRIT imposés", dgt: "DGT infligés", "dgt.dot": "DGT sur la durée", "dgt.rupture": "DGT de Rupture",
-  initiaux: "part des DGT initiaux", "mult+": "multiplicateur de l'attaque", transfert: "des DGT subis reportés sur ce personnage", barre: "de la robustesse max, en barre supplémentaire", vuln: "DGT subis", reduction: "réduction des DGT subis", affaiblissement: "affaiblissement", pen: "PÉN de RÉS", res: "RÉS", er: "effet de Rupture", "er.conv": "effet de Rupture converti",
+  initiaux: "part des DGT initiaux", "mult+": "multiplicateur de l'attaque", controle: "résistance aux effets de contrôle", transfert: "des DGT subis reportés sur ce personnage", barre: "de la robustesse max, en barre supplémentaire", vuln: "DGT subis", reduction: "réduction des DGT subis", affaiblissement: "affaiblissement", pen: "PÉN de RÉS", res: "RÉS", er: "effet de Rupture", "er.conv": "effet de Rupture converti",
   efficacite: "efficacité de Rupture de faiblesse", "robustesse.hors.faiblesse": "robustesse réduite hors faiblesse", "robustesse.subie": "robustesse perdue", ehr: "chances d'application des effets", eres: "RÉS aux effets",
-  regen: "régénération d'énergie", "energie.max": "énergie max", "jauge.max": "jauge max", "jauge2.max": "jauge max", soins: "soins prodigués", "soins.conv": "soins prodigués convertis", "soins.recus": "soins reçus",
+  regen: "régénération d'énergie", "energie.max": "énergie max", jauge: "gain de jauge", "jauge.max": "jauge max", "jauge2.max": "jauge max", soins: "soins prodigués", "soins.conv": "soins prodigués convertis", "soins.recus": "soins reçus",
   boucliers: "boucliers donnés", "agressivite%": "agressivité", "agressivite.base": "agressivité de base", allegresse: "allégresse", "allegresse.conv": "allégresse convertie", egaiement: "DGT d'allégresse",
   "panache.compte": "Panache compté", "panache.compte+": "Panache compté", "panache.actif": "Panache pris en compte", montant: "DGT ajoutés",
 };

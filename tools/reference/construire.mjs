@@ -9,7 +9,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { alleger } from "./alleger.mjs";
-import { Lecteur, TYPES } from "./lire.mjs";
+import { facteur, Lecteur, TYPES } from "./lire.mjs";
 import { communs, net, publier, source, v } from "./source.mjs";
 
 const args = process.argv.slice(2);
@@ -163,8 +163,24 @@ const leger = { persos: {}, cones: {}, ensembles: {} };
 for (const [id, k] of Object.entries(sortieBase.persos)) leger.persos[id] = connus(alleger(k, undefined, genres, { id, formules: formules[id], connus }));
 // La Pionnière du Souvenir partage le script et le mnémesprit du Pionnier : seuls les numéros de ses compétences changent.
 if (leger.persos["8007"]) leger.persos["8008"] = JSON.parse(JSON.stringify(leger.persos["8007"]).replace(/(?<!\d)8007(?=\d\d(?!\d))/g, "8008"));
-for (const [id, k] of Object.entries(sortieBase.cones)) leger.cones[id] = alleger(k, {}, undefined, { formules: formules[id] });
-for (const [id, l] of Object.entries(sortieBase.ensembles)) leger.ensembles[id] = Object.fromEntries(Object.entries(l).map(([n, k]) => [n, alleger(k, { [`s${n}`]: k.parametres }, undefined, { formules: formules[`${id}.${n}`] })]));
+/** Deux paramètres du cône ont le même montant : numéro que donne le texte. */
+const NUMEROS = { "23005 ehr": 4, "23009 pv%": 2, "23066 regen": 5 };
+/** Bonus fixes d'un cône ou d'un ensemble, que le jeu range hors des scripts. */
+const permanents = (stats, de, montant) => (stats ?? []).map(({ stat, v }, i) => {
+  const [f, el] = facteur(stat);
+  return { de: [de], f, ...(el ? { el } : {}), v: montant(v, i), sur: "soi" };
+});
+for (const [id, k] of Object.entries(sortieBase.cones)) {
+  // Le même montant que l'un des paramètres, à tous les rangs : on cite le paramètre.
+  const citer = (v, i) => {
+    const dit = NUMEROS[`${id} ${facteur(k.stats[0][i].stat)[0]}`];
+    if (dit) return `$c.${dit}`;
+    const n = (k.parametres[0] ?? []).findIndex((_, j) => k.parametres.every((p, r) => Math.abs(p[j] - k.stats[r][i].v) < 1e-6));
+    return n < 0 ? v : `$c.${n + 1}`;
+  };
+  leger.cones[id] = [...permanents(k.stats?.[0], "c", citer), ...alleger(k, {}, undefined, { nom: id, formules: formules[id] })];
+}
+for (const [id, l] of Object.entries(sortieBase.ensembles)) leger.ensembles[id] = Object.fromEntries(Object.entries(l).map(([n, k]) => [n, [...permanents(k.stats, `s${n}`, (v) => v), ...alleger(k, { [`s${n}`]: k.parametres }, undefined, { nom: `${id}.${n}`, formules: formules[`${id}.${n}`] })]]));
 if (!seul) publier(sortie, leger);
 const m = new Map();
 for (const g of ["persos", "cones"]) for (const [id, k] of Object.entries(sortieBase[g])) for (const [n, c] of Object.entries(k.manques)) m.set(n, [...(m.get(n) ?? []), id]);
