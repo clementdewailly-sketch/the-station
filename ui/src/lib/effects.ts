@@ -78,7 +78,8 @@ function whatOf(l: KitLine, params: Params): string {
     return `${value ? `${sign}${value} ` : ""}${value ? name : capital(name)}${el ? ` (${el})` : ""}${on}${kinds.length ? `, pour : ${list.format(kinds)}` : ""}${value ? "" : ", montant selon le combat"}`;
   }
   const share = value ?? "Montant selon le combat";
-  const base = value && l.base && bases[l.base] ? ` ${bases[l.base]}` : "";
+  const plus = valueText(l.plus, true, params);
+  const base = `${value && l.base && bases[l.base] ? ` ${bases[l.base]}` : ""}${value && plus ? ` + ${plus}` : ""}`;
   const less = value?.startsWith("−") ?? false;
   const bare = value?.replace("−", "") ?? "";
   switch (l.a) {
@@ -86,14 +87,15 @@ function whatOf(l: KitLine, params: Params): string {
       const kind = [l.type && typeNames[l.type], element(l.el)].filter(Boolean).join(", ");
       return `Dégâts : ${value ? share + base : "montant selon le combat"}${kind ? ` (${kind})` : ""}${l.n ? `, ${l.n} coups` : ""}`;
     }
-    case "soin": return `Soin : ${value ? share + base : "montant selon le combat"}`;
+    case "soin": return `Soin : ${value ? share + base : plus ? `${plus} PV` : "montant selon le combat"}`;
     case "bouclier": return `Bouclier : ${value ? share + base : "montant selon le combat"}`;
     case "perte": return `Perte de PV : ${value ? share + base : "montant selon le combat"}`;
     case "énergie": return value ? `${less ? "−" : "+"}${bare}${l.part ? " de l'énergie max" : " d'énergie"}${l.fixe ? ", sans effet de la régénération d'énergie" : ""}` : "Énergie, montant selon le combat";
     case "pc": return value ? `${less ? "−" : "+"}${bare} point${bare === "1" ? "" : "s"} de compétence` : "Points de compétence";
     case "action": return l.v === 0 && l.mode === "fixe" ? "Agit immédiatement" : value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
+    case "tour": return "Tour supplémentaire";
     case "purge": return l.v === "tous" ? "Retire tous les malus" : "Retire des effets";
-    case "détail": return `${capital(l.nom ?? "")} : ${share}`;
+    case "détail": return `${capital(l.nom ?? "")} : ${l.unite ? `${valueText(l.v, true, params)} ${l.unite}` : share}`;
     default: return "";
   }
 }

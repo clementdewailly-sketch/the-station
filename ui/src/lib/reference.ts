@@ -32,7 +32,7 @@ export interface KitLine {
   de: string[];
   /** Effet : le facteur du calcul où il entre. */
   f?: string;
-  /** Action : dégâts, soin, bouclier, action, énergie, pc, purge, perte, altération, détail (`nom` : ce que vaut `v`). */
+  /** Action : dégâts, soin, bouclier, action, tour, énergie, pc, purge, perte, altération, détail (`nom` : ce que vaut `v`). */
   a?: string;
   /** Altération posée : brûlure, stupéfaction, faille du vent, saignement, gel, faiblesse, provocation… */
   nom?: string;
@@ -43,6 +43,8 @@ export interface KitLine {
   /** Le montant dépend du combat : la valeur n'est pas donnée. */
   var?: 1;
   plus?: RefValue;
+  /** Détail compté en points, en tours, en cumuls… et non en pourcentage. */
+  unite?: string;
   sur?: string | string[];
   /** Lu pendant le calcul d'un coup : ceux que le porteur donne, ou ceux qu'il reçoit. */
   coups?: "donnés" | "reçus";

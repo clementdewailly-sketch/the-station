@@ -36,6 +36,8 @@ struct Effect {
     /// Types de dégâts et éléments ; vide : tous.
     kinds: BTreeSet<String>,
     turns: Vec<f64>,
+    /// Ne fait pas un écart à lui seul : il montre seulement que le simulateur a bien l'effet.
+    quiet: bool,
 }
 
 const LIMIT: usize = 200;
@@ -131,6 +133,7 @@ fn names(s: Stat) -> Vec<&'static str> {
         Stat::Ela | Stat::ElaConv => vec!["allegresse", "allegresse.conv"],
         Stat::Merry => vec!["egaiement"],
         Stat::Mult => vec!["initiaux", "mult+"],
+        Stat::True | Stat::SBreak => vec!["dégâts"],
         Stat::Dr => vec!["reduction", "vuln", "res"],
         // Marques, état du moteur, dégâts réels (une ligne « dégâts » de la base), exo-rupture.
         _ => vec![],
@@ -177,20 +180,22 @@ impl Reader {
             if values.is_empty() {
                 continue;
             }
-            let who = if own || cond.is_some_and(own_only) {
+            let who = if names == ["dégâts"] {
+                For::Team
+            } else if own || cond.is_some_and(own_only) {
                 For::Own
             } else if foe && !matches!(m.stat, Stat::Cr | Stat::Cd | Stat::Dmg) {
                 For::Foe
             } else {
                 For::Team
             };
-            let mut kinds = kinds(m.mask);
+            let mut kinds = if names == ["dégâts"] { BTreeSet::new() } else { kinds(m.mask) };
             match m.stat {
                 Stat::BrkDmg => drop(kinds.remove("brk")),
                 Stat::Merry => drop(kinds.remove("ela")),
                 _ => {}
             }
-            self.out.push(Effect { names, label: format!("{:?}", m.stat).to_lowercase(), values, who: if sel == Sel::Memos { [For::Own, For::Team].into() } else { [who].into() }, kinds, turns: turns.clone() });
+            self.out.push(Effect { names, label: format!("{:?}", m.stat).to_lowercase(), values, who: if sel == Sel::Memos { [For::Own, For::Team].into() } else { [who].into() }, kinds, turns: turns.clone(), quiet: false });
         }
     }
 
@@ -205,23 +210,61 @@ impl Reader {
                     self.block(no);
                 }
                 Stmt::Repeat { body, .. } => self.block(body),
+                Stmt::Ward { sel, n, .. } => self.act("controle", *sel, n),
+                Stmt::Energy { sel, n, .. } => self.act("énergie", *sel, n),
+                Stmt::Sp(n) => self.act("pc", Sel::Allies, n),
+                Stmt::Adv { sel, by, .. } => self.act("action", *sel, by),
+                Stmt::Heal { sel, n } | Stmt::Mend { sel, n } => self.act("soin", *sel, n),
+                Stmt::Shield { sel, n, .. } => self.act("bouclier", *sel, n),
+                Stmt::Hit { sel, mult, .. } | Stmt::Dot { sel, mult, .. } | Stmt::Shatter { sel, mult, .. } => self.act("dégâts", *sel, mult),
+                Stmt::Proc { sel, frac, .. } => self.act("dégâts", *sel, frac),
+                Stmt::Extra { sel } => self.act("tour", *sel, &Expr::Num(1.0)),
+                Stmt::AhaAdv(n) => self.act("action", Sel::One(Who::Me), n),
+                Stmt::Aha { .. } => self.act("tour", Sel::One(Who::Me), &Expr::Num(1.0)),
                 _ => {}
             }
         }
+    }
+
+    /// Ce qu'une capacité fait sur le moment : dégâts, soin, énergie, point de compétence…
+    fn act(&mut self, name: &'static str, sel: Sel, n: &Expr) {
+        let mut values = amounts(n);
+        if values.is_empty() {
+            return;
+        }
+        // Avancer de 100 % ou plus : agir immédiatement.
+        if name == "action" {
+            values.iter_mut().for_each(|x| *x = x.abs().min(1.0));
+        }
+        // Des dégâts frappent toujours l'ennemi, les points de compétence sont à toute l'équipe.
+        let who = match sel {
+            _ if matches!(name, "dégâts" | "pc") => For::Team,
+            Sel::One(Who::Me | Who::Owner | Who::Memo) | Sel::Pair => For::Own,
+            _ => For::Team,
+        };
+        let names = if name == "tour" { vec!["tour", "action"] } else { vec![name] };
+        self.out.push(Effect { names, label: name.into(), values, who: [who].into(), kinds: BTreeSet::new(), turns: vec![], quiet: false });
     }
 
     fn entity(&mut self, e: &Entity) {
         for (stat, e) in [(Stat::Hp, &e.hp), (Stat::Spd, &e.spd)] {
             if let Some(e) = e.as_ref().filter(|e| !amounts(e).is_empty()) {
                 let own = if stat == Stat::Hp { "pv.conv" } else { "vit.base" };
-                self.out.push(Effect { names: [names(stat), vec![own]].concat(), label: format!("{stat:?} esprit").to_lowercase(), values: amounts(e), who: [For::Own].into(), kinds: BTreeSet::new(), turns: vec![] });
+                self.out.push(Effect { names: [names(stat), vec![own]].concat(), label: format!("{stat:?} esprit").to_lowercase(), values: amounts(e), who: [For::Own].into(), kinds: BTreeSet::new(), turns: vec![], quiet: false });
             }
         }
         for p in &e.passives {
             self.mods(p.sel, &p.mods, p.cond.as_ref(), vec![]);
         }
         e.handlers.iter().for_each(|h| self.block(&h.body));
-        e.abilities.iter().for_each(|a| self.block(&a.body));
+        for a in &e.abilities {
+            self.block(&a.body);
+            // L'énergie d'une attaque vient des fiches du jeu : la base n'en parle que si le texte le fait.
+            if let Some(n) = &a.energy {
+                self.act("énergie", Sel::One(Who::Me), n);
+                self.out.last_mut().unwrap().quiet = true;
+            }
+        }
     }
 
     fn script(&mut self, s: &Script) {
@@ -364,15 +407,27 @@ struct Line {
     text: String,
 }
 
+/// Actions de la base qui ont leur instruction dans `combat.txt`.
+const ACTS: [&str; 7] = ["tour", "dégâts", "soin", "bouclier", "énergie", "pc", "action"];
+
 fn lines(l: &Value, levels: &[Param]) -> Vec<Line> {
     l.as_array()
         .into_iter()
         .flatten()
         .filter_map(|x| {
-            let f = x["f"].as_str()?.to_string();
+            // Un dégât sur la durée posé sur l'ennemi : `dot` dans combat.txt.
+            let act = x["a"].as_str().map(|a| if a == "altération" && !x["v"].is_null() { "dégâts" } else { a }).filter(|a| ACTS.contains(a));
+            let f = x["f"].as_str().or(act)?.to_string();
             let mut values = Vec::new();
             read_values(&x["v"], &x["max"], levels, &mut values);
             values.retain(|v| v.abs() > 1e-9);
+            if act.is_some() {
+                read_values(&x["plus"], &Value::Null, levels, &mut values);
+            }
+            // « Agit immédiatement ».
+            if f == "action" && x["mode"] == "fixe" {
+                values = vec![1.0];
+            }
             let mut turns = Vec::new();
             read_values(&x["duree"], &Value::Null, levels, &mut turns);
             let foe_field = x["champ"] == "ennemi";
@@ -385,9 +440,13 @@ fn lines(l: &Value, levels: &[Param]) -> Vec<Line> {
                     _ => For::Team,
                 })
                 .collect();
+            let who = if matches!(act, Some("dégâts" | "pc")) { [For::Team].into() } else { who };
             let mut kinds: BTreeSet<String> = list(&x["types"]).into_iter().map(Into::into).collect();
             if let Some(e) = x["el"].as_str() {
                 kinds.insert(e.into());
+            }
+            if act.is_some() {
+                kinds.clear();
             }
             // Le nom du facteur dit déjà le type de dégâts.
             match f.as_str() {
@@ -396,7 +455,7 @@ fn lines(l: &Value, levels: &[Param]) -> Vec<Line> {
                 "egaiement" => drop(kinds.remove("ela")),
                 _ => {}
             }
-            let memo = memo && f != "vit.base" && f != "pv.conv" && f != "vit.conv" && f != "pv";
+            let memo = memo && act.is_none() && f != "vit.base" && f != "pv.conv" && f != "vit.conv" && f != "pv";
             // Une rupture extrême est aussi une rupture pour le moteur.
             if kinds.contains("brk") {
                 kinds.remove("sup");
@@ -439,7 +498,7 @@ fn same_kinds(e: &Effect, l: &Line, element: &str) -> bool {
 fn fixed(with: &Statics, without: &Statics) -> Vec<Effect> {
     let effect = |s: Stat, x: f64, el: Option<usize>| {
         let kinds = el.map(|i| tag::ELEMENT_NAMES[i].to_string()).into_iter().collect();
-        (x.abs() > 1e-9).then(|| Effect { names: names(s), label: format!("{s:?}").to_lowercase(), values: vec![x], who: [For::Own].into(), kinds, turns: vec![] })
+        (x.abs() > 1e-9).then(|| Effect { names: names(s), label: format!("{s:?}").to_lowercase(), values: vec![x], who: [For::Own].into(), kinds, turns: vec![], quiet: false })
     };
     let stats = Stat::ALL.iter().filter_map(|&s| effect(s, with.add[s as usize] - without.add[s as usize], None));
     stats.chain((0..7).filter_map(|i| effect(Stat::Dmg, with.elem[i] - without.elem[i], Some(i)))).collect()
@@ -461,6 +520,10 @@ fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTr
         // « 130 % des DGT initiaux » dans la base, « +30 % » dans le simulateur.
         let value = |l: &Line| near(&e.values, &l.values) || (l.f == "initiaux" && near(&e.values.iter().map(|x| x + 1.0).collect::<Vec<_>>(), &l.values));
         let mut valued: Vec<usize> = same.iter().copied().filter(|&i| value(&base[i])).collect();
+        // Le jeu calcule ce montant en combat : la base dit l'effet, pas le nombre.
+        if valued.is_empty() && ACTS.contains(&e.names[0]) {
+            valued = same.iter().copied().filter(|&i| base[i].values.is_empty()).collect();
+        }
         // Un eidolon ajoute au montant de base : la base a deux lignes, le simulateur leur somme.
         let alone = valued.is_empty();
         {
@@ -477,6 +540,9 @@ fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTr
             }
         }
         valued.iter().for_each(|&i| seen[i] = true);
+        if e.quiet {
+            continue;
+        }
         let about = format!("{}{kinds}", e.label);
         let why = |l: &[usize]| l.iter().map(|&i| base[i].text.clone()).collect::<Vec<_>>().join("\n      ");
         if valued.is_empty() {
@@ -498,9 +564,9 @@ fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTr
             tell(out, about, format!("{what} : durée"), format!("simulateur {} ; base :\n      {}", show(&e.turns), why(&kinds)));
         }
     }
-    const COUNTED: [&str; 33] = [
+    const COUNTED: [&str; 40] = [
         "atk", "atk%", "atk.conv", "pv", "pv%", "pv.conv", "def%", "vit", "vit%", "vit.conv", "tc", "tc.conv", "dc", "dc.conv", "dgt", "dgt.dot", "dgt.rupture", "pen", "res", "vuln", "er", "er.conv",
-        "efficacite", "regen", "ehr", "soins", "soins.recus", "allegresse", "allegresse.conv", "egaiement", "initiaux", "reduction", "controle",
+        "efficacite", "regen", "ehr", "soins", "soins.recus", "allegresse", "allegresse.conv", "egaiement", "initiaux", "reduction", "controle", "dégâts", "soin", "bouclier", "énergie", "pc", "action", "tour",
     ];
     for (l, _) in base.iter().zip(&seen).filter(|(l, s)| !**s && !l.loose && COUNTED.contains(&l.f.as_str())) {
         out.insert(format!("{id} {} {} : absent du simulateur", l.f, show(&l.values[..1])), l.text.clone());
@@ -543,7 +609,7 @@ fn differences() -> BTreeMap<String, String> {
                     }
                 }
                 let ex = sheet.ex.as_ref().map(|e| e.params.clone());
-                let levels: Vec<Param> = [6usize, 7, 10, 12]
+                let levels: Vec<Param> = [6usize, 7, 8, 10, 11, 12]
                     .into_iter()
                     .map(|n| {
                         let (skills, ex) = (&skills, &ex);
