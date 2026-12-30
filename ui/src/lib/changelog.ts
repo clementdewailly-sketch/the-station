@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.14.0",
+    date: "30 décembre 2026",
+    notes: [
+      "Nouvelle page Ennemis : 192 fiches avec faiblesses, résistances, statistiques au niveau de ton choix et attaques. La recherche marche en français et en anglais, et « En ce moment » montre ceux des modes de fin de jeu en cours.",
+      "Boss et simulation : « Voir sa fiche » ouvre la fiche complète d'un boss.",
+      "Fiches des personnages : « Dans le calcul des dégâts » détaille chaque effet, avec sa valeur, sa cible et sa durée, tels que le jeu les applique.",
+    ],
+  },
+  {
     version: "0.13.0",
     date: "30 décembre 2026",
     notes: [
