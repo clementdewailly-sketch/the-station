@@ -372,6 +372,8 @@ export type Finding =
 export interface AllyReport {
   id: number;
   damage: number;
+  /** Dégâts pour 100 de valeur d'action. */
+  rate: number;
   share: number;
   /** Dégâts par type, voir kindNames. */
   kinds: number[];

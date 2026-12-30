@@ -186,6 +186,7 @@ impl Parser {
                 Stmt::If { cond, yes, no }
             }
             "repeat" => Stmt::Repeat { n: self.expr()?, body: self.block()? },
+            "bounce" => Stmt::Bounce { n: self.expr()?, body: self.block()? },
             "do" => {
                 let ab = self.name()?;
                 Stmt::Do { ab, by: if self.word("by") { self.who()? } else { Who::Me } }

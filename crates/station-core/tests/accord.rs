@@ -209,7 +209,7 @@ impl Reader {
                     self.block(yes);
                     self.block(no);
                 }
-                Stmt::Repeat { body, .. } => self.block(body),
+                Stmt::Repeat { body, .. } | Stmt::Bounce { body, .. } => self.block(body),
                 Stmt::Ward { sel, n, .. } => self.act("controle", *sel, n),
                 Stmt::Energy { sel, n, .. } => self.act("énergie", *sel, n),
                 Stmt::Sp(n) => self.act("pc", Sel::Allies, n),

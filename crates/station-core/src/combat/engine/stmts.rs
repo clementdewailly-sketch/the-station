@@ -65,7 +65,7 @@ impl<'a> Sim<'a> {
 
     pub(super) fn stmt(&mut self, s: &Stmt, c: &Ctx) {
         match s {
-            Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. }
+            Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Bounce { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. }
             | Stmt::Again { .. } | Stmt::Aha { .. } | Stmt::AhaAdv { .. } | Stmt::Els { .. }
             | Stmt::FreeUlt { .. } | Stmt::Summon { .. } | Stmt::Dismiss { .. } | Stmt::Away { .. }
             | Stmt::Pause { .. } | Stmt::Stage { .. } => self.stmt_flow(s, c),
@@ -99,6 +99,21 @@ impl<'a> Sim<'a> {
                 let n = self.eval(n, c).round().clamp(0.0, 60.0) as u32;
                 for _ in 0..n {
                     self.run_block(body, c);
+                }
+            }
+            Stmt::Bounce { n, body } => {
+                let n = self.eval(n, c).round().clamp(0.0, 60.0) as u32;
+                for _ in 0..n {
+                    // Un ennemi à terre n'est plus visé tant qu'il en reste un debout.
+                    let mut up: Vec<usize> = self.foes().filter(|&f| self.units[f].hp > 0.0).collect();
+                    if up.is_empty() {
+                        up = self.foes().collect();
+                    }
+                    if up.is_empty() {
+                        return;
+                    }
+                    let f = up[((self.luck() * up.len() as f64) as usize).min(up.len() - 1)];
+                    self.run_block(body, &Ctx { tgt: f, u: f, ..*c });
                 }
             }
             Stmt::Do { ab, by } => {
