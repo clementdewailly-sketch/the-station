@@ -95,6 +95,8 @@ pub enum Func {
     HasMemo,
     /// Ennemis sur le point d'agir.
     NReady,
+    /// Ennemis en état de Rupture de faiblesse.
+    NBroken,
     /// PV restants, en fraction : hpp(qui).
     Hpp,
     /// PV restants du personnage le plus mal en point, en fraction.
@@ -172,6 +174,8 @@ pub enum Func {
     Aids,
     Lone,
     MaxTough,
+    /// ATQ de base (personnage et cône), que les bonus en pourcentage multiplient.
+    BaseAtk,
     CarryRole,
     /// Rang d'un ennemi : 0 ordinaire, 1 élite, 2 boss.
     Rank,
