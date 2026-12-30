@@ -14,6 +14,14 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.16.0",
+    date: "30 décembre 2026",
+    notes: [
+      "Simulateur : le résultat donne maintenant les dégâts pour 100 de valeur d'action.",
+      "Les attaques qui frappent au hasard sont jouées sur leur vraie cible, comme celles de Jing Yuan, Welt, Sampo et Micha.",
+    ],
+  },
+  {
     version: "0.15.1",
     date: "30 décembre 2026",
     notes: [
