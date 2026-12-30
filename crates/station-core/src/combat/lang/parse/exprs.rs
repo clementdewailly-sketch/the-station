@@ -222,6 +222,7 @@ impl Parser {
                 let id = self.name()?;
                 Expr::Call(if f == "stk" { Func::Stk } else { Func::Has }, w, id as u32)
             }
+            "maxstk" => Expr::Call(Func::MaxStk, Who::Me, self.name()? as u32),
             "path" => {
                 let w = self.who()?;
                 self.need(",")?;

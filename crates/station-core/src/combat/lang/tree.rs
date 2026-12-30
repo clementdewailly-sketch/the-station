@@ -143,6 +143,8 @@ pub enum Func {
     Givers,
     /// Cumuls d'un effet nommé : stk(qui, nom).
     Stk,
+    /// Plus grand nombre de cumuls d'un effet parmi les ennemis : maxstk(nom).
+    MaxStk,
     /// L'effet nommé est présent.
     Has,
     Eidolon,
@@ -302,6 +304,8 @@ pub enum Stmt {
     Set { var: u16, op: SetOp, value: Expr },
     If { cond: Expr, yes: Block, no: Block },
     Repeat { n: Expr, body: Block },
+    /// Comme `repeat`, mais chaque passage vise un ennemi debout tiré au hasard.
+    Bounce { n: Expr, body: Block },
     /// Le lanceur, ou l'unité nommée après `by`, joue une de ses capacités.
     Do { ab: u16, by: Who },
     Adv { sel: Sel, filter: Option<Expr>, by: Expr },
