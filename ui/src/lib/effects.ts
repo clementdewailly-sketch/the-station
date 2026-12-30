@@ -17,7 +17,7 @@ const targets: Record<string, string> = {
 };
 const bases: Record<string, string> = {
   atk: "de l'ATQ", pv: "des PV max", def: "de la DÉF", "pv(soigneur)": "de ses PV max", "pv(cible)": "des PV max de la cible", "atk(soigneur)": "de son ATQ", "def(soigneur)": "de sa DÉF", MaxHP: "des PV max", CurrentHP: "des PV actuels",
-  "pv(maître)": "des PV max du personnage", "atk(lanceur)": "de son ATQ", "def(lanceur)": "de sa DÉF", pvm: "des PV manquants", "pv perdus(cible)": "des PV perdus par la cible", rupture: "des dégâts de Rupture", allégresse: "d'allégresse",
+  "pv(maître)": "des PV max du personnage", "atk(lanceur)": "de son ATQ", "def(lanceur)": "de sa DÉF", pvm: "des PV manquants", "pv perdus(cible)": "des PV perdus par la cible", rupture: "des dégâts de Rupture", allégresse: "d'allégresse", bouclier: "du bouclier",
 };
 /** Facteurs qui baissent d'eux-mêmes : le signe est déjà dans leur nom. */
 const lessens = new Set(["reduction", "affaiblissement"]);
@@ -80,21 +80,24 @@ function whatOf(l: KitLine, params: Params): string {
     return `${value ? `${sign}${value} ` : ""}${value ? name : capital(name)}${el ? ` (${el})` : ""}${on}${kinds.length ? `, pour : ${list.format(kinds)}` : ""}${value ? "" : ", montant selon le combat"}`;
   }
   const share = value ?? "Montant selon le combat";
-  const base = value && l.base && bases[l.base] ? ` ${bases[l.base]}` : "";
+  const plus = valueText(l.plus, true, params);
+  const base = `${value && l.base && bases[l.base] ? ` ${bases[l.base]}` : ""}${value && plus ? ` + ${plus}` : ""}`;
   const less = value?.startsWith("−") ?? false;
   const bare = value?.replace("−", "") ?? "";
   switch (l.a) {
     case "dégâts": {
       const kind = [l.type && typeNames[l.type], element(l.el)].filter(Boolean).join(", ");
-      return `Dégâts : ${value ? share + base : "montant selon le combat"}${kind ? ` (${kind})` : ""}${l.n ? `, ${l.n} coups` : ""}`;
+      return `Dégâts : ${value ? share + base : "montant selon le combat"}${kind ? ` (${kind})` : ""}${l.n ? `, ${l.n} fois` : ""}${l.parts ? `, en ${l.parts.length} coups (${l.parts.map((p) => nf.format(p * 100)).join(" + ")} %)` : ""}`;
     }
-    case "soin": return `Soin : ${value ? share + base : "montant selon le combat"}`;
+    case "soin": return `Soin : ${value ? share + base : plus ? `${plus} PV` : "montant selon le combat"}`;
     case "bouclier": return `Bouclier : ${value ? share + base : "montant selon le combat"}`;
     case "perte": return `Perte de PV : ${value ? share + base : "montant selon le combat"}`;
     case "énergie": return value ? `${less ? "−" : "+"}${bare}${l.part ? " de l'énergie max" : " d'énergie"}${l.fixe ? ", sans effet de la régénération d'énergie" : ""}` : "Énergie, montant selon le combat";
     case "pc": return value ? `${less ? "−" : "+"}${bare} point${bare === "1" ? "" : "s"} de compétence` : "Points de compétence";
-    case "action": return value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
+    case "action": return l.v === 0 && l.mode === "fixe" ? "Agit immédiatement" : value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
+    case "tour": return "Tour supplémentaire";
     case "purge": return l.v === "tous" ? "Retire tous les malus" : "Retire des effets";
+    case "détail": return `${capital(l.nom ?? "")} : ${l.unite ? `${valueText(l.v, true, params)} ${l.unite}` : share}`;
     case "altération": {
       if (!l.nom) return "";
       // Les altérations sans dégâts (gel, imprisonnement…) n'ont pas de montant.
@@ -117,7 +120,7 @@ export function effectRows(lines: KitLine[] | undefined, from: string, params: P
     // Le même effet avec et sans un eidolon n'en dépend pas.
     .map((l) => (without.has(bare(l)) && withOne.has(bare(l)) ? { ...l, si: l.si?.filter((c) => !/^(sans )?E[1-6]$/.test(c)) } : l))
     // Une valeur nulle ou un décalage d'action sans montant n'apprend rien.
-    .filter((l) => l.v !== 0 && !(l.a === "action" && valueText(l.v, false, params) === null))
+    .filter((l) => (l.v !== 0 || (l.a === "action" && l.mode === "fixe")) && !(l.a === "action" && valueText(l.v, false, params) === null))
     .map((l) => ({ what: whatOf(l, params), who: whoOf(l), when: whenOf(l, params) }))
     .filter((r) => {
       const key = `${r.what}|${r.who}|${r.when}`;

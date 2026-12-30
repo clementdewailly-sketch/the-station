@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.15.1",
+    date: "30 décembre 2026",
+    notes: [
+      "Simulateur : environ trente-cinq personnages de plus corrigés d'après les fichiers du jeu, dont Tingyun, Himeko, Xueyi, Lame, Seele, Topaze et Dr Ratio.",
+      "Himeko remplit sa jauge d'un coup quand un élite ou un boss est brisé, et les attaques de suivi de Yanqing et de Dr Ratio sont tirées au sort comme en jeu.",
+      "Fiches des personnages : environ 210 seuils, cumuls et durées ajoutés, et nombre de coups juste pour chaque attaque.",
+    ],
+  },
+  {
     version: "0.15.0",
     date: "30 décembre 2026",
     notes: [
