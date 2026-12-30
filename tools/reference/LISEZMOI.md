@@ -79,10 +79,11 @@ que le wiki range avec l'attaque, et de versions différentes. Huit ennemis ont 
 dans les tables et 10 à 20 % sur le wiki : les tables font foi ici, à vérifier en jeu.
 
 Kits comparés aux textes du jeu : chaque pourcentage cité par un texte est cherché dans la base (1 215 relus) ;
-il en reste 95 sans ligne, surtout des seuils, des chances, des plafonds et des ressources propres à un kit.
+il en reste une centaine sans ligne, surtout des seuils, des chances, des plafonds et des ressources propres à un kit.
 Kits comparés à Prydwen (bénéficiaire, moment, durée, valeur) : Luciole, Ruan Mei, Tribbie, Sunday, Robin,
 Cérydra, Hyacine, Dahlia, Louve d'argent, Castorice, Cipher, Fugue, Hysilens, Cyrène, Jiaoqiu, Hanabi, Aglaé,
-Cygne noir. Les autres n'ont que le jeu pour source.
+Cygne noir, Achéron, Anaxa, Lingsha, Phaénon, Mydei. Une recherche par mots-clés a repéré les lignes dont
+le bénéficiaire ne collait pas au texte ; celles-là ont été relues une à une. Les autres valeurs n'ont que le jeu pour source.
 
 ## Pièges
 
