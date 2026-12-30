@@ -13,6 +13,7 @@ use commun::*;
 use serde_json::Value;
 use station_core::combat::builds;
 use station_core::combat::lang::{tag, Block, Entity, Expr, Func, Kind, Mask, Mod, Op, Script, Sel, Stat, Stmt, Who};
+use station_core::combat::engine::Statics;
 use station_core::combat::setup::{fighter, ConeRef, Data};
 use station_core::kits::{Kits, Tier};
 
@@ -104,7 +105,7 @@ fn names(s: Stat) -> Vec<&'static str> {
         Stat::AtkP => vec!["atk%", "atk.conv", "atk"],
         Stat::Hp => vec!["pv", "pv.conv"],
         Stat::HpP => vec!["pv%", "pv.conv"],
-        Stat::Def => vec!["def", "def.conv"],
+        Stat::Def => vec!["def", "def.conv", "def%"],
         Stat::DefP => vec!["def%", "def.conv"],
         Stat::Spd => vec!["vit", "vit.conv"],
         Stat::SpdP => vec!["vit%", "vit.conv"],
@@ -130,7 +131,7 @@ fn names(s: Stat) -> Vec<&'static str> {
         Stat::Ela | Stat::ElaConv => vec!["allegresse", "allegresse.conv"],
         Stat::Merry => vec!["egaiement"],
         Stat::Mult => vec!["initiaux", "mult+"],
-        Stat::Dr => vec!["reduction", "vuln"],
+        Stat::Dr => vec!["reduction", "vuln", "res"],
         // Marques, état du moteur, dégâts réels (une ligne « dégâts » de la base), exo-rupture.
         _ => vec![],
     }
@@ -143,7 +144,7 @@ fn kinds(mask: Mask) -> BTreeSet<String> {
             if mask & m != 0 {
                 let n = match n {
                     "break" => "brk",
-                    "super" => "sup",
+                    "sb" => "sup",
                     n => n,
                 };
                 out.insert(n.to_string());
@@ -158,15 +159,15 @@ fn kinds(mask: Mask) -> BTreeSet<String> {
     out
 }
 
-struct Reader<'a> {
-    names: &'a station_core::combat::lang::Names,
+#[derive(Default)]
+struct Reader {
     out: Vec<Effect>,
 }
 
-impl Reader<'_> {
+impl Reader {
     fn mods(&mut self, sel: Sel, mods: &[Mod], cond: Option<&Expr>, turns: Vec<f64>) {
         let foe = matches!(sel, Sel::Foes | Sel::Adj | Sel::Rest | Sel::Blast | Sel::Rnd | Sel::Split | Sel::One(Who::Tgt | Who::U));
-        let own = matches!(sel, Sel::One(Who::Me | Who::Owner | Who::Memo) | Sel::Pair | Sel::Memos);
+        let own = matches!(sel, Sel::One(Who::Me | Who::Owner | Who::Memo) | Sel::Pair);
         for m in mods {
             let names = names(m.stat);
             if names.is_empty() {
@@ -183,7 +184,13 @@ impl Reader<'_> {
             } else {
                 For::Team
             };
-            self.out.push(Effect { names, label: format!("{:?}", m.stat).to_lowercase(), values, who: [who].into(), kinds: kinds(m.mask), turns: turns.clone() });
+            let mut kinds = kinds(m.mask);
+            match m.stat {
+                Stat::BrkDmg => drop(kinds.remove("brk")),
+                Stat::Merry => drop(kinds.remove("ela")),
+                _ => {}
+            }
+            self.out.push(Effect { names, label: format!("{:?}", m.stat).to_lowercase(), values, who: if sel == Sel::Memos { [For::Own, For::Team].into() } else { [who].into() }, kinds, turns: turns.clone() });
         }
     }
 
@@ -204,7 +211,12 @@ impl Reader<'_> {
     }
 
     fn entity(&mut self, e: &Entity) {
-        let _ = self.names;
+        for (stat, e) in [(Stat::Hp, &e.hp), (Stat::Spd, &e.spd)] {
+            if let Some(e) = e.as_ref().filter(|e| !amounts(e).is_empty()) {
+                let own = if stat == Stat::Hp { "pv.conv" } else { "vit.base" };
+                self.out.push(Effect { names: [names(stat), vec![own]].concat(), label: format!("{stat:?} esprit").to_lowercase(), values: amounts(e), who: [For::Own].into(), kinds: BTreeSet::new(), turns: vec![] });
+            }
+        }
         for p in &e.passives {
             self.mods(p.sel, &p.mods, p.cond.as_ref(), vec![]);
         }
@@ -311,7 +323,7 @@ fn read_values(v: &Value, max: &Value, levels: &[Param], out: &mut Vec<f64>) {
                     Value::String(m) => formula(m, p, 1.0),
                     _ => None,
                 };
-                let mut stacks: Vec<f64> = (1..=top.unwrap_or(1.0).min(12.0) as u32).map(f64::from).collect();
+                let mut stacks: Vec<f64> = (0..=top.unwrap_or(1.0).min(12.0) as u32).map(f64::from).collect();
                 stacks.extend(top);
                 for n in stacks {
                     if let Some(x) = formula(s, p, n) {
@@ -348,6 +360,7 @@ struct Line {
     partial: bool,
     /// Le montant n'est pas connu, ou l'effet demande un réglage que l'essai n'active pas.
     loose: bool,
+    eidolon: bool,
     text: String,
 }
 
@@ -363,6 +376,7 @@ fn lines(l: &Value, levels: &[Param]) -> Vec<Line> {
             let mut turns = Vec::new();
             read_values(&x["duree"], &Value::Null, levels, &mut turns);
             let foe_field = x["champ"] == "ennemi";
+            let memo = list(&x["sur"]) == ["esprit"];
             let who = list(&x["sur"])
                 .into_iter()
                 .map(|s| match s.trim_end_matches('?') {
@@ -375,9 +389,25 @@ fn lines(l: &Value, levels: &[Param]) -> Vec<Line> {
             if let Some(e) = x["el"].as_str() {
                 kinds.insert(e.into());
             }
+            // Le nom du facteur dit déjà le type de dégâts.
+            match f.as_str() {
+                "dgt.dot" => drop(kinds.insert("dot".into())),
+                "dgt.rupture" => drop(kinds.remove("brk")),
+                "egaiement" => drop(kinds.remove("ela")),
+                _ => {}
+            }
+            let memo = memo && f != "vit.base" && f != "pv.conv" && f != "vit.conv" && f != "pv";
+            // Une rupture extrême est aussi une rupture pour le moteur.
+            if kinds.contains("brk") {
+                kinds.remove("sup");
+            }
+            if memo && kinds.is_empty() {
+                kinds.insert("memo".into());
+            }
             let loose = x["var"] == 1 || values.is_empty() || list(&x["si"]).iter().any(|s| s.starts_with("sans T") || s.starts_with("sans E"));
             let partial = x["pendant"] == true || !x["reste"].is_null() || list(&x["si"]).iter().any(|s| !matches!(s.as_bytes(), [b'T' | b'E', b'1'..=b'6']));
-            Some(Line { f, values, who, kinds, turns, partial, loose, text: x.to_string() })
+            let eidolon = list(&x["si"]).iter().any(|s| matches!(s.as_bytes(), [b'E', b'1'..=b'6']));
+            Some(Line { f, values, who, kinds, turns, partial, loose, eidolon, text: x.to_string() })
         })
         .collect()
 }
@@ -402,10 +432,20 @@ fn show(v: &[f64]) -> String {
 fn same_kinds(e: &Effect, l: &Line, element: &str) -> bool {
     let strip = |k: &BTreeSet<String>| k.iter().filter(|x| *x != element).cloned().collect::<BTreeSet<_>>();
     let (a, b) = (strip(&e.kinds), strip(&l.kinds));
-    a == b || (b.is_empty() && l.partial)
+    a == b || (b.is_empty() && l.partial) || (a.is_empty() && b.iter().eq(["memo"]))
 }
 
-fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTreeMap<String, String>) {
+/// Bonus fixes d'un cône : le moteur les lit dans les fiches, pas dans `combat.txt`.
+fn fixed(with: &Statics, without: &Statics) -> Vec<Effect> {
+    let effect = |s: Stat, x: f64, el: Option<usize>| {
+        let kinds = el.map(|i| tag::ELEMENT_NAMES[i].to_string()).into_iter().collect();
+        (x.abs() > 1e-9).then(|| Effect { names: names(s), label: format!("{s:?}").to_lowercase(), values: vec![x], who: [For::Own].into(), kinds, turns: vec![] })
+    };
+    let stats = Stat::ALL.iter().filter_map(|&s| effect(s, with.add[s as usize] - without.add[s as usize], None));
+    stats.chain((0..7).filter_map(|i| effect(Stat::Dmg, with.elem[i] - without.elem[i], Some(i)))).collect()
+}
+
+fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTreeMap<String, String>) -> Vec<bool> {
     let mut seen = vec![false; base.len()];
     // Un eidolon qui monte le niveau d'une compétence ne fait pas un deuxième écart.
     let mut told = BTreeSet::new();
@@ -420,7 +460,22 @@ fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTr
         let same: Vec<usize> = (0..base.len()).filter(|&i| e.names.contains(&base[i].f.as_str())).collect();
         // « 130 % des DGT initiaux » dans la base, « +30 % » dans le simulateur.
         let value = |l: &Line| near(&e.values, &l.values) || (l.f == "initiaux" && near(&e.values.iter().map(|x| x + 1.0).collect::<Vec<_>>(), &l.values));
-        let valued: Vec<usize> = same.iter().copied().filter(|&i| value(&base[i])).collect();
+        let mut valued: Vec<usize> = same.iter().copied().filter(|&i| value(&base[i])).collect();
+        // Un eidolon ajoute au montant de base : la base a deux lignes, le simulateur leur somme.
+        let alone = valued.is_empty();
+        {
+            for &i in &same {
+                for &j in same.iter().filter(|&&j| j != i && (alone || !seen[j]) && base[j].eidolon && base[i].f == base[j].f) {
+                    let sums: Vec<f64> = base[i].values.iter().flat_map(|x| base[j].values.iter().map(move |y| x + y)).collect();
+                    if near(&e.values, &sums) {
+                        valued.push(j);
+                        if !valued.contains(&i) {
+                            valued.push(i);
+                        }
+                    }
+                }
+            }
+        }
         valued.iter().for_each(|&i| seen[i] = true);
         let about = format!("{}{kinds}", e.label);
         let why = |l: &[usize]| l.iter().map(|&i| base[i].text.clone()).collect::<Vec<_>>().join("\n      ");
@@ -450,7 +505,12 @@ fn compare(id: &str, element: &str, sim: &[Effect], base: &[Line], out: &mut BTr
     for (l, _) in base.iter().zip(&seen).filter(|(l, s)| !**s && !l.loose && COUNTED.contains(&l.f.as_str())) {
         out.insert(format!("{id} {} {} : absent du simulateur", l.f, show(&l.values[..1])), l.text.clone());
     }
+    seen
 }
+
+const CYRENE: u32 = 1415;
+/// Personnages à qui Cyrène donne une ode.
+const CHRYSOS: [u32; 14] = [1402, 1403, 1404, 1405, 1406, 1407, 1408, 1409, 1410, 1412, 1413, 1414, 8007, 8008];
 
 fn differences() -> BTreeMap<String, String> {
     let f = fixtures();
@@ -458,8 +518,10 @@ fn differences() -> BTreeMap<String, String> {
     let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
     let base: Value = serde_json::from_slice(include_bytes!("../../../src-tauri/catalogue/reference.json")).unwrap();
     let mut out = BTreeMap::new();
+    // Les odes de Cyrène sont dans sa fiche ; le simulateur en écrit une partie chez leur cible.
+    let mut odes: Vec<String> = Vec::new();
     let read = |scripts: &[&Script]| {
-        let mut r = Reader { names: &f.lib.names, out: Vec::new() };
+        let mut r = Reader::default();
         scripts.iter().for_each(|s| r.script(s));
         r.out
     };
@@ -509,7 +571,21 @@ fn differences() -> BTreeMap<String, String> {
                     .collect();
                 let sim = read(&scripts.iter().map(|s| &**s).collect::<Vec<_>>());
                 let element = f.cat.character(id).map_or(String::new(), |c| c.element.clone());
-                compare(&id.to_string(), &element, &sim, &lines(l, &levels), &mut out);
+                let mut known = lines(l, &levels);
+                let own = known.len();
+                if CHRYSOS.contains(&id) {
+                    let param = |n: usize| {
+                        let sheet = f.sheets.character(CYRENE);
+                        Box::new(move |s: &str, i: usize| {
+                            let rows = &sheet?.latest().skills.iter().find(|x| x.id.to_string() == s)?.params;
+                            rows.get(n.min(rows.len()).checked_sub(1)?)?.get(i - 1).copied()
+                        }) as Param
+                    };
+                    let levels: Vec<Param> = [6, 7, 10, 12].map(param).into();
+                    known.extend(lines(&base["persos"][CYRENE.to_string()], &levels).into_iter().filter(|l| l.text.contains("\"cible : ")).map(|l| Line { loose: true, who: [For::Own, For::Team].into(), ..l }));
+                }
+                let seen = compare(&id.to_string(), &element, &sim, &known, &mut out);
+                odes.extend(known.iter().zip(&seen).skip(own).filter(|(_, s)| **s).map(|(l, _)| l.text.clone()));
             }
             Kind::Cone => {
                 let (Some(c), Some(sheet)) = (f.cat.light_cone(id), f.sheets.cone(id)) else { continue };
@@ -518,19 +594,24 @@ fn differences() -> BTreeMap<String, String> {
                 let mut b = builds::model(&d, kits.character(who.id).unwrap(), Tier::Expert, None, 3.0).unwrap();
                 b.relics.clear();
                 b.cone = Some(ConeRef { id, level: 80, promotion: 6, rank: 1 });
-                let Some(s) = fighter(&d, &b).unwrap().gear.first().cloned() else { continue };
+                let with = fighter(&d, &b).unwrap();
+                let Some(s) = with.gear.first().cloned() else { continue };
+                b.cone = None;
+                let mut sim = read(&[&s]);
+                sim.extend(fixed(&with.statics, &fighter(&d, &b).unwrap().statics));
                 let row = sheet.params[0].clone();
                 let levels: Vec<Param> = vec![Box::new(move |_: &str, i: usize| row.get(i - 1).copied())];
-                compare(&format!("cône {id}"), "", &read(&[&s]), &lines(l, &levels), &mut out);
+                compare(&format!("cône {id}"), "", &sim, &lines(l, &levels), &mut out);
             }
             Kind::Set => {
                 let Some(l) = base["ensembles"].get(id.to_string()) else { continue };
                 let all = Value::Array(l.as_object().unwrap().values().flat_map(|x| x.as_array().unwrap().clone()).collect());
-                compare(&format!("ensemble {id}"), "", &read(&[&f.lib.scripts[&(kind, id)]]), &lines(&all, &[]), &mut out);
+                compare(&format!("ensemble {id}"), "", &read(&[&f.lib.scripts[&(kind, id)]]), &lines(&all, &[Box::new(|_: &str, _| None) as Param]), &mut out);
             }
             Kind::Mode => {}
         }
     }
+    out.retain(|k, text| !(k.starts_with(&CYRENE.to_string()) && k.ends_with("absent du simulateur") && odes.contains(text)));
     out
 }
 
@@ -544,4 +625,18 @@ fn le_simulateur_et_la_base_disent_la_meme_chose() {
         println!("{} écarts", found.len());
         return;
     }
+    let mut explained = BTreeSet::new();
+    for line in include_str!("../../../tools/reference/accord-ecarts.txt").lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        let parts: Vec<&str> = line.split('|').map(str::trim).collect();
+        assert!(parts.len() == 3 && ["pareil", "moyenne", "simulateur"].contains(&parts[1]) && !parts[2].is_empty(), "accord-ecarts.txt, ligne mal écrite : {line}");
+        assert!(explained.insert(parts[0]), "accord-ecarts.txt, écart expliqué deux fois : {}", parts[0]);
+    }
+    let new: Vec<String> = found.iter().filter(|(k, _)| !explained.contains(k.as_str())).map(|(k, v)| format!("{k}\n    {v}")).collect();
+    let stale: Vec<&str> = explained.into_iter().filter(|k| !found.contains_key(*k)).collect();
+    assert!(
+        new.is_empty() && stale.is_empty(),
+        "combat.txt et reference.json ne disent plus la même chose.\n\nÀ corriger, ou à expliquer dans tools/reference/accord-ecarts.txt :\n{}\n\nExplications à retirer, l'écart n'existe plus :\n{}",
+        new.join("\n"),
+        stale.join("\n")
+    );
 }

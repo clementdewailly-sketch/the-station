@@ -1,0 +1,58 @@
+# Écarts connus entre combat.txt (le simulateur) et reference.json (la base).
+# Lu par crates/station-core/tests/accord.rs, qui échoue si un écart manque ici, ou si une ligne ne sert plus.
+#
+#   clé de l'écart, telle que l'essai la donne | sorte | raison
+#
+# Sortes :
+#   pareil     même effet, écrit autrement
+#   moyenne    le simulateur joue un effet aléatoire ou variable par sa moyenne, ou son cas le plus probable
+#   simulateur vrai manque ou vraie erreur du simulateur : effacer la ligne une fois corrigé
+
+1101 spdp 0.3 : durée | pareil | un tour « après avoir agi » : le premier des deux tours comptés est celui que la compétence vient d'offrir
+1101 tc 1 : absent du simulateur | pareil | le coup critique garanti est écrit dans l'attaque normale elle-même (`crit tr(1) ? 1`)
+1105 soins 0.375 : absent du simulateur | simulateur | talent de Natasha : soins augmentés sur un allié à 30 % de ses PV ou moins
+1106 vit% 0.1 : absent du simulateur | simulateur | E2 de Pela : VIT +10 % pendant 2 tours après avoir retiré un bonus
+1107 reduction 0.3 : absent du simulateur | simulateur | E4 de Clara : DGT subis réduits de 30 % après avoir été touchée
+1208 controle 1 : absent du simulateur | simulateur | T3 de Fu Xuan : l'équipe résiste aux malus de contrôle
+1209 spdp 0.08 : montant | moyenne | T3 de Yanqing : VIT +10 % après un coup critique, comptée 80 % du temps
+1209 vit% 0.1 : absent du simulateur | moyenne | voir la ligne du dessus
+1211 pv% 0.1 : absent du simulateur | simulateur | T1 de Bailu : PV max +10 % quand un soin dépasse les PV max
+1213 cd 0.3 : montant | moyenne | les cumuls montent à chaque coup de l'attaque : 2,5 en moyenne sur l'attaque la plus forte
+1221 controle 1 : absent du simulateur | simulateur | T2 de Yunli : résiste aux malus de contrôle pendant Parade
+1221 dgt 0.8 : absent du simulateur | simulateur | technique de Yunli : la riposte d'ouverture inflige 80 % de DGT en plus
+1224 efficacite 1 : absent du simulateur | simulateur | Maître d'une autre voie : +100 % de robustesse réduite ; le simulateur retire 10 points fixes
+1304 def% 0.24 : absent du simulateur | moyenne | technique tirée au sort : 36 % est le cas le plus fréquent
+1304 def% 0.6 : absent du simulateur | moyenne | voir la ligne du dessus
+1308 mult.basic+skill+ult 0.6 : facteur | pareil | T2 d'Achéron : la base l'a déjà mis dans le multiplicateur de chaque attaque
+1308 pen.basic+skill+ult 0.2 : types | pareil | E6 : l'attaque normale et la compétence comptent aussi comme ultime (`comme` dans la base)
+1308 pen.ult 0.22 : bénéficiaire | pareil | la RÉS de l'ennemi ne baisse que le temps de l'ultime : elle seule frappe
+1310 wbe 0.5 : types | pareil | en Combustion complète, SAM n'a que l'attaque normale et la compétence renforcées
+1310 wbe 1 : types | pareil | voir la ligne du dessus
+1314 spd 0.024 : montant | simulateur | compétence de Jade : la VIT +30 de la cible lit le mauvais paramètre (celui du talent, 0,024)
+1314 vit 30 : absent du simulateur | simulateur | voir la ligne du dessus
+1402 controle 1 : absent du simulateur | simulateur | la Costumière est immunisée contre les malus de contrôle
+1407 hp esprit 34000 : montant | pareil | 100 % du maximum de Nouvelle pousse, qui vaut 34 000 au niveau 80
+1407 pv.conv 1 : absent du simulateur | pareil | voir la ligne du dessus
+1408 spd esprit 4.8 : montant | pareil | 60 % de la VIT de base, multipliés par les 8 tours supplémentaires que ce minuteur contient
+1502 allegresse 1 : absent du simulateur | pareil | Belle aubaine : l'Allégresse la plus haute est choisie dans la ligne de l'attaque (`elation self.elation`)
+1502 initiaux 1.5 : absent du simulateur | pareil | E4 de Yao Guang : écrit dans le tour d'Aha (`mult e(4) ? 1.5`)
+1512 controle 1 : absent du simulateur | simulateur | Robin • Estivaria et les Gazouilleurs sont immunisés contre les malus de contrôle en Liesse
+8009 allegresse 0.3 : absent du simulateur | moyenne | technique tirée au sort : 20 % est le cas le plus fréquent
+8010 allegresse 0.3 : absent du simulateur | moyenne | technique tirée au sort : 20 % est le cas le plus fréquent
+cône 21011 dmg 0.12 : bénéficiaire | pareil | le porteur est toujours du même type que lui-même ; l'autre ligne donne le bonus à l'attaquant
+cône 21011 dmg 0.12 : types | moyenne | le bonus va à l'attaquant sans vérifier qu'il a le type du porteur
+cône 21024 dgt 0.12 : absent du simulateur | moyenne | perdu un tour après avoir été touché : le simulateur garde 80 % du bonus
+cône 21024 dmg 0.096 : montant | moyenne | voir la ligne du dessus
+cône 21024 spdp 0.064 : montant | moyenne | voir la ligne du dessus
+cône 21024 vit% 0.08 : absent du simulateur | moyenne | voir la ligne du dessus
+cône 21032 atk% 0.1 : absent du simulateur | moyenne | un des trois bonus tiré au sort à chaque tour : le simulateur donne un tiers de chacun
+cône 21032 atkp 0.0333 : montant | moyenne | voir la ligne du dessus
+cône 21032 cd 0.04 : montant | moyenne | voir la ligne du dessus
+cône 21032 dc 0.12 : absent du simulateur | moyenne | voir la ligne du dessus
+cône 21032 err 0.02 : montant | moyenne | voir la ligne du dessus
+cône 21032 regen 0.06 : absent du simulateur | moyenne | voir la ligne du dessus
+cône 22006 dgt 0.6 : absent du simulateur | simulateur | DGT +60 % de l'attaque normale renforcée
+ensemble 124 cr 1 : montant | pareil | 20 % ou 32 % fixés en début de combat, gardés dans une variable
+ensemble 124 tc 0.2 : absent du simulateur | pareil | voir la ligne du dessus
+ensemble 130 cr 1 : montant | pareil | 10 % ou 18 % fixés en début de combat, gardés dans une variable
+ensemble 130 tc 0.18 : absent du simulateur | pareil | voir la ligne du dessus

@@ -92,3 +92,13 @@ le bénéficiaire ne collait pas au texte ; celles-là ont été relues une à u
 - `OnBeforeHitAll` agit du côté de l'attaquant, `OnBeforeBeingHitAll` du côté de celui qui subit :
   le nom du champ (« DGT subis ») ne suffit pas à dire qui en profite.
 - Sans `AttackType`, des dégâts prennent le type de la compétence ; `Normal` n'est pas le défaut.
+
+## Accord avec le simulateur
+
+`crates/station-core/tests/accord.rs` compare chaque bonus et chaque malus de `combat.txt` à la base, dans les deux sens : facteur, montant, types de dégâts, bénéficiaire, durée. Il lit les personnages aux eidolons 0, 1, 2, 4 et 6 avec toutes leurs traces, les cônes au rang 1 (bonus fixes compris) et les ensembles. Un écart qui n'est pas dans `accord-ecarts.txt` fait échouer l'essai ; une explication devenue inutile aussi.
+
+Voir les écarts : `LISTE=1 cargo test -p station-core --test accord -- --nocapture`.
+
+Contrôle du 30 décembre : 60 erreurs glissées au hasard dans `combat.txt`, 57 attrapées. Ce qu'il ne voit pas : les multiplicateurs des attaques, les soins, l'énergie, la robustesse ; une condition (« si les PV sont sous 50 % ») ; un montant faux quand une autre ligne du même facteur a justement ce montant ; un malus sur l'ennemi écrit comme bonus de toute l'équipe, puisque les dégâts sont les mêmes.
+
+`comme` sur une ligne de dégâts : ces dégâts comptent AUSSI comme ce type (`{"ult": "E6"}` : à partir de l'E6 ; `1` : toujours). Le script le fait par `AddRegardAsAttackType`, qui ajoute un type sans retirer le premier.
