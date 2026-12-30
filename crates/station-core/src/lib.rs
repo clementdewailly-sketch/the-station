@@ -17,6 +17,7 @@ pub mod kits;
 pub mod modes;
 pub mod odds;
 pub mod provenance;
+pub mod reference;
 pub mod relics;
 pub mod screen;
 pub mod sheets;

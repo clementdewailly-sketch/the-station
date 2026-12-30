@@ -63,6 +63,7 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `tools/kits` | Construit le paquet des kits (`catalogue/kits.json`) depuis les sources publiques, sans exécuter leur code. `analyses.json` contient les textes de présentation : ils sont écrits pour l'app, un personnage à la fois, à compléter à chaque nouveauté. |
 | `tools/modes` | Relève la saison des Guerres des monnaies et de l'Univers parallèle (`catalogue/modes.json`), avec les essais des calculs. Entretien : son `LISEZMOI.md`. |
 | `tools/carte` | Relève la carte interactive officielle de HoYoLAB (`catalogue/carte.json`), deux fois par semaine : positions et adresses d'images, jamais les images elles-mêmes. Entretien : son `LISEZMOI.md`. |
+| `tools/reference` | Lit les scripts du jeu et en tire les effets de chaque kit (`catalogue/reference.json`) et la fiche de chaque ennemi (`catalogue/ennemis.json`), chaque jour. Format et entretien : son `LISEZMOI.md`. |
 | `tools/actus` | Relève les actualités officielles et les équipes de joueurs des Guerres des monnaies (`catalogue/actus.json`) sur les pages publiques de HoYoLAB, toutes les quatre heures. Titres, faits et liens seulement : jamais le texte d'un auteur. |
 | `tools/combat` | Relève les boss et effets en cours (`catalogue/rotations.json`) et traduit les règles de leurs ennemis (`catalogue/comportements.json`). Son `LISEZMOI.md` explique `catalogue/combat.txt`, qui décrit pour la simulation chaque personnage, cône, relique et effet : à compléter à chaque nouveauté. |
 | `tools/fiabilite` | Contrôle interne des conseils : les compare aux joueurs relevés en fin de jeu et au simulateur, garde les désaccords tranchés. Rien n'apparaît dans l'app. Entretien : son `LISEZMOI.md`. |
@@ -73,7 +74,7 @@ La lecture à l'écran copie l'image affichée par Windows à l'endroit de la fe
 | `design` | Logo original (SVG). |
 | `.github/workflows` | Construction Windows et publication des versions ; version web ; mise à jour quotidienne des kits, des boss, des bannières et des succès. |
 
-Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les nouveautés puis les kits : `node tools/complement/construire.mjs`, `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`. Régénérer les bannières et les succès : `node tools/suivi/construire.mjs`. Régénérer les deux modes : `node tools/modes/construire.mjs`. Régénérer la carte : `node tools/carte/construire.mjs`.
+Développement : `npm ci` puis `npx tauri dev`. Régénérer le catalogue et les fiches : `cargo run -p station-core --bin build-pack -- src-tauri/catalogue/fr.json fr`. Régénérer les nouveautés puis les kits : `node tools/complement/construire.mjs`, `node tools/kits/construire.mjs`. Régénérer les boss : `node tools/combat/construire.mjs`. Régénérer les bannières et les succès : `node tools/suivi/construire.mjs`. Régénérer les deux modes : `node tools/modes/construire.mjs`. Régénérer la carte : `node tools/carte/construire.mjs`. Régénérer la base de référence : `node tools/reference/construire.mjs`, `node tools/reference/ennemis.mjs`.
 
 ## Crédits
 

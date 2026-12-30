@@ -5,6 +5,8 @@
   import { flat, matches } from "../lib/names";
   import { menu, route, type Page } from "../lib/routes";
   import type { IconName } from "../lib/icons";
+  import { enemyName, rankNames } from "../lib/effects";
+  import { reference } from "../lib/reference.svelte";
   import { modeNames, type Mode } from "../lib/simulation.svelte";
   import { settingsTabs } from "../lib/settings";
   import GameImage from "./GameImage.svelte";
@@ -21,6 +23,7 @@
 
   $effect(() => {
     dialog.showModal();
+    void reference.loadEnemies();
     return () => dialog.close();
   });
 
@@ -42,7 +45,12 @@
       .slice(0, 8)
       .map((c): Hit => ({ key: `c${c.id}`, title: characterName(c), hint: `${catalogue.elements.get(c.element)?.name}, ${catalogue.paths.get(c.path)?.text}`, page: "character", params: { id: String(c.id) }, image: c.icon }));
     const found = [...pages, ...places].filter((p) => flat(`${p.title} ${route(p.page).plain}`).includes(q));
-    return [...characters, ...found].slice(0, 12);
+    const foes = (reference.enemies?.ennemis ?? [])
+      .filter((e) => flat(`${enemyName(e)} ${e.en}`).includes(q))
+      .sort((a, b) => b.rang - a.rang)
+      .slice(0, 5)
+      .map((e): Hit => ({ key: `e${e.id}`, title: enemyName(e), hint: rankNames[e.rang], page: "enemies", params: { foe: String(e.id) }, icon: "boss" }));
+    return [...characters, ...found, ...foes].slice(0, 14);
   });
 
   function open(h: Hit | undefined) {
@@ -70,7 +78,7 @@
       <Icon name="search" size={20} />
       <!-- svelte-ignore a11y_autofocus (la fenêtre ne sert qu'à écrire ici) -->
       <input autofocus role="combobox" aria-expanded="true" aria-controls="quick-hits" aria-activedescendant={hits[at] ? `quick-${at}` : undefined}
-        placeholder="Un personnage, une page, un réglage…" aria-label="Rechercher partout" spellcheck="false" bind:value={query} oninput={() => (at = 0)} {onkeydown} />
+        placeholder="Un personnage, un ennemi, une page…" aria-label="Rechercher partout" spellcheck="false" bind:value={query} oninput={() => (at = 0)} {onkeydown} />
     </label>
     {#if hits.length}
       <ul id="quick-hits" role="listbox" aria-label="Résultats" bind:this={list}>

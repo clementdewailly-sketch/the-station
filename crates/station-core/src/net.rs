@@ -208,6 +208,16 @@ pub fn download_carte() -> Result<Vec<u8>> {
     download_data("carte.json")
 }
 
+/// Effets des kits, lus dans les scripts du jeu.
+pub fn download_reference() -> Result<Vec<u8>> {
+    download_data("reference.json")
+}
+
+/// Fiches des ennemis.
+pub fn download_enemies() -> Result<Vec<u8>> {
+    download_data("ennemis.json")
+}
+
 /// Personnages, cônes et succès tout juste sortis (voir [`crate::complement`]).
 pub fn download_complement() -> Result<Vec<u8>> {
     download_data("complement.json")

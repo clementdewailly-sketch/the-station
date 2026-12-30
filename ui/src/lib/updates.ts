@@ -4,6 +4,7 @@ import { api, inTauri } from "./api";
 import { actus } from "./actus.svelte";
 import { carte } from "./carte.svelte";
 import { modes } from "./modes.svelte";
+import { reference } from "./reference.svelte";
 import { simulation } from "./simulation.svelte";
 import { app, catalogue } from "./store.svelte";
 
@@ -23,6 +24,7 @@ export async function checkData(force = false) {
   await checkCombat(force);
   await checkModes(force);
   await checkCarte(force);
+  await checkReference(force);
   await checkSuivi(force);
   await checkActus(force);
   app.data.checking = false;
@@ -104,6 +106,16 @@ export async function checkCarte(force = false) {
     }
   } catch (e) {
     failed("Mise à jour de la carte impossible", e, force);
+  }
+}
+
+/** Vérifie les effets des kits et les fiches des ennemis, sans message : les pages les montrent. */
+export async function checkReference(force = false) {
+  try {
+    const [kits, enemies] = [await api.referenceUpdate(force), await api.ennemisUpdate(force)];
+    if (kits.status === "updated" || enemies.status === "updated") await reference.refresh();
+  } catch (e) {
+    failed("Mise à jour des fiches d'ennemis et des effets impossible", e, force);
   }
 }
 

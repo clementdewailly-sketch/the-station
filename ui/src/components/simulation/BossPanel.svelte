@@ -1,7 +1,7 @@
 <script lang="ts">
   // Les ennemis d'un combat, vague par vague, et les effets du moment.
   import type { CombatNode } from "../../lib/api";
-  import { catalogue } from "../../lib/store.svelte";
+  import { app, catalogue } from "../../lib/store.svelte";
   import { gendered } from "../../lib/format";
   import { big, elementIds, percent } from "../../lib/simulation.svelte";
   import GameText from "../character/GameText.svelte";
@@ -45,6 +45,7 @@
                 {#each foe.abilities as a}<p class="small"><strong>{gendered(a.name)}.</strong> <span class="dim">{gendered(a.desc)}</span></p>{/each}
               </details>
             {/if}
+            <button class="ghost small sheet" onclick={() => app.go("enemies", { icon: foe.icon, foe: String(foe.id) })}>Voir sa fiche</button>
             <p class="small dim known">
               {#if foe.gaps === 0}<Icon name="check" size={14} />Comportement repris du jeu en entier
               {:else if foe.gaps === null}Comportement inconnu : l'ennemi frappe comme un ennemi ordinaire
@@ -85,6 +86,7 @@
   ul, .effects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: var(--s3); }
   li, .effects > div { display: flex; flex-direction: column; gap: var(--s2); }
   .name { gap: var(--s2); align-items: center; flex-wrap: nowrap; }
+  .sheet { align-self: flex-start; padding-inline: 0; min-height: 0; color: var(--accent); }
   .known { display: flex; align-items: center; gap: 5px; margin-top: auto; }
   .known :global(svg) { color: var(--ok); flex: none; }
   strong { font-weight: 600; }
