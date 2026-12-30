@@ -483,6 +483,8 @@ export interface Live {
   done: number | null;
   /** Fiction pure : score médian, sur 40 000. */
   score: number | null;
+  /** Fantômes de l'apocalypse : score médian de l'équipe, sur 4 000. */
+  shadow: number | null;
   limit: number;
   first: number;
   carry: number;

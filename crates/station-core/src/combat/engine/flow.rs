@@ -145,6 +145,7 @@ impl<'a> Sim<'a> {
         if self.fight.fiction {
             self.out.score = self.points();
         }
+        self.out.stages = self.stages();
         let mut o = self.out;
         o.snags.extend(self.den.take().into_iter().flat_map(|d| d.snags));
         o.cleared = self.over;

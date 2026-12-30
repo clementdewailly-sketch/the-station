@@ -241,7 +241,7 @@ impl<'a> Sim<'a> {
         let w: Vec<f64> = g
             .iter()
             .map(|i| {
-                let base = if i < self.n_chars { self.fighters[i].taunt } else { 100.0 };
+                let base = self.taunt(i);
                 base * (1.0 + self.stat(i, Stat::Aggro, &self.ctx(0, i))).max(0.05)
             })
             .collect();

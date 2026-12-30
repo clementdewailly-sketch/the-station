@@ -39,10 +39,12 @@ pub mod tag {
     pub const ELA: Mask = 1 << 9;
     /// Compétence d'allégresse.
     pub const ELS: Mask = 1 << 10;
+    /// Compétence de soutien : une compétence, avec ses propres bonus en plus.
+    pub const ASSIST: Mask = 1 << 11;
     pub const TAGS: Mask = 0xffff;
     pub const ELEMENTS: Mask = !TAGS;
 
-    pub const NAMES: [(&str, Mask); 11] = [
+    pub const NAMES: [(&str, Mask); 12] = [
         ("basic", BASIC),
         ("skill", SKILL),
         ("ult", ULT),
@@ -54,6 +56,7 @@ pub mod tag {
         ("memo", MEMO),
         ("ela", ELA),
         ("els", ELS),
+        ("assist", ASSIST),
     ];
 
     pub const ELEMENT_NAMES: [&str; 7] =

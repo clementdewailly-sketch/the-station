@@ -32,6 +32,10 @@ pub struct Duel<'a> {
     pub team: &'a [Fighter],
 }
 
+/// Valeurs d'action d'un combat des Fantômes de l'apocalypse, seul mode à en donner autant ;
+/// c'est aussi le nombre de points que valent les phases du boss.
+const SHADOW: f64 = 2000.0;
+
 /// Issue d'un combat, réduite à ce qui sert aux statistiques.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bout {
@@ -40,13 +44,15 @@ pub struct Bout {
     pub time: f64,
     /// Part des PV ennemis retirés.
     pub done: f64,
+    /// Part des phases du boss vidées.
+    pub stages: f64,
     /// Alliés tombés, et ce qui les a achevés.
     pub falls: Vec<Fall>,
 }
 
 impl Bout {
     pub fn new(seed: u64, o: Outcome) -> Self {
-        Self { seed, won: o.cleared, time: o.time, done: o.done(), falls: o.falls }
+        Self { seed, won: o.cleared, time: o.time, done: o.done(), stages: o.stages, falls: o.falls }
     }
 
     /// Plus c'est bas, mieux c'est : une victoire rapide, sinon le plus de dégâts.
@@ -201,6 +207,8 @@ pub struct Live {
     pub done: Option<f64>,
     /// Fiction pure : score médian de tous les combats, sur 40 000.
     pub score: Option<f64>,
+    /// Fantômes de l'apocalypse : score médian de l'équipe, sur 4 000.
+    pub shadow: Option<f64>,
     pub limit: f64,
     pub first: f64,
     /// Personnage mis en avant, et façon de jouer retenue.
@@ -298,6 +306,13 @@ pub fn live(rot: &Rotations, lib: &Library, node: &Node, ids: &[u32], team: &[Fi
             let mut l: Vec<f64> = bouts.iter().map(|b| b.done).collect();
             l.sort_by(f64::total_cmp);
             (l[l.len() / 2] * FULL).round()
+        }),
+        shadow: (fight.limit == SHADOW).then(|| {
+            // 1 000 points par phase vidée, puis un par valeur d'action restante.
+            let points = |b: &Bout| if b.won { 2.0 * SHADOW - b.time } else { SHADOW * b.stages };
+            let mut l: Vec<f64> = bouts.iter().map(points).collect();
+            l.sort_by(f64::total_cmp);
+            l[l.len() / 2].round()
         }),
         limit: fight.limit,
         first: fight.first,

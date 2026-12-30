@@ -4,12 +4,15 @@
   import { catalogue } from "../../lib/store.svelte";
   import { gendered, int, statName, statValue } from "../../lib/format";
   import { majors, minorTotals, minors, statsAt, unlockText } from "../../lib/sheets";
+  import { effectRows } from "../../lib/effects";
+  import { topParams, type KitLine } from "../../lib/reference";
   import type { Sheet, Variant } from "../../lib/types";
   import GameImage from "../GameImage.svelte";
   import Term from "../Term.svelte";
+  import EffectLines from "./EffectLines.svelte";
   import GameText from "./GameText.svelte";
 
-  let { sheet, variant, owned }: { sheet: Sheet; variant: Variant; owned?: OwnedCharacter } = $props();
+  let { sheet, variant, owned, lines }: { lines?: KitLine[]; sheet: Sheet; variant: Variant; owned?: OwnedCharacter } = $props();
   let chosen = $state<number | null>(null);
   const level = $derived(chosen ?? owned?.level ?? 80);
   const stats = $derived(statsAt(sheet.promotions, level));
@@ -51,6 +54,7 @@
       <section class="panel stack">
         <div class="row head"><span class="icon"><GameImage path={p.icon} alt="" mark={gendered(p.name ?? "")} size={40} bare /></span><div class="grow"><h3>{gendered(p.name ?? "")}</h3><p class="small dim">{unlockText(p)}</p></div></div>
         <GameText desc={p.desc!} rows={p.params ? [p.params] : []} />
+        <EffectLines rows={effectRows(lines, `t${p.id % 10}`, topParams(variant))} />
       </section>
     {/each}
   </div>

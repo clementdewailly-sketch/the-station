@@ -86,6 +86,20 @@ struct Dot {
     stacks: f64,
 }
 
+impl Dot {
+    /// Vrais dégâts sur la durée : ni gel ni enchevêtrement de rupture.
+    fn lasting(&self) -> bool {
+        self.scale != Scale::Break || !matches!(self.el, 2 | 5)
+    }
+}
+
+impl Unit {
+    /// Un malus posé sur l'unité touche-t-il une stat de cette façon ?
+    fn cut(&self, hit: impl Fn(Stat, f64) -> bool) -> bool {
+        self.effects.iter().any(|e| e.debuff && e.mods.iter().any(|m| hit(m.0, m.2)))
+    }
+}
+
 /// Unité en jeu : personnage, mémosprite, compte à rebours, Aha ou ennemi.
 #[derive(Debug, Clone)]
 struct Unit {
@@ -343,6 +357,8 @@ pub struct Outcome {
     pub useful: f64,
     /// Score d'une Fiction pure ; 0 ailleurs.
     pub score: f64,
+    /// Part des phases du boss vidées, chaque phase comptant autant.
+    pub stages: f64,
     pub total_hp: f64,
     pub allies: Vec<Tally>,
     pub breaks: u32,
@@ -425,6 +441,8 @@ pub struct Sim<'a> {
     aha_from: f64,
     /// Tirages au sort ; 0 : tout compte pour sa moyenne.
     dice: u64,
+    /// Graine et rang des tirages propres aux kits (`rand`).
+    fortune: (u64, std::cell::Cell<u64>),
     crits: Option<bool>,
     parts: [f64; 9],
     stack: Vec<usize>,
@@ -489,6 +507,7 @@ fn is_dynamic(e: &Expr) -> bool {
                 | Func::Ela
                 | Func::ElaBase
                 | Func::Ohb
+                | Func::Givers
         ),
         Expr::Fn2(_, a, b) | Expr::Bin(_, a, b) => is_dynamic(a) || is_dynamic(b),
         Expr::Not(a) => is_dynamic(a),
@@ -573,6 +592,7 @@ impl<'a> Sim<'a> {
             gratis: false,
             aha_from: 0.0,
             dice: 0,
+            fortune: (0, Default::default()),
             crits: None,
             parts: [1.0; 9],
             stack: Vec::new(),
@@ -615,6 +635,7 @@ impl<'a> Sim<'a> {
     /// Joue avec de vrais tirages : critiques, cibles et chances d'effet.
     pub fn with_dice(mut self, seed: u64) -> Self {
         self.dice = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        self.fortune.0 = self.dice;
         if let Some(d) = &mut self.den {
             d.seed(self.dice);
         }

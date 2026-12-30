@@ -15,6 +15,7 @@
   import Teams from "../components/character/Teams.svelte";
   import Traces from "../components/character/Traces.svelte";
   import ShareButton from "../components/share/ShareButton.svelte";
+  import { reference } from "../lib/reference.svelte";
   import { looks } from "../lib/art/looks.svelte";
   import type { CharacterTab } from "../lib/art/art";
   import { accentVars } from "../lib/theme";
@@ -79,6 +80,11 @@
   // Les personnages remis à niveau par le jeu ont deux versions ; la nouvelle d'abord.
   let original = $state(false);
   const variant = $derived(sheet && ((!original && sheet.enhanced) || sheet.base));
+  // Effets lus dans les scripts du jeu ; la version renforcée a sa propre liste.
+  const lines = $derived(reference.kits?.persos[variant === sheet?.enhanced ? `1${id}` : String(id)]);
+  $effect(() => {
+    if (versioned) void reference.loadKits();
+  });
   const versioned = $derived(tab === "competences" || tab === "eidolons" || tab === "traces" || tab === "materiaux");
 
   // Précédent et suivant : par ordre alphabétique, sans remplir l'historique de retour.
@@ -128,9 +134,9 @@
         {:else}<Empty icon="scan" title="Pas encore de build connu" text="Lis ta vitrine ou ouvre la fiche de ce personnage en jeu avec la lecture à l'écran."><button class="primary" onclick={() => app.go("account")}>Importer mes personnages</button></Empty>{/if}
       {:else if sheet && variant}
         {#key original}
-          {#if tab === "competences"}<Skills {variant} {owned} />
-          {:else if tab === "eidolons"}<Eidolons {variant} ex={sheet.ex} {owned} advice={!original || !sheet.enhanced ? catalogue.kits.get(id)?.review?.eidolons : undefined} />
-          {:else if tab === "traces"}<Traces {sheet} {variant} {owned} />
+          {#if tab === "competences"}<Skills {variant} {owned} {lines} />
+          {:else if tab === "eidolons"}<Eidolons {lines} {variant} ex={sheet.ex} {owned} advice={!original || !sheet.enhanced ? catalogue.kits.get(id)?.review?.eidolons : undefined} />
+          {:else if tab === "traces"}<Traces {lines} {sheet} {variant} {owned} />
           {:else}<Materials {sheet} {variant} {owned} />{/if}
         {/key}
       {:else if unreadable}

@@ -14,6 +14,26 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.14.0",
+    date: "30 décembre 2026",
+    notes: [
+      "Nouvelle page Ennemis : 192 fiches avec faiblesses, résistances, statistiques au niveau de ton choix et attaques. La recherche marche en français et en anglais, et « En ce moment » montre ceux des modes de fin de jeu en cours.",
+      "Boss et simulation : « Voir sa fiche » ouvre la fiche complète d'un boss.",
+      "Fiches des personnages : « Dans le calcul des dégâts » détaille chaque effet, avec sa valeur, sa cible et sa durée, tels que le jeu les applique.",
+    ],
+  },
+  {
+    version: "0.13.0",
+    date: "30 décembre 2026",
+    notes: [
+      "Simulateur : les formules de dégâts ont été revues facteur par facteur, et une quarantaine d'effets de personnages, de cônes et de reliques corrigés.",
+      "L'ultime de Luciole n'aide plus qu'elle, pendant ses attaques renforcées. Ellen, Robin Estivaria, Himeko Nova, Qingque, Sparxie et Cyrene suivent mieux leur vrai kit.",
+      "Les tours supplémentaires n'usent plus la durée des effets, et les ennemis à plusieurs barres de robustesse les perdent une à une.",
+      "Pure fiction : chaque bonus au choix remplit maintenant la Ferveur combative à sa façon.",
+      "Fantômes de l'apocalypse : le score est affiché. Arbitre de l'instable : le combat s'arrête à 900 VA, 500 en Désespérance.",
+    ],
+  },
+  {
     version: "0.12.0",
     date: "29 décembre 2026",
     notes: [

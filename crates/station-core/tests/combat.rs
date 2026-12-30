@@ -431,8 +431,9 @@ fn faulty(f: &Fixtures, kits: &station_core::kits::Kits, ids: [u32; 4]) -> (Vec<
         }
     }
     if let Some(c) = &mut team[0].cone {
-        c.level = 50;
-        c.promotion = 3;
+        // Bien trop bas, pour que le gain dépasse nettement le hasard des combats comparés.
+        c.level = 20;
+        c.promotion = 1;
     }
     let mut roster = team.clone();
     roster.extend([1217, 1014, 1306, 1222, 1511, 1304].into_iter().map(make));

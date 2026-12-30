@@ -30,6 +30,7 @@ export const routes = define({
   map: { plain: "Carte", station: "Plan des lignes", icon: "map", group: "account", load: () => import("../pages/Map.svelte") },
   account: { plain: "Compte et import", station: "Guichet", icon: "account", group: "account", load: () => import("../pages/Account.svelte") },
   simulation: { plain: "Boss et simulation", station: "Salle d'entraînement", icon: "simulation", group: "endgame", load: () => import("../pages/Simulation.svelte") },
+  enemies: { plain: "Ennemis", station: "Avis de recherche", icon: "boss", group: "endgame", load: () => import("../pages/Enemies.svelte") },
   endgame: { plain: "Fin de jeu", station: "Quai Fin de jeu", icon: "endgame", group: "endgame", load: () => import("../pages/Endgame.svelte") },
   universe: { plain: "Univers parallèle", station: "Voie des mondes", icon: "universe", group: "endgame", load: () => import("../pages/Universe.svelte") },
   currency: { plain: "Guerres des monnaies", station: "Salle des marchés", icon: "currency", group: "endgame", load: () => import("../pages/Currency.svelte") },

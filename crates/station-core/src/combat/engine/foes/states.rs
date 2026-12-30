@@ -15,7 +15,7 @@ impl<'a> Sim<'a> {
         }
         s.stats = [0.0; N_STATS];
         s.res = [0.0; 7];
-        (s.taken, s.dealt, s.weak, s.guard, s.hidden, s.dirty) = (1.0, 1.0, 0, 0, false, 0.0);
+        (s.taken, s.dealt, s.weak, s.guard, s.hidden, s.dirty) = (1.0, 1.0, 0, 0, s.untouchable, 0.0);
         (s.base_speed, s.speed_is, s.lock, s.no, s.below) = (None, None, None, [false; 3], false);
         s.rally = 0.0;
         let mut from = false;
@@ -84,7 +84,7 @@ impl<'a> Sim<'a> {
             .filter_map(|h| if let Hold::HideFrom(t, c) = &h.2 { Some((*t, *c)) } else { None })
             .collect();
         let plain = self.souls[u].holds.iter().any(|h| matches!(h.2, Hold::Hide));
-        self.souls[u].hidden = plain || (viewer != NONE && l.iter().any(|(t, c)| self.test(t, &with(c, viewer))));
+        self.souls[u].hidden = plain || self.souls[u].untouchable || (viewer != NONE && l.iter().any(|(t, c)| self.test(t, &with(c, viewer))));
     }
 
     /// Revoit qui est visible quand une autre unité s'apprête à agir.

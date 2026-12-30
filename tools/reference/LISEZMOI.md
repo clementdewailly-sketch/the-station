@@ -64,7 +64,8 @@ multiplicateurs du mode de jeu. `robustesse` est celle des fiches (les scripts c
 de coups, `si` dit que le coup dépend d'une condition,
 `variable` que son montant dépend du combat. `guide` vient des explications du jeu pour les modes
 de fin de jeu : ses chiffres valent pour ce mode, pas pour l'ennemi partout. `versions` donne, pour
-un boss en cours, les coups qui diffèrent de la fiche du bestiaire.
+un boss en cours, les coups qui diffèrent de la fiche du bestiaire. `sans_image` : la source des images
+n'a pas encore cet ennemi, l'app montre une silhouette sans la demander.
 
 `ennemis-montants.json` désigne le paramètre d'une attaque quand le script le passe par une variable
 que le lecteur ne suit pas : retenu seulement si le wiki Fandom donne le même montant.

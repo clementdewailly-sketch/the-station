@@ -86,7 +86,12 @@ impl World {
         Self {
             cat: Catalogue::new(pack),
             sheets: Sheets::new(sheets),
-            lib: parse(include_str!("../../../src-tauri/catalogue/combat.txt")).unwrap_or_else(|e| panic!("{e}")),
+            // KITS : un autre fichier de kits, pour mesurer un changement sans recompiler.
+            lib: match std::env::var("KITS") {
+                Ok(f) => parse(&std::fs::read_to_string(f).unwrap()),
+                Err(_) => parse(include_str!("../../../src-tauri/catalogue/combat.txt")),
+            }
+            .unwrap_or_else(|e| panic!("{e}")),
             kits: Kits::from_json(&read("kits.json")).unwrap(),
             rot,
             refs: serde_json::from_slice(&std::fs::read(refs).unwrap()).unwrap(),
@@ -336,14 +341,22 @@ fn pace(l: &[(&Played, f64)]) -> f64 {
 /// Garde-fou, à chaque contrôle : une règle changée ne doit pas éloigner le simulateur des joueurs.
 /// Le 28 décembre 2026 : 0,94, 0,85 et 0,82 ; temps médian 0,75, 0,92 et 1,04.
 /// Avant les corrections de ce jour : 0,89, 0,52 et 0,74.
+/// Le 29 décembre : 0,95, 0,75 et 0,85. Le deuxième combat perd 0,03 par quatre équipes de Robin
+/// Estivaria, 3 à 8 % plus rapides depuis que son kit suit le script du jeu (limite baissée de 0,78 à 0,74).
+/// Le même soir, l'ultime de Luciole suit son script : 0,95, 0,74 et 0,84. Dans le deuxième combat,
+/// une seule équipe bouge (Lingsha, Pérégrine, Luciole, Le Dahlia : 3 % plus rapide), limite à 0,73.
 /// Si une correction sûre fait passer sous une limite, en chercher la raison avant de la baisser.
 #[test]
 fn classement_fige() {
     let w = World::frozen();
     let r = w.rot.rotations.iter().find(|r| r.id == 3022).unwrap();
-    let got: Vec<(f64, f64)> = w.played(&r.nodes).iter().map(|l| (agreement(l), pace(l))).collect();
+    let lists = w.played(&r.nodes);
+    for (i, (p, t)) in lists.iter().enumerate().flat_map(|(i, l)| l.iter().map(move |x| (i, x))) {
+        println!("combat {} {:5.0} {t:5.0}  {}", i + 1, p.mean0, p.ids.iter().map(|x| w.name(*x)).collect::<Vec<_>>().join(", "));
+    }
+    let got: Vec<(f64, f64)> = lists.iter().map(|l| (agreement(l), pace(l))).collect();
     println!("accord et temps par combat : {got:.2?}");
-    for (i, ((c, t), least)) in got.iter().zip([0.90, 0.78, 0.78]).enumerate() {
+    for (i, ((c, t), least)) in got.iter().zip([0.90, 0.73, 0.78]).enumerate() {
         assert!(*c >= least, "combat {} : le classement s'éloigne de celui des joueurs ({c:.2}, au moins {least})", i + 1);
         assert!((0.65..1.25).contains(t), "combat {} : temps simulé {t:.2} fois celui des joueurs", i + 1);
     }

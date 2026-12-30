@@ -122,6 +122,8 @@ export interface Enemy {
   rang: 0 | 1 | 2 | 3;
   /** Image « monster/icon/<icone>.png », comme les boss en cours. */
   icone: string;
+  /** La source des images n'a pas encore la sienne. */
+  sans_image?: boolean;
   /** PV, ATQ, DÉF, VIT, à multiplier par la ligne du niveau. */
   base: [number, number, number, number];
   /** Robustesse d'une barre, comme sur les fiches du jeu. */
@@ -183,6 +185,9 @@ export function sheetParams(variant: Pick<Variant, "skills">, level: (skill: num
     return p?.[Math.min(p.length, Math.max(1, level(id, p.length))) - 1];
   };
 }
+
+/** Paramètres au niveau habituel d'un personnage monté : 6 pour l'attaque normale, 10 pour le reste. */
+export const topParams = (variant: Pick<Variant, "skills">) => sheetParams(variant, (_, max) => (max <= 9 ? 6 : 10));
 
 /** Une valeur dite au joueur : « 30 % », « 12 % par cumul » ; `null` s'il manque un paramètre. */
 export function valueText(v: RefValue | undefined, flat: boolean, params: Params, cone?: number[]): string | null {
