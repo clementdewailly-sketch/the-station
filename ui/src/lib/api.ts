@@ -6,6 +6,7 @@ import type { LiveState } from "./live";
 import type { ScreenStatus, TourChoice } from "./screen";
 import type { ActusPack } from "./actus.svelte";
 import type { CartePack, FoundEntry } from "./carte";
+import type { EnemyPack, ReferencePack } from "./reference";
 import type { ModeEntry, ModeId, ModesPack } from "./modes";
 import type { Comparison, KitPack, Pack, PackInfo, SheetPack, SlotId, SuiviPack } from "./types";
 
@@ -666,6 +667,10 @@ export const api = {
   modesUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("modes_update", { force }),
   cartePack: () => callPack<CartePack>("carte_pack"),
   carteUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("carte_update", { force }),
+  referencePack: () => callPack<ReferencePack>("reference_pack"),
+  referenceUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("reference_update", { force }),
+  ennemisPack: () => callPack<EnemyPack>("ennemis_pack"),
+  ennemisUpdate: (force: boolean) => call<{ status: CatalogueUpdate["status"] }>("ennemis_update", { force }),
   /** Points trouvés sur la carte, une entrée par zone. */
   mapFound: (accountId: string) => core<FoundEntry[]>("mode_entries", { accountId, mode: "map" }),
   mapFoundSave: (accountId: string, entry: FoundEntry) => core<string>("mode_entry_save", { accountId, entry }),

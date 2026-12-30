@@ -27,6 +27,7 @@ use station_core::db::Db;
 use station_core::kits::Kits;
 use station_core::modes::ModesInfo;
 use station_core::now_secs;
+use station_core::reference::ReferenceInfo;
 use station_core::suivi::Suivi;
 use tauri::{Manager, State};
 use tauri_plugin_window_state::StateFlags;
@@ -61,6 +62,8 @@ struct AppState {
     actus: Base<actus::Actus>,
     modes: Base<ModesInfo>,
     carte: Base<CarteInfo>,
+    reference: Base<ReferenceInfo>,
+    ennemis: Base<ReferenceInfo>,
     suivi: Base<Suivi>,
     images: images::Store,
     hoyolab: hoyolab::Store,
@@ -231,6 +234,8 @@ pub fn run() {
                 actus: Base::new(&data_dir, &actus::ACTUS),
                 modes: Base::new(&data_dir, &bases::MODES),
                 carte: Base::new(&data_dir, &bases::CARTE),
+                reference: Base::new(&data_dir, &bases::REFERENCE),
+                ennemis: Base::new(&data_dir, &bases::ENNEMIS),
                 suivi: Base::new(&data_dir, &bases::SUIVI),
                 images: images::Store::new(&data_dir),
                 hoyolab: hoyolab::Store::new(&data_dir),
@@ -261,6 +266,10 @@ pub fn run() {
             bases::modes_update,
             bases::carte_pack,
             bases::carte_update,
+            bases::reference_pack,
+            bases::reference_update,
+            bases::ennemis_pack,
+            bases::ennemis_update,
             bases::suivi_pack,
             bases::suivi_update,
             combat::combat_update,

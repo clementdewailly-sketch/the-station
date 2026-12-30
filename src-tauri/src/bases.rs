@@ -8,6 +8,7 @@ use serde::Serialize;
 use station_core::carte::{self, CarteInfo};
 use station_core::kits::Kits;
 use station_core::modes::{self, ModesInfo};
+use station_core::reference::{self, ReferenceInfo};
 use station_core::suivi::Suivi;
 use station_core::{net, now_secs};
 use tauri::ipc::Response;
@@ -136,6 +137,24 @@ pub static CARTE: Kind<CarteInfo> = Kind {
     download: net::download_carte,
 };
 
+/// Effets des kits, lus dans les scripts du jeu.
+pub static REFERENCE: Kind<ReferenceInfo> = Kind {
+    name: "reference",
+    embedded: include_bytes!("../catalogue/reference.json"),
+    read: reference::check_kits,
+    edition: |r| Edition { built_at: r.built_at, fingerprint: r.fingerprint.clone() },
+    download: net::download_reference,
+};
+
+/// Fiches des ennemis.
+pub static ENNEMIS: Kind<ReferenceInfo> = Kind {
+    name: "ennemis",
+    embedded: include_bytes!("../catalogue/ennemis.json"),
+    read: reference::check_enemies,
+    edition: |r| Edition { built_at: r.built_at, fingerprint: r.fingerprint.clone() },
+    download: net::download_enemies,
+};
+
 #[tauri::command]
 pub fn kits_pack(state: State<AppState>) -> Response {
     state.kits.pack()
@@ -174,4 +193,24 @@ pub fn suivi_pack(state: State<AppState>) -> Response {
 #[tauri::command]
 pub async fn suivi_update(state: State<'_, AppState>, force: bool) -> Res<Update> {
     state.suivi.update(&state, force).await
+}
+
+#[tauri::command]
+pub fn reference_pack(state: State<AppState>) -> Response {
+    state.reference.pack()
+}
+
+#[tauri::command]
+pub async fn reference_update(state: State<'_, AppState>, force: bool) -> Res<Update> {
+    state.reference.update(&state, force).await
+}
+
+#[tauri::command]
+pub fn ennemis_pack(state: State<AppState>) -> Response {
+    state.ennemis.pack()
+}
+
+#[tauri::command]
+pub async fn ennemis_update(state: State<'_, AppState>, force: bool) -> Res<Update> {
+    state.ennemis.update(&state, force).await
 }

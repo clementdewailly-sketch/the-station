@@ -293,6 +293,12 @@ export async function invoke(cmd: string, a: Record<string, any> = {}): Promise<
       return JSON.parse((await import("../../../src-tauri/catalogue/actus.json?raw")).default);
     case "carte_pack":
       return JSON.parse((await import("../../../src-tauri/catalogue/carte.json?raw")).default);
+    case "reference_pack":
+      return JSON.parse((await import("../../../src-tauri/catalogue/reference.json?raw")).default);
+    case "ennemis_pack":
+      return JSON.parse((await import("../../../src-tauri/catalogue/ennemis.json?raw")).default);
+    case "reference_update":
+    case "ennemis_update":
     case "carte_update":
     case "modes_update":
       return { status: "up_to_date" };

@@ -2,12 +2,15 @@
   // Les six eidolons et l'Ex-eidolon, avec ceux du joueur allumés.
   import type { OwnedCharacter } from "../../lib/api";
   import { gendered } from "../../lib/format";
+  import { effectRows } from "../../lib/effects";
+  import { topParams, type KitLine } from "../../lib/reference";
   import type { ExEidolon, Review, Variant } from "../../lib/types";
   import GameImage from "../GameImage.svelte";
   import Term from "../Term.svelte";
+  import EffectLines from "./EffectLines.svelte";
   import GameText from "./GameText.svelte";
 
-  let { variant, ex, owned, advice }: { variant: Variant; ex?: ExEidolon; owned?: OwnedCharacter; advice?: Review["eidolons"] } = $props();
+  let { variant, ex, owned, advice, lines }: { variant: Variant; lines?: KitLine[]; ex?: ExEidolon; owned?: OwnedCharacter; advice?: Review["eidolons"] } = $props();
 </script>
 
 <ol class="stagger">
@@ -20,6 +23,7 @@
         <div class="row head"><span class="num rank">E{e.rank}</span><h3>{gendered(e.name)}</h3>{#if has}<span class="tag ok">Débloqué</span>{/if}{#if why}<span class="tag accent">Conseillé</span>{/if}</div>
         {#if why}<p class="notice small">{why}</p>{/if}
         <GameText desc={e.desc} />
+        <EffectLines rows={effectRows(lines, `e${e.rank}`, topParams(variant))} />
       </div>
     </li>
   {/each}
@@ -30,6 +34,7 @@
         <div class="row head"><span class="rank"><Term word="Ex-eidolon" /></span><h3>{gendered(ex.name)}</h3>{#if owned?.ex_eidolon}<span class="tag ok">Débloqué</span>{/if}</div>
         {#if owned && owned.ex_eidolon === undefined}<p class="small dim">L'app ne sait pas encore si tu l'as : lis ton compte HoYoLAB, ou indique-le avec « Modifier ».</p>{/if}
         <GameText desc={ex.desc} />
+        <EffectLines rows={effectRows(lines, "ex", topParams(variant))} />
       </div>
     </li>
   {/if}

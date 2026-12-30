@@ -11,6 +11,16 @@
 // où « #n » désigne une variable. Les noms de variables sont remplacés par leur
 // empreinte, comme dans le jeu.
 
+/** Fichiers de scripts où chercher les capacités d'un ennemi, d'après son fichier de configuration. */
+export const candidats = (json) => {
+  const base = json.replace(/\.json$/, "");
+  const [souche, suite = ""] = base.split("_Config");
+  const l = [`${souche}_Ability`, `${souche}_Ability${suite}`, `${souche}${suite}_Ability`];
+  const m = souche.match(/^(.*_\d\d)(_.*)?$/);
+  if (m) l.push(`${m[1]}_Ability`, `${m[1]}_Ability${m[2] ?? ""}`, `${m[1]}_Ability_IF`, `${m[1]}_IF_Ability`, `${m[1]}_Ability_RL`, `${m[1]}_Ability_IFEX`, `${m[1]}_IFEX_Ability`, `${m[1]}_IF_02_Ability`);
+  return [...new Set(l)];
+};
+
 /** Instructions d'affichage : caméra, sons, animations, interface. */
 const AFFICHAGE = new RegExp(
   [
@@ -29,7 +39,7 @@ const UTILES = new Set([
   "SetTargetTeamLocation", "RemoveEntityFromTeamFormation", "AddEntityToTeamFormation", "TargetMapTeamFormation", "TargetSortByFormation",
   "ByCompareSomatoType", "ByCharacterSomatoWidthType", "ModifierAddEffectHit", "TargetFetchAimAtTargetList", "TargetFetchProjectileHitEntity",
 ]);
-const estAffichage = (t) => !UTILES.has(t) && AFFICHAGE.test(t);
+export const estAffichage = (t) => !UTILES.has(t) && AFFICHAGE.test(t);
 
 /**
  * Instructions dont le nom est masqué dans la source, avec le sens déduit de leur
@@ -317,15 +327,7 @@ export async function comportements(ids, { monstres, modeles, attaques, evenemen
     for (const m of g?.TaskListTemplate ?? g?.GlobalTemplates ?? []) communs.templates[m.Name] ??= m.TaskList;
   }
 
-  /** Fichiers de capacités possibles pour un modèle ou un nom de capacité. */
-  const candidats = (json) => {
-    const base = json.replace(/\.json$/, "");
-    const [souche, suite = ""] = base.split("_Config");
-    const l = [`${souche}_Ability`, `${souche}_Ability${suite}`, `${souche}${suite}_Ability`];
-    const m = souche.match(/^(.*_\d\d)(_.*)?$/);
-    if (m) l.push(`${m[1]}_Ability`, `${m[1]}_Ability${m[2] ?? ""}`, `${m[1]}_Ability_IF`, `${m[1]}_IF_Ability`, `${m[1]}_Ability_RL`, `${m[1]}_Ability_IFEX`, `${m[1]}_IFEX_Ability`, `${m[1]}_IF_02_Ability`);
-    return [...new Set(l)];
-  };
+  /** Fichiers de capacités possibles pour un nom de capacité. */
   const parNom = (a) => {
     const m = a.match(/^M?(Monster_\w+?_\d\d)(_|$)/);
     const b = a.match(/^Boss_Cocolia_P(\d)/);
