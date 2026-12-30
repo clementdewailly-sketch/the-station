@@ -620,6 +620,7 @@ char 1402 { role dps vise skill soi ult soi          # Aglaea
   on allycast if has(self, odeneuf) && charid(src, 1415) { fast = e(4) ? 7 : 6 }
   timer rebours spd $03.4 { on turn { stance = 0; drop pair ode; dismiss tailleur; dismiss rebours; drop foes couture; fast = tr(2) ? 1 : 0; energy owner $106.1 } }
   on memocome if same(src, self) { adv mem 9 }
+  pass steady 1 to mem
   pass spd $103.1 * fast to mem
   pass spd% $03.1 * fast if stance > 0
   t1 { pass atk 7.2 * owner.spd + 3.6 * mem.spd to pair if stance > 0 }
@@ -1573,7 +1574,7 @@ char 1314 { role sub vise skill un          # Jade
   use basic
   basic { hit one $1 atk; hit adj $2 atk }
   skill { debt = $4 }
-  pass spd $1 to carry if debt > 0 && !same(u, self)
+  pass spd $02.1 to carry if debt > 0 && !same(u, self)
   on turn { debt -= 1 }
   ult { enh = $2; if e(4) { buff self defign 0.12 dur 3 id ja4 } hit foes $3 atk }
   on allyattack if same(src, self) && !is(fua) || (same(src, carry) && debt > 0) {
@@ -1617,6 +1618,7 @@ char 1107 { role dps vise ult soi          # Clara
     if p > 0 { debuff tgt mark id contre; do riposte } }
   ab riposte fua 4 en 5 * p { hit one p * ($2 + (enh > 0 ? $03.2 : 0)) atk t 10 * p; if enh > 0 { hit adj 0.5 * p * ($2 + $03.2) atk t 10 * p; enh -= p } }
   pass dr $04.3
+  e4 { on struck { buff self dr 0.3 dur 1 early id cl4 } }
   t3 { pass dmg.fua 0.3 }
   t2 { pass steady 0.35 }
 }
@@ -1730,8 +1732,9 @@ char 1214 { role dps          # Xueyi
 }
 
 char 1221 { role dps vise ult soi          # Yunli
-  tech hit { do abat }
+  tech hit { buff self dmg 0.8 dur 1 id riposte; do abat; drop self riposte }
   var parry; var cull
+  t2 { pass steady 1 if parry > 0 }
   cap $03.8
   over 240 - $03.8
   ultif parry == 0
@@ -1770,17 +1773,20 @@ char 1224 { role sub vise skill un          # March 7th (Chasse)
   var charge max $04.3; var more; var skilled
   use skill if skilled <= 0 && sp >= 1
   use basic
-  basic { hit one $1 atk; charge += $2; do effet }
+  basic { hit one $1 atk; charge += $2; entame = 10; do effet }
+  var entame; var appui
   skill { skilled = 1; buff carry spd% $1 id shifu; buff self spd% e(1) ? 0.1 : 0 id ma1 }
-  ab effet { if path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) { tough one 10 } else { hit one $02.2 atk as add } }
+  ab effet { if path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) { tough one entame * $02.3 } else { hit one $02.2 atk as add } }
   ab epee basic 8 { charge -= $04.1; buff self dmg $04.2 dur 1 id mdm; k = $4 + 2 * (more > 0) + ($2 + (more > 0 ? $03.3 : 0)) * 2; if e(6) && more > 0 { buff self cd 0.5 dur 1 id ma6 }
-    hit one $1 atk x k; hit one $02.2 * k atk as add; more = 0; drop self mdm
+    # Maître d'une Voie de soutien : chaque coup entame deux fois plus la robustesse.
+    appui = path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) ? 1 : 0
+    hit one $1 atk x k t 5 * (1 + appui * $02.3); if appui == 0 { hit one $02.2 * k atk as add } more = 0; drop self mdm
     if tr(3) { buff carry cd 0.6, be 0.36 dur 2 id mashifu } }
   var k
   ult { hit one $1 atk; more = 1 }
   on allyattack if skilled > 0 && same(src, carry) { charge += 1; if e(2) && done == 0 { done = 1; do petit; charge += 1 } if charge >= $04.1 { do epee } }
   var done
-  ab petit fua 4 en 5 { hit one 0.6 atk; do effet }
+  ab petit fua 4 en 5 { hit one 0.6 atk t 5; entame = 5; do effet }
   on turn { done = 0; if e(4) { energy self 5 } }
   t1 { on start { adv self 0.25 } }
   # Elle entame aussi les ennemis faibles au type du Maître.
@@ -2138,6 +2144,7 @@ char 1512 { role support vise skill soi ult un      # Robin • Summeretto
   t3 { pass cr 0.5 to pair }
   e2 { pass pen 0.18 to allies }
   e4 { pass spd% 0.2 + 0.005 * vibes to mem if fever > 0 }
+  pass steady 1 to pair if fever > 0
 }
 
 # ============================================================ Quatre étoiles et Pionnier
@@ -2286,9 +2293,15 @@ char 1105 { role sustain vise skill un ult tous      # Natasha
   use skill if lowhp < 0.6 && spare >= 1
   use basic
   basic { hit one $1 atk; if e(6) { hit one 0.4 hp } }
-  skill { if tr(1) { cleanse low 1 } heal low $1 * self.hp + $4; heal low ($2 * self.hp + $5) * 2 }
-  ult { heal chars $1 * self.hp + $2 }
+  # Soins plus forts sur un allié à 30 % de ses PV ou moins, soins continus compris.
+  skill { if tr(1) { cleanse low 1 } buff low mark dur $3 + (tr(3) ? 1 : 0) id natsoin; heal low ($1 * self.hp + $4) * (lowhp <= $04.1 ? 1 + $04.2 : 1) }
+  ult { heal chars ($1 * self.hp + $2) * (u.hpp <= $04.1 ? 1 + $04.2 : 1); if e(2) { buff chars where u.hpp <= 0.3 mark dur 1 id natult } }
+  on allyturn if has(src, natsoin) { heal src ($02.2 * self.hp + $02.5) * (src.hpp <= $04.1 ? 1 + $04.2 : 1) }
+  on allyturn if has(src, natult) { heal src (0.06 * self.hp + 160) * (src.hpp <= $04.1 ? 1 + $04.2 : 1) }
   t2 { pass ohb 0.1 }
+  var sauvee
+  e1 { on struck if self.hpp <= 0.3 && sauvee == 0 { sauvee = 1; heal self 0.15 * self.hp + 400 } }
+  e4 { on struck { energy self 5 * w } }
 }
 
 char 1109 { role dps          # Hook
@@ -2332,6 +2345,8 @@ char 1211 { role sustain vise skill un ult tous      # Bailu
   skill { heal low $1 * self.hp + $2; heal chars 0.4 * ($1 * self.hp + $2); if e(4) { buff low dmg 0.1 dur 2 id bl4 max 3; buff chars dmg 0.1 dur 2 id bl4 max 3 add 0.5 } }
   ult { heal chars $1 * self.hp + $2; buff chars dr tr(3) ? 0.1 : 0 dur $3 id tonus; gorgees = ($04.5 + (tr(2) ? 1 : 0)) * 4; if e(2) { buff self ohb 0.15 dur 2 id bl2 } }
   on allystruck if has(src, tonus) && gorgees > 0 { gorgees -= w; heal src ($1 * self.hp + $2) * w }
+  # Un soin qui dépasse les PV max les augmente.
+  t1 { on healed if same(src, self) && tgt.isally && tgt.hpp >= 0.999 { buff tgt hp% 0.1 dur 2 id bl1 } }
   on fatal if src.isally && !same(src, self) && sauves < (e(6) ? 2 : 1) { sauves += 1; heal src $04.3 * self.hp + $04.4 }
 }
 
@@ -2573,7 +2588,7 @@ cone 22002 { on cast if is(ult) { buff self dmg $2 dur $3 id c22002 } }
 cone 22003 { on hploss if same(src, self) { buff self cd $2 dur $3 id c22003 } on healed if same(tgt, self) { buff self cd $2 dur $3 id c22003 } }
 cone 22004 { pass dmg $2 * (weak(tgt, Physical) + weak(tgt, Fire) + weak(tgt, Ice) + weak(tgt, Thunder) + weak(tgt, Wind) + weak(tgt, Quantum) + weak(tgt, Imaginary)) }
 cone 22005 { on cast if is(skill) { buff self atk% $2 id c22005 max $3 } }
-cone 22006 { pass dmg charid(self, 8007) || charid(self, 8008) ? $2 : 0 to allies }
+cone 22006 { pass dmg charid(self, 8007) || charid(self, 8008) ? $2 : 0 to allies; pass dmg.basic $3 to pair if self.hasmemo }
 cone 22007 { on cast if is(ult) { buff allies elation $2 dur $3 id c22007 own } }
 cone 22008 { on cast if is(fua) { buff self cd $2 dur $3 id c22008 max $4 } }
 cone 22009 { pass cd $1 * npath(Elation) + (present(1511) ? $2 : 0) }
