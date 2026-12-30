@@ -115,7 +115,11 @@ impl<'a> Sim<'a> {
         if u >= self.n_chars || n == 0.0 || !self.units[u].active {
             return;
         }
-        let (cap, over, special) = self.caps[u];
+        let (cap, mut over, special) = self.caps[u];
+        // Une réserve qui grandit en cours de combat (Ascension de l'Allégresse, Cyrène) se relit.
+        if let Some(e) = self.fighters[u].kit.overflow.as_ref().filter(|e| !matches!(e, Expr::Num(_))) {
+            over = self.eval(e, &self.ctx(self.first_inst(u), u));
+        }
         if special && !raw {
             return;
         }
@@ -195,7 +199,8 @@ impl<'a> Sim<'a> {
         if self.units[u].foe || n <= 0.0 || !self.units[u].active {
             return;
         }
-        let c = self.ctx(0, by);
+        // `tgt` : l'allié soigné (un bonus peut dépendre de ses PV).
+        let c = Ctx { tgt: u, ..self.ctx(0, by) };
         let n = n * (1.0 + self.stat(by, Stat::Ohb, &c)) * (1.0 + self.stat(u, Stat::InHeal, &Ctx { u, ..c }));
         let burnt = self.units[by].owner != self.units[u].owner
             && self.foes().any(|f| self.units[f].quirk == Quirk::Sam && self.units[f].lit);

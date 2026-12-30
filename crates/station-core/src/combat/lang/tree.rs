@@ -79,6 +79,20 @@ pub enum Func {
     Floor,
     /// Nombre d'ennemis présents.
     NFoes,
+    /// Alliés présents, mnémesprits compris.
+    NAllies,
+    /// Personnages protégés par un bouclier.
+    NShield,
+    /// PV du meilleur bouclier.
+    ShieldHp,
+    /// Banger le plus élevé parmi les personnages.
+    MaxBanger,
+    MaxWeak,
+    NWeak,
+    /// Somme des PV max des personnages.
+    TeamHp,
+    /// A un mnémesprit sur le terrain.
+    HasMemo,
     /// Ennemis sur le point d'agir.
     NReady,
     /// PV restants, en fraction : hpp(qui).
@@ -152,6 +166,11 @@ pub enum Func {
     IsAlly,
     Punch,
     Banger,
+    /// Total de celui des coéquipiers.
+    MateBanger,
+    /// La compétence ou l'ultime en cours vise des alliés ; un seul allié (relevé dans le jeu : `vise`).
+    Aids,
+    Lone,
     MaxTough,
     CarryRole,
     /// Rang d'un ennemi : 0 ordinaire, 1 élite, 2 boss.
@@ -240,6 +259,10 @@ pub enum Stmt {
         punch: Option<Expr>,
         /// Nombre de coups identiques.
         times: Option<Expr>,
+        /// Seulement parmi les ennemis que l'attaque vient de toucher.
+        among: bool,
+        /// Allégresse prise en compte, si celle de l'auteur du coup est plus basse.
+        least: Option<Expr>,
         /// Part de chaque coup de l'attaque, relevée dans le jeu (vide : un seul coup).
         parts: Option<Arc<[f64]>>,
     },
@@ -275,12 +298,17 @@ pub enum Stmt {
     Set { var: u16, op: SetOp, value: Expr },
     If { cond: Expr, yes: Block, no: Block },
     Repeat { n: Expr, body: Block },
-    Do { ab: u16 },
+    /// Le lanceur, ou l'unité nommée après `by`, joue une de ses capacités.
+    Do { ab: u16, by: Who },
     Adv { sel: Sel, filter: Option<Expr>, by: Expr },
     Energy { sel: Sel, filter: Option<Expr>, n: Expr, raw: bool },
     Sp(Expr),
     SpMax(Expr),
+    /// Vaut une dépense de points de compétence, sans en retirer (Frisson de Sparxie).
+    Spent(Expr),
     Heal { sel: Sel, n: Expr },
+    /// Rend des PV sans que ce soit un soin : ni bonus, ni réaction.
+    Mend { sel: Sel, n: Expr },
     /// `cap` : les boucliers reçus de la même source s'ajoutent jusqu'à ce total.
     Shield { sel: Sel, n: Expr, dur: Expr, id: u16, cap: Option<Expr>, now: bool },
     /// Retire une part des dégâts en train d'être subis (pendant « hurting »).
@@ -359,6 +387,8 @@ pub enum Event {
     /// Une attaque touche un ennemi pour la première fois, avant ses dégâts.
     Touch,
     /// Touché par un ennemi.
+    /// Un allié vient de blesser un ennemi : `n` = PV retirés, `nhit` = dégâts affichés, `w` = 0 pour des DGT réels.
+    Harm,
     Struck,
     AllyStruck,
     /// Un ennemi vient d'être brisé.
@@ -394,7 +424,7 @@ pub enum Event {
     Phase,
 }
 
-pub const N_EVENTS: usize = 40;
+pub const N_EVENTS: usize = 41;
 
 pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -413,6 +443,7 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("allyattack", Event::AllyAttack),
     ("implant", Event::Implant),
     ("touch", Event::Touch),
+    ("harm", Event::Harm),
     ("struck", Event::Struck),
     ("allystruck", Event::AllyStruck),
     ("break", Event::Break),
@@ -546,6 +577,8 @@ pub struct Script {
     pub ult_if: Option<Expr>,
     /// L'ultime reste utilisable pendant un état qui suspend ses tours.
     pub ult_paused: bool,
+    /// Cible de la compétence et de l'ultime dans le jeu : 0 ennemis, 1 soi, 2 un allié, 3 toute l'équipe.
+    pub aims: [u8; 2],
     pub techs: Vec<Tech>,
     /// Ce que le script ne reproduit pas : montré dans l'app.
     pub notes: Vec<String>,

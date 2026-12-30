@@ -227,6 +227,9 @@ impl<'a> Sim<'a> {
                 for u in self.aim(who, c).iter() {
                     if self.on_track(u) && !(self.souls[u].held && u != c.caster) {
                         self.units[u].rem = (self.units[u].rem + x * GAUGE).max(0.0);
+                        if x < 0.0 {
+                            self.rushed(u);
+                        }
                     }
                 }
             }
@@ -243,6 +246,7 @@ impl<'a> Sim<'a> {
                 for u in self.aim(who, c).iter() {
                     if self.on_track(u) {
                         self.units[u].rem = if *raw { x * self.speed(u) } else { x * GAUGE }.max(0.0);
+                        self.rushed(u);
                     }
                 }
             }

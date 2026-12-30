@@ -225,6 +225,7 @@ impl<'a> Sim<'a> {
         u.st.base_atk = f.atk;
         u.st.base_spd = f.speed;
         u.st.add[Stat::Eres as usize] = f.effect_res;
+        u.st.add[Stat::Ehr as usize] = f.effect_hit;
         u.hp = u.st.base_hp;
         u.level = f.level;
         u.def = f.def;
