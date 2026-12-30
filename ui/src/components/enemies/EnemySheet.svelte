@@ -43,7 +43,7 @@
 
 <button class="ghost small back" onclick={() => app.go("enemies")}><Icon name="left" size={16} />Tous les ennemis</button>
 <header class="panel">
-  <div class="art"><FoeArt icon={enemy.icone} figure alt="" /></div>
+  <div class="art"><FoeArt icon={enemy.sans_image ? "" : enemy.icone} figure alt="" /></div>
   <div class="stack who">
     <div>
       <h1>{enemyName(enemy)}</h1>

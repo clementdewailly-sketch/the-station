@@ -262,6 +262,12 @@ const base = {
   niveaux,
   ennemis: ennemis.filter(Boolean),
 };
+// Certains ennemis récents n'ont pas encore d'image dans la source de l'app : elle ne doit pas les demander.
+const IMAGES = "https://raw.githubusercontent.com/umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput/monsterroundicon";
+await Promise.all(base.ennemis.map(async (e) => {
+  const code = await fetch(`${IMAGES}/${e.icone}.png`, { method: "HEAD" }).then((r) => r.status, () => 0);
+  if (code === 404) e.sans_image = true;
+}));
 publier(sortie, base);
 if (brut) writeFileSync(brut, JSON.stringify(bruts, null, 1));
 console.log(`${bestiaire.length} ennemis du bestiaire, ${plus.size} hors bestiaire, ${base.ennemis.filter((e) => e.guide).length} guides`);

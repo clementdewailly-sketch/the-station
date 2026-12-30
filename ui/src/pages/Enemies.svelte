@@ -88,7 +88,7 @@
         {#each shown as e (e.id)}
           <li>
             <button class="panel foe" onclick={() => app.go("enemies", { foe: String(e.id) })}>
-              <FoeArt icon={e.icone} size={58} />
+              <FoeArt icon={e.sans_image ? "" : e.icone} size={58} />
               <span class="text">
                 <strong>{enemyName(e)}</strong>
                 <span class="small dim">{rankNames[e.rang]}{places.has(e.id) ? " · en ce moment" : ""}</span>

@@ -97,6 +97,8 @@ export interface Enemy {
   rang: 0 | 1 | 2 | 3;
   /** Image « monster/icon/<icone>.png », comme les boss en cours. */
   icone: string;
+  /** La source des images n'a pas encore la sienne. */
+  sans_image?: boolean;
   /** PV, ATQ, DÉF, VIT, à multiplier par la ligne du niveau. */
   base: [number, number, number, number];
   /** Robustesse d'une barre, comme sur les fiches du jeu. */

@@ -34,7 +34,9 @@ function condition(s: string): string {
     .replace(/\bT([123])\b/g, "la trace majeure $1")
     .replace(/\bE([1-6])\b/g, "l'eidolon $1")
     .replace(/^(la trace|l'eidolon)/, "avec $1")
-    .replace(/^sans première vague$/, "hors de la première vague");
+    .replace(/^sans première vague$/, "hors de la première vague")
+    .replace(/^(ATQ normale|compétence|ultime|attaque de suivi)\b/, "lors de : $1")
+    .replace(/^sans PV > /, "PV ≤ ");
 }
 
 function whoOf(l: KitLine): string {
@@ -53,7 +55,8 @@ function whenOf(l: KitLine, params: Params): string {
   const max = say(l.max, true);
   return [
     l.pendant ? "pendant cette action seulement" : "",
-    turns ? `${turns} tour${turns === "1" ? "" : "s"}${l.baisse ? ", comptés au début du tour" : ""}` : "",
+    // Une durée négative veut dire « sans limite » dans les scripts.
+    turns && !/^[-−]/.test(turns) ? `${turns} tour${turns === "1" ? "" : "s"}${l.baisse ? ", comptés au début du tour" : ""}` : "",
     chance && chance !== "100 %" ? `${chance} de chances de base` : "",
     max && max !== "1" ? `${max} cumuls au plus` : "",
     l.coups === "reçus" ? "quand il est frappé" : "",
