@@ -10,6 +10,7 @@ et à montrer les faits dans l'app. Elle ne se corrige pas à la main : on corri
 | `lire.mjs` | Suit un script et relève ses états, effets, conditions et actions. |
 | `alleger.mjs` | Réduit un kit à une ligne par effet. |
 | `construire.mjs` | Personnages, cônes, ensembles : `src-tauri/catalogue/reference.json`. |
+| `kits-formules.json` | Ce que le script ne dit pas, écrit à la main d'après le texte du jeu (voir plus bas). |
 | `ennemis.mjs` | Ennemis : `src-tauri/catalogue/ennemis.json`. |
 
 `--brut fichier` garde en plus la lecture complète (états internes, conditions du script), utile
@@ -34,6 +35,9 @@ porte rien : un équipier n'en profite pas.
 | `de` | Compétences (`131003`), traces `t1` à `t3`, eidolons `e1` à `e6`, `ex`, `c` (cône), `s2`, `s4`. |
 | `f` ou `a` | Facteur du calcul (`factorNames` dans `ui/src/lib/reference.ts`), ou action : dégâts, soin, bouclier, action, énergie, pc, purge, perte. |
 | `v` | Nombre, ou formule : `$131003.1` = 1er paramètre de cette compétence à son niveau (fiches.json), `$c.1` = du cône, `n` = cumuls. Une liste = une valeur par cas. |
+| `v` objet | Montant tiré d'une statistique : `{stat, de, taux, seuil, pas, gain, plus, max}` (`de` = à qui est la statistique, rien = le porteur ; `gain` par tranche de `pas` au-delà de `seuil`), ou nombre avec son unité : `{n, par, note}`. |
+| `a:"altération"` | État posé : `nom` (brûlure, gel, faille du vent…), `v` = part de l'ATQ par tour (PV max pour le saignement, avec `plafond`), `chance`, `duree`. |
+| `plus`, `part`, `fixe`, `n` | Montant fixe ajouté ; énergie en part du maximum ; énergie sans le taux de régénération ; nombre de fois. |
 | `var` | Le montant dépend du combat (statistique convertie, coups précédents…). |
 | `sur` | Qui le reçoit : soi, équipe, coéquipiers, allié, esprit (mnémesprit), maître, ennemi, ennemis, voisins. « ? » : le script choisit parmi eux. |
 | `coups` | Effet lu pendant un coup : ceux que le porteur donne, ou ceux qu'il reçoit. |
@@ -42,6 +46,13 @@ porte rien : un équipier n'en profite pas.
 | `duree`, `baisse` | Tours, comptés à la fin du tour, ou au « début ». |
 | `chance`, `max`, `parPorteur` | Chance de base, cumuls max, se cumule entre deux porteurs. |
 | `si`, `reste` | Conditions en clair, et nombre de conditions non traduites (le texte de la compétence les dit). |
+
+### `kits-formules.json`
+
+Par personnage, cône ou ensemble (`303.2`) : des paires [sélecteur, changements]. Le sélecteur nomme des champs
+(`"f=dc.conv de=130602 si=E6 var"`, `_` pour une espace) ; `null` retire la ligne, `"+"` en ajoute une. Les valeurs
+restent des paramètres du jeu (`$130602.1`) : elles suivent les mises à jour. `construire.mjs` signale un
+sélecteur qui ne correspond plus à rien.
 
 ## `ennemis.json`
 
@@ -65,6 +76,12 @@ identiques, sauf quelques pages qui décrivent une autre version de l'ennemi ou 
 Multiplicateurs identiques pour plus de 300 attaques ; les écarts restants viennent des DGT sur la durée,
 que le wiki range avec l'attaque, et de versions différentes. Huit ennemis ont 0 de RÉS aux effets de base
 dans les tables et 10 à 20 % sur le wiki : les tables font foi ici, à vérifier en jeu.
+
+Kits comparés aux textes du jeu : chaque pourcentage cité par un texte est cherché dans la base (1 215 relus) ;
+les 112 absents sont des seuils, des chances et des plafonds, pas des montants de dégâts connus manquants.
+Kits comparés à Prydwen (bénéficiaire, moment, durée, valeur) : Luciole, Ruan Mei, Tribbie, Sunday, Robin,
+Cérydra, Hyacine, Dahlia, Louve d'argent, Castorice, Cipher, Fugue, Hysilens, Cyrène, Jiaoqiu, Hanabi, Aglaé,
+Cygne noir. Les autres n'ont que le jeu pour source.
 
 ## Pièges
 

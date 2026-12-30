@@ -3,16 +3,41 @@
 
 import type { Variant } from "./types";
 
-/** Nombre, formule (« $131003.1 * n ») ou plusieurs valeurs selon le cas. */
-export type RefValue = number | string | (number | string)[];
+type Amount = number | string;
+/** Montant tiré d'une stat : `taux` × stat, ou `gain` par tranche de `pas` au-delà de `seuil`, plus `plus`, sans dépasser `max`. */
+export interface StatShare {
+  stat: string;
+  /** À qui est la stat ; absent : au personnage du kit. */
+  de?: string;
+  taux?: Amount;
+  seuil?: Amount;
+  pas?: Amount;
+  gain?: Amount;
+  /** Au plus tant de points de la stat comptés, au-delà du seuil ou en tout. */
+  excedent?: Amount;
+  statMax?: Amount;
+  plus?: Amount;
+  max?: Amount;
+  plafond?: StatShare;
+  aussi?: StatShare;
+  note?: string;
+}
+/** Formule en « n », et ce que « n » compte. */
+export interface CountShare { n: Amount | Amount[]; par?: string; note?: string }
+/** Nombre, formule (« $131003.1 * n »), plusieurs valeurs selon le cas, ou montant qui dépend d'une stat. */
+export type RefValue = Amount | Amount[] | StatShare | CountShare;
 
 export interface KitLine {
   /** Ce qui le donne : compétence (« 131003 »), « t1 » à « t3 », « e1 » à « e6 », « ex », « c » (cône), « s2 »/« s4 ». */
   de: string[];
   /** Effet : le facteur du calcul où il entre. */
   f?: string;
-  /** Action : dégâts, soin, bouclier, action, énergie, pc, purge, perte. */
+  /** Action : dégâts, soin, bouclier, action, énergie, pc, purge, perte, altération. */
   a?: string;
+  /** Altération posée : brûlure, stupéfaction, faille du vent, saignement, gel, faiblesse, provocation… */
+  nom?: string;
+  /** Saignement : au plus cette part de l'ATQ. */
+  plafond?: RefValue;
   el?: string;
   v?: RefValue;
   /** Le montant dépend du combat : la valeur n'est pas donnée. */
@@ -138,7 +163,7 @@ export const factorNames: Record<string, string> = {
   "atk%": "ATQ", atk: "ATQ fixe", "atk.conv": "ATQ convertie", "def%": "DÉF", def: "DÉF fixe", "def.fixe": "DÉF imposée", "pv%": "PV max", pv: "PV max fixes", "pv.conv": "PV max convertis",
   "pv.bloques": "PV max bloqués", "vit%": "VIT", vit: "VIT fixe", "vit.conv": "VIT convertie", "vit.base": "VIT de base", "vit.fixe": "VIT imposée", tc: "taux CRIT", "tc.conv": "taux CRIT converti", "tc.fixe": "taux CRIT imposé",
   "crit.force": "coup critique garanti", dc: "DGT CRIT", "dc.conv": "DGT CRIT convertis", "dc.fixe": "DGT CRIT imposés", dgt: "DGT infligés", "dgt.dot": "DGT sur la durée", "dgt.rupture": "DGT de Rupture",
-  initiaux: "part des DGT initiaux", vuln: "DGT subis", reduction: "réduction des DGT subis", affaiblissement: "affaiblissement", pen: "PÉN de RÉS", res: "RÉS", er: "effet de Rupture", "er.conv": "effet de Rupture converti",
+  initiaux: "part des DGT initiaux", "mult+": "multiplicateur de l'attaque", transfert: "des DGT subis reportés sur ce personnage", barre: "de la robustesse max, en barre supplémentaire", vuln: "DGT subis", reduction: "réduction des DGT subis", affaiblissement: "affaiblissement", pen: "PÉN de RÉS", res: "RÉS", er: "effet de Rupture", "er.conv": "effet de Rupture converti",
   efficacite: "efficacité de Rupture de faiblesse", "robustesse.hors.faiblesse": "robustesse réduite hors faiblesse", "robustesse.subie": "robustesse perdue", ehr: "chances d'application des effets", eres: "RÉS aux effets",
   regen: "régénération d'énergie", "energie.max": "énergie max", "jauge.max": "jauge max", "jauge2.max": "jauge max", soins: "soins prodigués", "soins.conv": "soins prodigués convertis", "soins.recus": "soins reçus",
   boucliers: "boucliers donnés", "agressivite%": "agressivité", "agressivite.base": "agressivité de base", allegresse: "allégresse", "allegresse.conv": "allégresse convertie", egaiement: "DGT d'allégresse",
@@ -162,6 +187,7 @@ export function sheetParams(variant: Pick<Variant, "skills">, level: (skill: num
 /** Une valeur dite au joueur : « 30 % », « 12 % par cumul » ; `null` s'il manque un paramètre. */
 export function valueText(v: RefValue | undefined, flat: boolean, params: Params, cone?: number[]): string | null {
   if (v === undefined) return null;
+  if (typeof v === "object" && !Array.isArray(v)) return "stat" in v ? shareText(v, flat, params, cone) : countText(v, flat, params, cone);
   if (Array.isArray(v)) {
     const all = v.map((x) => valueText(x, flat, params, cone));
     return all.includes(null) ? null : [...new Set(all)].join(" ou ");
@@ -180,6 +206,49 @@ export function valueText(v: RefValue | undefined, flat: boolean, params: Params
   if (none === null || one === null) return null;
   if (!/\bn\b/.test(text)) return say(none);
   return none ? `${say(none)} + ${say(one - none)} par cumul` : `${say(one)} par cumul`;
+}
+/** Stats du jeu, avec l'article ; les autres mots sont déjà en clair. */
+const statNames: Record<string, string> = {
+  atk: "de l'ATQ", "atk.base": "de l'ATQ de base", def: "de la DÉF", pv: "des PV max", pvm: "des PV manquants", vit: "de la VIT", energie: "de l'énergie max",
+  er: "de l'effet de Rupture", ehr: "des chances d'application des effets", eres: "de la RÉS aux effets", tc: "du taux CRIT", dc: "des DGT CRIT", allegresse: "de l'Allégresse",
+};
+const ownStats: Record<string, string> = {
+  atk: "de son ATQ", "atk.base": "de son ATQ de base", def: "de sa DÉF", pv: "de ses PV max", pvm: "de ses PV manquants", vit: "de sa VIT", energie: "de son énergie max",
+  er: "de son effet de Rupture", ehr: "de ses chances d'application des effets", eres: "de sa RÉS aux effets", tc: "de son taux CRIT", dc: "de ses DGT CRIT", allegresse: "de son Allégresse",
+};
+const percentStats = new Set(["er", "ehr", "eres", "tc", "dc", "allegresse", "pvm"]);
+const owners: Record<string, string> = { cible: " de la cible", équipe: " de toute l'équipe", esprit: " du mnémesprit" };
+
+function countText(v: CountShare, flat: boolean, params: Params, cone?: number[]): string | null {
+  const text = valueText(v.n, flat, params, cone);
+  if (text === null) return null;
+  return (v.par ? text.replaceAll("par cumul", `par ${v.par}`) : text) + (v.note ? ` (${v.note})` : "");
+}
+function shareText(v: StatShare, flat: boolean, params: Params, cone?: number[]): string | null {
+  const own = percentStats.has(v.stat);
+  const out = (x: Amount | undefined) => valueText(x, flat, params, cone);
+  const points = (x: Amount | undefined) => valueText(x, !own, params, cone);
+  const stat = (v.de ? statNames : ownStats)[v.stat] ?? `de : ${v.stat}`;
+  const owner = v.de ? (owners[v.de] ?? ` (${v.de})`) : "";
+  const parts: (string | null)[] = [];
+  if (v.gain !== undefined) {
+    const step = points(v.pas ?? 1);
+    parts.push(out(v.gain), ` par ${step === "1" ? "point" : `tranche de ${step}`} ${stat}${owner}`);
+    if (v.seuil !== undefined) parts.push(" au-delà de ", points(v.seuil));
+  } else {
+    parts.push(valueText(v.taux, false, params, cone), ` ${stat}${owner}`);
+    if (v.seuil !== undefined) parts.push(" au-delà de ", points(v.seuil));
+  }
+  if (v.aussi) parts.push(" + ", shareText(v.aussi, flat, params, cone));
+  if (v.plus !== undefined) parts.push(" + ", out(v.plus));
+  const most: (string | null)[] = [];
+  if (v.max !== undefined) most.push("au plus ", out(v.max), v.plus !== undefined ? " par cette stat" : "");
+  if (v.plafond) most.push("au plus ", shareText(v.plafond, flat, params, cone));
+  if (v.excedent !== undefined) most.push("au plus ", points(v.excedent), " comptés au-delà");
+  if (v.statMax !== undefined) most.push("au plus ", points(v.statMax), " comptés");
+  if (v.note) most.push(most.length ? " ; " : "", v.note);
+  const all = most.length ? [...parts, " (", ...most, ")"] : parts;
+  return all.includes(null) ? null : all.join("");
 }
 export const isFlat = (l: KitLine) => (l.f ? FLAT.has(l.f) : l.a === "pc" || l.a === "purge" || (l.a === "énergie" && !l.part));
 
