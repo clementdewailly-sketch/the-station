@@ -10,7 +10,7 @@
   ["f=atk% coups=reçus", null],
   ["f=atk%", {"si": ["par coup de l'attaque de suivi du porteur, jusqu'à la suivante"]}]],
  "117.2": [
-  ["f=dgt reste", {"quand": "contre un ennemi affecté d'un malus"}]],
+  ["f=dgt", {"quand": "contre un ennemi affecté d'un malus"}]],
  "117.4": [
   ["f=dc v=0.24", {"quand": "cible à 3 malus ou plus, après avoir infligé un malus"}],
   ["f=dc v=0.12", {"quand": "cible à 3 malus ou plus"}],
@@ -54,7 +54,8 @@
  "316.2": [
   ["f=er reste", {"quand": "quand le porteur touche un ennemi faible au feu"}]],
  "317.2": [
-  ["f=atk%", {"sur": "allié", "si": ["premier personnage de l'équipe, si ce n'est pas le porteur"]}]],
+  ["f=atk%", {"sur": "allié", "si": ["premier personnage de l'équipe, si ce n'est pas le porteur"]}],
+  ["f=atk% reste", {"reste": null}]],
  "318.2": [
   ["f=dc v=0.32 reste", {"quand": "une cible invoquée par le porteur est sur le terrain"}]],
  "324.2": [
@@ -67,36 +68,55 @@
   ["f=dc reste", {"quand": "un autre coéquipier des Compagnons pionniers"}]],
  "328.2": [
   ["f=dgt", {"v": {"stat": "energie", "seuil": "$s2.1", "pas": 1, "gain": "$s2.2", "max": "$s2.3"}, "reste": null}]],
+ "329.2": [
+  ["a=action reste", {"quand": "Allégresse du porteur à 40 % ou plus"}]],
  "1001": [
   ["f=agressivite%", {"quand": "sa cible a 30 % de ses PV ou plus"}],
-  ["+", {"de": ["100102"], "a": "détail", "nom": "part de PV à partir de laquelle l'allié protégé attire plus les ennemis", "v": "$100102.3", "sur": "soi"}]],
+  ["+", {"de": ["100102"], "a": "détail", "nom": "part de PV à partir de laquelle l'allié protégé attire plus les ennemis", "v": "$100102.3", "sur": "soi"}],
+  ["a=soin si=E6 reste", {"quand": "au début de son tour, sous le bouclier de March 7th"}]],
  "1002": [
   ["f=dgt si=T3", {"quand": "contre un ennemi ralenti"}],
   ["f=vit% de=100202", {"quand": "si la compétence fait un coup critique"}],
   ["f=agressivite%", {"quand": "à 50 % de ses PV ou moins"}],
   ["f=vit% si=T2", {"quand": "après une attaque, 50 % de chances fixes"}],
   ["f=tc si=E1", {"quand": "cible à 50 % de ses PV ou plus"}],
-  ["+", {"de": ["100202"], "a": "détail", "nom": "chances de base de ralentir la cible", "v": "$100202.4", "sur": "soi"}]],
+  ["+", {"de": ["100202"], "a": "détail", "nom": "chances de base de ralentir la cible", "v": "$100202.4", "sur": "soi"}],
+  ["a=dégâts v=$100203.1_+_$100203.2 reste", {"quand": "cible ralentie"}],
+  ["a=dégâts v=$100203.1 reste", {"quand": "cible non ralentie"}],
+  ["a=action v=0", {"de": ["e4"], "si": ["E4"], "quand": "ennemi éliminé par l'ultime"}]],
  "1003": [
   ["f=dgt si=T2", {"quand": "contre un ennemi brûlé"}],
   ["f=vit% si=E1", {"quand": "après l'attaque de suivi du talent"}],
   ["f=dgt si=E2", {"quand": "cible à 50 % de ses PV ou moins"}]],
  "1004": [
   ["f=dgt si=T3", {"quand": "contre un ennemi en Rupture de faiblesse"}],
-  ["+", {"de": ["100407"], "a": "détail", "nom": "ralentissement des ennemis dans la dimension, hors combat", "v": "$100407.5", "sur": "soi"}]],
+  ["+", {"de": ["100407"], "a": "détail", "nom": "ralentissement des ennemis dans la dimension, hors combat", "v": "$100407.5", "sur": "soi"}],
+  ["a=dégâts si=E1 reste", {"quand": "les deux attaques normales ou compétences qui suivent l'ultime"}]],
  "1005": [
   ["+", {"de": ["100502"], "a": "dégâts", "type": "dot", "v": {"n": "$100502.2", "note": "des dégâts sur la durée déjà posés"}, "sur": "ennemi"}],
   ["+", {"de": ["100503"], "a": "dégâts", "type": "dot", "v": {"n": "$100503.5", "note": "des dégâts sur la durée déjà posés"}, "sur": "ennemis"}],
-  ["f=vuln si=E1", {"quand": "après l'attaque de suivi du talent"}]],
+  ["f=vuln si=E1", {"quand": "après l'attaque de suivi du talent"}],
+  ["a=altération de=100507 reste", {"quand": "technique utilisée"}],
+  ["a=énergie si=E4 reste", {"quand": "dégât de Stupéfaction de Kafka subi par un ennemi"}],
+  ["a=énergie si=T2 reste", {"quand": "ennemi éliminé sous Stupéfaction"}]],
  "1006": [
   ["+", {"de": ["100602"], "f": "res", "v": "-$100602.4", "sur": "ennemi", "malus": true, "duree": "$100602.3", "chance": "$100602.2", "si": ["pour le type de la faiblesse posée, si l'ennemi ne l'avait pas"]}],
   ["f=res si=T3", {"quand": "cible avec au moins 3 malus"}],
   ["f=eres si=E2", {"quand": "à l'arrivée de l'ennemi"}],
-  ["+", {"de": ["100604"], "a": "détail", "nom": "chances de base d'implanter un bug, par attaque", "v": "$100604.4", "sur": "soi"}]],
+  ["+", {"de": ["100604"], "a": "détail", "nom": "chances de base d'implanter un bug, par attaque", "v": "$100604.4", "sur": "soi"}],
+  ["a=dégâts si=E4 reste", {"quand": "par malus sur la cible, 5 fois au plus par ultime"}],
+  ["a=dégâts v=$100602.1 type=skill reste", {"reste": null}]],
  "1008": [
   ["f=dgt", {"v": {"stat": "pvm", "taux": "$100804.1"}, "reste": null}],
   ["f=dgt si=E1", {"v": "$e1.1", "types": ["skill"], "si": ["E1", "PV ≤ 50 %"]}],
-  ["f=dgt si=E6", {"v": "$e6.1", "types": ["ult"], "si": ["E6", "PV ≤ 50 %"]}]],
+  ["f=dgt si=E6", {"v": "$e6.1", "types": ["ult"], "si": ["E6", "PV ≤ 50 %"]}],
+  ["a=dégâts sur=voisins v=$100803.1_*_0.3 reste", {"quand": "E6, à 50 % de ses PV ou moins"}],
+  ["a=dégâts sur=voisins v=$100803.1_*_0.1 reste", {"quand": "E6, à 50 % de ses PV ou moins"}],
+  ["a=dégâts sur=voisins v=$100803.1_*_0.6 reste", {"quand": "E6, à 50 % de ses PV ou moins"}],
+  ["a=dégâts sur=voisins v=$100803.2_*_0.3 reste", {"quand": "sans E6, ou à plus de 50 % de ses PV"}],
+  ["a=dégâts sur=voisins v=$100803.2_*_0.1 reste", {"quand": "sans E6, ou à plus de 50 % de ses PV"}],
+  ["a=dégâts sur=voisins v=$100803.2_*_0.6 reste", {"quand": "sans E6, ou à plus de 50 % de ses PV"}],
+  ["a=purge reste", null]],
  "1009": [
   ["f=regen si=E4", {"quand": "avec 2 cumuls de Chargement ou plus"}],
   ["f=atk%", {"quand": "par cumul de Chargement"}],
@@ -109,54 +129,80 @@
   ["f=atk% si=E6", {"quand": "après son ultime"}],
   ["f=dgt si=E4", {"quand": "attaque de suivi du talent"}],
   ["+", {"de": ["101302"], "a": "détail", "nom": "part de PV de la cible à partir de laquelle le bonus de DGT s'applique", "v": "$101302.2", "sur": "soi"}],
-  ["+", {"de": ["101304"], "a": "détail", "nom": "part de PV sous laquelle un ennemi doit passer pour déclencher l'attaque de suivi", "v": "$101304.1", "sur": "soi"}]],
+  ["+", {"de": ["101304"], "a": "détail", "nom": "part de PV sous laquelle un ennemi doit passer pour déclencher l'attaque de suivi", "v": "$101304.1", "sur": "soi"}],
+  ["a=dégâts si=E1 reste", {"quand": "attaque normale, cible à 50 % de ses PV ou moins"}]],
  "1014": [
   ["a=dégâts sur=ennemi var", {"v": {"n": "$101402.1 + n * $101402.4", "par": "point de Résonance cardinale consommé"}, "n": null}],
   ["a=dégâts sur=voisins var", {"v": {"n": "$101402.2 + n * $101402.4", "par": "point de Résonance cardinale consommé"}, "n": null}],
   ["+", {"de": ["e2"], "f": "mult+", "v": {"n": "n * $e2.1", "par": "point de Résonance cardinale consommé"}, "sur": "soi", "types": ["skill"], "si": ["E2"]}],
   ["f=dgt de=101404 v=$101404.3", {"quand": "quand un allié lance un ultime"}],
-  ["f=def% si=E2", {"quand": "par point de Résonance cardinale obtenu"}]],
+  ["f=def% si=E2", {"quand": "par point de Résonance cardinale obtenu"}],
+  ["a=dégâts v=$101408.3 reste", {"quand": "2 ennemis au moment de l'attaque"}],
+  ["a=dégâts v=$101408.4 reste", {"quand": "1 seul ennemi au moment de l'attaque"}],
+  ["a=énergie de=101404 si=E6 reste", {"quand": "premier ultime du combat"}],
+  ["a=énergie de=101402 reste", {"quand": "par point de Résonance cardinale consommé, si cela remplit l'énergie"}],
+  ["a=énergie de=101404 reste", {"quand": "par point de Résonance cardinale consommé"}],
+  ["a=pc reste", {"de": ["t1"], "si": ["T1"], "quand": "compétence sous Déluge de magie, si la Résonance cardinale remplit l'énergie"}],
+  ["a=action reste", {"de": ["t1"], "si": ["T1"], "quand": "compétence sous Déluge de magie, si la Résonance cardinale remplit l'énergie"}]],
  "1015": [
   ["a=dégâts var", {"v": "$101502.1"}],
   ["+", {"de": ["101503", "e2"], "f": "res", "el": "Quantum", "v": "-$e2.1", "sur": "ennemi", "malus": true, "duree": "$e2.2", "si": ["E2"]}],
   ["f=dgt de=101502", {"quand": "état Connexion de circuits"}],
   ["f=dc si=T3", {"quand": "un allié gagne un point de compétence et il y en a au moins 4"}],
-  ["f=dgt de=101502", {"max": "$101502.3"}]],
+  ["f=dgt de=101502", {"max": "$101502.3"}],
+  ["a=pc reste", {"quand": "compétence utilisée 3 fois dans le même tour"}]],
  "1101": [
   ["f=dc.conv", {"v": {"stat": "dc", "taux": "$110103.2", "plus": "$110103.3"}}],
   ["a=action var", {"de": ["110104"], "v": "-$110104.1"}],
-  ["f=vit% si=E2", {"quand": "après avoir agi"}]],
+  ["f=vit% si=E2", {"quand": "après avoir agi"}],
+  ["a=pc reste", {"quand": "une chance sur deux, après la compétence"}],
+  ["a=action de=110101 reste", null],
+  ["a=action de=110104", {"quand": "après l'attaque normale"}]],
  "1102": [
   ["f=dgt de=110204", {"quand": "état amélioré"}],
   ["f=pen si=T2", {"quand": "état amélioré"}],
-  ["f=agressivite%", {"quand": "à 50 % de ses PV ou moins"}]],
+  ["f=agressivite%", {"quand": "à 50 % de ses PV ou moins"}],
+  ["a=action reste", {"quand": "après l'attaque normale"}]],
  "1103": [
   ["f=atk% si=T3", {"quand": "après avoir vaincu un ennemi"}],
-  ["f=dgt si=E6", {"quand": "contre un ennemi stupéfié"}]],
+  ["f=dgt si=E6", {"quand": "contre un ennemi stupéfié"}],
+  ["a=énergie reste", {"quand": "au début du combat"}]],
  "1104": [
   ["f=atk.conv", {"v": {"stat": "def", "taux": "$t3.1"}}],
   ["+", {"de": ["110403"], "a": "bouclier", "base": "def", "v": "$110403.1", "plus": "$110403.3", "sur": "équipe", "duree": "$110403.2"}],
   ["+", {"de": ["110407"], "a": "bouclier", "base": "def", "v": "$110407.1", "plus": "$110407.3", "sur": "équipe", "duree": "$110407.2"}],
   ["+", {"de": ["110404"], "a": "soin", "base": "pv(cible)", "v": "$110404.1", "sur": "soi", "si": ["coup fatal, une fois par combat"]}],
-  ["f=vit% si=E2", {"quand": "au dégel d'un ennemi gelé par la compétence"}]],
+  ["f=vit% si=E2", {"quand": "au dégel d'un ennemi gelé par la compétence"}],
+  ["a=purge reste", null],
+  ["a=action reste", {"quand": "quand le talent le sauve"}]],
  "1105": [
   ["+", {"de": ["110504"], "f": "soins", "v": "$110504.2", "sur": "soi", "si": ["allié à 30 % de ses PV ou moins"]}],
-  ["+", {"de": ["110504"], "a": "détail", "nom": "part de PV de l'allié sous laquelle les soins augmentent", "v": "$110504.1", "sur": "soi"}]],
+  ["+", {"de": ["110504"], "a": "détail", "nom": "part de PV de l'allié sous laquelle les soins augmentent", "v": "$110504.1", "sur": "soi"}],
+  ["a=soin v=$110502.2 reste", {"quand": "soin continu, au début de son tour"}],
+  ["a=soin si=E2 reste", {"quand": "allié à 30 % de ses PV ou moins, au début de son tour"}]],
  "1106": [
   ["f=dgt si=T3", {"quand": "prochaine attaque après avoir retiré un bonus"}],
   ["f=vit% si=E2", {"quand": "après avoir retiré un bonus"}],
-  ["f=dgt si=T1", {"quand": "contre un ennemi qui a un malus"}]],
+  ["f=dgt si=T1", {"quand": "contre un ennemi qui a un malus"}],
+  ["a=dégâts si=E6 reste", {"quand": "ennemi affecté d'un malus, à chaque attaque"}],
+  ["a=énergie reste", {"quand": "attaque sur un ennemi affecté d'un malus"}]],
  "1107": [
   ["+", {"de": ["t2"], "f": "controle", "v": "$t2.1", "sur": "soi", "si": ["T2"]}],
   ["f=atk% si=E2", {"quand": "après son ultime"}],
   ["f=agressivite% de=110703", {"quand": "après son ultime"}],
   ["f=reduction de=110703", {"quand": "après son ultime"}],
   ["f=dgt si=T3", {"quand": "contres de Svarog"}],
-  ["f=reduction si=E4", {"quand": "après avoir été touchée"}]],
+  ["f=reduction si=E4", {"quand": "après avoir été touchée"}],
+  ["a=dégâts v=$110704.2_+_$110703.2 reste", {"quand": "contre renforcé par l'ultime"}],
+  ["a=dégâts sur=voisins type=fua reste", {"quand": "contre renforcé par l'ultime"}],
+  ["a=dégâts v=$110704.2 reste", {"quand": "contre ; avec E6, 50 % de chances quand un autre allié est attaqué"}],
+  ["a=purge reste", {"quand": "quand elle est attaquée, 35 % de chances fixes"}]],
  "1108": [
   ["f=affaiblissement si=T3", {"quand": "ennemis qui souffrent de Faille du vent"}],
   ["f=vuln de=110803", {"parPorteur": null}],
-  ["+", {"de": ["110807"], "a": "détail", "nom": "chances fixes de retarder l'action des ennemis aveuglés", "v": "$110807.2", "sur": "soi"}]],
+  ["+", {"de": ["110807"], "a": "détail", "nom": "chances fixes de retarder l'action des ennemis aveuglés", "v": "$110807.2", "sur": "soi"}],
+  ["a=altération de=e2 reste", {"quand": "ennemi éliminé sous Faille du vent"}],
+  ["a=action reste", {"quand": "combat engagé sur un ennemi aveuglé"}]],
  "1109": [
   ["+", {"de": ["t2"], "f": "controle", "v": "$t2.1", "sur": "soi", "si": ["T2"]}],
   ["f=dgt si=E6", {"quand": "contre un ennemi brûlé"}]],
@@ -165,10 +211,14 @@
   ["f=pv.conv si=sans_E6", {"v": {"stat": "pv", "taux": "$111002.1"}}],
   ["f=atk", {"v": {"stat": "pv", "taux": "$e4.1"}}],
   ["+", {"de": ["t2"], "f": "controle", "v": "$t2.1", "sur": "soi", "si": ["T2"]}],
-  ["f=agressivite%", {"quand": "cible de la Destruction ou de la Préservation"}]],
+  ["f=agressivite%", {"quand": "cible de la Destruction ou de la Préservation"}],
+  ["a=soin v=$111004.2_+_$111004.4 reste", {"quand": "soin continu, avec Instinct de survie"}],
+  ["a=soin v=$111004.2 reste", {"quand": "soin continu, sans Instinct de survie"}],
+  ["a=énergie reste", {"quand": "allié sous Instinct de survie touché"}]],
  "1111": [
   ["+", {"de": ["111104"], "a": "dégâts", "el": "Physical", "type": "dot", "v": {"n": "$111104.2", "note": "du Saignement déjà posé"}, "sur": "ennemi"}],
-  ["f=dgt si=E1", {"quand": "si la cible souffre de Saignement quand Luka agit"}]],
+  ["f=dgt si=E1", {"quand": "si la cible souffre de Saignement quand Luka agit"}],
+  ["a=dégâts type=basic reste", {"quand": "Charge du poing : 50 % de chances d'un coup de plus par coup direct"}]],
  "1112": [
   ["f=dc types=fua", {"v": "$e1.1 * n", "max": "$e1.2"}],
   ["f=vuln types=fua", {"parPorteur": null}],
@@ -177,18 +227,27 @@
   ["f=vuln", {"quand": "cible avec Reconnaissance de dette"}],
   ["f=dc si=E1", {"quand": "cible avec Reconnaissance de dette, touchée par une attaque de suivi"}],
   ["f=dc de=111204 v=$111203.2", {"quand": "attaques de Compti, état Inflation exponentielle"}],
-  ["f=pen si=E6", {"quand": "attaques de Compti"}]],
+  ["f=pen si=E6", {"quand": "attaques de Compti"}],
+  ["a=dégâts v=$111202.1_+_$111203.1 reste", {"quand": "état Inflation exponentielle"}],
+  ["a=dégâts v=$111202.1_/_7 reste", {"quand": "hors Inflation exponentielle, sept coups"}],
+  ["a=action v=-$111203.3 reste", {"quand": "Inflation exponentielle : cible de Reconnaissance de dette touchée par l'attaque normale, la compétence ou l'ultime d'un allié"}],
+  ["a=action v=-$111204.3 reste", {"quand": "cible de Reconnaissance de dette touchée par une attaque de suivi d'un allié"}],
+  ["a=énergie si=T3 reste", {"quand": "attaque de Compti en Inflation exponentielle"}],
+  ["a=énergie reste", {"quand": "technique utilisée, première attaque de Compti"}]],
  "1201": [
   ["f=vit% si=T3", {"quand": "après l'attaque normale renforcée"}],
   ["f=dgt de=120102", {"quand": "jusqu'à la fin du tour, par compétence utilisée"}],
   ["f=atk% de=120104", {"quand": "main cachée, quatre tuiles de la même série"}],
-  ["f=dgt si=E1", {"quand": "ultime"}]],
+  ["f=dgt si=E1", {"quand": "ultime"}],
+  ["a=pc reste", null]],
  "1202": [
   ["f=atk var", {"v": {"stat": "atk.base", "de": "cible", "taux": "$120202.2", "plafond": {"stat": "atk", "taux": "$120202.4"}}, "sur": "allié", "duree": "$120202.3", "pendant": null, "si": null}],
   ["f=vit% si=E1", {"sur": "allié", "si": ["ultime de l'allié béni", "E1"]}],
   ["f=dgt si=T2", {"quand": "attaque normale"}],
   ["f=vit% si=T1", {"quand": "après sa compétence"}],
-  ["f=atk", {"quand": "allié béni"}]],
+  ["f=atk", {"quand": "allié béni"}],
+  ["a=dégâts v=$120204.1 reste", {"quand": "attaque de l'allié béni"}],
+  ["a=énergie si=E2 reste", {"quand": "l'allié béni élimine un ennemi"}]],
  "1203": [
   ["+", {"de": ["t3"], "f": "controle", "v": "$t3.1", "sur": "soi", "si": ["T3"]}],
   ["f=affaiblissement si=E4", {"quand": "zone active"}],
@@ -207,7 +266,12 @@
   ["f=dc si=T1", {"quand": "coups du Seigneur de la foudre, s'il a au moins 6 frappes"}],
   ["f=vuln si=E6", {"quand": "pendant l'action du Seigneur de la foudre"}],
   ["f=dgt si=E2", {"quand": "après l'action du Seigneur de la foudre"}],
-  ["f=vit", {"quand": "par frappe au-delà de trois"}]],
+  ["f=vit", {"quand": "par frappe au-delà de trois"}],
+  ["a=dégâts sur=ennemi? type=fua reste", {"quand": "action du Seigneur de la foudre, par frappe"}],
+  ["a=dégâts sur=autre type=fua reste", {"quand": "voisins de la cible, par frappe du Seigneur de la foudre"}],
+  ["a=énergie si=T2 reste", {"quand": "au début du combat"}],
+  ["a=énergie si=E4 reste", {"quand": "par frappe du Seigneur de la foudre"}],
+  ["a=action reste", null]],
  "1205": [
   ["+", {"de": ["120503"], "a": "dégâts", "el": "Wind", "type": "ult", "base": "pv", "v": "$120503.2", "sur": "ennemi"}],
   ["+", {"de": ["120503"], "a": "dégâts", "el": "Wind", "type": "ult", "v": {"n": "$120503.5", "note": "des PV qu'il a perdus dans le combat, comptés jusqu'à 90 % de ses PV max"}, "sur": "ennemi"}],
@@ -219,21 +283,29 @@
   ["f=dgt v=$120502.4", {"quand": "état Vue de l'enfer"}],
   ["f=tc si=E2", {"quand": "état Vue de l'enfer"}],
   ["f=pv% si=E4", {"quand": "chaque fois que ses PV passent à 50 % ou moins"}],
-  ["+", {"de": ["120503"], "a": "détail", "nom": "plafond des PV perdus comptés, en part des PV max", "v": "$120503.7", "sur": "soi"}]],
+  ["+", {"de": ["120503"], "a": "détail", "nom": "plafond des PV perdus comptés, en part des PV max", "v": "$120503.7", "sur": "soi"}],
+  ["a=soin si=T2 reste", {"quand": "cible de Forêt de lames en Rupture de faiblesse"}]],
  "1206": [
   ["f=dgt si=T2", {"quand": "dégâts de Posture de l'épée, par déclenchement"}],
   ["f=reduction si=E2", {"quand": "après Posture de l'épée"}],
   ["f=vit%", {"quand": "quand un ennemi subit une Rupture de faiblesse"}],
   ["f=agressivite% si=T1", {"quand": "à 50 % de ses PV ou moins"}],
   ["f=atk% de=120603", {"quand": "après son ultime"}],
-  ["+", {"de": ["120602"], "a": "détail", "nom": "chances de déclencher Posture de l'épée", "v": "$120602.3", "sur": "soi"}]],
+  ["+", {"de": ["120602"], "a": "détail", "nom": "chances de déclencher Posture de l'épée", "v": "$120602.3", "sur": "soi"}],
+  ["a=dégâts v=$120602.2_*_$120603.3 reste", {"quand": "Posture de l'épée, chances supplémentaires de l'ultime"}],
+  ["a=dégâts v=$120602.2 reste", {"quand": "Posture de l'épée : une chance sur trois, sûr si la cible est en Rupture"}],
+  ["a=action si=T3 reste", {"quand": "un ennemi en Rupture après l'attaque normale ou la compétence"}],
+  ["a=pc reste", {"quand": "compétence sur un ennemi en Rupture"}]],
  "1207": [
   ["f=dgt si=E4", {"quand": "Rugissement des cordes actif"}],
   ["f=atk%", {"quand": "Rugissement des cordes actif"}],
   ["f=tc", {"quand": "Rugissement des cordes actif à l'utilisation de l'ultime"}],
   ["f=dc", {"quand": "Rugissement des cordes actif à l'utilisation de l'ultime"}],
   ["+", {"de": ["120704"], "a": "détail", "nom": "robustesse retirée en plus par l'attaque renforcée", "v": "$120704.2", "sur": "soi"}],
-  ["+", {"de": ["120707"], "a": "détail", "nom": "vitesse de déplacement en mode Sprint, hors combat", "v": "$120707.2", "sur": "soi"}]],
+  ["+", {"de": ["120707"], "a": "détail", "nom": "vitesse de déplacement en mode Sprint, hors combat", "v": "$120707.2", "sur": "soi"}],
+  ["a=dégâts v=$120701.1_+_$120704.1 reste", {"quand": "attaque renforcée par le talent, un tour sur deux"}],
+  ["a=dégâts v=$120701.1 reste", {"quand": "attaque sans le talent"}],
+  ["a=énergie si=E2 reste", {"quand": "énergie d'un allié arrivée au maximum"}]],
  "1208": [
   ["a=soin var", {"de": ["120804"], "base": "pvm", "v": "$120804.3"}],
   ["+", {"de": ["120802"], "f": "transfert", "v": "$120802.1", "sur": "coéquipiers", "duree": "$120802.3"}],
@@ -242,7 +314,8 @@
   ["f=tc", {"quand": "Matrice de prémonition"}],
   ["f=dc si=E1", {"quand": "Matrice de prémonition"}],
   ["f=transfert", {"quand": "Matrice de prémonition"}],
-  ["+", {"de": ["120804"], "a": "détail", "nom": "part de PV sous laquelle Fu Xuan se soigne", "v": "$120804.2", "sur": "soi"}]],
+  ["+", {"de": ["120804"], "a": "détail", "nom": "part de PV sous laquelle Fu Xuan se soigne", "v": "$120804.2", "sur": "soi"}],
+  ["a=énergie si=T1 reste", {"quand": "compétence, Matrice de prémonition déjà active"}]],
  "1209": [
   ["f=dc var", {"de": ["120904"], "v": "$120904.2"}],
   ["+", {"de": ["120903"], "f": "dc", "v": "$120903.2", "sur": "soi", "duree": 1}],
@@ -256,19 +329,28 @@
   ["f=vit% si=T3", {"quand": "après un coup critique"}],
   ["f=dgt de=120907", {"quand": "contre un ennemi à 50 % de ses PV ou plus"}],
   ["+", {"de": ["120904"], "a": "détail", "nom": "chances fixes de lancer l'attaque de suivi", "v": "$120904.3", "sur": "soi"}],
-  ["+", {"de": ["120907"], "a": "détail", "nom": "part de PV de la cible à partir de laquelle le bonus s'applique", "v": "$120907.1", "sur": "soi"}]],
+  ["+", {"de": ["120907"], "a": "détail", "nom": "part de PV de la cible à partir de laquelle le bonus s'applique", "v": "$120907.1", "sur": "soi"}],
+  ["a=dégâts si=T1 reste", {"quand": "contre un ennemi faible à la glace"}],
+  ["a=dégâts si=E1 reste", {"quand": "contre un ennemi gelé"}]],
  "1210": [
   ["f=vuln var", {"v": "$121004.4 * n", "max": "$121004.6"}],
   ["+", {"de": ["121003"], "a": "dégâts", "el": "Fire", "type": "dot", "v": {"n": "$121003.2", "note": "des Brûlures déjà posées"}, "sur": "ennemis"}],
   ["f=dgt si=T3", {"quand": "contre un ennemi en Brûlure"}],
-  ["f=vuln", {"quand": "par cumul de Baiser enflammé"}]],
+  ["f=vuln", {"quand": "par cumul de Baiser enflammé"}],
+  ["a=altération de=121002 reste", {"quand": "touché par la compétence"}],
+  ["a=altération de=121004 reste", {"quand": "attaque normale sur un ennemi déjà en Brûlure"}],
+  ["a=énergie si=E4 reste", {"quand": "par dégât de ses Brûlures"}]],
  "1211": [
   ["a=soin var", {"v": {"n": "$121102.1", "note": "chaque soin suivant est réduit de 15 %"}, "plus": "$121102.2", "sur": "allié"}],
   ["f=soins si=E2", {"quand": "après son ultime"}],
   ["f=pv% si=T1", {"quand": "allié soigné au-delà de ses PV max"}],
   ["f=reduction si=T3", {"quand": "allié revigoré"}],
   ["f=pv% si=T1", {"duree": "$t1.2"}],
-  ["+", {"de": ["121102"], "a": "détail", "nom": "baisse du soin à chaque rebond", "v": "$121102.3", "sur": "soi"}]],
+  ["+", {"de": ["121102"], "a": "détail", "nom": "baisse du soin à chaque rebond", "v": "$121102.3", "sur": "soi"}],
+  ["a=soin v=$121104.3 reste", {"quand": "allié en danger de mort, une fois par combat"}],
+  ["a=soin v=$121104.1 reste", {"quand": "allié revigoré, quand il est attaqué"}],
+  ["a=purge reste", null],
+  ["a=énergie si=E1 reste", {"quand": "Revigoration finie, allié à ses PV max"}]],
  "1212": [
   ["f=atk var", {"v": {"stat": "PV perdus par l'équipe dans l'attaque", "taux": "$121204.3", "plafond": {"stat": "atk.base", "taux": "$121204.4"}}}],
   ["+", {"de": ["e4"], "f": "atk", "v": {"stat": "PV perdus par l'équipe dans l'attaque", "taux": "$e4.1", "plafond": {"stat": "atk.base", "taux": "$e4.2"}}, "sur": "soi", "si": ["E4"]}],
@@ -276,14 +358,19 @@
   ["f=dgt si=E2", {"quand": "après l'ultime, sur la prochaine compétence renforcée"}],
   ["f=dc si=E6", {"quand": "état Migration spectrale"}],
   ["f=tc", {"quand": "état Migration spectrale"}],
-  ["f=atk", {"quand": "état Migration spectrale"}]],
+  ["f=atk", {"quand": "état Migration spectrale"}],
+  ["a=dégâts si=E1 reste", {"quand": "une seule cible ennemie"}],
+  ["a=action si=T2 reste", {"quand": "après la compétence"}],
+  ["a=action de=121204 reste", {"quand": "entrée en Migration spectrale"}],
+  ["a=perte reste", {"quand": "par attaque en Migration spectrale"}]],
  "1213": [
   ["+", {"de": ["t2"], "f": "controle", "v": "$t2.1", "sur": "soi", "si": ["T2"]}],
   ["+", {"de": ["ex"], "f": "dgt", "v": "$ex.4", "sur": "soi", "duree": "$ex.6", "si": ["Ex-eidolon"]}],
   ["+", {"a": "dégâts", "base": "atk", "de": ["ex"], "type": "fua", "el": "Imaginary", "v": "$ex.2", "sur": "ennemis", "comme": {"basic": 1}, "si": ["Ex-eidolon", "après 5 points de compétence consommés"]}],
   ["f=dgt v=$121304.1_*_n", {"quand": "par cumul de Cœur vertueux, un par frappe"}],
   ["f=pen si=E6", {"quand": "par ultime d'un autre allié, jusqu'au prochain Bond fulgurant"}],
-  ["f=dgt de=121304", {"max": "$121304.2"}]],
+  ["f=dgt de=121304", {"max": "$121304.2"}],
+  ["a=énergie reste", {"quand": "au début du combat"}]],
  "1214": [
   ["f=dgt de=121403 var", {"v": {"stat": "robustesse retirée par l'ultime", "pas": 10, "gain": "$121403.2", "max": "$121403.3"}}],
   ["f=dgt de=121404 var", {"de": ["t1"], "v": {"stat": "er", "taux": "$t1.1", "max": "$t1.2"}}],
@@ -293,14 +380,19 @@
   ["f=vit.conv de=121503", {"duree": ["$121503.2", "$121503.2 + $e4.1"]}],
   ["f=atk% de=121503", {"duree": ["$121503.2", "$121503.2 + $e4.1"]}],
   ["f=dgt", {"quand": "contre un ennemi sous Fardeau"}],
-  ["f=atk% si=T1", {"quand": "a déclenché la récupération de point de compétence de Fardeau"}]],
+  ["f=atk% si=T1", {"quand": "a déclenché la récupération de point de compétence de Fardeau"}],
+  ["a=action reste", {"quand": "un allié sous son ultime élimine un ennemi"}],
+  ["a=énergie reste", {"quand": "quand Fardeau rend un point de compétence"}]],
  "1217": [
   ["a=soin var", {"de": ["e2"], "v": "$e2.1", "si": ["E2"]}],
   ["+", {"de": ["t2"], "f": "controle", "v": "$t2.1", "sur": "soi", "si": ["T2"]}],
   ["+", {"de": ["e4"], "f": "soins", "v": "$e4.1", "sur": "soi", "si": ["E4", "au plus, selon les PV manquants de l'allié"]}],
   ["f=dgt si=E6", {"quand": "quand Huohuo le soigne"}],
   ["f=vit% si=E1", {"quand": "Intervention divine active"}],
-  ["+", {"de": ["121704"], "a": "détail", "nom": "part de PV sous laquelle un allié reçoit le soin de groupe", "v": "$121704.6", "sur": "soi"}]],
+  ["+", {"de": ["121704"], "a": "détail", "nom": "part de PV sous laquelle un allié reçoit le soin de groupe", "v": "$121704.6", "sur": "soi"}],
+  ["a=soin si=E2 reste", {"quand": "évite à un allié d'être mis à terre, Intervention divine active, 2 fois par combat"}],
+  ["a=purge v=$121704.2 reste", {"quand": "quand Intervention divine soigne l'allié"}],
+  ["a=purge v=tous reste", null]],
  "1218": [
   ["f=atk% var", {"de": ["t2"], "v": {"stat": "ehr", "seuil": "$t2.1", "pas": "$t2.2", "gain": "$t2.3", "max": "$t2.4"}, "reste": null}],
   ["a=dégâts type=dot var", {"v": "$121804.6"}],
@@ -324,7 +416,9 @@
   ["f=montant", {"f": "initiaux", "v": "1 + 0.1 * n", "quand": "par Éclair tonitruant des étoiles ou Hache de guerre céleste lancé pendant l'ultime"}],
   ["+", {"de": ["122003"], "a": "détail", "nom": "total de l'ultime, toutes frappes réunies, en part de l'ATQ", "v": "$122003.4", "sur": "soi"}],
   ["+", {"de": ["122007"], "a": "détail", "nom": "vitesse de déplacement pendant la technique, hors combat", "v": "$122007.2", "sur": "soi"}],
-  ["+", {"de": ["122007"], "a": "détail", "nom": "plafond du multiplicateur de la technique", "v": "$122007.6", "sur": "soi"}]],
+  ["+", {"de": ["122007"], "a": "détail", "nom": "plafond du multiplicateur de la technique", "v": "$122007.6", "sur": "soi"}],
+  ["a=dégâts de=122008 reste", {"quand": "valeur haute si la cible est en Rupture de faiblesse"}],
+  ["a=dégâts de=122009 reste", {"quand": "valeur haute si la cible n'est pas en Rupture de faiblesse"}]],
  "1221": [
   ["a=dégâts type=fua de=122103", {"comme": {"ult": 1}}],
   ["+", {"de": ["t2"], "f": "controle", "v": 1, "sur": "soi", "si": ["T2", "Parade"]}],
@@ -343,11 +437,17 @@
   ["f=def% si=E1", {"sur": "ennemis", "malus": true, "parPorteur": null, "si": ["E1", "ennemi en Rupture de faiblesse"]}],
   ["+", {"de": ["122204"], "f": "vit.base", "v": "$122204.1", "sur": "autre"}],
   ["f=res si=E6", {"quand": "Fuyuan sur le terrain"}],
-  ["f=vuln", {"quand": "état Embrumé"}]],
+  ["f=vuln", {"quand": "état Embrumé"}],
+  ["a=action reste", {"quand": "si Fuyuan est déjà sur le terrain"}]],
  "1223": [
   ["a=dégâts type=ult", {"comme": {"fua": "T3"}}],
   ["f=dc si=E2", {"quand": "la Proie"}],
-  ["f=vuln si=T3", {"quand": "la Proie"}]],
+  ["f=vuln si=T3", {"quand": "la Proie"}],
+  ["a=dégâts v=$122304.1 reste", {"quand": "quand un allié attaque la Proie, une charge consommée"}],
+  ["a=pc reste", {"quand": "après l'attaque de suivi du talent, une fois par tour"}],
+  ["a=action reste", {"quand": "au début de chaque vague"}],
+  ["a=énergie reste", {"quand": "par dégât additionnel du talent"}],
+  ["a=action si=T2", {"sur": "soi"}]],
  "1224": [
   ["+", {"de": ["122402"], "a": "dégâts", "type": "sup", "base": "atk", "v": "$122402.2", "sur": "ennemi", "si": ["Maître : Érudition, Destruction, Chasse, Souvenir ou Allégresse"]}],
   ["+", {"de": ["122402"], "f": "efficacite", "v": "$122402.3", "sur": "soi", "si": ["Maître : Harmonie, Nihilité, Préservation ou Abondance"]}],
@@ -358,7 +458,9 @@
   ["f=dc si=T3", {"quand": "attaque normale renforcée"}],
   ["f=er si=T3", {"quand": "attaque normale renforcée"}],
   ["+", {"de": ["122403"], "a": "détail", "nom": "chances fixes en plus d'une frappe supplémentaire, prochaine attaque renforcée", "v": "$122403.3", "sur": "soi"}],
-  ["+", {"de": ["122408"], "a": "détail", "nom": "chances fixes d'une frappe supplémentaire", "v": "$122408.2", "sur": "soi"}]],
+  ["+", {"de": ["122408"], "a": "détail", "nom": "chances fixes d'une frappe supplémentaire", "v": "$122408.2", "sur": "soi"}],
+  ["a=dégâts v=$122408.1 reste", {"quand": "frappes de l'attaque normale renforcée"}],
+  ["a=action reste", null]],
  "1225": [
   ["a=dégâts type=brk var", {"type": "sup", "v": "$122504.1"}],
   ["+", {"de": ["122504"], "f": "barre", "v": "$122504.2", "sur": "ennemis"}],
@@ -366,7 +468,8 @@
   ["f=robustesse.hors.faiblesse v=$122502.6", {"quand": "porteur de Prière foxienne"}],
   ["f=efficacite si=E1", {"quand": "porteur de Prière foxienne"}],
   ["f=def%", {"quand": "quand la cible est attaquée"}],
-  ["f=er si=T3", {"quand": "un ennemi subit une Rupture ; +6 % si l'effet de Rupture de Pérégrine atteint 220 %"}]],
+  ["f=er si=T3", {"quand": "un ennemi subit une Rupture ; +6 % si l'effet de Rupture de Pérégrine atteint 220 %"}],
+  ["a=action reste", {"quand": "combat engagé sur un ennemi hébété"}]],
  "1301": [
   ["f=soins.conv", {"de": ["t1"], "v": {"stat": "er", "taux": "$t1.1", "max": "$t1.2"}}],
   ["f=vuln", {"quand": "état Ivresse"}]],
@@ -374,7 +477,8 @@
   ["f=tc", {"quand": "par ennemi touché"}],
   ["f=atk% si=E2", {"quand": "3 ennemis ou plus"}],
   ["f=tc de=130204", {"max": "$130204.3"}],
-  ["f=dc si=E1", {"max": "$130204.3", "quand": "par cumul d'Ascension"}]],
+  ["f=dc si=E1", {"max": "$130204.3", "quand": "par cumul d'Ascension"}],
+  ["a=énergie reste", {"quand": "technique utilisée"}]],
  "1303": [
   ["f=dgt si=T3 var", {"de": ["t3"], "v": {"stat": "er", "seuil": "$t3.1", "pas": "$t3.2", "gain": "$t3.3", "max": "$t3.4"}}],
   ["+", {"de": ["130302"], "f": "dgt", "v": "$130302.1", "sur": "équipe", "duree": "$130302.3", "baisse": "début"}],
@@ -415,7 +519,8 @@
   ["+", {"de": ["e6"], "f": "dc.conv", "v": {"stat": "dc", "taux": "$e6.1"}, "sur": ["allié", "coéquipiers"], "si": ["E6"]}],
   ["f=atk% v=0.45", {"quand": "personnages quantiques ; 45, 30 ou 20 % selon leur nombre dans l’équipe (3, 2, 1)"}],
   ["f=atk% v=0.15", {"quand": "personnages des autres types"}],
-  ["f=def% si=E2", {"quand": "par cumul du talent"}]],
+  ["f=def% si=E2", {"quand": "par cumul du talent"}],
+  ["a=action reste", null]],
  "1307": [
   ["f=dgt var", {"v": {"stat": "ehr", "taux": "$t3.1", "max": "$t3.2"}}],
   ["a=dégâts type=dot var", {"v": {"n": "$130704.1 + $130704.3 * n", "par": "cumul d'Arcanes"}, "reste": null}],
@@ -431,7 +536,16 @@
   ["f=vuln", {"quand": "état Épiphanie"}],
   ["f=eres", {"quand": "état Épiphanie"}],
   ["+", {"de": ["130707"], "a": "détail", "nom": "chances de base du premier cumul d'Arcanes, technique", "v": "$130707.1", "sur": "soi"}],
-  ["+", {"de": ["130707"], "a": "détail", "nom": "chances de base de chaque application suivante, en part de la précédente", "v": "$130707.2", "sur": "soi"}]],
+  ["+", {"de": ["130707"], "a": "détail", "nom": "chances de base de chaque application suivante, en part de la précédente", "v": "$130707.2", "sur": "soi"}],
+  ["a=énergie reste", {"quand": "ennemi sous Épiphanie : au début de son tour ou éliminé, une fois"}],
+  ["a=altération de=130702 si=T1 reste", {"quand": "compétence sur un ennemi déjà sous Faille du vent, Saignement, Brûlure ou Stupéfaction, par état"}],
+  ["a=altération de=130704 sur=ennemi reste", {"quand": "dégât sur la durée subi au début de son tour"}],
+  ["a=altération de=t2 sur=ennemi reste", {"quand": "par dégât sur la durée subi pendant l'attaque d'un allié, au plus 3 par attaque"}],
+  ["a=altération de=e2 reste", {"quand": "ennemi éliminé sous Arcanes : 6 cumuls aux voisins"}],
+  ["a=altération de=e6 reste", {"quand": "attaque d'un coéquipier"}],
+  ["a=altération de=130701 sur=ennemi reste", {"quand": "attaque normale ; un cumul de plus par état déjà présent"}],
+  ["a=dégâts type=dot sur=voisins v=$130704.5 reste", {"quand": "assez de cumuls d'Arcanes, au début du tour de la cible"}],
+  ["a=dégâts type=dot reste", {"quand": "Arcanes, au début du tour de la cible, par cumul"}]],
  "1308": [
   ["f=res de=130803", {"si": ["jusqu'à la fin de l'ultime"]}],
   ["a=dégâts type=basic", {"comme": {"ult": "E6"}}],
@@ -444,7 +558,8 @@
   ["f=tc si=E1", {"quand": "contre un ennemi affecté d'un malus"}],
   ["+", {"de": ["130803"], "a": "détail", "nom": "plafond du multiplicateur d'une Lame de pluie sur tous les ennemis", "v": "$130803.5", "sur": "soi"}],
   ["+", {"de": ["130803"], "a": "détail", "nom": "total de l'ultime sur la cible principale, en part de l'ATQ", "v": "$130803.6", "sur": "soi"}],
-  ["+", {"de": ["130803"], "a": "détail", "nom": "total de l'ultime sur les autres cibles, en part de l'ATQ", "v": "$130803.7", "sur": "soi"}]],
+  ["+", {"de": ["130803"], "a": "détail", "nom": "total de l'ultime sur les autres cibles, en part de l'ATQ", "v": "$130803.7", "sur": "soi"}],
+  ["a=dégâts type=ult reste", {"quand": "cible sous Étreinte écarlate, par cumul supprimé"}]],
  "1309": [
   ["f=atk.conv", {"de": ["130903"], "v": {"stat": "atk", "taux": "$130903.1", "plus": "$130903.3"}}],
   ["+", {"de": ["130903"], "f": "controle", "v": 1, "sur": "soi", "si": ["Concerto"]}],
@@ -455,7 +570,8 @@
   ["f=dc si=T2", {"quand": "état Concerto"}],
   ["f=atk.conv", {"quand": "état Concerto"}],
   ["f=tc.fixe", {"quand": "dégâts additionnels de l'état Concerto"}],
-  ["f=dc.fixe", {"quand": "dégâts additionnels de l'état Concerto"}]],
+  ["f=dc.fixe", {"quand": "dégâts additionnels de l'état Concerto"}],
+  ["a=action reste", {"quand": "au début du combat"}]],
  "1310": [
   ["a=énergie de=131004 var", {"v": {"n": "$131004.2", "note": "complète l'énergie jusqu'à ce niveau en début de combat"}, "part": 1, "reste": null}],
   ["f=reduction", {"de": ["131004"], "v": {"stat": "pvm", "taux": "$131004.1 / (1 - $131004.3)", "max": "$131004.1", "note": "toujours au plus haut en Combustion complète"}}],
@@ -469,9 +585,13 @@
   ["f=eres", {"quand": "état Combustion complète"}],
   ["f=robustesse.hors.faiblesse si=T1", {"quand": "état Combustion complète"}],
   ["f=vuln", {"quand": "état Combustion complète, attaque normale ou compétence renforcée"}],
-  ["f=def% si=E1", {"quand": "compétence renforcée"}]],
+  ["f=def% si=E1", {"quand": "compétence renforcée"}],
+  ["a=purge reste", {"quand": "énergie au maximum"}],
+  ["a=action de=131004 si=à_la_fin_de_son_action reste", null],
+  ["a=action de=131004 reste", {"de": ["131002"], "sur": "soi", "quand": "après la compétence"}]],
  "1312": [
-  ["f=dc si=T3", {"quand": "contre un ennemi gelé"}]],
+  ["f=dc si=T3", {"quand": "contre un ennemi gelé"}],
+  ["a=énergie reste", {"quand": "par point de compétence utilisé par l'équipe"}]],
  "1313": [
   ["a=énergie de=131303 var", {"v": {"n": "$131303.1", "note": "au moins 40 points avec la trace majeure 1"}, "part": 1, "fixe": 1}],
   ["f=tc var", {"de": ["131304"], "v": "$131304.1", "duree": ["$131304.2", "$131304.2 + 1"]}],
@@ -482,7 +602,11 @@
   ["f=dc.conv de=131303", {"quand": "Béatifiés"}],
   ["f=dgt si=E2", {"quand": "Béatifiés"}],
   ["f=dc.conv si=E6", {"quand": "bonus de taux critique du talent actif"}],
-  ["f=def% si=E1 sur=allié", {"quand": "cible de la compétence : 16 % pour le personnage, 40 % pour son invocation"}]],
+  ["f=def% si=E1 sur=allié", {"quand": "cible de la compétence : 16 % pour le personnage, 40 % pour son invocation"}],
+  ["a=purge reste", {"quand": "compétence"}],
+  ["a=pc de=131302 reste", {"quand": "compétence sur le Béatifié"}],
+  ["a=pc si=E2 reste", {"quand": "premier ultime"}],
+  ["a=action reste", {"quand": "compétence ; aussi son invocation, sans effet sur un personnage de l'Harmonie"}]],
  "1314": [
   ["f=pen si=E6", {"quand": "un Agent de recouvrement de dettes est sur le terrain"}],
   ["f=vit", {"quand": "Agent de recouvrement de dettes"}],
@@ -504,7 +628,12 @@
   ["f=vuln", {"quand": "contre l'ennemi en Confrontation"}],
   ["f=reduction", {"quand": "état Confrontation, contre les autres ennemis"}],
   ["f=def% si=E1", {"quand": "dégâts du Fossoyeur"}],
-  ["+", {"de": ["131504"], "a": "détail", "nom": "robustesse retirée en plus, par cumul d'Avantage en poche", "v": "$131504.4", "sur": "soi"}]],
+  ["+", {"de": ["131504"], "a": "détail", "nom": "robustesse retirée en plus, par cumul d'Avantage en poche", "v": "$131504.4", "sur": "soi"}],
+  ["a=dégâts de=131504 reste", {"quand": "cible en Rupture de faiblesse ; montant selon les cumuls d'Avantage en poche"}],
+  ["a=dégâts si=E6 reste", {"quand": "cible en Rupture de faiblesse"}],
+  ["a=altération nom=faiblesse reste", {"quand": "état Confrontation"}],
+  ["a=énergie reste", {"quand": "quand il gagne Avantage en poche en Confrontation"}],
+  ["a=pc reste", {"quand": "quand il gagne Avantage en poche en Confrontation, une fois par tour"}]],
  "1317": [
   ["f=vuln", {"de": ["t3"], "types": ["brk"], "v": {"stat": "atk", "seuil": "$t3.2", "pas": 100, "gain": "$t3.3", "max": "$t3.4", "plus": "$t3.1"}, "duree": "$t3.5", "reste": null}],
   ["a=dégâts de=131712 var", {"de": ["131704"], "v": {"n": "$131704.3 + $131704.5 * n", "par": "point de charge"}}],
@@ -522,7 +651,10 @@
   ["f=def% si=E1", {"quand": "forme du sceau"}],
   ["f=vit% si=E4", {"quand": "forme du sceau"}],
   ["f=vuln", {"quand": "cible en Rupture de faiblesse"}],
-  ["+", {"de": ["131718"], "a": "détail", "nom": "robustesse retirée malgré l'absence de Faiblesse imaginaire, en part de la normale", "v": "$131718.4", "sur": "soi"}]],
+  ["+", {"de": ["131718"], "a": "détail", "nom": "robustesse retirée malgré l'absence de Faiblesse imaginaire, en part de la normale", "v": "$131718.4", "sur": "soi"}],
+  ["a=dégâts type=basic reste", {"quand": "forme du sceau"}],
+  ["a=dégâts si=T2 reste", {"quand": "rupture extrême : forme du sceau, attaque normale, cible en Rupture de faiblesse"}],
+  ["a=énergie reste", {"quand": "un ennemi élite ou plus subit une Rupture"}]],
  "1321": [
   ["f=er.conv", {"de": ["t1"], "v": {"stat": "er", "taux": "$t1.1", "plus": "$t1.3"}}],
   ["a=énergie de=t3 var", null],
@@ -538,7 +670,10 @@
   ["f=er.conv", {"quand": "au début du combat"}],
   ["f=vuln si=E4", {"quand": "après l'attaque de suivi du talent"}],
   ["f=vit% si=T3", {"quand": "quand un allié applique une Faiblesse"}],
-  ["+", {"de": ["132104"], "a": "dégâts", "type": "sup", "base": "rupture", "v": "$132104.3", "sur": "ennemi", "si": ["chaque coup de l'attaque de suivi, cible en Rupture de faiblesse"]}]],
+  ["+", {"de": ["132104"], "a": "dégâts", "type": "sup", "base": "rupture", "v": "$132104.3", "sur": "ennemi", "si": ["chaque coup de l'attaque de suivi, cible en Rupture de faiblesse"]}],
+  ["a=pc reste", {"quand": "attaque de suivi du talent"}],
+  ["a=action reste", {"quand": "attaque de suivi du talent"}],
+  ["a=énergie reste", {"quand": "quand un allié applique une Faiblesse"}]],
  "1401": [
   ["a=action var", {"de": ["e2"], "v": "-$e2.1", "si": ["E2"]}],
   ["a=dégâts de=140103 var", {"v": {"n": "$140103.1 + n * $t3.1", "par": "cumul de Réponse", "note": "au plus 99 cumuls"}}],
@@ -546,7 +681,12 @@
   ["f=atk%", {"quand": "à l'utilisation de l'ultime"}],
   ["f=dc si=T2", {"quand": "2 personnages de l'Érudition ou plus dans l'équipe"}],
   ["+", {"de": ["140107"], "a": "dégâts", "type": "reel", "base": "pv(cible)", "v": "$140107.4", "sur": "ennemis", "si": ["technique", "Univers simulé ou parallèle", "ennemis ordinaires"]}],
-  ["+", {"de": ["140107"], "a": "dégâts", "type": "reel", "base": "pv(cible)", "v": "$140107.5", "sur": "ennemis", "si": ["technique", "Univers simulé ou parallèle", "élites et boss"]}]],
+  ["+", {"de": ["140107"], "a": "dégâts", "type": "reel", "base": "pv(cible)", "v": "$140107.5", "sur": "ennemis", "si": ["technique", "Univers simulé ou parallèle", "élites et boss"]}],
+  ["a=dégâts v=$140109.1 sur=ennemis reste", {"quand": "cibles touchées et leurs voisins"}],
+  ["a=dégâts v=n_*_$140104.1_+_$140109.3 reste", {"quand": "cible principale, par cumul d'Interprétation"}],
+  ["a=dégâts v=n_*_$140104.2_+_$140109.3 reste", {"quand": "autres cibles, par cumul d'Interprétation de la cible principale"}],
+  ["a=dégâts v=$140109.3 reste", {"quand": "cible principale sans Interprétation"}],
+  ["a=action reste", {"quand": "après la compétence renforcée"}]],
  "1402": [
   ["f=atk.conv", {"de": ["t1"], "v": {"stat": "vit", "taux": "$t1.1", "aussi": {"stat": "vit", "de": "esprit", "taux": "$t1.2"}}}],
   ["f=dgt var", {"de": ["e6"], "v": ["$e6.2", "$e6.3", "$e6.4"], "si": ["E6", "VIT ≥ 160, 240 ou 320"], "reste": null}],
@@ -569,14 +709,20 @@
   ["f=vit de=1140203", {"quand": "par cumul, après une attaque sur la cible au Point de couture"}],
   ["f=controle", {"quand": "Posture de suprématie"}],
   ["a=dégâts de=1140201 type=memo", null],
-  ["a=dégâts de=1140201 type=basic", {"type": "memo"}]],
+  ["a=dégâts de=1140201 type=basic", {"type": "memo"}],
+  ["a=dégâts v=$140204.1 reste", {"quand": "cible en état Point de couture"}],
+  ["a=action reste", {"quand": "si la Costumière est absente"}],
+  ["a=énergie reste", {"quand": "attaque sur la cible au Point de couture"}],
+  ["a=action de=140202 v=0", {"sur": "esprit"}]],
  "1403": [
   ["f=pv.conv", {"de": ["t2"], "v": {"stat": "pv", "de": "équipe", "taux": "$t2.1"}, "reste": null}],
   ["f=dgt var", {"de": ["t1"], "v": "$t1.1 * n"}],
   ["f=pen", {"quand": "état Révélation"}],
   ["f=vuln", {"quand": "zone active"}],
   ["f=dgt si=E6", {"quand": "attaque de suivi du talent"}],
-  ["f=dgt si=T1", {"quand": "par attaque de suivi du talent, au plus 3 cumuls"}]],
+  ["f=dgt si=T1", {"quand": "par attaque de suivi du talent, au plus 3 cumuls"}],
+  ["a=dégâts v=$140303.3 reste", {"quand": "zone active, par cible touchée, sur l'ennemi aux PV les plus hauts"}],
+  ["a=dégâts si=E2 reste", {"quand": "zone active, par cible touchée, sur l'ennemi aux PV les plus hauts"}]],
  "1404": [
   ["f=pv.conv", {"v": {"stat": "pv", "taux": "$140404.4"}}],
   ["f=tc.conv", {"de": ["t3"], "v": {"stat": "pv", "seuil": "$t3.1", "pas": 100, "gain": "$t3.3", "excedent": "$t3.2"}, "reste": null}],
@@ -588,7 +734,10 @@
   ["f=def.fixe", {"quand": "état Vendetta"}],
   ["f=pv.conv", {"quand": "état Vendetta"}],
   ["+", {"de": ["t3"], "f": "jauge", "v": {"stat": "pv", "seuil": 4000, "pas": 100, "gain": 0.025, "excedent": 4000}, "sur": "soi", "si": ["T3", "charge gagnée quand un ennemi le blesse"]}],
-  ["f=tc.conv", {"quand": "au début du combat"}]],
+  ["f=tc.conv", {"quand": "au début du combat"}],
+  ["a=soin si=E4 reste", {"quand": "état Vendetta, après une attaque subie"}],
+  ["a=soin v=$140404.5 reste", {"quand": "entrée en Vendetta : les PV max ajoutés"}],
+  ["a=purge reste", null]],
  "1405": [
   ["f=dgt var", {"v": "$140504.1"}],
   ["f=res var", null],
@@ -597,7 +746,9 @@
   ["f=montant de=e6", {"f": "initiaux", "v": "$e6.1", "si": ["E6"], "reste": null}],
   ["f=dgt", {"quand": "compétence, par ennemi présent"}],
   ["f=def% si=E1", {"quand": "touché par la compétence"}],
-  ["f=res si=E2", {"quand": "dès son entrée sur le terrain"}]],
+  ["f=res si=E2", {"quand": "dès son entrée sur le terrain"}],
+  ["a=altération nom=faiblesse reste", {"quand": "combat engagé sur un ennemi terrifié, du type de l'assaillant"}],
+  ["a=énergie reste", {"quand": "au début du tour, si aucun ennemi n'a les sept faiblesses"}]],
  "1406": [
   ["+", {"de": ["140603"], "a": "dégâts", "type": "reel", "v": {"n": "$140603.2", "note": "des DGT enregistrés par le talent"}, "sur": "ennemi"}],
   ["+", {"de": ["140603"], "a": "dégâts", "type": "reel", "v": {"n": "$140603.3", "note": "des DGT enregistrés par le talent, à parts égales"}, "sur": ["ennemi", "voisins"]}],
@@ -607,7 +758,8 @@
   ["f=dc si=T3", {"quand": "attaque de suivi du talent"}],
   ["f=vuln si=T3", {"quand": "Cipher sur le terrain"}],
   ["+", {"de": ["140604"], "a": "détail", "nom": "part des DGT des alliés enregistrée", "v": "$140604.2", "sur": "soi"}],
-  ["+", {"de": ["140607"], "a": "détail", "nom": "enregistrement en plus sur les DGT de la technique", "v": "$140607.2", "sur": "soi"}]],
+  ["+", {"de": ["140607"], "a": "détail", "nom": "enregistrement en plus sur les DGT de la technique", "v": "$140607.2", "sur": "soi"}],
+  ["a=dégâts si=E4 reste", {"quand": "quand un allié attaque le Patron"}]],
  "1407": [
   ["f=vit% var", {"de": ["t2"], "v": "$t2.3", "sur": "esprit"}],
   ["f=dgt var", {"v": "$t3.1 * n", "sur": "esprit", "max": "$t3.2"}],
@@ -639,7 +791,8 @@
   ["a=dégâts de=1140701 v=$140701.1", {"v": "$1140701.1"}],
   ["a=dégâts de=1140702 v=$140702.2", {"v": "$1140702.2"}],
   ["a=dégâts de=1140710 v=$140702.3", {"v": "$1140702.3"}],
-  ["+", {"de": ["1140702"], "a": "perte", "base": "MaxHP", "v": "$1140702.1", "sur": "esprit"}]],
+  ["+", {"de": ["1140702"], "a": "perte", "base": "MaxHP", "v": "$1140702.1", "sur": "esprit"}],
+  ["a=action reste", {"quand": "Souffle des ombres payé par Ardeur des flammes, 2 fois au plus"}]],
  "1408": [
   ["+", {"de": ["140805"], "a": "soin", "base": "pv(soigneur)", "v": "$140805.2", "sur": "soi", "si": ["coup fatal"]}],
   ["a=dégâts de=140809", {"comme": {"skill": 1}}],
@@ -671,7 +824,10 @@
   ["f=vit% si=E2", {"quand": "quand les PV d'un allié baissent"}],
   ["f=pen si=E6", {"quand": "Ica sur le terrain"}],
   ["+", {"de": ["1140901"], "a": "détail", "nom": "part du compteur de soins effacée par la compétence", "v": "$1140901.2", "sur": "soi"}],
-  ["a=perte de=1140903", {"v": "$1140903.1"}]],
+  ["a=perte de=1140903", {"v": "$1140903.1"}],
+  ["a=soin si=E1 reste", {"quand": "après une attaque de cet allié, état Pétrichor"}],
+  ["a=énergie v=$1140905.1_+_$1140905.2 reste", {"quand": "première invocation d'Ica"}],
+  ["a=énergie v=$1140905.1 reste", {"quand": "invocations suivantes d'Ica"}]],
  "1410": [
   ["f=dgt var", {"de": ["t3"], "v": {"stat": "ehr", "seuil": "$t3.1", "pas": "$t3.2", "gain": "$t3.3", "max": "$t3.4"}, "sur": "soi"}],
   ["+", {"de": ["e2"], "f": "dgt", "v": {"stat": "ehr", "seuil": "$t3.1", "pas": "$t3.2", "gain": "$t3.3", "max": "$t3.4"}, "sur": "équipe", "si": ["E2", "zone active"]}],
@@ -679,7 +835,9 @@
   ["f=def%", {"quand": "zone active"}],
   ["f=atk%", {"quand": "zone active"}],
   ["f=res si=E4", {"quand": "zone active"}],
-  ["f=montant", null]],
+  ["f=montant", null],
+  ["a=altération de=141004 reste", {"quand": "attaque d'un allié ; un état tiré parmi quatre"}],
+  ["a=dégâts type=dot reste", {"quand": "zone active, quand la cible subit un dégât sur la durée"}]],
  "1412": [
   ["f=atk.conv", {"de": ["141204"], "v": {"stat": "atk", "taux": "$141204.2"}}],
   ["f=dc.conv", {"de": ["t1"], "v": {"stat": "atk", "seuil": "$t1.1", "pas": "$t1.2", "gain": "$t1.3", "max": "$t1.4"}, "reste": null}],
@@ -694,7 +852,10 @@
   ["f=def% si=E1 v=-0.16", {"quand": "porteur de Décoration militaire"}],
   ["f=def% si=E1 v=-0.2", {"quand": "porteur de Noblesse, compétence"}],
   ["f=dgt si=E2", {"quand": "un coéquipier porte Décoration militaire"}],
-  ["f=pen si=E6", {"quand": "un coéquipier porte Décoration militaire"}]],
+  ["f=pen si=E6", {"quand": "un coéquipier porte Décoration militaire"}],
+  ["a=dégâts v=$141204.3 reste", {"quand": "après une attaque du porteur de Décoration militaire"}],
+  ["a=dégâts v=$141204.3_+_3 reste", {"quand": "après une attaque du porteur de Décoration militaire"}],
+  ["a=purge reste", {"quand": "Décoration militaire devenue Noblesse, contrôles seulement"}]],
  "1413": [
   ["f=dc.conv", {"de": ["141302"], "v": {"stat": "dc", "taux": "$141302.1"}, "duree": "$141302.2", "reste": null}],
   ["f=dc var", {"de": ["t3"], "v": ["$t3.1", "$t3.2", "$t3.3", "$t3.4"], "si": ["1, 2, 3 ou 4+ personnages du Souvenir"], "reste": null}],
@@ -715,7 +876,12 @@
   ["f=vit%", {"quand": "à la disparition de Nox"}],
   ["f=dc si=T1", {"duree": "$t1.4"}],
   ["f=tc si=T1", {"sur": ["soi", "esprit"]}],
-  ["f=dc si=E2", {"sur": ["soi", "esprit"]}]],
+  ["f=dc si=E2", {"sur": ["soi", "esprit"]}],
+  ["a=soin sur=esprit reste", {"quand": "Nox déjà sur le terrain"}],
+  ["a=purge reste", {"quand": "assez de Vestiges pour l'ultime, contrôles seulement"}],
+  ["a=énergie reste", {"quand": "par capacité de Nocterna ou d'un mnémesprit allié"}],
+  ["a=action reste", null],
+  ["a=action de=1141303 v=0", null]],
  "1414": [
   ["f=atk.conv", {"de": ["t1"], "v": {"stat": "atk", "taux": "$t1.1"}, "sur": "allié"}],
   ["a=action var", null],
@@ -731,7 +897,11 @@
   ["+", {"de": ["141404", "e2"], "f": "boucliers", "v": 1, "sur": "autre", "si": ["E2", "action du Draco spiritus en état renforcé"]}],
   ["+", {"de": ["141402"], "a": "détail", "nom": "plafond du bouclier cumulé, en part de celui de la compétence", "v": "$141402.4", "sur": "soi"}],
   ["+", {"de": ["141403"], "a": "détail", "nom": "plafond du bouclier cumulé, en part de celui de la compétence", "v": "$141403.7", "sur": "soi"}],
-  ["+", {"de": ["141404"], "a": "détail", "nom": "plafond du bouclier cumulé, en part de celui de la compétence", "v": "$141404.4", "sur": "soi"}]],
+  ["+", {"de": ["141404"], "a": "détail", "nom": "plafond du bouclier cumulé, en part de celui de la compétence", "v": "$141404.4", "sur": "soi"}],
+  ["a=dégâts si=E6 reste", {"quand": "à l'ultime, dégâts de l'Alter ego"}],
+  ["a=dégâts si=T3 reste", {"quand": "action renforcée du Draco spiritus, sur l'ennemi aux PV les plus hauts"}],
+  ["a=énergie reste", {"quand": "par attaque de l'Alter ego"}],
+  ["a=action reste", {"quand": "au début du combat"}]],
  "1415": [
   ["f=pen var", {"de": ["t3"], "v": {"stat": "vit", "seuil": "$t3.1", "pas": 1, "gain": "$t3.2", "excedent": "$t3.3"}, "reste": null}],
   ["f=jauge2.max var", null],
@@ -782,7 +952,14 @@
   ["+", {"de": ["1141519"], "a": "détail", "nom": "soins enregistrés en plus pour Ica, avec Ode au Ciel", "v": "$1141519.1", "sur": "soi"}],
   ["+", {"de": ["1141525"], "a": "détail", "nom": "bouclier de la prochaine action du Draco spiritus, en part du normal", "v": "$1141525.5", "sur": "soi"}],
   ["a=dégâts v=$141501.1 de=1141501", {"v": "$1141501.1", "sur": "ennemis"}],
-  ["+", {"de": ["1141525"], "a": "dégâts", "type": "sup", "base": "bouclier", "v": "$1141525.4", "sur": "ennemis", "si": ["cible : Permansor Terrae", "prochaines attaques du Draco spiritus"]}]],
+  ["+", {"de": ["1141525"], "a": "dégâts", "type": "sup", "base": "bouclier", "v": "$1141525.4", "sur": "ennemis", "si": ["cible : Permansor Terrae", "prochaines attaques du Draco spiritus"]}],
+  ["a=dégâts v=$1141521.4 reste", {"quand": "cible : Phaénon, après ses attaques dans l'état Embrasement éternel"}],
+  ["a=purge reste", {"quand": "assez de Réminiscence pour l'ultime"}],
+  ["a=action si=E6 reste", {"quand": "ultimes suivants"}],
+  ["a=énergie v=$1141519.2 reste", {"quand": "cible : Hyacine"}],
+  ["a=énergie v=$1141514.1 reste", {"quand": "cible : Aglaé"}],
+  ["a=perte reste", {"quand": "cible : Phaénon, au début de ses tours supplémentaires en Embrasement éternel"}],
+  ["a=pc reste", {"quand": "cible : Anaxa, une seule fois"}]],
  "1501": [
   ["f=allegresse", {"de": ["t1"], "v": {"stat": "atk", "seuil": "$t1.1", "pas": "$t1.2", "gain": "$t1.3", "max": "$t1.4"}, "reste": null}],
   ["f=dc var", {"de": ["t3"], "v": {"n": "$t3.1 * n", "par": "point de Panache", "note": "au plus 80 %"}}],
@@ -794,7 +971,9 @@
   ["f=allegresse si=E4", {"v": "$e4.2"}],
   ["f=dc si=E2", {"quand": "par point de Frisson consommé"}],
   ["f=def%", {"quand": "Ascension de l'Allégresse"}],
-  ["f=mult+", {"quand": "Ascension de l'Allégresse"}]],
+  ["f=mult+", {"quand": "Ascension de l'Allégresse"}],
+  ["a=pc de=150107 reste", {"quand": "technique utilisée"}],
+  ["a=pc reste", {"quand": "Hilaropulence, un des cadeaux tirés au sort"}]],
  "1502": [
   ["f=allegresse.conv", {"v": {"stat": "allegresse", "taux": "$150202.2"}, "reste": null}],
   ["f=panache.compte", null],
@@ -807,7 +986,9 @@
   ["f=allegresse si=E2", {"quand": "zone active"}],
   ["f=initiaux si=E4", {"quand": "comicompétences pendant le tour d'Aha déclenché par l'ultime"}],
   ["f=mult+", {"quand": "Ascension de l'Allégresse"}],
-  ["f=panache.actif", {"quand": "Belle aubaine"}]],
+  ["f=panache.actif", {"quand": "Belle aubaine"}],
+  ["a=dégâts v=$150204.1 reste", {"quand": "après une attaque d'un allié"}],
+  ["a=énergie reste", {"quand": "après son ultime, Ascension de l'Allégresse"}]],
  "1503": [
   ["f=allegresse var", {"de": ["t1"], "v": {"stat": "def", "seuil": "$t1.1", "pas": "$t1.3", "gain": "$t1.4", "excedent": "$t1.5", "plus": "$t1.2"}, "reste": null}],
   ["f=soins var", {"de": ["t1"], "v": {"stat": "allegresse", "taux": "$t1.6"}, "reste": null}],
@@ -820,7 +1001,10 @@
   ["+", {"de": ["150304"], "a": "détail", "nom": "part de PV sous laquelle un allié subit moins de DGT", "v": "$150304.1", "sur": "soi"}],
   ["+", {"de": ["150304"], "a": "détail", "nom": "part des DGT bloquée par la Répulsion", "v": "$150304.2", "sur": "soi"}],
   ["+", {"de": ["150329"], "a": "détail", "nom": "Banger absolu gardé à la fin du tour supplémentaire", "v": "$150329.2", "sur": "soi"}],
-  ["+", {"de": ["150329"], "a": "détail", "nom": "Panache gardé à la fin du tour supplémentaire", "v": "$150329.3", "sur": "soi"}]],
+  ["+", {"de": ["150329"], "a": "détail", "nom": "Panache gardé à la fin du tour supplémentaire", "v": "$150329.3", "sur": "soi"}],
+  ["a=dégâts v=$150308.5 reste", {"quand": "Banger absolu actif"}],
+  ["a=soin si=E1 reste", {"quand": "évite à un allié d'être mis à terre, 2 fois par combat"}],
+  ["a=purge reste", null]],
  "1504": [
   ["f=def% var", {"v": "-$150402.4"}],
   ["f=res var", {"de": ["e6"], "v": "-$e6.1"}],
@@ -831,7 +1015,13 @@
   ["f=res si=E6", {"quand": "un Appât est sur le terrain"}],
   ["f=dgt si=E6", {"quand": "par cumul de Gourmandise obtenu, au plus 30"}],
   ["f=atk% si=E4", {"quand": "après son ultime"}],
-  ["f=dc si=T3", {"quand": "Ashveil sur le terrain"}]],
+  ["f=dc si=T3", {"quand": "Ashveil sur le terrain"}],
+  ["a=dégâts v=$150402.3 reste", {"quand": "cible déjà marquée comme Appât"}],
+  ["a=dégâts v=$150404.4 reste", {"quand": "quand un autre allié attaque l'Appât, une charge consommée ; ou à l'ultime"}],
+  ["a=dégâts v=$150403.4 reste", {"quand": "attaque de suivi renforcée, par lot de Gourmandise consommé"}],
+  ["a=pc reste", {"quand": "cible déjà marquée comme Appât"}],
+  ["a=énergie v=$150404.7 reste", {"quand": "quand un autre allié attaque l'Appât"}],
+  ["a=énergie v=5 reste", null]],
  "1505": [
   ["f=panache.compte", null],
   ["f=allegresse var", {"v": {"stat": "dc", "taux": "$150504.5"}, "reste": null}],
@@ -846,7 +1036,10 @@
   ["f=def%", {"quand": "Ascension de l'Allégresse"}],
   ["f=mult+", {"quand": "Ascension de l'Allégresse, par tranche de Taquinerie"}],
   ["f=allegresse v=0", null],
-  ["f=jauge2.max", {"quand": "Ascension de l'Allégresse"}]],
+  ["f=jauge2.max", {"quand": "Ascension de l'Allégresse"}],
+  ["a=énergie si=E6 reste", {"quand": "premier ultime du combat"}],
+  ["a=énergie de=150504 reste", {"quand": "autant que de Banger absolu obtenu, au plus 100 à la fois"}],
+  ["a=énergie de=150529 reste", {"quand": "après l'ultime, l'excédent accumulé, Ascension de l'Allégresse"}]],
  "1506": [
   ["f=initiaux", {"v": {"stat": "Score caché", "pas": "$150608.6", "gain": "$150608.8", "max": "$150608.7 * $150608.8", "plus": 1}, "reste": null}],
   ["f=tc var", {"v": {"n": "$150604.4 * n", "par": "point de Score caché", "note": "jusqu'à 100 % de taux critique"}, "reste": null}],
@@ -862,7 +1055,9 @@
   ["f=panache.compte", {"quand": "comicompétence renforcée"}],
   ["f=panache.actif", {"quand": "comicompétence renforcée"}],
   ["+", {"de": ["150603"], "a": "détail", "nom": "chances fixes suivantes de Butin légendaire, en part des actuelles", "v": "$150603.4", "sur": "soi"}],
-  ["+", {"de": ["150629"], "a": "détail", "nom": "Score caché gagné par point de Taquinerie", "v": "$150629.2", "sur": "soi"}]],
+  ["+", {"de": ["150629"], "a": "détail", "nom": "Score caché gagné par point de Taquinerie", "v": "$150629.2", "sur": "soi"}],
+  ["a=dégâts v=$150608.1_/_$150608.3 reste", {"quand": "par rebond, état MVP incontestée"}],
+  ["a=dégâts v=$150603.3 reste", {"quand": "Butin légendaire"}]],
  "1507": [
   ["f=dgt si=E2", {"types": ["fua", "ult"]}],
   ["+", {"de": ["150703"], "f": "vit.base", "v": "$150703.5", "sur": "autre"}],
@@ -881,7 +1076,10 @@
   ["f=soins.recus si=T2", {"quand": "zone active"}],
   ["f=res si=E1", {"quand": "zone active"}],
   ["f=dc de=150703", {"quand": "état Courroux éternel"}],
-  ["f=tc de=150703", {"quand": "état Courroux éternel"}]],
+  ["f=tc de=150703", {"quand": "état Courroux éternel"}],
+  ["a=purge reste", null],
+  ["a=énergie v=$150704.2 reste", {"quand": "charge au maximum"}],
+  ["a=énergie var reste", null]],
  "1508": [
   ["f=dc var", {"v": "$150804.3"}],
   ["+", {"de": ["150805"], "a": "dégâts", "el": "Quantum", "base": "atk", "v": {"n": "$150805.4", "note": "part d'Archer"}, "sur": "ennemis"}],
@@ -890,7 +1088,10 @@
   ["f=initiaux si=E2", {"quand": "Rin sur le terrain"}],
   ["f=dc de=150804", {"quand": "avec E4, 2 cumuls au plus sur Rin"}],
   ["f=atk% si=T1", {"sur": ["soi", "allié"], "si": ["T1"], "quand": "à l'entrée en combat ; l'allié est Archer, s'il est dans l'équipe"}],
-  ["f=pen si=T1", {"sur": ["soi", "allié"], "si": ["T1"], "quand": "à l'entrée en combat ; l'allié est Archer, s'il est dans l'équipe"}]],
+  ["f=pen si=T1", {"sur": ["soi", "allié"], "si": ["T1"], "quand": "à l'entrée en combat ; l'allié est Archer, s'il est dans l'équipe"}],
+  ["a=dégâts v=$150809.1 reste", {"quand": "compétence renforcée"}],
+  ["a=dégâts v=$150809.3 reste", {"quand": "compétence renforcée, par tranche de Puissance minérale consommée"}],
+  ["a=pc reste", {"quand": "par point de compétence au-dessus du seuil gardé, changé en Puissance minérale"}]],
  "1509": [
   ["a=énergie de=150904 var", {"de": ["t1"], "v": {"n": "$t1.2", "note": "de l'énergie dépensée par l'ultime du coéquipier"}, "part": 1, "reste": null}],
   ["f=dc si=E6 var", {"de": ["e6"], "v": {"n": "$e6.4 * n", "par": "point de Règle d'or", "note": "au plus 3 points"}}],
@@ -923,7 +1124,22 @@
   ["f=dc v=$151026.10", {"quand": "état Protocole de compagnon : Anéantissement"}],
   ["f=dgt si=E6", {"quand": "compétence de soutien"}],
   ["f=montant si=E2", {"f": "initiaux", "v": 1.3, "types": ["ult", "assist"]}],
-  ["f=initiaux", {"reste": null}]],
+  ["f=initiaux", {"reste": null}],
+  ["a=dégâts type=ult reste", {"quand": "ultime"}],
+  ["a=dégâts de=151022 v=$151022.4 reste", {"quand": "assistance utilisée par Himeko"}],
+  ["a=dégâts de=151022 v=$151022.6 reste", {"quand": "assistance utilisée par Himeko"}],
+  ["a=dégâts de=151022 v=$151022.1 reste", {"quand": "assistance utilisée par un autre allié"}],
+  ["a=dégâts de=151022 v=$151022.3 reste", {"quand": "assistance utilisée par un autre allié"}],
+  ["a=dégâts de=151022 v=$151025.4 reste", {"quand": "assistance utilisée par Himeko, état Verdict"}],
+  ["a=dégâts de=151022 v=$151025.6 reste", {"quand": "assistance utilisée par Himeko, état Verdict"}],
+  ["a=dégâts de=151022 v=$151025.1 reste", {"quand": "assistance utilisée par un autre allié, état Verdict"}],
+  ["a=dégâts de=151022 v=$151025.3 reste", {"quand": "assistance utilisée par un autre allié, état Verdict"}],
+  ["a=dégâts de=151022 v=$151026.4 reste", {"quand": "assistance utilisée par Himeko, état Anéantissement"}],
+  ["a=dégâts de=151022 v=$151026.6 reste", {"quand": "assistance utilisée par Himeko, état Anéantissement"}],
+  ["a=dégâts de=151022 v=$151026.1 reste", {"quand": "assistance utilisée par un autre allié, état Anéantissement"}],
+  ["a=dégâts de=151022 v=$151026.3 reste", {"quand": "assistance utilisée par un autre allié, état Anéantissement"}],
+  ["a=énergie si=T1 reste", {"quand": "au début du tour, assistances au maximum"}],
+  ["a=énergie de=151022 reste", {"quand": "allié qui utilise l'assistance"}]],
  "1511": [
   ["f=jauge2.max var", null],
   ["f=panache.compte+", null],
@@ -934,7 +1150,8 @@
   ["f=allegresse si=T3 reste=1", null],
   ["f=allegresse si=T3", {"v": ["$t3.3", "$t3.4"], "quand": "VIT ≥ 125 : 120 % ; VIT ≥ 150 : 150 %"}],
   ["+", {"de": ["151129"], "a": "détail", "nom": "part de la Béatitude consommée rendue à la fin du Moment d'Aha", "v": "$151129.1", "sur": "soi"}],
-  ["+", {"de": ["151131"], "a": "détail", "nom": "plafond de la Dette d'Allégresse, en part des PV max, au changement de phase", "v": "$151131.3", "sur": "soi"}]],
+  ["+", {"de": ["151131"], "a": "détail", "nom": "plafond de la Dette d'Allégresse, en part des PV max, au changement de phase", "v": "$151131.3", "sur": "soi"}],
+  ["a=action reste", {"quand": "premier ultime du combat, pour Aha"}]],
  "1512": [
   ["f=dc var", {"de": ["t1"], "v": {"n": "$t1.3 + $t1.4 * n", "par": "point d'entrain"}}],
   ["f=atk.conv", {"de": ["t1"], "v": {"stat": "pv", "taux": "$t1.1", "note": "et 0,4 % de plus par point d'entrain"}}],
@@ -954,7 +1171,14 @@
   ["f=def%", {"quand": "zone active"}],
   ["f=dc de=t1", {"sur": "allié", "quand": "quand l'allié donne de l'entrain, si son ATQ ne dépasse pas celle de Robin"}],
   ["f=atk.conv de=t1", {"sur": "allié", "quand": "quand l'allié donne de l'entrain, si son ATQ dépasse celle de Robin"}],
-  ["+", {"de": ["1151203"], "a": "détail", "nom": "part de l'entrain perdue au début du tour du compte à rebours", "v": "$1151203.10", "sur": "soi"}]],
+  ["+", {"de": ["1151203"], "a": "détail", "nom": "part de l'entrain perdue au début du tour du compte à rebours", "v": "$1151203.10", "sur": "soi"}],
+  ["a=soin sur=esprit reste", {"quand": "Gazouilleurs sur le terrain"}],
+  ["a=purge reste", {"quand": "entrée en Liesse, contrôles seulement"}],
+  ["a=action si=première_vague reste", {"quand": "technique utilisée"}],
+  ["a=énergie si=T2 reste", {"quand": "premier entrain obtenu pendant un tour, un cumul de Rythme consommé"}],
+  ["a=énergie si=E6 reste", {"quand": "entrée en Liesse la première fois, ou début du tour du compte à rebours"}],
+  ["a=action de=151203 si=à_la_fin_de_son_action reste", null],
+  ["a=action de=151203 reste", {"v": "-$151203.1", "quand": "compétence, un autre allié que Robin"}]],
  "1513": [
   ["f=allegresse var", {"de": ["t1"], "v": {"stat": "vit", "seuil": "$t1.1", "pas": "$t1.3", "gain": "$t1.4", "excedent": "$t1.5", "plus": "$t1.2"}, "reste": null}],
   ["a=dégâts type=ela", {"comme": {"fua": "T2, seul personnage de l'Allégresse"}}],
@@ -964,7 +1188,9 @@
   ["f=dc sur=équipe si=T3", {"quand": "après une capacité d'un coéquipier"}],
   ["f=vit%", {"quand": "Ascension de l'Allégresse, Aha seule autre personnage de l'Allégresse"}],
   ["f=vit v=0", {"v": "$t2.3", "quand": "VIT d'Aha, après l'attaque d'un coéquipier, jusqu'à la fin du Moment d'Aha"}],
-  ["f=allegresse v=$t2.1", {"reste": null}]],
+  ["f=allegresse v=$t2.1", {"reste": null}],
+  ["a=dégâts v=$151321.4 reste", {"quand": "par instance"}],
+  ["a=dégâts v=$151321.2 reste", {"quand": "par point de Ferveur consommé"}]],
  "1514": [
   ["+", {"de": ["151408", "e1"], "f": "pen", "el": "Ice", "v": "$e1.2", "sur": "soi", "pendant": true, "si": ["E1", "Plongée en mer de glace"]}],
   ["+", {"de": ["151408", "e4"], "f": "def%", "v": "-$e4.1", "sur": "soi", "coups": "donnés", "champ": "ennemi", "pendant": true, "si": ["E4", "Plongée en mer de glace"]}],
@@ -975,7 +1201,12 @@
   ["f=pen si=E6", {"v": "$e6.4"}],
   ["+", {"de": ["151404"], "f": "vit.base", "v": "$151404.1", "sur": "autre"}],
   ["f=vuln", {"quand": "état Traces de morsure"}],
-  ["f=dc si=E2", {"quand": "prochaine Plongée en mer de glace, après une attaque de Requinbou"}]],
+  ["f=dc si=E2", {"quand": "prochaine Plongée en mer de glace, après une attaque de Requinbou"}],
+  ["a=dégâts v=$151408.3 reste", {"quand": "par point de Morsure à pleines dents au-delà de trois"}],
+  ["a=dégâts v=$151405.1 reste", {"quand": "Connexion n° 0 avec Astra Yao, par rebond"}],
+  ["a=action si=E1 reste", {"quand": "6 points de Morsure à pleines dents consommés"}],
+  ["a=action si=T2 reste", {"quand": "par point de Morsure à pleines dents au-delà de la limite"}],
+  ["a=purge reste", {"quand": "Astra Yao dans l'équipe, contrôles seulement"}]],
  "1515": [
   ["f=atk.conv", {"v": {"stat": "atk", "taux": "$151502.1", "plus": "$151502.3"}}],
   ["+", {"de": ["e2"], "f": "atk.conv", "v": {"stat": "atk", "taux": "$e2.1"}, "sur": "équipe", "si": ["E2"]}],
@@ -985,7 +1216,11 @@
   ["f=pen si=E6", {"quand": "zone active"}],
   ["f=dgt v=$151504.1_*_n", {"quand": "par cumul de Syncope"}],
   ["f=dgt si=T3", {"quand": "Syncope active"}],
-  ["f=dgt v=$151504.1_*_n", {"types": ["basic"], "max": "$151504.3", "duree": "$151504.2"}]],
+  ["f=dgt v=$151504.1_*_n", {"types": ["basic"], "max": "$151504.3", "duree": "$151504.2"}],
+  ["a=dégâts v=$151503.4 reste", {"quand": "zone active, après l'attaque normale d'un allié"}],
+  ["a=purge reste", {"quand": "Ellen dans l'équipe, contrôles seulement"}],
+  ["a=énergie si=E6 reste", {"quand": "après son ultime"}],
+  ["a=énergie de=151505 reste", {"quand": "après l'ultime, Ellen absente de l'équipe"}]],
  "8001": [
   ["+", {"de": ["800103"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800103.1", "sur": "ennemi", "si": ["Coup d'adieu"]}],
   ["+", {"de": ["800103"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800103.2", "sur": "ennemi", "si": ["Home run final"]}],
@@ -994,12 +1229,16 @@
   ["f=dgt si=T3", {"quand": "cible principale de la compétence ou de l'ultime Home run final"}],
   ["f=atk%", {"quand": "par Rupture de faiblesse infligée"}],
   ["f=atk% de=800104", {"max": "$800104.2"}],
-  ["f=def% si=T2", {"max": "$800104.2", "quand": "par cumul du talent"}]],
+  ["f=def% si=T2", {"max": "$800104.2", "quand": "par cumul du talent"}],
+  ["a=soin si=E2 reste", {"quand": "après une attaque sur un ennemi faible au physique"}],
+  ["a=énergie reste", {"quand": "au début du combat"}]],
  "8002": [
   ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.1", "sur": "ennemi", "si": ["Coup d'adieu"]}],
   ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.2", "sur": "ennemi", "si": ["Home run final"]}],
   ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.3", "sur": "voisins", "si": ["Home run final"]}],
-  ["+", {"de": ["800207"], "a": "soin", "base": "pv(cible)", "v": "$800207.1", "sur": "équipe", "si": ["technique utilisée"]}]],
+  ["+", {"de": ["800207"], "a": "soin", "base": "pv(cible)", "v": "$800207.1", "sur": "équipe", "si": ["technique utilisée"]}],
+  ["a=soin si=E2 reste", {"quand": "après une attaque sur un ennemi faible au physique"}],
+  ["a=énergie reste", {"quand": "au début du combat"}]],
  "8003": [
   ["+", {"de": ["800303"], "a": "dégâts", "el": "Fire", "type": "ult", "base": "def", "v": "$800303.2", "sur": "ennemis"}],
   ["+", {"de": ["800304"], "a": "bouclier", "base": "def", "v": "$800304.1", "plus": "$800304.4", "sur": "équipe"}],
@@ -1042,7 +1281,10 @@
   ["+", {"de": ["800708"], "a": "détail", "nom": "charge donnée à Mem", "v": "$800708.3", "sur": "soi"}],
   ["+", {"de": ["1800705"], "a": "détail", "nom": "charge de Mem à son invocation", "v": "$1800705.1", "sur": "soi"}],
   ["a=dégâts de=1800701 v=$800701.1", null],
-  ["+", {"de": ["800708"], "a": "dégâts", "el": "Ice", "type": "basic", "base": "atk", "v": {"n": "$800708.2", "note": "part de Mem"}, "sur": "ennemis"}]],
+  ["+", {"de": ["800708"], "a": "dégâts", "el": "Ice", "type": "basic", "base": "atk", "v": {"n": "$800708.2", "note": "part de Mem"}, "sur": "ennemis"}],
+  ["a=action de=1800707 reste", {"quand": "sauf si la cible est Mem"}],
+  ["a=action de=1800703 reste", {"quand": "charge de Mem à 100 %"}],
+  ["a=énergie reste", {"quand": "un mnémesprit allié autre que Mem agit"}]],
  "8009": [
   ["f=panache.compte", null],
   ["a=dégâts sur=ennemis var", {"v": "$800920.3"}],
@@ -1053,7 +1295,9 @@
   ["+", {"de": ["800907"], "f": "allegresse", "v": "$800907.1", "sur": "équipe", "duree": "$800907.5", "si": ["technique utilisée", "faible chance"]}],
   ["+", {"de": ["800907"], "f": "allegresse", "v": "$800907.3", "sur": "équipe", "duree": "$800907.5", "si": ["technique utilisée", "forte chance"]}],
   ["f=dc de=800903", {"quand": "cible de l'ultime"}],
-  ["f=allegresse si=E2", {"quand": "cible de l'ultime"}]],
+  ["f=allegresse si=E2", {"quand": "cible de l'ultime"}],
+  ["a=action reste", {"quand": "cible sans comicompétence"}],
+  ["a=pc reste", {"quand": "après son ultime"}]],
  "8010": [
   ["f=panache.compte", null],
   ["a=dégâts sur=ennemis var", {"v": "$801020.3"}],
@@ -1063,27 +1307,38 @@
   ["f=allegresse si=T1", {"v": {"stat": "atk", "seuil": "$t1.1", "pas": "$t1.2", "gain": "$t1.3", "max": "$t1.4"}, "reste": null}],
   ["+", {"de": ["801007"], "f": "allegresse", "v": "$801007.1", "sur": "équipe", "duree": "$801007.5", "si": ["technique utilisée", "faible chance"]}],
   ["+", {"de": ["801007"], "f": "allegresse", "v": "$801007.3", "sur": "équipe", "duree": "$801007.5", "si": ["technique utilisée", "forte chance"]}],
-  ["f=allegresse si=E2", {"quand": "cible de l'ultime"}]],
+  ["f=allegresse si=E2", {"quand": "cible de l'ultime"}],
+  ["a=action reste", {"quand": "cible sans comicompétence"}],
+  ["a=pc reste", {"quand": "après son ultime"}]],
  "11004": [
   ["f=dgt var", {"v": "$t1.1 * n", "reste": null, "si": ["cible en Apesanteur"]}],
   ["f=atk.conv", {"f": "atk%", "v": {"stat": "ehr", "seuil": "$t3.1", "pas": "$t3.2", "gain": "$t3.3", "max": "$t3.4"}, "reste": null}],
   ["f=vit%", {"quand": "état Emprisonnement"}],
   ["f=tc si=E6", {"quand": "compétence ou ultime sur un ennemi ralenti"}],
   ["f=dc si=E6", {"quand": "compétence ou ultime sur un ennemi ralenti"}],
-  ["+", {"de": ["1100407"], "a": "détail", "nom": "ralentissement des ennemis dans la dimension, hors combat", "v": "$1100407.5", "sur": "soi"}]],
+  ["+", {"de": ["1100407"], "a": "détail", "nom": "ralentissement des ennemis dans la dimension, hors combat", "v": "$1100407.5", "sur": "soi"}],
+  ["a=dégâts si=E1 reste", {"quand": "compétence ou ultime sur un ennemi en Apesanteur, une fois par attaque"}],
+  ["a=dégâts si=T2 reste", {"reste": null}],
+  ["a=action reste", {"v": "$1100403.5", "quand": "ennemi en Apesanteur attaqué, au plus 8 fois"}]],
  "11005": [
   ["+", {"de": ["1100502"], "a": "dégâts", "type": "dot", "v": {"n": ["$1100502.2", "$1100502.4"], "note": "des dégâts sur la durée déjà posés ; cible principale, puis voisins"}, "sur": ["ennemi", "voisins"]}],
   ["+", {"de": ["1100503"], "a": "dégâts", "type": "dot", "v": {"n": "$1100503.5", "note": "des dégâts sur la durée déjà posés"}, "sur": "ennemis"}],
   ["+", {"de": ["e2"], "f": "dgt.dot", "v": "$e2.1", "sur": "équipe", "types": ["dot"], "si": ["E2"]}],
   ["f=vuln si=E1", {"quand": "quand Kafka l'attaque"}],
   ["f=dgt.dot si=E2", {"quand": "Kafka sur le terrain"}],
-  ["f=atk% si=T1", {"sur": "équipe", "quand": "allié dont les chances d'appl. ≥ 75 %"}]],
+  ["f=atk% si=T1", {"sur": "équipe", "quand": "allié dont les chances d'appl. ≥ 75 %"}],
+  ["a=altération de=1100507 reste", {"quand": "technique utilisée"}],
+  ["a=énergie si=E4 reste", {"quand": "dégât de Stupéfaction de Kafka subi par un ennemi"}],
+  ["a=énergie si=T2 reste", {"quand": "ennemi éliminé sous Stupéfaction"}]],
  "11006": [
   ["f=atk% var", {"de": ["t3"], "v": {"stat": "ehr", "pas": "$t3.1", "gain": "$t3.2", "max": "$t3.3"}, "reste": null}],
   ["+", {"de": ["1100602"], "f": "res", "v": "-$1100602.4", "sur": "ennemi", "malus": true, "duree": "$1100602.3", "chance": "$1100602.2", "si": ["pour le type de la faiblesse posée, si l'ennemi ne l'avait pas"]}],
   ["f=vuln si=E2", {"quand": "dès son entrée en combat"}],
   ["f=res", {"quand": "touché par la compétence"}],
-  ["+", {"de": ["1100604"], "a": "détail", "nom": "chances de base d'implanter un bug, par attaque", "v": "$1100604.4", "sur": "soi"}]],
+  ["+", {"de": ["1100604"], "a": "détail", "nom": "chances de base d'implanter un bug, par attaque", "v": "$1100604.4", "sur": "soi"}],
+  ["a=dégâts si=E4 reste", {"quand": "par malus sur la cible, 5 fois au plus"}],
+  ["a=dégâts v=$1100602.1 reste", {"reste": null}],
+  ["a=énergie reste", {"quand": "au début de son tour"}]],
  "11102": [
   ["f=dgt var", {"v": "$t1.1 * n", "max": "$t1.2", "duree": "$t1.3"}],
   ["f=dgt de=1110204", {"quand": "état amélioré"}],
@@ -1092,7 +1347,8 @@
   ["f=dgt", {"quand": "état renforcé"}],
   ["f=pen si=T2", {"quand": "état renforcé"}],
   ["f=crit.force", {"quand": "technique"}],
-  ["+", {"de": ["1110202"], "a": "détail", "nom": "part de PV de la cible sous laquelle Seele frappe à nouveau", "v": "$1110202.4", "sur": "soi"}]],
+  ["+", {"de": ["1110202"], "a": "détail", "nom": "part de PV de la cible sous laquelle Seele frappe à nouveau", "v": "$1110202.4", "sur": "soi"}],
+  ["a=action reste", {"quand": "après l'attaque normale"}]],
  "11205": [
   ["+", {"de": ["1120503"], "a": "dégâts", "el": "Wind", "type": "ult", "v": {"n": "$1120503.5", "note": "des PV qu'il a perdus dans le combat, comptés jusqu'à 90 % de ses PV max"}, "sur": "ennemi"}],
   ["+", {"de": ["1120503"], "a": "dégâts", "el": "Wind", "type": "ult", "v": {"n": "$1120503.6", "note": "des PV qu'il a perdus dans le combat, comptés jusqu'à 90 % de ses PV max"}, "sur": "voisins"}],
@@ -1109,7 +1365,8 @@
   ["f=pen si=E6", {"quand": "état Migration spectrale"}],
   ["f=tc", {"quand": "état Migration spectrale"}],
   ["f=dc de=1121204", {"quand": "état Migration spectrale, par cumul de Clair de lune"}],
-  ["f=def% si=T3", {"quand": "prochaine attaque, une fois la limite de Syzygie atteinte"}]],
+  ["f=def% si=T3", {"quand": "prochaine attaque, une fois la limite de Syzygie atteinte"}],
+  ["a=action reste", {"quand": "entrée en Migration spectrale"}]],
  "11217": [
   ["a=soin var", {"de": ["e2"], "v": "$e2.1", "si": ["E2"]}],
   ["+", {"de": ["t2"], "f": "controle", "v": "$t2.1", "sur": "soi", "si": ["T2"]}],
@@ -1119,7 +1376,11 @@
   ["f=soins si=E1", {"quand": "Intervention divine active"}],
   ["f=atk% si=sans_T2", {"si": null}],
   ["f=atk% si=T2 de=1121703", {"v": 0.24, "sur": "coéquipiers", "quand": "énergie max de l'allié ≥ 160"}],
-  ["+", {"de": ["1121704"], "a": "détail", "nom": "part de PV sous laquelle un allié reçoit le soin de groupe", "v": "$1121704.6", "sur": "soi"}]],
+  ["+", {"de": ["1121704"], "a": "détail", "nom": "part de PV sous laquelle un allié reçoit le soin de groupe", "v": "$1121704.6", "sur": "soi"}],
+  ["a=soin si=E2 reste", {"quand": "évite à un allié d'être mis à terre, Intervention divine active, 2 fois par combat"}],
+  ["a=purge v=$1121704.2 reste", {"quand": "quand Intervention divine soigne l'allié"}],
+  ["a=purge v=tous reste", null],
+  ["a=énergie reste", {"quand": "au début du combat"}]],
  "11306": [
   ["f=dc.conv var", {"de": ["1130602"], "v": {"stat": "dc", "taux": "$1130602.1", "plus": "$1130602.2"}, "sur": "allié", "duree": "$1130602.3", "baisse": null, "si": null}],
   ["f=vuln var", {"v": "$1130604.2 * n", "duree": "$1130604.1", "max": "$1130604.4", "reste": null}],
@@ -1128,7 +1389,10 @@
   ["f=pen si=T3", {"quand": "porteur du bonus de DGT crit. de la compétence"}],
   ["f=atk% si=T3", {"quand": "Sparkle sur le terrain"}],
   ["f=vuln v=$1130604.2_*_n", {"quand": "par cumul de Fantasmagorie"}],
-  ["f=vuln v=$1130603.3_*_n", {"quand": "porteur d'Énigme, par cumul de Fantasmagorie"}]],
+  ["f=vuln v=$1130603.3_*_n", {"quand": "porteur d'Énigme, par cumul de Fantasmagorie"}],
+  ["a=action reste", null],
+  ["a=pc reste", {"quand": "surplus rendu à la fin du tour d'un allié, si la limite n'est pas atteinte"}],
+  ["a=énergie si=T1 reste", {"quand": "par point de compétence consommé par le porteur du bonus de DGT crit."}]],
  "11307": [
   ["f=vuln var", {"v": "$1130703.3"}],
   ["+", {"de": ["e4"], "f": "vuln", "v": "$e4.1", "sur": "ennemis", "malus": true, "duree": "$1130703.2", "si": ["E4"]}],
@@ -1145,7 +1409,16 @@
   ["+", {"de": ["1130703"], "a": "détail", "nom": "chances fixes d'un cumul d'Arcanes supplémentaire", "v": "$1130703.4", "sur": "soi"}],
   ["+", {"de": ["1130704"], "a": "détail", "nom": "chances de base d'un cumul d'Arcanes, à chaque dégât sur la durée subi", "v": "$1130704.2", "sur": "soi"}],
   ["+", {"de": ["1130707"], "a": "détail", "nom": "chances de base du premier cumul d'Arcanes, technique", "v": "$1130707.1", "sur": "soi"}],
-  ["+", {"de": ["1130707"], "a": "détail", "nom": "chances de base de chaque application suivante, en part de la précédente", "v": "$1130707.2", "sur": "soi"}]],
+  ["+", {"de": ["1130707"], "a": "détail", "nom": "chances de base de chaque application suivante, en part de la précédente", "v": "$1130707.2", "sur": "soi"}],
+  ["a=dégâts type=dot reste", {"quand": "Arcanes, au début du tour de la cible, par cumul"}],
+  ["a=énergie reste", {"quand": "au début du tour d'un ennemi, ou quand il est éliminé"}],
+  ["a=altération de=t1 reste", {"quand": "attaque de Cygne noir"}],
+  ["a=altération de=t2 sur=ennemi reste", {"quand": "dès l'entrée en combat"}],
+  ["a=altération de=t2 sur=ennemis reste", {"quand": "dès l'entrée en combat"}],
+  ["a=altération de=e2 sur=ennemi reste", {"quand": "dès l'entrée en combat : 30 cumuls"}],
+  ["a=altération de=e2 sur=ennemis reste", {"quand": "dès l'entrée en combat : 30 cumuls"}],
+  ["a=altération de=e6 reste", {"quand": "attaque d'un coéquipier"}],
+  ["a=altération de=1130704 reste", {"quand": "dégât sur la durée subi"}]],
  "11310": [
   ["a=énergie de=1131004 var", {"v": {"n": "$1131004.2", "note": "complète l'énergie jusqu'à ce niveau en début de combat"}, "part": 1, "reste": null}],
   ["f=reduction", {"de": ["1131004"], "v": {"stat": "pvm", "taux": "$1131004.1 / (1 - $1131004.3)", "max": "$1131004.1", "note": "toujours au plus haut en Combustion complète"}}],
@@ -1161,19 +1434,34 @@
   ["f=eres", {"quand": "état Combustion complète"}],
   ["f=er si=T1", {"quand": "état Combustion complète"}],
   ["f=vuln", {"quand": "état Combustion complète, attaque normale ou compétence renforcée"}],
-  ["f=def% si=E1", {"quand": "compétence renforcée"}]],
+  ["f=def% si=E1", {"quand": "compétence renforcée"}],
+  ["a=purge reste", {"quand": "énergie au maximum"}],
+  ["a=action si=T1 reste", {"quand": "compte à rebours, quand son attaque renforcée casse la robustesse"}],
+  ["a=action de=1131004 si=à_la_fin_de_son_action reste", null],
+  ["a=action de=1131004 reste", {"de": ["1131002"], "sur": "soi", "quand": "après la compétence"}]],
  "20009": [
   ["f=dgt reste", {"quand": "contre un ennemi à plus de 50 % de ses PV"}]],
  "20011": [
-  ["f=dgt reste", {"quand": "contre un ennemi ralenti"}]],
+  ["f=dgt", {"quand": "contre un ennemi ralenti"}]],
+ "20012": [
+  ["a=énergie reste", {"quand": "le porteur attaque ou est touché, une fois par tour"}]],
+ "20013": [
+  ["a=énergie reste", {"quand": "une fois par tour"}]],
  "20016": [
   ["f=tc reste", {"quand": "à moins de 80 % de ses PV"}]],
+ "20018": [
+  ["a=dégâts reste", {"quand": "première ATQ normale après une compétence"}]],
+ "20021": [
+  ["a=pc reste", {"quand": "premier mnémesprit invoqué"}],
+  ["a=énergie reste", {"quand": "premier mnémesprit invoqué"}]],
  "20024": [
   ["+", {"de": ["c"], "f": "dc", "v": "$c.2", "sur": "soi", "si": ["$c.1 points de Panache ou plus"]}]],
  "21000": [
   ["+", {"de": ["c"], "f": "soins", "v": "$c.2", "sur": "soi", "si": ["pendant son ultime"]}]],
  "21003": [
   ["f=tc reste", {"quand": "2 ennemis ou moins"}]],
+ "21004": [
+  ["a=énergie reste", {"quand": "le porteur attaque, une fois par tour"}]],
  "21006": [
   ["f=dgt v=$c.1_+_$c.3 reste", {"quand": "cible à 50 % de ses PV ou moins"}],
   ["f=dgt v=$c.1 reste", {"quand": "cible à plus de 50 % de ses PV"}]],
@@ -1196,12 +1484,18 @@
   ["f=dgt reste", {"quand": "contre un ennemi sous Stupéfaction ou Faille du vent"}]],
  "21026": [
   ["f=dgt reste", {"quand": "contre un ennemi sous Brûlure ou Saignement"}]],
+ "21029": [
+  ["a=dégâts reste", {"quand": "après l'ATQ normale ou la compétence, sur un ennemi attaqué au hasard"}]],
  "21030": [
   ["f=montant reste", {"quand": "une fois par ennemi et par ultime"}]],
+ "21031": [
+  ["a=purge reste", {"quand": "après un coup critique, 16 % de chances fixes (rang 1), une fois par attaque"}]],
  "21034": [
   ["f=dgt", {"v": {"stat": "energie", "pas": 1, "gain": "$c.1", "statMax": "$c.2"}}]],
  "21037": [
   ["f=dc reste", {"quand": "par coup critique, jusqu'à la fin du tour"}]],
+ "21038": [
+  ["a=soin reste", {"quand": "plus de 25 % des PV max perdus en une attaque ou consommés, une fois tous les 3 tours"}]],
  "21040": [
   ["f=dc reste", {"quand": "après une attaque sur au moins 2 ennemis faibles au type du porteur"}]],
  "21041": [
@@ -1213,6 +1507,8 @@
   ["f=dc reste", {"quand": "contre un ennemi ralenti ou à la DÉF réduite"}]],
  "21046": [
   ["f=dc reste", {"quand": "alliés qui suivent la même Voie qu'un autre personnage de l'équipe"}]],
+ "21048": [
+  ["a=énergie reste", {"quand": "attaque sur un ennemi en Rupture, 2 fois par tour"}]],
  "21050": [
   ["f=dgt reste", {"quand": "quand le mnémesprit utilise sa compétence sur un allié"}]],
  "21054": [
@@ -1220,19 +1516,24 @@
  "21055": [
   ["f=dgt reste", {"quand": "allié à 50 % de ses PV ou plus"}]],
  "21064": [
-  ["f=vuln reste", {"quand": "après une comicompétence du porteur"}]],
+  ["f=vuln", {"quand": "après une comicompétence du porteur"}]],
  "21065": [
-  ["f=allegresse v=n_*_$c.2 reste", {"quand": "par comicompétence du porteur"}]],
+  ["f=allegresse v=n_*_$c.2", {"quand": "par comicompétence du porteur"}]],
  "21066": [
-  ["f=def% reste", {"quand": "comicompétence du porteur"}]],
+  ["f=def%", {"quand": "comicompétence du porteur"}]],
  "22006": [
   ["f=dgt v=$c.3", {"sur": "soi", "types": ["basic"], "quand": "Pionnier du Souvenir, attaque normale renforcée"}]],
  "22008": [
   ["f=dc reste", {"quand": "par attaque de suivi du porteur"}]],
  "23002": [
-  ["f=dgt reste", {"quand": "après avoir éliminé un ennemi ou subi une attaque"}]],
+  ["f=dgt reste", {"quand": "après avoir éliminé un ennemi ou subi une attaque"}],
+  ["a=soin reste", {"quand": "ennemi éliminé ou porteur touché, une fois par tour"}]],
+ "23003": [
+  ["a=pc reste", {"quand": "ultime sur un allié, une fois sur deux"}]],
  "23004": [
-  ["f=dgt reste", {"quand": "contre un ennemi affecté d'un malus"}]],
+  ["f=dgt", {"quand": "contre un ennemi affecté d'un malus"}]],
+ "23006": [
+  ["a=altération reste", {"quand": "le porteur attaque un ennemi sans Érosion"}]],
  "23007": [
   ["f=tc reste", {"quand": "cible à 3 malus ou plus"}]],
  "23011": [
@@ -1245,9 +1546,12 @@
  "23016": [
   ["f=dc", {"reste": null, "si": ["attaque de suivi"]}]],
  "23017": [
-  ["f=atk% reste", {"quand": "par soin reçu du porteur"}]],
+  ["f=atk%", {"quand": "par soin reçu du porteur"}],
+  ["a=soin reste", {"quand": "ultime d'un allié ; soigne l'allié au pourcentage de PV le plus bas"}]],
  "23018": [
   ["f=dgt", {"v": {"stat": "energie", "pas": 1, "gain": "$c.2", "statMax": "$c.3"}}]],
+ "23019": [
+  ["a=pc reste", {"quand": "effet de Rupture du porteur à 150 % ou plus"}]],
  "23020": [
   ["f=dgt reste", {"quand": "après une attaque avec l'ultime"}]],
  "23022": [
@@ -1268,16 +1572,25 @@
   ["f=regen reste", {"quand": "par attaque d'un allié, jusqu'à l'ultime"}]],
  "23029": [
   ["f=vuln v=$c.3_+_$c.6 reste", {"quand": "état Cerné"}]],
+ "23033": [
+  ["a=action reste", {"quand": "après 2 ATQ normales sous Raijin"}]],
  "23034": [
-  ["f=dgt reste", {"quand": "par compétence ou ultime du porteur sur cet allié"}]],
+  ["f=dgt reste", {"quand": "par compétence ou ultime du porteur sur cet allié"}],
+  ["a=énergie reste", {"quand": "sur un seul personnage allié"}],
+  ["a=pc reste", {"quand": "toutes les 2 utilisations sur un personnage allié"}]],
  "23036": [
   ["f=dc", {"v": "$c.4 * n", "sur": "soi+esprit", "max": "$c.2"}],
   ["f=dgt", {"v": "$c.3 * n", "types": ["basic"], "max": "$c.2"}],
   ["f=dgt reste", {"quand": "par cumul de Tapisserie, une fois leur limite atteinte"}]],
+ "23037": [
+  ["a=pc reste", {"quand": "ultime qui consomme au moins 140 d'énergie"}]],
+ "23038": [
+  ["a=énergie reste", {"quand": "après une ATQ de suivi du porteur"}]],
  "23039": [
   ["f=dgt reste", {"quand": "compétence ou ultime ; 60 % si plus de 500 PV consommés, sinon 30 %"}]],
  "23040": [
-  ["f=def% reste", {"quand": "quand le porteur ou son mnémesprit perd des PV pendant leur tour"}]],
+  ["f=def% reste", {"quand": "quand le porteur ou son mnémesprit perd des PV pendant leur tour"}],
+  ["a=action reste", {"quand": "le mnémesprit du porteur disparaît, une fois (réinitialisé par l'ultime)"}]],
  "23041": [
   ["f=dgt", {"si": ["cible avec une faiblesse posée par le porteur"], "reste": null}],
   ["f=def% reste", {"quand": "touché par une attaque du porteur"}]],
@@ -1286,7 +1599,8 @@
  "23043": [
   ["f=def% v=-$c.6 reste", {"quand": "VIT du porteur ≥ 170, état Larcin"}]],
  "23045": [
-  ["f=atk% v=$c.2 reste", {"quand": "à l'utilisation de l'ultime"}]],
+  ["f=atk% v=$c.2 reste", {"quand": "à l'utilisation de l'ultime"}],
+  ["a=énergie reste", {"quand": "énergie max du porteur à 300 ou plus"}]],
  "23046": [
   ["f=atk% v=$c.3 reste", {"quand": "limite de points de compétence ≥ 6"}]],
  "23047": [
@@ -1295,7 +1609,10 @@
  "23048": [
   ["f=dgt reste", {"quand": "quand le porteur utilise une compétence sur cet allié"}]],
  "23049": [
-  ["f=def%", {"types": ["memo"]}]],
+  ["f=def%", {"types": ["memo"]}],
+  ["a=énergie reste", {"quand": "le mnémesprit du porteur disparaît"}]],
+ "23050": [
+  ["a=pc reste", {"quand": "le porteur applique une Faiblesse"}]],
  "23051": [
   ["f=dgt", {"v": ["$c.2", "$c.2 + $c.3"], "si": ["ultime", "la seconde valeur avec une invocation"]}]],
  "23052": [
@@ -1304,13 +1621,16 @@
  "23053": [
   ["f=def% reste", {"quand": "par point de compétence consommé par le porteur"}]],
  "23055": [
-  ["f=vuln reste", {"quand": "après une comicompétence du porteur"}]],
+  ["f=vuln reste", {"quand": "après une comicompétence du porteur"}],
+  ["a=soin reste", {"quand": "comicompétence du porteur sur tous les alliés"}],
+  ["a=énergie reste", {"quand": "comicompétence du porteur sur tous les alliés"}]],
  "23058": [
   ["f=regen var", {"v": {"stat": "energie", "seuil": "$c.5", "pas": 10, "gain": "$c.6", "excedent": "$c.7"}}],
-  ["f=vuln reste", {"quand": "après une comicompétence du porteur"}]],
+  ["f=vuln", {"quand": "après une comicompétence du porteur"}]],
  "23059": [
   ["f=dc v=$c.5", {"sur": "soi", "coups": "donnés", "champ": "ennemi", "malus": null, "parPorteur": null, "reste": null, "si": ["cible en Purgatoire"]}],
-  ["f=dc v=$c.4 reste", {"quand": "état Purgatoire"}]],
+  ["f=dc v=$c.4", {"quand": "état Purgatoire"}],
+  ["a=énergie reste", {"quand": "au début du tour du porteur, une fois par vague"}]],
  "23060": [
   ["f=dgt types=assist reste", {"quand": "par cumul de Voile"}],
   ["f=dgt types=ult reste", {"quand": "par cumul de Voile, à 3 cumuls"}]],
@@ -1319,8 +1639,12 @@
  "23062": [
   ["f=dgt", {"v": {"stat": "énergie consommée", "pas": 1, "gain": "$c.3", "max": "$c.6"}, "reste": null}]],
  "23064": [
-  ["f=vit% reste", {"quand": "après une comicompétence"}],
-  ["f=allegresse v=$c.3 reste", {"quand": "comicompétence différente de la précédente"}]],
+  ["f=vit%", {"quand": "après une comicompétence"}],
+  ["f=allegresse v=$c.3 reste", {"quand": "comicompétence différente de la précédente"}],
+  ["a=pc reste", {"quand": "toutes les 3 comicompétences, ou au début d'une vague"}]],
+ "23067": [
+  ["a=action si=à_la_fin_de_son_action reste", null],
+  ["a=action reste", {"quand": "après l'ultime"}]],
  "24000": [
   ["f=atk%", {"v": "$c.1 * n", "max": "$c.2", "quand": "par attaque du porteur"}],
   ["f=atk% coups=reçus", null]],
@@ -1328,6 +1652,8 @@
   ["f=tc v=$c.3 reste", {"quand": "cible à 50 % de ses PV ou moins"}]],
  "24002": [
   ["f=reduction reste", {"quand": "attaqué alors qu'il a un bouclier"}]],
+ "24003": [
+  ["a=énergie reste", {"quand": "un ennemi portant un dégât sur la durée du porteur est vaincu"}]],
  "24004": [
   ["f=vit% reste", {"quand": "3 ennemis touchés ou plus"}]],
  "24006": [

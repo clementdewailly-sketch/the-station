@@ -174,9 +174,9 @@ for (const [id, k] of Object.entries(sortieBase.cones)) {
     const n = (k.parametres[0] ?? []).findIndex((_, j) => k.parametres.every((p, r) => Math.abs(p[j] - k.stats[r][i].v) < 1e-6));
     return n < 0 ? v : `$c.${n + 1}`;
   };
-  leger.cones[id] = [...permanents(k.stats?.[0], "c", citer), ...alleger(k, {}, undefined, { formules: formules[id] })];
+  leger.cones[id] = [...permanents(k.stats?.[0], "c", citer), ...alleger(k, {}, undefined, { nom: id, formules: formules[id] })];
 }
-for (const [id, l] of Object.entries(sortieBase.ensembles)) leger.ensembles[id] = Object.fromEntries(Object.entries(l).map(([n, k]) => [n, [...permanents(k.stats, `s${n}`, (v) => v), ...alleger(k, { [`s${n}`]: k.parametres }, undefined, { formules: formules[`${id}.${n}`] })]]));
+for (const [id, l] of Object.entries(sortieBase.ensembles)) leger.ensembles[id] = Object.fromEntries(Object.entries(l).map(([n, k]) => [n, [...permanents(k.stats, `s${n}`, (v) => v), ...alleger(k, { [`s${n}`]: k.parametres }, undefined, { nom: `${id}.${n}`, formules: formules[`${id}.${n}`] })]]));
 if (!seul) publier(sortie, leger);
 const m = new Map();
 for (const g of ["persos", "cones"]) for (const [id, k] of Object.entries(sortieBase[g])) for (const [n, c] of Object.entries(k.manques)) m.set(n, [...(m.get(n) ?? []), id]);

@@ -91,7 +91,7 @@ function whatOf(l: KitLine, params: Params): string {
     case "perte": return `Perte de PV : ${value ? share + base : "montant selon le combat"}`;
     case "énergie": return value ? `${less ? "−" : "+"}${bare}${l.part ? " de l'énergie max" : " d'énergie"}${l.fixe ? ", sans effet de la régénération d'énergie" : ""}` : "Énergie, montant selon le combat";
     case "pc": return value ? `${less ? "−" : "+"}${bare} point${bare === "1" ? "" : "s"} de compétence` : "Points de compétence";
-    case "action": return value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
+    case "action": return l.v === 0 && l.mode === "fixe" ? "Agit immédiatement" : value ? `Action ${less ? "avancée" : "retardée"} de ${bare}` : "Action avancée ou retardée";
     case "purge": return l.v === "tous" ? "Retire tous les malus" : "Retire des effets";
     case "détail": return `${capital(l.nom ?? "")} : ${share}`;
     default: return "";
@@ -109,7 +109,7 @@ export function effectRows(lines: KitLine[] | undefined, from: string, params: P
     // Le même effet avec et sans un eidolon n'en dépend pas.
     .map((l) => (without.has(bare(l)) && withOne.has(bare(l)) ? { ...l, si: l.si?.filter((c) => !/^(sans )?E[1-6]$/.test(c)) } : l))
     // Une valeur nulle ou un décalage d'action sans montant n'apprend rien.
-    .filter((l) => l.v !== 0 && !(l.a === "action" && valueText(l.v, false, params) === null))
+    .filter((l) => (l.v !== 0 || (l.a === "action" && l.mode === "fixe")) && !(l.a === "action" && valueText(l.v, false, params) === null))
     .map((l) => ({ what: whatOf(l, params), who: whoOf(l), when: whenOf(l, params) }))
     .filter((r) => {
       const key = `${r.what}|${r.who}|${r.when}`;
