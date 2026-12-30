@@ -259,6 +259,7 @@ pub(super) struct Soul<'a> {
     /// Allié en retrait : il n'agit pas et ne peut pas être visé.
     pub away: bool,
     pub limbo: bool,
+    pub dying: bool,
     pub bars: u32,
     /// Ses PV comptent dans le total du combat.
     pub counted: bool,
@@ -310,6 +311,7 @@ impl Soul<'_> {
             leader: NONE,
             out: false,
             limbo: false,
+            dying: false,
             away: false,
             bars: 1,
             counted: true,
