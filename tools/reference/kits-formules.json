@@ -359,7 +359,7 @@
   ["a=soin v=$111004.2_+_$111004.4 reste", {"quand": "soin continu, avec Instinct de survie"}],
   ["a=soin v=$111004.2 reste", {"quand": "soin continu, sans Instinct de survie"}],
   ["a=énergie reste", {"quand": "allié sous Instinct de survie touché"}],
-  ["+", {"de": ["e2"], "a": "détail", "nom": "malus auxquels résiste une cible sous Instinct de survie", "v": 1, "sur": "soi", "si": ["E2"], "unite": "malus"}],
+  ["+", {"de": ["e2"], "f": "controle", "v": 1, "sur": "allié", "si": ["E2", "Instinct de survie : résiste à 1 malus"]}],
   ["+", {"de": ["e1"], "f": "soins", "v": 0.2, "sur": "soi", "si": ["E1", "allié à 50 % de ses PV ou moins"]}],
   ["+", {"de": ["111007"], "a": "détail", "nom": "durée des soins continus au début du combat", "v": "$111007.1", "sur": "soi", "unite": "tours"}]],
  "1111": [
@@ -405,7 +405,7 @@
   ["f=vit% si=T1", {"quand": "après sa compétence"}],
   ["f=atk", {"quand": "allié béni"}],
   ["a=dégâts v=$120204.1 reste", {"quand": "attaque de l'allié béni"}],
-  ["a=énergie si=E2 reste", {"quand": "l'allié béni élimine un ennemi"}],
+  ["a=énergie si=E2 reste", {"quand": "l'allié béni élimine un ennemi, une fois par tour", "sur": "allié"}],
   ["+", {"de": ["120207"], "a": "énergie", "v": "$120207.1", "sur": "soi", "fixe": 1, "si": ["technique utilisée"]}],
   ["a=énergie si=T3 nu", {"quand": "au début de son tour"}]],
  "1203": [
@@ -484,7 +484,8 @@
   ["a=énergie si=E2 reste", {"quand": "énergie d'un allié arrivée au maximum"}],
   ["+", {"de": ["e6"], "a": "détail", "nom": "Rugissement des cordes gagné par l'ultime", "v": 1, "sur": "soi", "si": ["E6"], "unite": "cumul"}],
   ["f=dgt si=T2 nu", {"quand": "Yukong sur le terrain"}],
-  ["a=énergie si=T3 nu", {"quand": "à chaque action alliée sous Rugissement des cordes"}]],
+  ["a=énergie si=T3 nu", {"quand": "à chaque action alliée sous Rugissement des cordes"}],
+  ["+", {"de": ["t1"], "f": "controle", "v": 1, "sur": "soi", "si": ["T1", "tout malus, une fois tous les 2 tours"]}]],
  "1208": [
   ["a=soin var", {"de": ["120804"], "base": "pvm", "v": "$120804.3"}],
   ["+", {"de": ["120802"], "f": "transfert", "v": "$120802.1", "sur": "coéquipiers", "duree": "$120802.3"}],

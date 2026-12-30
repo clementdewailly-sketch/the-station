@@ -9,28 +9,21 @@
 #   simulateur vrai manque ou vraie erreur du simulateur : effacer la ligne une fois corrigé
 
 1001 dégâts 0.5 : absent du simulateur | simulateur | technique de March 7th : gèle au début du combat (50 % de l'ATQ au dégel)
-1002 action 1 : absent du simulateur | simulateur | E4 de Dan Heng : agit aussitôt quand son ultime élimine un ennemi
-1008 soin 0.2 : absent du simulateur | simulateur | T1 d'Arlan : 20 % des PV max rendus quand il élimine un ennemi à 30 % de ses PV ou moins
 1101 pc 0.5 : montant | moyenne | E1 de Bronya : une chance sur deux de rendre le point
 1101 pc 1 : absent du simulateur | moyenne | voir la ligne du dessus
 1101 spdp 0.3 : durée | pareil | un tour « après avoir agi » : le premier des deux tours comptés est celui que la compétence vient d'offrir
 1101 tc 1 : absent du simulateur | pareil | le coup critique garanti est écrit dans l'attaque normale elle-même (`crit tr(1) ? 1`)
-1102 dégâts 0.3 : absent du simulateur | simulateur | E6 de Seele (Novaflare) : 30 % des DGT de l'ultime en DGT réels à CHAQUE attaque subie pendant 3 tours ; le simulateur frappe une seule fois, en DGT supplémentaires
-1102 dégâts 2.376 : montant | simulateur | voir la ligne du dessus
 1103 dégâts 0.3 : montant | moyenne | E1 de Serval : 60 % à un seul voisin au hasard ; le simulateur donne la moitié aux deux
 1105 soins 0.375 : absent du simulateur | pareil | talent de Natasha : écrit dans chacun de ses soins (`lowhp <= … ? 1 + …`)
 1106 vit% 0.1 : absent du simulateur | simulateur | E2 de Pela : VIT +10 % pendant 2 tours après avoir retiré un bonus
-1110 soins 0.2 : absent du simulateur | simulateur | E1 de Lynx : soins +20 % sur un allié à 50 % de ses PV ou moins
+1108 dr 0.15 : montant | moyenne | T3 de Sampo : 15 % de dégâts reçus en moins des ennemis sous Faille du vent, comptés sur tous dès sa première attaque
 1111 dégâts 0.2 : absent du simulateur | moyenne | T3 de Luka : trois Directs, chacun doublé une fois sur deux, comptés 4,5
 1111 dégâts 0.24 : absent du simulateur | simulateur | technique de Luka : pose le Saignement de la compétence
 1111 dégâts 3.718 : montant | moyenne | voir la ligne du dessus
 1203 bouclier 0.18 : absent du simulateur | simulateur | voir « 1203 soins »
 1203 soins 0.3 : absent du simulateur | simulateur | E2 : soin +30 % sous la moitié des PV ; au-dessus, un bouclier de 18 % de l'ATQ + 240
 1203 énergie 30 : facteur | pareil | la compétence lancée par le déclenchement automatique rend l'énergie d'une compétence
-1207 énergie 5 : absent du simulateur | simulateur | E2 de Yukong : 5 d'énergie quand celle d'un allié atteint son maximum
-1209 dégâts 0.18 : montant | moyenne | 30 % de l'ATQ, comptés 60 % du temps (chances de l'attaque de suivi)
-1209 spdp 0.08 : montant | moyenne | T3 de Yanqing : VIT +10 % après un coup critique, comptée 80 % du temps
-1209 vit% 0.1 : absent du simulateur | moyenne | voir la ligne du dessus
+1205 soin -0.5 : montant | pareil | façon d'écrire que ses PV passent à la moitié de ses PV max, avant l'ultime
 1211 énergie 8 : absent du simulateur | simulateur | E1 de Bailu : 8 d'énergie à l'allié dont les PV sont au maximum quand Revigoration prend fin
 1213 cd 0.3 : montant | moyenne | les cumuls montent à chaque coup de l'attaque : 2,5 en moyenne sur l'attaque la plus forte
 1213 dégâts 2.6 : absent du simulateur | moyenne | première version renforcée de l'attaque normale : le simulateur choisit toujours la deuxième ou la troisième
@@ -87,16 +80,10 @@
 1510 tour 1 : absent du simulateur | pareil | tour offert seulement pour lancer un ultime, que le simulateur lance déjà dès qu'il est prêt
 1511 énergie 1 : facteur | pareil | Souhaissence, sa propre jauge
 1513 vit 25 : absent du simulateur | pareil | écrit « ahaspd 25 », la VIT d'Aha seule
-8001 soin 0.05 : absent du simulateur | simulateur | E2 : soin de 5 % de l'ATQ après une attaque sur un ennemi faible au physique
 8001 soin 0.15 : absent du simulateur | pareil | technique : soigne avant le combat, déjà commencé à PV pleins
-8001 énergie 10 : absent du simulateur | simulateur | E1 du Pionnier (Destruction) : 10 d'énergie quand l'ultime élimine un ennemi
-8002 soin 0.05 : absent du simulateur | simulateur | voir 8001
 8002 soin 0.15 : absent du simulateur | pareil | voir 8001
-8002 énergie 10 : absent du simulateur | simulateur | voir 8001
 8005 initiaux 1.2 : absent du simulateur | pareil | T1 : dans le multiplicateur de rupture extrême (`sbreak 1 + …`)
 8006 initiaux 1.2 : absent du simulateur | pareil | voir 8005
-8007 action -0.25 : absent du simulateur | simulateur | Mem avance le Pionnier de 25 % en disparaissant
-8008 action -0.25 : absent du simulateur | simulateur | voir 8007
 8009 allegresse 0.3 : absent du simulateur | moyenne | technique tirée au sort : 20 % est le cas le plus fréquent
 8010 allegresse 0.3 : absent du simulateur | moyenne | technique tirée au sort : 20 % est le cas le plus fréquent
 ensemble 124 cr 1 : montant | pareil | 20 % ou 32 % fixés en début de combat, gardés dans une variable

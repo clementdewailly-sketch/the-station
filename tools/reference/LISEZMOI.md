@@ -37,7 +37,11 @@ porte rien : un équipier n'en profite pas.
 | `v` | Nombre, ou formule : `$131003.1` = 1er paramètre de cette compétence à son niveau (fiches.json), `$c.1` = du cône, `n` = cumuls. Une liste = une valeur par cas. |
 | `v` objet | Montant tiré d'une statistique : `{stat, de, taux, seuil, pas, gain, plus, max}` (`de` = à qui est la statistique, rien = le porteur ; `gain` par tranche de `pas` au-delà de `seuil`), ou nombre avec son unité : `{n, par, note}`. |
 | `a:"altération"` | État posé : `nom` (brûlure, gel, faille du vent…), `v` = part de l'ATQ par tour (PV max pour le saignement, avec `plafond`), `chance`, `duree`. |
-| `plus`, `part`, `fixe`, `n` | Montant fixe ajouté ; énergie en part du maximum ; énergie sans le taux de régénération ; nombre de fois. |
+| `plus`, `part`, `fixe`, `n` | Montant fixe ajouté ; énergie en part du maximum ; énergie sans le taux de régénération ; nombre de fois, chacune au montant ENTIER. |
+| `parts` | Montant réparti entre plusieurs coups : la part de chacun, somme 1 (compétence de Kafka : 160 % en trois coups, `[0.2, 0.3, 0.5]`). Ne pas confondre avec `n`. |
+| `a:"détail"` | Nombre du texte qui n'entre pas dans une formule (seuil, cumuls max, charges) : `nom`, `v`, `unite`. |
+| `a:"tour"` ; `mode:"fixe"` | Tour supplémentaire ; `action` à 0 en mode fixe = agit immédiatement. |
+| `f:"controle"` | RÉS aux contrôles ; `1` = résiste entièrement, ou bloque un malus si `si` le dit. |
 | `var` | Le montant dépend du combat (statistique convertie, coups précédents…). |
 | `sur` | Qui le reçoit : soi, équipe, coéquipiers, allié, esprit (mnémesprit), maître, ennemi, ennemis, voisins. « ? » : le script choisit parmi eux. |
 | `coups` | Effet lu pendant un coup : ceux que le porteur donne, ou ceux qu'il reçoit. |
@@ -49,9 +53,14 @@ porte rien : un équipier n'en profite pas.
 
 ### `kits-formules.json`
 
-Par personnage, cône ou ensemble (`303.2`) : des paires [sélecteur, changements]. Le sélecteur nomme des champs
-(`"f=dc.conv de=130602 si=E6 var"`, `_` pour une espace) ; `null` retire la ligne, `"+"` en ajoute une. Les valeurs
-restent des paramètres du jeu (`$130602.1`) : elles suivent les mises à jour. `construire.mjs` signale un
+Par personnage, cône ou ensemble (`303.2`) : des paires [sélecteur, changements], appliquées dans l'ordre.
+
+- Sélecteur : des champs (`"f=dc.conv de=130602 si=E6 var"`, `_` pour une espace). `reste` = il reste une condition
+  non traduite ; `nu` = aucune condition en dehors des traces et eidolons.
+- Changements : les champs à remplacer, `null` pour en effacer un, `quand` pour ajouter une condition à `si`.
+  `null` à la place des changements retire la ligne ; `"+"` à la place du sélecteur en ajoute une.
+
+Les valeurs restent des paramètres du jeu (`$130602.1`) : elles suivent les mises à jour. `construire.mjs` signale un
 sélecteur qui ne correspond plus à rien.
 
 ## `ennemis.json`
@@ -78,12 +87,16 @@ Multiplicateurs identiques pour plus de 300 attaques ; les écarts restants vien
 que le wiki range avec l'attaque, et de versions différentes. Huit ennemis ont 0 de RÉS aux effets de base
 dans les tables et 10 à 20 % sur le wiki : les tables font foi ici, à vérifier en jeu.
 
-Kits comparés aux textes du jeu : chaque pourcentage cité par un texte est cherché dans la base (1 215 relus) ;
-il en reste une centaine sans ligne, surtout des seuils, des chances, des plafonds et des ressources propres à un kit.
-Kits comparés à Prydwen (bénéficiaire, moment, durée, valeur) : Luciole, Ruan Mei, Tribbie, Sunday, Robin,
-Cérydra, Hyacine, Dahlia, Louve d'argent, Castorice, Cipher, Fugue, Hysilens, Cyrène, Jiaoqiu, Hanabi, Aglaé,
-Cygne noir, Achéron, Anaxa, Lingsha, Phaénon, Mydei. Une recherche par mots-clés a repéré les lignes dont
-le bénéficiaire ne collait pas au texte ; celles-là ont été relues une à une. Les autres valeurs n'ont que le jeu pour source.
+Personnages, cônes et ensembles, trois sources :
+
+- **Textes du jeu** : l'essai `every_number_of_the_texts_is_in_the_base` cherche dans la base chaque pourcentage et
+  chaque nombre des textes (3 786) ; 13 exceptions, chacune expliquée dans l'essai.
+- **Prydwen** (bénéficiaire, moment, durée, valeur) : les 101 kits actuels.
+- **Wiki Fandom** (valeurs) : tous les personnages, environ 6 000 nombres, aucun désaccord. Il recopie les
+  textes du jeu : il confirme une valeur, pas la façon de la comprendre. Pour les dix versions d'avant Novaflare,
+  que Prydwen ne montre plus, il est la seule deuxième source ; leurs textes anglais ont été relus ligne à ligne.
+
+Les cônes et les ensembles n'ont que le jeu pour source.
 
 ## Pièges
 
@@ -99,6 +112,14 @@ le bénéficiaire ne collait pas au texte ; celles-là ont été relues une à u
 
 Voir les écarts : `LISTE=1 cargo test -p station-core --test accord -- --nocapture`.
 
-Contrôle du 30 décembre : 60 erreurs glissées au hasard dans `combat.txt`, 57 attrapées. Ce qu'il ne voit pas : les multiplicateurs des attaques, les soins, l'énergie, la robustesse ; une condition (« si les PV sont sous 50 % ») ; un montant faux quand une autre ligne du même facteur a justement ce montant ; un malus sur l'ennemi écrit comme bonus de toute l'équipe, puisque les dégâts sont les mêmes.
+Il compare aussi les dégâts, soins, boucliers, l'énergie, les points de compétence, les avances d'action et les
+tours supplémentaires. Chaque ligne de `accord-ecarts.txt` porte sa raison : `pareil` (deux façons d'écrire la même
+chose), `moyenne` (le simulateur compte une moyenne), `simulateur` (il lui manque vraiment quelque chose).
+
+Ce qu'il ne voit pas : la robustesse ; une condition (« si les PV sont sous 50 % ») ; un montant faux quand une autre
+ligne du même facteur a justement ce montant ; un malus sur l'ennemi écrit comme bonus de toute l'équipe, puisque les
+dégâts sont les mêmes.
+
+Ce qu'il faudrait pour que le moteur lise la base lui-même : [MOTEUR.md](MOTEUR.md).
 
 `comme` sur une ligne de dégâts : ces dégâts comptent AUSSI comme ce type (`{"ult": "E6"}` : à partir de l'E6 ; `1` : toujours). Le script le fait par `AddRegardAsAttackType`, qui ajoute un type sans retirer le premier.
