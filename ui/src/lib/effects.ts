@@ -85,7 +85,7 @@ function whatOf(l: KitLine, params: Params): string {
   switch (l.a) {
     case "dégâts": {
       const kind = [l.type && typeNames[l.type], element(l.el)].filter(Boolean).join(", ");
-      return `Dégâts : ${value ? share + base : "montant selon le combat"}${kind ? ` (${kind})` : ""}${l.n ? `, ${l.n} coups` : ""}`;
+      return `Dégâts : ${value ? share + base : "montant selon le combat"}${kind ? ` (${kind})` : ""}${l.n ? `, ${l.n} fois` : ""}${l.parts ? `, en ${l.parts.length} coups (${l.parts.map((p) => nf.format(p * 100)).join(" + ")} %)` : ""}`;
     }
     case "soin": return `Soin : ${value ? share + base : plus ? `${plus} PV` : "montant selon le combat"}`;
     case "bouclier": return `Bouclier : ${value ? share + base : "montant selon le combat"}`;

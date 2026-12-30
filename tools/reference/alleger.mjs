@@ -91,6 +91,16 @@ const ALTERATIONS = {
 
 const DOT = { brûlure: "Fire", stupéfaction: "Thunder", "faille du vent": "Wind", saignement: "Physical" };
 
+/** Un coup entier répété (`n` : la valeur vaut pour chacun), ou une valeur partagée entre plusieurs coups
+ *  (`parts`, dont la somme fait 1). Un partage incomplet dans le script n'est pas dit. */
+function frappes(parts) {
+  if (!(parts?.length > 1)) return {};
+  const p = parts.map((x) => (typeof x === "string" && /^1 \/ \d+$/.test(x) ? 1 / Number(x.slice(4)) : x));
+  if (p.every((x) => x === 1)) return { n: p.length };
+  const total = p.reduce((s, x) => s + (typeof x === "number" ? x : NaN), 0);
+  return Math.abs(total - 1) < 0.011 ? { parts: p.map((x) => Math.round(x * 1000) / 1000) } : {};
+}
+
 /** Montants que le script calcule pendant le combat, écrits à la main d'après le texte du jeu
  *  (kits-formules.json) : [« f=dc.conv de=130602 si=E6 var » (`reste` : a des tests non traduits ; `nu` : aucune condition hors traces et eidolons), ce qui change ou null], ou [« + », ligne].
  *  `quand` : condition écrite en clair, ajoutée à celles de la ligne ; elle remplace les tests du script non traduits (`reste`). */
@@ -107,6 +117,38 @@ function completer(lignes, formules, id, nom) {
     l = l.flatMap((x) => (!bon(x) ? [x] : mets === null ? [] : [Object.fromEntries(Object.entries({ ...x, ...("v" in mets ? { var: undefined } : {}), ...mets, ...(quand ? { si: uniq([...(mets.si ?? x.si ?? []), quand]), reste: undefined } : {}) }).filter(([, y]) => y !== null && y !== undefined))]));
   }
   return l;
+}
+
+const FIN_DE_TOUR = ["pendant son tour", "à la fin de son action"];
+/** Une même ligne n'est dite qu'une fois : le script l'écrit parfois deux fois (avance reportée à la fin de
+ *  l'action, branche avec et sans un eidolon, deux compétences qui font la même chose). */
+function reunir(lignes) {
+  const cle = (x, si) => JSON.stringify(Object.entries({ ...x, de: 0, si: si?.length ? [...si].sort() : 0 }).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const joindre = (l) => {
+    const m = new Map();
+    for (const x of l) {
+      const c = cle(x, x.si);
+      const y = m.get(c);
+      if (y) y.de = uniq([...(y.de ?? []), ...(x.de ?? [])]);
+      else m.set(c, { ...x });
+    }
+    return [...m.values()];
+  };
+  let l = joindre(lignes);
+  const cles = new Set(l.map((x) => cle(x, x.si)));
+  l = l.filter((x) => !(x.si?.some((s) => FIN_DE_TOUR.includes(s)) && cles.has(cle(x, x.si.filter((s) => !FIN_DE_TOUR.includes(s))))));
+  // Avec et sans l'eidolon, tout le reste égal : l'eidolon n'y change rien.
+  for (const x of [...l]) {
+    const e = x.si?.find((s) => /^sans [TE]\d$/.test(s) && x.si.filter((y) => /^sans /.test(y)).length === 1);
+    if (!e) continue;
+    const autre = x.si.map((s) => (s === e ? e.slice(5) : s));
+    const y = l.find((z) => cle(z, z.si) === cle(x, autre));
+    if (!y) continue;
+    l = l.filter((z) => z !== y);
+    x.si = x.si.filter((s) => s !== e);
+    if (!x.si.length) delete x.si;
+  }
+  return joindre(l);
 }
 
 /** `constantes` : paramètres qui ne changent pas avec le niveau (traces, eidolons, ensembles). */
@@ -253,7 +295,7 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
       part: energie && a.v === undefined && a.fixe === undefined && a.partFixe !== undefined ? 1 : undefined,
       fixe: energie && (a.fixe ?? a.partFixe) !== undefined ? 1 : undefined,
       mode: a.a === "action" && a.mode === "Set" ? "fixe" : undefined,
-      n: a.parts?.length > 1 ? a.parts.length : undefined,
+      ...frappes(a.parts),
       si: c.si.length ? c.si : undefined, reste: c.reste || undefined,
     };
     if (montant === "tous") lignes.push({ ...ligne, v: "tous" });
@@ -276,6 +318,7 @@ export function alleger(kit, constantes = kit.parametres ?? {}, genres = new Map
     return e && !(x.si ?? []).includes(e) ? { ...x, si: [e, ...(x.si ?? [])] } : x;
   };
   l = completer(connus(l), formules, id, nom).map(nomme).map((x) => ({ ...x, v: chiffrer(x.v), plus: chiffrer(x.plus), max: chiffrer(x.max), duree: chiffrer(x.duree), chance: chiffrer(x.chance) }));
+  l = reunir(l);
   // Ce qu'un eidolon ou une trace ajoute à une compétence se lit aussi depuis cet eidolon ou cette trace.
   for (const x of l) for (const c of x.si ?? []) if (/^[ET]\d$/.test(c) && x.de && !x.de.includes(c.toLowerCase())) x.de = [...x.de, c.toLowerCase()];
   // Une ligne sans origine vient d'une capacité que rien n'appelle : elle n'apprend rien au joueur.

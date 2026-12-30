@@ -67,6 +67,7 @@
 1408 tour 1 : absent du simulateur | pareil | les tours de Khaslana sont ceux d'un minuteur
 1408 énergie 1 : montant | pareil | Flammes divines, sa propre jauge
 1409 tour 1 : absent du simulateur | pareil | Ica attaque aussitôt (`do sortie by mem`)
+1410 dégâts 0.2 : absent du simulateur | moyenne | le Saignement est joué à son plafond (part de l'ATQ), atteint face à un ennemi qui a beaucoup de PV
 1413 énergie 10 : absent du simulateur | pareil | énergie de l'attaque du mnémesprit, lue dans les fiches
 1415 tour 1 : absent du simulateur | pareil | le Démiurge attaque aussitôt
 1415 énergie 1 : montant | pareil | Réminiscence, sa propre jauge
@@ -79,7 +80,6 @@
 1506 énergie 1 : facteur | pareil | Score caché, sa propre jauge
 1507 dégâts 1 : absent du simulateur | pareil | attaque normale renforcée : le simulateur choisit toujours la compétence
 1509 énergie 120 : montant | pareil | 30 % des 400 d'énergie au plus dépensés par un ultime
-1510 dégâts 0.225 : absent du simulateur | pareil | avec T3, seul cas joué
 1510 dégâts 0.64 : montant | pareil | les six Rayons par deux ; le total de l'ultime (762 % de l'ATQ) est le même
 1510 dégâts 1.89 : absent du simulateur | pareil | total affiché par le texte, voir la ligne du dessus
 1510 dégâts 5.715 : absent du simulateur | pareil | total affiché par le texte, voir la ligne du dessus

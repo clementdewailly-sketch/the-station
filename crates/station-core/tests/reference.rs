@@ -119,12 +119,26 @@ fn percents(text: &str) -> Vec<Result<usize, f64>> {
     out
 }
 
-/// Chaque pourcentage d'un texte du jeu (compétences, traces, eidolons, cônes, ensembles) a sa ligne
+/// Paramètres d'un texte qui comptent des points, des tours ou des coups, sans signe %.
+/// Les secondes ne valent que pour l'exploration.
+fn counts(text: &str) -> Vec<Result<usize, f64>> {
+    let mut out = Vec::new();
+    for part in text.split('#').skip(1) {
+        let Some((number, after)) = part.split_once(']') else { continue };
+        let after = after.trim_start_matches(|c: char| c.is_whitespace());
+        if !after.starts_with('%') && !after.starts_with("seconde") {
+            out.extend(number.split('[').next().unwrap_or("").parse().ok().map(Ok));
+        }
+    }
+    out
+}
+
+/// Chaque pourcentage et chaque compte d'un texte du jeu (compétences, traces, eidolons, cônes, ensembles) a sa ligne
 /// dans la base : un effet oublié, ou une version du jeu mal relue, se voit ici.
 #[test]
-fn every_percentage_of_the_texts_is_in_the_base() {
+fn every_number_of_the_texts_is_in_the_base() {
     // Déjà dits autrement dans la base.
-    const KNOWN: [&str; 7] = [
+    const KNOWN: [&str; 13] = [
         "1225 trace 1225103 #5",    // additionné : 6 % + 12 % = 18 %
         "1306 trace 1306103 #1",    // additionné : 15 % pour tous, puis 5, 15 ou 30 %
         "1407 1140712 #1",          // la même explosion que 1140706
@@ -132,6 +146,12 @@ fn every_percentage_of_the_texts_is_in_the_base() {
         "1511 trace 1511601 #1",    // la même Dette d'Allégresse que 151131
         "1511 trace 1511601 #3",    // le même plafond que 151131
         "1512 e1 0.1 %",            // dans la note de la ligne
+        "1407 1140712 #4",          // le même soin que 1140706
+        "1112 111207 #2",           // exploration : crédits par jour
+        "1303 130307 #4",           // Univers simulé : bénédictions comptées
+        "1401 140107 #3",           // exploration : coffres
+        "1406 140607 #4",           // exploration : objets par jour
+        "1502 150207 #1",           // exploration : faveurs par semaine
     ];
     let base = json("reference.json");
     let sheets = json("fiches.json");
@@ -141,7 +161,7 @@ fn every_percentage_of_the_texts_is_in_the_base() {
         let mut values = Vec::new();
         lines.iter().for_each(|l| numbers(l, &mut values));
         let has = |x: f64| values.iter().any(|v| [x, x * 100.0, 1.0 + x, 1.0 - x].iter().any(|y| (v - y).abs() < 1e-6));
-        for p in percents(text) {
+        for p in percents(text).into_iter().chain(counts(text)) {
             seen += 1;
             let (ok, name) = match p {
                 Ok(n) => {
@@ -182,6 +202,31 @@ fn every_percentage_of_the_texts_is_in_the_base() {
             look(format!("cône {}", c["id"]), c["desc"].as_str().unwrap_or(""), &lines.iter().collect::<Vec<_>>(), "c", &floats(&c["params"][0]));
         }
     }
-    assert!(seen > 2500, "{seen} pourcentages lus");
-    assert!(missing.is_empty(), "{} pourcentages sur {seen} sans ligne dans la base :\n{}", missing.len(), missing.join("\n"));
+    let pack = json("fr.json");
+    for s in list(&pack["relic_sets"]) {
+        let base = &base["ensembles"][s["id"].to_string()];
+        for (i, text) in list(&s["desc"]).iter().enumerate() {
+            let pieces = if i == 0 { "2" } else { "4" };
+            let Some(lines) = base[pieces].as_array().filter(|l| !l.is_empty()) else { continue };
+            look(format!("ensemble {} ({pieces})", s["id"]), text.as_str().unwrap_or(""), &lines.iter().collect::<Vec<_>>(), "-", &[]);
+        }
+    }
+    assert!(seen > 3500, "{seen} nombres lus");
+    assert!(missing.is_empty(), "{} nombres sur {seen} sans ligne dans la base :\n{}", missing.len(), missing.join("\n"));
+}
+
+/// Des dégâts sur un ennemi tiré au sort disent combien de fois ils tombent, ou ce qui les compte.
+#[test]
+fn random_hits_say_how_many() {
+    let base = json("reference.json");
+    let mut silent = Vec::new();
+    for (id, lines) in base["persos"].as_object().unwrap() {
+        for l in lines.as_array().unwrap().iter().filter(|l| l["a"] == "dégâts" && l["sur"].to_string().contains("ennemi?")) {
+            let said = l["si"].as_array().into_iter().flatten().any(|c| c.as_str().unwrap().contains("par ") || c == "E6");
+            if l["n"].is_null() && !said {
+                silent.push(format!("{id} : {l}"));
+            }
+        }
+    }
+    assert!(silent.is_empty(), "{}", silent.join("\n"));
 }

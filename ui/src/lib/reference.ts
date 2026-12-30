@@ -67,8 +67,10 @@ export interface KitLine {
   /** Énergie : `part` = part de l'énergie max ; `fixe` = la régénération d'énergie n'y change rien. */
   fixe?: 1;
   mode?: "fixe";
-  /** Nombre de coups. */
+  /** Donné tant de fois, au montant entier à chaque fois. */
   n?: number;
+  /** Montant partagé entre plusieurs coups : la part de chacun (somme 1). */
+  parts?: number[];
   si?: string[];
   /** Conditions du script sans traduction : le texte de la compétence les dit. */
   reste?: number;
