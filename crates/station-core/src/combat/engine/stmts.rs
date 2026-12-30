@@ -34,6 +34,7 @@ impl<'a> Sim<'a> {
                 depth: 0,
                 bare: false,
                 punch: 0.0,
+                least: f64::NEG_INFINITY,
                 mult: 1.0,
             };
             if let Some(cond) = &h.cond {
@@ -71,7 +72,7 @@ impl<'a> Sim<'a> {
             Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. }
             | Stmt::Tough { .. } | Stmt::Shatter { .. } => self.stmt_hit(s, c),
             Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
-            | Stmt::Sp { .. } | Stmt::SpMax { .. } | Stmt::Heal { .. } | Stmt::Shield { .. }
+            | Stmt::Sp { .. } | Stmt::SpMax { .. } | Stmt::Spent { .. } | Stmt::Mend { .. } | Stmt::Heal { .. } | Stmt::Shield { .. }
             | Stmt::Absorb { .. } | Stmt::Suffer { .. } | Stmt::Cleanse { .. } | Stmt::Ward { .. }
             | Stmt::Lose { .. } | Stmt::Punch { .. } | Stmt::Banger { .. } => self.stmt_support(s, c),
         }
@@ -100,14 +101,18 @@ impl<'a> Sim<'a> {
                     self.run_block(body, c);
                 }
             }
-            Stmt::Do { ab } => {
+            Stmt::Do { ab, by } => {
                 let tgt = if c.tgt != NONE && self.units[c.tgt].foe && self.units[c.tgt].active {
                     c.tgt
                 } else {
                     self.main_foe(c.me)
                 };
                 // Un compte à rebours fait agir son propriétaire.
-                let who = if self.units[c.me].timer { self.units[c.me].owner } else { c.me };
+                let me = self.who(*by, c);
+                if me == NONE {
+                    return;
+                }
+                let who = if self.units[me].timer { self.units[me].owner } else { me };
                 self.perform_named(who, *ab, tgt, 0.0, 1.0);
             }
             Stmt::Extra { sel } => {
@@ -162,6 +167,7 @@ impl<'a> Sim<'a> {
                 if self.aha != NONE {
                     let u = &mut self.units[self.aha];
                     u.rem = (u.rem - n * GAUGE).max(0.0);
+                    self.rushed(self.aha);
                 }
             }
             Stmt::Els { sel, filter, n } => {
@@ -188,7 +194,7 @@ impl<'a> Sim<'a> {
     /// Coups, dégâts continus et robustesse.
     pub(super) fn stmt_hit(&mut self, s: &Stmt, c: &Ctx) {
         match s {
-            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts } => {
+            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, among, least, parts } => {
                 // Des DGT supplémentaires ne prennent pas les bonus du type d'attaque qui les déclenche.
                 let kind = if tags & tag::ADD != 0 { 0 } else { c.tags };
                 let mut c = Ctx { tags: kind | tags, ..*c };
@@ -212,9 +218,18 @@ impl<'a> Sim<'a> {
                     c.tags = tag::BREAK | if *scale == Scale::Super { tag::SUPER } else { 0 };
                 }
                 let el = element.unwrap_or(self.units[a].el);
-                let targets = self.select(*sel, &c);
+                let mut targets = self.select(*sel, &c);
+                if *among {
+                    let mut hit = Set16::new();
+                    let mask = self.action.hit_mask;
+                    targets.iter().filter(|&f| mask & (1 << (f - self.foe0)) != 0).for_each(|f| hit.push(f));
+                    targets = hit;
+                }
                 if targets.n == 0 {
                     return;
+                }
+                if let Some(e) = least {
+                    c.least = self.eval(e, &c);
                 }
                 let times = times.as_ref().map_or(1.0, |t| self.eval(t, &c));
                 if self.dice != 0 && *sel == Sel::Rnd {
@@ -249,6 +264,14 @@ impl<'a> Sim<'a> {
                         }
                     }
                     return;
+                }
+                // En moyenne aussi, un rebond ne vise que des ennemis encore debout.
+                if *sel == Sel::Rnd {
+                    let mut up = Set16::new();
+                    targets.iter().filter(|&f| self.units[f].hp > 0.0).for_each(|f| up.push(f));
+                    if up.n > 0 {
+                        targets = up;
+                    }
                 }
                 let share = match sel {
                     Sel::Rnd | Sel::Split => 1.0 / targets.n as f64,
@@ -369,13 +392,21 @@ impl<'a> Sim<'a> {
                 }
             }
             Stmt::Implant { sel, element, dur } => {
-                let el = element.unwrap_or(self.units[c.me].el);
+                let own = element.unwrap_or(self.units[c.me].el);
                 let dur = self.eval(dur, c) as i32;
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
                     c.tgt = self.main_foe(c.me);
                 }
                 for u in self.select(*sel, &c).iter() {
+                    let el = if own == 254 {
+                        let fresh: Vec<u8> = (0..7).filter(|&el| !self.is_weak(u, el)).collect();
+                        let all: Vec<u8> = (0..7).collect();
+                        let from = if fresh.is_empty() { &all } else { &fresh };
+                        from[((self.luck() * from.len() as f64) as usize).min(from.len() - 1)]
+                    } else {
+                        own
+                    };
                     let imp = &mut self.units[u].implants;
                     match imp.iter_mut().find(|i| i.0 == el) {
                         Some(i) => i.1 = i.1.max(dur),
@@ -481,6 +512,9 @@ impl<'a> Sim<'a> {
                     }
                     let by = self.eval(by, &Ctx { u, ..*c });
                     self.units[u].rem = (self.units[u].rem - by * GAUGE).max(0.0);
+                    if by > 0.0 {
+                        self.rushed(u);
+                    }
                 }
             }
             Stmt::Energy { sel, filter, n, raw } => {
@@ -496,6 +530,17 @@ impl<'a> Sim<'a> {
                 self.change_sp(n, c.me);
             }
             Stmt::SpMax(n) => self.sp_max += self.eval(n, c),
+            Stmt::Spent(n) => {
+                let n = self.eval(n, c);
+                self.fire(Event::SpUsed, c.me, NONE, n, 1.0, 0.0, 0);
+            }
+            Stmt::Mend { sel, n } => {
+                for u in self.select(*sel, c).iter() {
+                    let n = self.eval(n, &Ctx { u, ..*c }).max(0.0);
+                    let max = self.max_hp(u) * (1.0 - self.souls[u].dirty);
+                    self.units[u].hp = (self.units[u].hp + n).min(max).max(self.units[u].hp);
+                }
+            }
             Stmt::Heal { sel, n } => {
                 for u in self.select(*sel, c).iter() {
                     if !self.units[u].timer {

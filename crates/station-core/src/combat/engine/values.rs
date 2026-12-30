@@ -27,7 +27,7 @@ impl<'a> Sim<'a> {
 
     /// Tirage d'un kit (tuiles, cadeaux…). Sans vrais tirages, une suite régulière qui couvre
     /// également l'intervalle : le combat « moyen » l'est aussi pour ces kits.
-    fn luck(&self) -> f64 {
+    pub(super) fn luck(&self) -> f64 {
         let (seed, n) = (self.fortune.0, self.fortune.1.get() + 1);
         self.fortune.1.set(n);
         if seed == 0 {
@@ -111,6 +111,16 @@ impl<'a> Sim<'a> {
             Func::NReady => {
                 return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
             }
+            Func::NAllies => return self.units[..self.foe0].iter().filter(|x| x.active && !x.timer).count() as f64,
+            Func::NShield => return (0..self.n_chars).filter(|&i| self.units[i].active && !self.units[i].shield.is_empty()).count() as f64,
+            Func::MaxWeak => return self.foes().map(|f| self.nweak(f)).max().unwrap_or(0) as f64,
+            Func::MaxBanger => {
+                return (0..self.n_chars).map(|i| self.units[i].bangers.iter().map(|b| b.0).sum()).fold(0.0, f64::max)
+            }
+            Func::TeamHp => {
+                let deep = Ctx { depth: c.depth + 1, tags: 0, ..*c };
+                return (0..self.n_chars).filter(|&i| self.units[i].active).map(|i| self.total(i, Scale::Hp, &deep)).sum();
+            }
             Func::NFoes => return self.foes().count() as f64,
             Func::Is => return (c.tags & arg != 0) as u8 as f64,
             Func::Punch => return self.punch,
@@ -167,6 +177,7 @@ impl<'a> Sim<'a> {
             Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
             Func::NDot => unit.dots.iter().filter(|d| d.lasting()).count() as f64,
             Func::DotOf => unit.dots.iter().any(|d| d.lasting() && tag::element(d.el) & arg != 0) as u8 as f64,
+            Func::NWeak => self.nweak(u) as f64,
             Func::Slowed => unit.cut(|s, x| matches!(s, Stat::Spd | Stat::SpdP) && x < 0.0) as u8 as f64,
             Func::DefCut => unit.cut(|s, x| s == Stat::DefDown && x > 0.0 || s == Stat::DefP && x < 0.0) as u8 as f64,
             Func::Tough => unit.tough,
@@ -187,10 +198,22 @@ impl<'a> Sim<'a> {
             Func::Active => unit.active as u8 as f64,
             Func::IsMemo => (unit.entity > 0 && !unit.timer) as u8 as f64,
             Func::IsAlly => (!unit.foe) as u8 as f64,
+            Func::HasMemo => self.units[..self.foe0].iter().any(|x| x.active && x.entity > 0 && !x.timer && x.owner == u) as u8 as f64,
             Func::Banger => unit.bangers.iter().map(|b| b.0).sum(),
+            Func::MateBanger => (0..self.n_chars).filter(|&i| i != u).flat_map(|i| &self.units[i].bangers).map(|b| b.0).sum(),
+            Func::Aids | Func::Lone => {
+                let aims = self.fighters.get(unit.owner).map_or([0; 2], |f| f.kit.aims);
+                let aim = match c.tags {
+                    t if t & tag::ULT != 0 => aims[1],
+                    t if t & tag::SKILL != 0 => aims[0],
+                    _ => 0,
+                };
+                if f == Func::Lone { (aim == 2) as u8 as f64 } else { (aim > 0) as u8 as f64 }
+            }
             Func::MaxTough => unit.max_tough,
             Func::Rank => unit.boss as u8 as f64 + (unit.elite || unit.boss) as u8 as f64,
             Func::CarryRole => (u < self.n_chars && self.fighters[u].role == Role::Dps) as u8 as f64,
+            Func::ShieldHp => unit.shield.iter().map(|s| s.1).fold(0.0, f64::max),
             Func::Shielded => (!unit.shield.is_empty()) as u8 as f64,
             _ => 0.0,
         }
@@ -353,6 +376,11 @@ impl<'a> Sim<'a> {
     pub(super) fn is_weak(&self, u: usize, el: u8) -> bool {
         let unit = &self.units[u];
         (unit.weak | self.souls[u].weak) & (1 << el) != 0 || unit.implants.iter().any(|i| i.0 == el || i.0 == 255)
+    }
+
+    /// Nombre de types de faiblesse d'un ennemi, sept au plus.
+    pub(super) fn nweak(&self, u: usize) -> usize {
+        (0..7).filter(|&el| self.is_weak(u, el)).count()
     }
 
     pub(super) fn select(&self, sel: Sel, c: &Ctx) -> Set16 {

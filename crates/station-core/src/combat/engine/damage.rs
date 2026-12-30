@@ -74,7 +74,7 @@ impl<'a> Sim<'a> {
                     if punch <= 0.0 {
                         return;
                     }
-                    let ela = 1.0 + self.elation(a, &c);
+                    let ela = 1.0 + self.elation(a, &c).max(c.least);
                     let merry = 1.0 + self.stat(a, Stat::Merry, &c);
                     self.parts[0] = ELATION_BASE * level_ratio(self.units[a].level);
                     self.parts[2] = ela * merry * (1.0 + 5.0 * punch / (punch + 240.0));
@@ -142,9 +142,9 @@ impl<'a> Sim<'a> {
     }
 
     /// Retire les PV d'un ennemi et tient les comptes.
-    pub(super) fn hurt_foe(&mut self, f: usize, dmg: f64) -> bool {
+    pub(super) fn hurt_foe(&mut self, f: usize, dmg: f64) -> Option<f64> {
         if !(dmg.is_finite()) || dmg <= 0.0 {
-            return false;
+            return None;
         }
         self.out.damage += dmg;
         let lost = self.drain_foe(f, dmg);
@@ -154,7 +154,7 @@ impl<'a> Sim<'a> {
         }
         self.slot.dealt += dmg;
         self.slot.useful += lost;
-        true
+        Some(lost)
     }
 
     /// Dégâts infligés par un allié : retirés à l'ennemi et portés à son compte.
@@ -166,8 +166,11 @@ impl<'a> Sim<'a> {
         if let Some(d) = &mut self.den {
             d.striker = (NONE, 0);
         }
-        if !hit {
-            return;
+        let Some(lost) = hit else { return };
+        // Un effet « x % des DGT totaux » ne compte jamais les DGT réels, ceux des autres compris.
+        let truth = if scale == Scale::True { 1.0 } else { 1.0 + self.stat(a, Stat::True, &Ctx { tags, ..self.ctx(0, a) }) };
+        if scale != Scale::True {
+            self.pure += dmg / truth;
         }
         let owner = self.units[a].owner;
         if owner < self.n_chars {
@@ -195,6 +198,9 @@ impl<'a> Sim<'a> {
                 0
             };
             t.by_kind[k] += dmg;
+        }
+        if !self.handlers[Event::Harm as usize].is_empty() {
+            self.fire(Event::Harm, a, f, lost / truth, (scale != Scale::True) as u8 as f64, dmg / truth, tags);
         }
     }
 
@@ -355,7 +361,7 @@ impl<'a> Sim<'a> {
         if self.action.hit_mask & bit == 0 {
             self.action.hit_mask |= bit;
             if !self.units[a].foe {
-                self.fire(Event::Touch, a, f, 1.0, 1.0, 1.0, 0);
+                self.fire(Event::Touch, a, f, first as u8 as f64, 1.0, 1.0, 0);
             }
             self.before_attack(a, f, first);
             if let Some(d) = self.units[f].dots.iter_mut().find(|d| d.scale == Scale::Break && d.el == 5) {

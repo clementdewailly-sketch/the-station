@@ -211,6 +211,7 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         elite: true,
         boss: true,
         effect_res: 0.3,
+        effect_hit: 0.0,
         delay: None,
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
@@ -260,6 +261,7 @@ fn essai(kit: &str, n: usize) -> (f64, Vec<f64>) {
         elite: true,
         boss: true,
         effect_res: 0.0,
+        effect_hit: 0.0,
         delay: None,
         attacks: vec![Attack { mult: 0.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),
@@ -418,7 +420,7 @@ fn faulty(f: &Fixtures, kits: &station_core::kits::Kits, ids: [u32; 4]) -> (Vec<
     let d = f.data();
     let make = |id: u32| builds::model(&d, kits.character(id).unwrap(), Tier::Expert, None, 4.0).unwrap();
     let mut team: Vec<Build> = ids.into_iter().map(make).collect();
-    // Première personne : ultime niveau 4, sphère de PV, cône niveau 50.
+    // Première personne : ultime niveau 4, corps de PV, cône niveau 50.
     let sheet = f.sheets.character(ids[0]).unwrap();
     let ult = sheet.latest().skills.iter().find(|s| s.kind == "Ultra").unwrap().point;
     let mut traces: std::collections::HashMap<u32, u32> =
@@ -426,7 +428,8 @@ fn faulty(f: &Fixtures, kits: &station_core::kits::Kits, ids: [u32; 4]) -> (Vec<
     traces.insert(ult, 4);
     team[0].traces = Some(traces);
     for r in &mut team[0].relics {
-        if r.slot == "sphere" {
+        // Le corps plutôt que la sphère : son gain (2 %) était au ras du seuil des conseils.
+        if r.slot == "body" {
             r.main = ("HPAddedRatio".into(), 0.432);
         }
     }
@@ -471,7 +474,7 @@ fn retrouve_les_erreurs() {
         assert!(has(|c| matches!(c, Change::Trace { skill, .. } if skill == "ult")), "ultime non signalé");
         assert!(has(|c| matches!(c, Change::ConeLevel { .. })), "niveau du cône non signalé");
         if ids[0] == 1308 {
-            assert!(has(|c| matches!(c, Change::MainStat { slot, .. } if slot == "sphere")), "sphère non signalée");
+            assert!(has(|c| matches!(c, Change::MainStat { slot, .. } if slot == "body")), "corps non signalé");
         }
     }
 }
