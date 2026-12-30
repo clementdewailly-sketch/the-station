@@ -28,7 +28,7 @@ impl<'a> Sim<'a> {
         self.action.spread = a.tough[2];
         let owner = self.units[u].owner;
         let c = Ctx { inst: self.first_inst(owner), tgt, tags: a.tags, punch, mult, ..self.ctx(0, u) };
-        let before = self.out.damage;
+        let before = self.pure;
         let kind = if a.tags & tag::ULT != 0 {
             "ult"
         } else if a.tags & tag::ELA != 0 {
@@ -83,7 +83,7 @@ impl<'a> Sim<'a> {
         self.run_block(&a.body, &c);
         let nhit = self.action.hit_mask.count_ones() as f64;
         let (attack, debuffed) = (self.action.is_attack && nhit > 0.0, self.action.debuffed);
-        self.dealt = self.out.damage - before;
+        self.dealt = self.pure - before;
         if let Some(f) = sam.filter(|&f| attack && self.units[f].active) {
             if saved_mask(&self.action, f - self.foe0) {
                 let extra = 0.3 * self.dealt;

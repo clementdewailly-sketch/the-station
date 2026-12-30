@@ -345,7 +345,13 @@ impl<'a> Sim<'a> {
                     if let Some(p) = &a.chance {
                         let mut p = self.val(p, c);
                         if self.is_dark(c.caster) != self.is_dark(u) && !self.is_abstract(u) {
-                            p *= (1.0 - self.stat(u, Stat::Eres, &self.ctx(0, u))).clamp(0.0, 1.0);
+                            // Celles de l'ennemi montent avec le niveau de l'étage (36 % au niveau 95).
+                            let hit = if self.units.get(c.caster).is_some_and(|x| x.foe) {
+                                self.stat(c.caster, Stat::Ehr, &self.ctx(0, c.caster)).max(0.0)
+                            } else {
+                                0.0
+                            };
+                            p *= (1.0 + hit) * (1.0 - self.stat(u, Stat::Eres, &self.ctx(0, u))).clamp(0.0, 1.0);
                         }
                         let f = self.book().modifier(c.beast, a.name).map_or(0, |m| m.flags);
                         if let Some(b) = self.souls[u].beast {

@@ -98,7 +98,8 @@ impl<'a> Sim<'a> {
                     continue;
                 }
                 let t = unit.rem / pace;
-                if t < dt - 1e-9 {
+                let ahead = next != NONE && t < dt + 1e-9 && unit.rem <= 0.0 && unit.rush > self.units[next].rush;
+                if t < dt - 1e-9 || ahead {
                     dt = t;
                     next = u;
                 }
@@ -126,6 +127,7 @@ impl<'a> Sim<'a> {
             if self.lap.counted(self.time) >= limit {
                 break;
             }
+            self.units[next].rush = 0;
             if self.units[next].foe {
                 self.foe_turn(next);
             } else if next > self.foe0 {
@@ -154,6 +156,14 @@ impl<'a> Sim<'a> {
         let done = o.done();
         o.clear_time = if o.cleared { self.slot.smooth() } else { (if self.lost { limit } else { o.time }) / done.max(1e-4) };
         o
+    }
+
+    /// Une avance vient d'agir sur `u` : à 0, il passe devant tous ceux qui y sont déjà.
+    pub(super) fn rushed(&mut self, u: usize) {
+        if self.units[u].rem <= 0.0 {
+            let last = self.units.iter().map(|x| x.rush).max().unwrap_or(0);
+            self.units[u].rush = last + 1;
+        }
     }
 
     /// Fait passer `dt` pour tout le monde, aux vitesses de `paces` : rien ne

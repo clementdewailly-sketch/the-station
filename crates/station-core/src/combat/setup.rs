@@ -145,6 +145,7 @@ pub struct Foe {
     pub elite: bool,
     pub boss: bool,
     pub effect_res: f64,
+    pub effect_hit: f64,
     /// Part de la jauge à parcourir à l'arrivée, si le jeu la donne.
     pub delay: Option<f64>,
     pub attacks: Arc<[Attack]>,

@@ -119,7 +119,7 @@ impl Env<'_> {
         let x = |e: &Expr| self.expr(e);
         let o = |e: &Option<Expr>| self.opt(e);
         out.push(match s {
-            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts } => Stmt::Hit {
+            Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, among, least, parts } => Stmt::Hit {
                 sel: *sel,
                 mult: x(mult),
                 scale: *scale,
@@ -130,6 +130,8 @@ impl Env<'_> {
                 by: *by,
                 punch: o(punch),
                 times: o(times),
+                among: *among,
+                least: o(least),
                 parts: parts.clone(),
             },
             Stmt::Buff { sel, filter, mods, dur, tick, id, max, add, chance, own, debuff } => Stmt::Buff {
@@ -175,6 +177,8 @@ impl Env<'_> {
             }
             Stmt::Sp(n) => Stmt::Sp(x(n)),
             Stmt::SpMax(n) => Stmt::SpMax(x(n)),
+            Stmt::Spent(n) => Stmt::Spent(x(n)),
+            Stmt::Mend { sel, n } => Stmt::Mend { sel: *sel, n: x(n) },
             Stmt::Heal { sel, n } => Stmt::Heal { sel: *sel, n: x(n) },
             Stmt::Shield { sel, n, dur, id, cap, now } => {
                 Stmt::Shield { sel: *sel, n: x(n), dur: x(dur), id: *id, cap: o(cap), now: *now }
@@ -253,6 +257,7 @@ impl Env<'_> {
             overflow: self.opt(&s.overflow),
             ult_if: self.opt(&s.ult_if),
             ult_paused: s.ult_paused,
+            aims: s.aims,
             techs: s.techs.iter().map(|t| Tech { body: self.block(&t.body), ..t.clone() }).collect(),
             notes: s.notes.clone(),
         })
