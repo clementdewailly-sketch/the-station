@@ -159,7 +159,10 @@
   ["a=dégâts de=1140203 sur=ennemi var", {"de": ["1140201"], "v": "$1140201.1"}],
   ["a=dégâts de=1140203 sur=voisins var", {"de": ["1140201"], "v": "$1140201.2"}],
   ["+", {"de": ["140208"], "a": "dégâts", "el": "Thunder", "type": "basic", "base": "atk", "v": {"n": "$140208.3", "note": "part de la Costumière"}, "sur": "ennemi"}],
-  ["+", {"de": ["140208"], "a": "dégâts", "el": "Thunder", "type": "basic", "base": "atk", "v": {"n": "$140208.4", "note": "part de la Costumière"}, "sur": "voisins"}]],
+  ["+", {"de": ["140208"], "a": "dégâts", "el": "Thunder", "type": "basic", "base": "atk", "v": {"n": "$140208.4", "note": "part de la Costumière"}, "sur": "voisins"}],
+  ["+", {"de": ["140204"], "f": "pv.conv", "v": {"stat": "pv", "taux": "$140204.5"}, "sur": "esprit"}],
+  ["+", {"de": ["140204"], "f": "pv", "v": "$140204.6", "sur": "esprit"}],
+  ["+", {"de": ["140204"], "f": "vit.conv", "v": {"stat": "vit", "taux": "$140204.4"}, "sur": "esprit"}]],
  "1403": [
   ["f=pv.conv", {"de": ["t2"], "v": {"stat": "pv", "de": "équipe", "taux": "$t2.1"}, "reste": null}],
   ["f=dgt var", {"de": ["t1"], "v": "$t1.1 * n"}]],
@@ -188,6 +191,8 @@
   ["a=dégâts de=1140703 var", {"de": ["140709"], "v": "$140709.2"}],
   ["+", {"de": ["140709"], "a": "dégâts", "el": "Quantum", "type": "skill", "base": "pv", "v": "$140709.3", "sur": "ennemis"}],
   ["+", {"de": ["1140706", "1140712"], "a": "soin", "base": "pv(soigneur)", "v": "$1140706.3", "plus": "$1140706.4", "sur": "équipe"}]],
+ "1408": [
+  ["+", {"de": ["140805"], "a": "soin", "base": "pv(soigneur)", "v": "$140805.2", "sur": "soi", "si": ["coup fatal"]}]],
  "1409": [
   ["f=pv% var", {"v": "$140903.3", "duree": "$140903.5", "baisse": "début"}],
   ["+", {"de": ["e1"], "f": "pv%", "v": "$e1.1", "sur": "équipe", "si": ["E1"]}],
@@ -213,7 +218,8 @@
   ["f=initiaux", {"de": ["e1"], "v": ["$e1.1", "$e1.2", "$e1.3", "$e1.4"], "sur": "esprit", "coups": "donnés", "si": ["E1", "4+, 3, 2 ou 1 ennemis"], "reste": null}],
   ["f=efficacite", {"de": ["e4"], "v": ["$e4.1", "$e4.1 + $e4.2"], "si": ["E4", "tous les mnémesprits, puis Nox"]}],
   ["f=vit% var", {"v": {"n": "$1141306.1 + $1141306.2 * n", "par": "Vestige utilisé"}}],
-  ["a=dégâts de=1141301 var", {"v": {"n": "$1141301.1 + $1141301.2 * n", "par": "tranche de 4 Vestiges"}}]],
+  ["a=dégâts de=1141301 var", {"v": {"n": "$1141301.1 + $1141301.2 * n", "par": "tranche de 4 Vestiges"}}],
+  ["+", {"de": ["141304"], "f": "pv.conv", "v": {"stat": "pv", "taux": "$141304.5"}, "sur": "esprit"}]],
  "1414": [
   ["f=atk.conv", {"de": ["t1"], "v": {"stat": "atk", "taux": "$t1.1"}, "sur": "allié"}],
   ["a=action var", null],
@@ -260,8 +266,9 @@
   ["+", {"de": ["1141524"], "f": "dc.conv", "v": {"stat": "dc", "de": "cible", "taux": "$1141524.3"}, "sur": "allié", "si": ["cible : Nocterna", "ajouté au bonus de sa compétence"]}],
   ["+", {"de": ["1141525"], "f": "dgt", "v": "$1141525.1", "sur": "équipe?", "si": ["cible : Dan Heng • Permansor Terrae", "l'Alter ego"]}],
   ["+", {"de": ["141502"], "a": "dégâts", "type": "reel", "v": {"n": "$141502.1", "note": "des DGT initiaux de chaque coup allié"}, "sur": "ennemi", "si": ["zone active"]}],
-  ["+", {"de": ["1141501"], "a": "dégâts", "el": "Ice", "type": "memo", "base": "pv", "v": "$1141501.1", "sur": "ennemis"}],
-  ["+", {"de": ["1141522"], "a": "dégâts", "type": "dot", "v": {"n": ["$1141522.2", "$1141522.3"], "note": "des dégâts sur la durée déjà posés ; ATQ normale, puis compétence"}, "sur": "ennemi", "si": ["cible : Hysilens"]}]],
+  ["+", {"de": ["1141522"], "a": "dégâts", "type": "dot", "v": {"n": ["$1141522.2", "$1141522.3"], "note": "des dégâts sur la durée déjà posés ; ATQ normale, puis compétence"}, "sur": "ennemi", "si": ["cible : Hysilens"]}],
+  ["+", {"de": ["141503"], "f": "pv.conv", "v": {"stat": "pv", "taux": "$141503.1"}, "sur": "esprit"}],
+  ["f=pv% de=1141503", {"v": "$1141503.1", "si": ["Démiurge présent"]}]],
  "1501": [
   ["f=allegresse", {"de": ["t1"], "v": {"stat": "atk", "seuil": "$t1.1", "pas": "$t1.2", "gain": "$t1.3", "max": "$t1.4"}, "reste": null}],
   ["f=dc var", {"de": ["t3"], "v": {"n": "$t3.1 * n", "par": "point de Panache", "note": "au plus 80 %"}}],
@@ -314,10 +321,12 @@
   ["f=dgt var", {"v": "$150904.3"}],
   ["f=atk% var", {"v": {"stat": "energie", "de": "cible", "seuil": "$t3.3", "pas": 1, "gain": "$t3.4", "max": "$t3.5", "plus": "$t3.1"}}],
   ["f=dc de=t3 var", {"v": {"stat": "energie", "de": "cible", "seuil": "$t3.3", "pas": 1, "gain": "$t3.4", "max": "$t3.5", "plus": "$t3.2"}}],
-  ["+", {"de": ["150905"], "a": "dégâts", "el": "Wind", "base": "atk", "v": {"n": "$150905.2", "note": "part de Saber"}, "sur": "ennemis"}]],
+  ["+", {"de": ["150905"], "a": "dégâts", "el": "Wind", "base": "atk", "v": {"n": "$150905.2", "note": "part de Saber"}, "sur": "ennemis"}],
+  ["+", {"de": ["150905"], "f": "mult+", "v": {"n": "$150905.6 - 1", "note": "de la valeur initiale, pour le prochain ultime de Saber"}, "sur": "allié", "si": ["avec Saber"]}]],
  "1510": [
   ["+", {"de": ["151003"], "a": "dégâts", "el": "Fire", "type": "ult", "base": "atk", "v": {"n": "$151003.9", "note": "au plus haut"}, "sur": "ennemi"}],
-  ["+", {"de": ["151003"], "a": "dégâts", "el": "Fire", "type": "ult", "base": "atk", "v": {"n": "$151003.10", "note": "au plus haut"}, "sur": "voisins"}]],
+  ["+", {"de": ["151003"], "a": "dégâts", "el": "Fire", "type": "ult", "base": "atk", "v": {"n": "$151003.10", "note": "au plus haut"}, "sur": "voisins"}],
+  ["+", {"de": ["151003"], "a": "dégâts", "el": "Fire", "type": "ult", "base": "atk", "v": "$151003.7", "n": 3, "sur": "ennemi?", "si": ["coup de grâce"]}]],
  "1511": [
   ["f=jauge2.max var", null],
   ["f=panache.compte+", null],
@@ -332,7 +341,9 @@
   ["f=dgt var", {"de": ["1151203"], "v": {"n": "$1151203.1 + $1151203.2 * n", "par": "point d'entrain"}, "reste": null}],
   ["f=def% var", {"de": ["151204"], "v": {"n": "-$151204.8 - $151204.9 * n", "par": "point d'entrain"}}],
   ["a=dégâts si=E6 var", {"v": "$1151201.2 * (1 + $e6.1)"}],
-  ["a=dégâts si=sans_E6 var", {"v": "$1151201.2"}]],
+  ["a=dégâts si=sans_E6 var", {"v": "$1151201.2"}],
+  ["+", {"de": ["151204"], "f": "pv.conv", "v": {"stat": "pv", "taux": "$151204.1"}, "sur": "esprit"}],
+  ["+", {"de": ["151204"], "f": "vit.conv", "v": {"stat": "vit", "taux": "$151204.2"}, "sur": "esprit"}]],
  "1513": [
   ["f=allegresse var", {"de": ["t1"], "v": {"stat": "vit", "seuil": "$t1.1", "pas": "$t1.3", "gain": "$t1.4", "excedent": "$t1.5", "plus": "$t1.2"}, "reste": null}]],
  "1515": [
@@ -343,11 +354,13 @@
  "8001": [
   ["+", {"de": ["800103"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800103.1", "sur": "ennemi", "si": ["Coup d'adieu"]}],
   ["+", {"de": ["800103"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800103.2", "sur": "ennemi", "si": ["Home run final"]}],
-  ["+", {"de": ["800103"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800103.3", "sur": "voisins", "si": ["Home run final"]}]],
+  ["+", {"de": ["800103"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800103.3", "sur": "voisins", "si": ["Home run final"]}],
+  ["+", {"de": ["800107"], "a": "soin", "base": "pv(cible)", "v": "$800107.1", "sur": "équipe", "si": ["technique utilisée"]}]],
  "8002": [
   ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.1", "sur": "ennemi", "si": ["Coup d'adieu"]}],
   ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.2", "sur": "ennemi", "si": ["Home run final"]}],
-  ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.3", "sur": "voisins", "si": ["Home run final"]}]],
+  ["+", {"de": ["800203"], "a": "dégâts", "el": "Physical", "type": "ult", "base": "atk", "v": "$800203.3", "sur": "voisins", "si": ["Home run final"]}],
+  ["+", {"de": ["800207"], "a": "soin", "base": "pv(cible)", "v": "$800207.1", "sur": "équipe", "si": ["technique utilisée"]}]],
  "8003": [
   ["+", {"de": ["800303"], "a": "dégâts", "el": "Fire", "type": "ult", "base": "def", "v": "$800303.2", "sur": "ennemis"}],
   ["+", {"de": ["800304"], "a": "bouclier", "base": "def", "v": "$800304.1", "plus": "$800304.4", "sur": "équipe"}],
@@ -371,15 +384,21 @@
   ["a=dégâts type=ult var", {"de": ["800703"], "v": "$800703.1"}],
   ["a=dégâts type=basic var", {"de": ["1800701"], "type": "memo", "v": "$1800701.3"}],
   ["+", {"de": ["1800707"], "a": "dégâts", "type": "reel", "v": {"n": "$1800707.1", "note": "des DGT initiaux"}, "sur": "ennemi", "si": ["Soutien de Mem actif"]}],
-  ["a=action de=1800707", {"v": "-$1800707.3"}]],
+  ["a=action de=1800707", {"v": "-$1800707.3"}],
+  ["+", {"de": ["800704"], "f": "pv.conv", "v": {"stat": "pv", "taux": "$800704.2"}, "sur": "esprit"}],
+  ["+", {"de": ["800704"], "f": "pv", "v": "$800704.4", "sur": "esprit"}]],
  "8009": [
   ["f=panache.compte", null],
   ["a=dégâts sur=ennemis var", {"v": "$800920.3"}],
-  ["a=dégâts de=800920 var", {"v": "$800920.2", "n": 8}]],
+  ["a=dégâts de=800920 var", {"v": "$800920.2", "n": 8}],
+  ["+", {"de": ["800929"], "f": "mult+", "v": {"n": "$800929.2", "note": "de la valeur initiale, pour cette comicompétence"}, "sur": "soi"}],
+  ["+", {"de": ["800929"], "a": "dégâts", "type": "reel", "v": {"n": "$800929.3", "note": "des DGT de cette comicompétence, partagés entre les ennemis"}, "sur": "ennemis"}]],
  "8010": [
   ["f=panache.compte", null],
   ["a=dégâts sur=ennemis var", {"v": "$801020.3"}],
-  ["a=dégâts de=801020 var", {"v": "$801020.2", "n": 8}]],
+  ["a=dégâts de=801020 var", {"v": "$801020.2", "n": 8}],
+  ["+", {"de": ["801029"], "f": "mult+", "v": {"n": "$801029.2", "note": "de la valeur initiale, pour cette comicompétence"}, "sur": "soi"}],
+  ["+", {"de": ["801029"], "a": "dégâts", "type": "reel", "v": {"n": "$801029.3", "note": "des DGT de cette comicompétence, partagés entre les ennemis"}, "sur": "ennemis"}]],
  "11004": [
   ["f=dgt var", {"v": "$t1.1 * n", "reste": null, "si": ["cible en Apesanteur"]}],
   ["f=atk.conv", {"f": "atk%", "v": {"stat": "ehr", "seuil": "$t3.1", "pas": "$t3.2", "gain": "$t3.3", "max": "$t3.4"}, "reste": null}]],

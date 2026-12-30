@@ -227,7 +227,7 @@ const owners: Record<string, string> = { cible: " de la cible", équipe: " de to
 function countText(v: CountShare, flat: boolean, params: Params, cone?: number[]): string | null {
   const text = valueText(v.n, flat, params, cone);
   if (text === null) return null;
-  return (v.par ? text.replaceAll("par cumul", `par ${v.par}`) : text) + (v.note ? ` (${v.note})` : "");
+  return (v.par ? text.replaceAll("par cumul", `par ${v.par}`) : text) + (v.note ? (/^(des?|du) /.test(v.note) ? ` ${v.note}` : ` (${v.note})`) : "");
 }
 function shareText(v: StatShare, flat: boolean, params: Params, cone?: number[]): string | null {
   const own = percentStats.has(v.stat);

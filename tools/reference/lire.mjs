@@ -451,7 +451,7 @@ class Kit {
   frapper(x, ctx) {
     const p = x.AttackProperty ?? {};
     const v = (y) => this.valeur(y);
-    const base = { ByMaxHP: "pv", ByElationDamage: "allégresse", ByBreakDamage: "rupture", ByDefence: "def" }[p.FormulaType] ?? p.FormulaType ?? "atk";
+    const base = { ByMaxHP: "pv", ByElationDamage: "allégresse", ByBreakDamage: "rupture", ByDefence: "def", BySummonerMaxHP: "pv(maître)" }[p.FormulaType] ?? p.FormulaType ?? "atk";
     const part = v(p.HitSplitRatio) ?? 1;
     const a = { a: "dégâts", sur: this.cible(x.TargetType, ctx), type: p.AttackType ? (TYPES[p.AttackType] ?? p.AttackType) : null, el: this.simple(p.DamageType, ctx) || "lanceur", base, pct: v(p.DamagePercentage) ?? v(p.ElationDamagePercentage) ?? v(p.BreakDamagePercentage), plus: v(p.DamageValue), robustesse: v(p.StanceValue), nom: txt(p.CustomName ?? p.DamageCustomName) || null, tag: this.simple(p.DamageTagList ?? p.DamageTag, ctx) || null };
     for (const c of Object.keys(a)) if (a[c] === null || a[c] === undefined || a[c] === 0) delete a[c];
