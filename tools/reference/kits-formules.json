@@ -721,7 +721,8 @@
   ["+", {"de": ["122401"], "a": "détail", "nom": "charge gagnée", "v": "$122401.2", "sur": "soi", "unite": "charge"}],
   ["+", {"de": ["122403"], "a": "détail", "nom": "frappes en plus pour la prochaine attaque normale renforcée", "v": "$122403.2", "sur": "soi", "unite": "frappes"}],
   ["+", {"de": ["122404"], "a": "détail", "nom": "charges au maximum", "v": "$122404.3", "sur": "soi", "unite": "charges"}],
-  ["+", {"de": ["122407"], "a": "détail", "nom": "charges gagnées par les techniques des coéquipiers, au plus", "v": "$122407.1", "sur": "soi", "unite": "charges"}]],
+  ["+", {"de": ["122407"], "a": "détail", "nom": "charges gagnées par les techniques des coéquipiers, au plus", "v": "$122407.1", "sur": "soi", "unite": "charges"}],
+  ["a=dégâts de=122402", {"quand": "dégâts de l'élément du Maître"}]],
  "1225": [
   ["a=dégâts type=brk var", {"type": "sup", "v": "$122504.1"}],
   ["+", {"de": ["122504"], "f": "barre", "v": "$122504.2", "sur": "ennemis"}],
