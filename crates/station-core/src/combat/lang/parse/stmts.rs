@@ -63,6 +63,7 @@ impl Parser {
                 let scale = self.scale()?;
                 let (mut tags, mut element, mut tough, mut crit, mut by, mut punch, mut times) =
                     (0, None, None, None, Who::Me, None, None);
+                let (mut among, mut least) = (false, None);
                 loop {
                     if self.word("as") {
                         loop {
@@ -87,11 +88,15 @@ impl Parser {
                         punch = Some(self.expr()?);
                     } else if self.word("x") {
                         times = Some(self.expr()?);
+                    } else if self.word("among") {
+                        among = true;
+                    } else if self.word("elation") {
+                        least = Some(self.expr()?);
                     } else {
                         break;
                     }
                 }
-                Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, parts: None }
+                Stmt::Hit { sel, mult, scale, tags, element, tough, crit, by, punch, times, among, least, parts: None }
             }
             "buff" | "debuff" => {
                 let sel = self.sel()?;
@@ -181,7 +186,11 @@ impl Parser {
                 Stmt::If { cond, yes, no }
             }
             "repeat" => Stmt::Repeat { n: self.expr()?, body: self.block()? },
-            "do" => Stmt::Do { ab: self.name()? },
+            "do" => {
+                let ab = self.name()?;
+                Stmt::Do { ab, by: if self.word("by") { self.who()? } else { Who::Me } }
+            }
+            "spent" => Stmt::Spent(self.expr()?),
             "adv" => {
                 let sel = self.sel()?;
                 let filter = self.filter()?;
@@ -195,6 +204,7 @@ impl Parser {
             }
             "sp" => Stmt::Sp(self.expr()?),
             "spmax" => Stmt::SpMax(self.expr()?),
+            "mend" => Stmt::Mend { sel: self.sel()?, n: self.expr()? },
             "heal" => Stmt::Heal { sel: self.sel()?, n: self.expr()? },
             "shield" => {
                 let sel = self.sel()?;
@@ -233,6 +243,8 @@ impl Parser {
                 // « any » : faiblesse à tous les éléments.
                 let element = match self.word("el") {
                     true if self.word("any") => Some(255),
+                    // « new » : une faiblesse au hasard, que la cible n'a pas encore si possible.
+                    true if self.word("new") => Some(254),
                     true => Some(self.element()?),
                     false => None,
                 };

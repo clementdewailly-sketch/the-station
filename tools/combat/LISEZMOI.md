@@ -157,6 +157,15 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 - `on touch` se déclenche la première fois qu'une attaque alliée touche un ennemi (`tgt`), avant ses dégâts ; `on dottick` à chaque dégât sur la durée reçu, y compris ceux que `proc` provoque (`n` vaut 1 au début du tour de l'ennemi, 0 sinon).
 - `on implant` se déclenche quand quelqu'un pose une faiblesse (`src` la pose, `tgt` la reçoit) ; `tough … n fixed` retire `n` points de robustesse sans bonus d'efficacité ni rupture extrême. « Subit plus de dégâts de la part de X » s'écrit `pass vuln … to foes if … && same(src, self)`, sinon toute l'équipe en profite.
 - Une conversion de stats (« gagne X % de son Allégresse ») lit la stat complète, conversions des autres comprises : `stat()` écarte seulement celle qui est déjà en cours de calcul. Exception : ce que les scripts versent dans `…Convert` ne se convertit pas à son tour. Pour l'Allégresse, l'écrire `elaconv`, et lire `elabase` pour convertir (zone de Yao Guang, soins de Perle).
+- Deuxième relecture des kits (30 décembre 2026), chacun face à son texte français et à son script. Ce qu'elle a ajouté à la syntaxe :
+  - `on harm` : un allié inflige des dégâts à un ennemi. `n` est la perte de PV sans le débordement, `nhit` le dégât affiché, tous deux sans les DGT réels ; `w` vaut 0 si ce sont des DGT réels. `dealt` exclut aussi les DGT réels : 24 % de (2 202 + 8 578) font bien les 2 587 affichés dans un combat filmé de Tribbie.
+  - `implant … el new` pose une faiblesse au hasard, d'abord parmi celles qui manquent ; `tgt.nweak` les compte, `maxweak` donne le maximum sur le terrain.
+  - `hit … among` ne vise que les ennemis déjà touchés par l'attaque ; `hit … elation x` impose l'Allégresse la plus haute ; `do X by mem` fait agir le mnémesprit ; `mend` rend des PV sans que ce soit un soin ; `spent n` compte des points comme dépensés.
+  - `nallies`, `nshield`, `teamhp`, `maxbanger`, `self.matebanger`, `self.lone`, `self.aids`, `u.hasmemo`, `u.shieldhp` ; `n` vaut 1 dans `on touch` au premier ennemi touché de l'attaque.
+  - `vise skill un|soi|tous ult …` dit qui une capacité prend pour cible ; `over` peut changer pendant le combat.
+  - À égalité de VA, le dernier avancé joue d'abord ; entre alliés, de gauche à droite.
+- Une durée « diminue au début du tour » (`ModifierPhase1End`) se compte avec `on turn { x -= 1 }` en partant exactement du nombre du texte, sans ajouter 1.
+- Les ennemis ont leurs propres chances d'appliquer un effet (`StatusProbability` du niveau : 36 % au niveau 95), gardées dans `proba` de `rotations.json`. Elles compensent la RÉS aux effets.
 
 ## Chercher une stratégie
 

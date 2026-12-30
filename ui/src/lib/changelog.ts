@@ -14,6 +14,15 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.15.0",
+    date: "30 décembre 2026",
+    notes: [
+      "Simulateur : cinquante personnages relus mot à mot face aux fichiers du jeu. Durées, cibles et eidolons corrigés, et Cyrene réécrite avec ses odes.",
+      "Simulateur : les ennemis peuvent rater leurs effets, comme en jeu, et les dégâts réels partent de la bonne base. Un combat de la Mémoire du chaos ne fait plus planter la simulation.",
+      "Fiches des personnages : les montants tirés d'une statistique sont écrits en clair, avec leur plafond. Eidolons, boucliers, altérations et mnémesprits complétés.",
+    ],
+  },
+  {
     version: "0.14.0",
     date: "30 décembre 2026",
     notes: [

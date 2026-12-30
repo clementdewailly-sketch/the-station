@@ -28,6 +28,7 @@ fn dummy(boss: bool) -> Foe {
         elite: boss,
         boss,
         effect_res: 0.0,
+        effect_hit: 0.0,
         delay: None,
         attacks: vec![Attack { mult: 1.0, side: 0.0, shape: Shape::Single, energy: 0.0 }].into(),
         quirk: Default::default(),

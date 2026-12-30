@@ -111,6 +111,7 @@ impl<'a> Sim<'a> {
             el,
             st: Statics::default(),
             rem: GAUGE,
+            rush: 0,
             hp: 0.0,
             shield: Vec::new(),
             energy: 0.0,
@@ -268,6 +269,7 @@ impl<'a> Sim<'a> {
             depth: 0,
             bare: false,
             punch: 0.0,
+            least: f64::NEG_INFINITY,
             mult: 1.0,
         }
     }

@@ -131,6 +131,9 @@ pub struct Node {
     /// DÉF des ennemis ; absente des anciens paquets.
     #[serde(default)]
     pub def: Option<f64>,
+    /// Chances d'appliquer des effets de ses ennemis, propres au niveau de l'étage.
+    #[serde(default)]
+    pub proba: f64,
     /// Effets toujours actifs, puis effets au choix.
     pub effects: Vec<u32>,
     pub choices: Vec<u32>,
@@ -361,6 +364,7 @@ impl Rotations {
             elite: m.rank >= 1,
             boss: m.rank >= 2,
             effect_res: f.5,
+            effect_hit: n.proba,
             delay: None,
             attacks,
             quirk: Default::default(),

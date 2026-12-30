@@ -144,13 +144,17 @@ impl<'a> Sim<'a> {
     /// Fin d'un ennemi.
     pub(in crate::combat::engine) fn perish(&mut self, f: usize, by: usize, silent: bool) {
         let ev = Ev { second: by, from: by, ..Ev::of(by) };
-        if !silent {
+        // Un script peut achever un ennemi déjà en train de tomber : il part alors sans rejouer sa mort.
+        if !silent && !self.souls[f].dying {
+            self.souls[f].dying = true;
             self.emit(On::BeforeDying, f, ev);
             if self.units[f].hp > 0.0 {
                 self.souls[f].limbo = false;
+                self.souls[f].dying = false;
                 return;
             }
             self.emit(On::Deathrattle, f, ev);
+            self.souls[f].dying = false;
         }
         if !self.units[f].active {
             return;
@@ -227,6 +231,9 @@ impl<'a> Sim<'a> {
                 for u in self.aim(who, c).iter() {
                     if self.on_track(u) && !(self.souls[u].held && u != c.caster) {
                         self.units[u].rem = (self.units[u].rem + x * GAUGE).max(0.0);
+                        if x < 0.0 {
+                            self.rushed(u);
+                        }
                     }
                 }
             }
@@ -243,6 +250,7 @@ impl<'a> Sim<'a> {
                 for u in self.aim(who, c).iter() {
                     if self.on_track(u) {
                         self.units[u].rem = if *raw { x * self.speed(u) } else { x * GAUGE }.max(0.0);
+                        self.rushed(u);
                     }
                 }
             }
