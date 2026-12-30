@@ -237,7 +237,7 @@ function shareText(v: StatShare, flat: boolean, params: Params, cone?: number[])
   const own = percentStats.has(v.stat);
   const out = (x: Amount | undefined) => valueText(x, flat, params, cone);
   const points = (x: Amount | undefined) => valueText(x, !own, params, cone);
-  const stat = (v.de ? statNames : ownStats)[v.stat] ?? `de : ${v.stat}`;
+  const stat = (v.de ? statNames : ownStats)[v.stat] ?? `des ${v.stat}`;
   const owner = v.de ? (owners[v.de] ?? ` (${v.de})`) : "";
   const parts: (string | null)[] = [];
   if (v.gain !== undefined) {
