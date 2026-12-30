@@ -9,27 +9,24 @@
 #   simulateur vrai manque ou vraie erreur du simulateur : effacer la ligne une fois corrigé
 
 1001 dégâts 0.5 : absent du simulateur | simulateur | technique de March 7th : gèle au début du combat (50 % de l'ATQ au dégel)
-1101 pc 0.5 : montant | moyenne | E1 de Bronya : une chance sur deux de rendre le point
-1101 pc 1 : absent du simulateur | moyenne | voir la ligne du dessus
 1101 spdp 0.3 : durée | pareil | un tour « après avoir agi » : le premier des deux tours comptés est celui que la compétence vient d'offrir
 1101 tc 1 : absent du simulateur | pareil | le coup critique garanti est écrit dans l'attaque normale elle-même (`crit tr(1) ? 1`)
 1103 dégâts 0.3 : montant | moyenne | E1 de Serval : 60 % à un seul voisin au hasard ; le simulateur donne la moitié aux deux
 1105 soins 0.375 : absent du simulateur | pareil | talent de Natasha : écrit dans chacun de ses soins (`lowhp <= … ? 1 + …`)
 1106 vit% 0.1 : absent du simulateur | simulateur | E2 de Pela : VIT +10 % pendant 2 tours après avoir retiré un bonus
 1108 dr 0.15 : montant | moyenne | T3 de Sampo : 15 % de dégâts reçus en moins des ennemis sous Faille du vent, comptés sur tous dès sa première attaque
-1111 dégâts 0.2 : absent du simulateur | moyenne | T3 de Luka : trois Directs, chacun doublé une fois sur deux, comptés 4,5
 1111 dégâts 0.24 : absent du simulateur | simulateur | technique de Luka : pose le Saignement de la compétence
 1111 dégâts 3.718 : montant | moyenne | voir la ligne du dessus
-1203 bouclier 0.18 : absent du simulateur | simulateur | voir « 1203 soins »
-1203 soins 0.3 : absent du simulateur | simulateur | E2 : soin +30 % sous la moitié des PV ; au-dessus, un bouclier de 18 % de l'ATQ + 240
 1203 énergie 30 : facteur | pareil | la compétence lancée par le déclenchement automatique rend l'énergie d'une compétence
 1205 soin -0.5 : montant | pareil | façon d'écrire que ses PV passent à la moitié de ses PV max, avant l'ultime
-1211 énergie 8 : absent du simulateur | simulateur | E1 de Bailu : 8 d'énergie à l'allié dont les PV sont au maximum quand Revigoration prend fin
-1213 cd 0.3 : montant | moyenne | les cumuls montent à chaque coup de l'attaque : 2,5 en moyenne sur l'attaque la plus forte
+1213 dégâts 0.3 : montant | pareil | attaque découpée frappe par frappe : chaque ligne du simulateur porte une part du total
+1213 dégâts 0.6 : absent du simulateur | pareil | attaque découpée frappe par frappe : chaque ligne du simulateur porte une part du total
+1213 dégâts 1.12 : absent du simulateur | pareil | attaque découpée frappe par frappe : chaque ligne du simulateur porte une part du total
+1213 dégâts 1.8 : absent du simulateur | pareil | attaque découpée frappe par frappe : chaque ligne du simulateur porte une part du total
+1213 dégâts 2.4 : absent du simulateur | pareil | attaque découpée frappe par frappe : chaque ligne du simulateur porte une part du total
 1213 dégâts 2.6 : absent du simulateur | moyenne | première version renforcée de l'attaque normale : le simulateur choisit toujours la deuxième ou la troisième
 1213 pc -2 : facteur | pareil | coût de l'attaque renforcée, lu dans les fiches
 1213 énergie 5 : montant | simulateur | attaque de suivi de l'Ex-eidolon : le texte ne parle pas d'énergie, à vérifier
-1214 soin 0.05 : absent du simulateur | simulateur | E2 de Xueyi : 5 % des PV max par attaque de suivi
 1217 énergie 2 : montant | pareil | deux soins du talent à la suite, un point d'énergie chacun
 1218 dégâts 4.8 : montant | pareil | la Brûlure du talent (180 %) et les 300 % de l'E2, additionnés
 1220 dégâts 5.4 : montant | pareil | les six premiers coups additionnés
@@ -90,19 +87,6 @@ ensemble 124 cr 1 : montant | pareil | 20 % ou 32 % fixés en début de combat, 
 ensemble 124 tc 0.2 : absent du simulateur | pareil | voir la ligne du dessus
 ensemble 130 cr 1 : montant | pareil | 10 % ou 18 % fixés en début de combat, gardés dans une variable
 ensemble 130 tc 0.18 : absent du simulateur | pareil | voir la ligne du dessus
-cône 21011 dmg 0.12 : bénéficiaire | pareil | le porteur est toujours du même type que lui-même ; l'autre ligne donne le bonus à l'attaquant
 cône 21011 dmg 0.12 : types | moyenne | le bonus va à l'attaquant sans vérifier qu'il a le type du porteur
 cône 21021 énergie 2.6667 : montant | moyenne | 8 d'énergie à un allié au hasard sur trois
 cône 21021 énergie 8 : absent du simulateur | moyenne | voir la ligne du dessus
-cône 21024 dgt 0.12 : absent du simulateur | moyenne | perdu un tour après avoir été touché : le simulateur garde 80 % du bonus
-cône 21024 dmg 0.096 : montant | moyenne | voir la ligne du dessus
-cône 21024 spdp 0.064 : montant | moyenne | voir la ligne du dessus
-cône 21024 vit% 0.08 : absent du simulateur | moyenne | voir la ligne du dessus
-cône 21032 atk% 0.1 : absent du simulateur | moyenne | un des trois bonus tiré au sort à chaque tour : le simulateur donne un tiers de chacun
-cône 21032 atkp 0.0333 : montant | moyenne | voir la ligne du dessus
-cône 21032 cd 0.04 : montant | moyenne | voir la ligne du dessus
-cône 21032 dc 0.12 : absent du simulateur | moyenne | voir la ligne du dessus
-cône 21032 err 0.02 : montant | moyenne | voir la ligne du dessus
-cône 21032 regen 0.06 : absent du simulateur | moyenne | voir la ligne du dessus
-cône 22000 énergie 2.8 : montant | moyenne | cible à la DÉF réduite, comptée 70 % du temps
-cône 22000 énergie 4 : absent du simulateur | moyenne | voir la ligne du dessus

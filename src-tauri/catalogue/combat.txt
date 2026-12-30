@@ -1833,15 +1833,23 @@ char 1224 { role sub vise skill un          # March 7th (Chasse)
   basic { hit one $1 atk; charge += $2; entame = 10; do effet }
   var entame; var appui
   skill { skilled = 1; buff carry spd% $1 id shifu; buff self spd% e(1) ? 0.1 : 0 id ma1 }
-  ab effet { if path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) { tough one entame * $02.3 } else { hit one $02.2 atk as add } }
-  ab epee basic 8 { charge -= $04.1; buff self dmg $04.2 dur 1 id mdm; k = $4 + 2 * (more > 0) + ($2 + (more > 0 ? $03.3 : 0)) * 2; if e(6) && more > 0 { buff self cd 0.5 dur 1 id ma6 }
+  ab effet { if path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) { tough one entame * $02.3 } else { fois = 1; do elan } }
+  # DGT additionnels du type du Maître, une fois par frappe.
+  var fois
+  ab elan { if el(carry, Physical) { hit one $02.2 atk as add el Physical x fois } else if el(carry, Fire) { hit one $02.2 atk as add el Fire x fois } else if el(carry, Ice) { hit one $02.2 atk as add el Ice x fois } else if el(carry, Thunder) { hit one $02.2 atk as add el Thunder x fois } else if el(carry, Wind) { hit one $02.2 atk as add el Wind x fois } else if el(carry, Quantum) { hit one $02.2 atk as add el Quantum x fois } else if el(carry, Imaginary) { hit one $02.2 atk as add el Imaginary x fois } }
+  ab epee basic 8 { charge -= $04.1; buff self dmg $04.2 dur 1 id mdm
+    # Après la dernière frappe, une chance d'en ajouter une, trois fois de suite au plus.
+    p = $2 + (more > 0 ? $03.3 : 0); k = $4 + $03.2 * (more > 0)
+    if rand < p { k += 1; if rand < p { k += 1; if rand < p { k += 1 } } } if e(6) && more > 0 { buff self cd 0.5 dur 1 id ma6 }
     # Maître d'une Voie de soutien : chaque coup entame deux fois plus la robustesse.
     appui = path(carry, Harmony) || path(carry, Nihility) || path(carry, Preservation) || path(carry, Abundance) ? 1 : 0
-    hit one $1 atk x k t 5 * (1 + appui * $02.3); if appui == 0 { hit one $02.2 * k atk as add } more = 0; drop self mdm
+    hit one $1 atk x k t 5 * (1 + appui * $02.3); if appui == 0 { fois = k; do elan } more = 0; drop self mdm
     if tr(3) { buff carry cd 0.6, be 0.36 dur 2 id mashifu } }
-  var k
+  var k; var p
   ult { hit one $1 atk; more = 1 }
-  on allyattack if skilled > 0 && same(src, carry) { charge += 1; if e(2) && done == 0 { done = 1; do petit; charge += 1 } if charge >= $04.1 { do epee } }
+  # Un ultime du Maître compte même sans attaquer.
+  on allycast if skilled > 0 && same(src, carry) && is(ult) && nhit == 0 { charge += 1; if charge >= $04.1 { do epee } }
+  on allyattack if skilled > 0 && same(src, carry) { charge += 1; if e(2) && done == 0 && is(basic+skill) { done = 1; do petit; charge += 1 } if charge >= $04.1 { do epee } }
   var done
   ab petit fua 4 en 5 { hit one 0.6 atk t 5; entame = 5; do effet }
   on turn { done = 0; if e(4) { energy self 5 } }

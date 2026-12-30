@@ -3,7 +3,7 @@
   import type { Advice, CombatNode, ModeView, Report, Rescue } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
   import { gendered, statName } from "../../lib/format";
-  import { adviceText, cyclesFor, duration, effortNames, findingText, inCycles, mainKinds, percent, verdict, who } from "../../lib/simulation.svelte";
+  import { adviceText, big, cyclesFor, duration, effortNames, findingText, inCycles, mainKinds, percent, verdict, who } from "../../lib/simulation.svelte";
   import GameImage from "../GameImage.svelte";
   import Icon from "../Icon.svelte";
   import Meter from "../Meter.svelte";
@@ -78,9 +78,11 @@
             <div class="row line"><strong class="grow">{who(a.id)}</strong><span class="num">{percent(a.share)}</span></div>
             <Meter value={a.share * 100} label="Part des dégâts de {who(a.id)}" thin />
             <span class="small dim">{#if a.share >= 0.05}{mainKinds(a.kinds)}{:else}{a.healing + a.shielding > 0 ? "protège l'équipe" : "soutient l'équipe"}{/if}</span>
+            {#if a.share >= 0.05}<span class="small dim num rate">{big(a.rate)} de dégâts pour 100 VA</span>{/if}
           </div>
         </div>
       {/each}
+      <p class="small dim">Équipe : <span class="num">{big(report.allies.reduce((sum, a) => sum + a.rate, 0))}</span> de dégâts pour 100 VA. La VA est la valeur d'action, le temps du combat.</p>
     </div>
   </div>
   {#if ignored.length}
@@ -167,6 +169,7 @@
   .top { align-items: flex-start; gap: var(--s5); }
   .top > .stack { min-width: 260px; align-items: flex-start; }
   .allies { flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: var(--s3); }
+  .rate { display: block; }
   .ally { display: flex; gap: var(--s3); align-items: center; }
   .line { gap: var(--s2); flex-wrap: nowrap; }
   strong { font-weight: 600; }
