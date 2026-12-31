@@ -30,10 +30,10 @@
 1217 énergie 2 : montant | pareil | deux soins du talent à la suite, un point d'énergie chacun
 1218 dégâts 4.8 : montant | pareil | la Brûlure du talent (180 %) et les 300 % de l'E2, additionnés
 1220 dégâts 5.4 : montant | pareil | les six premiers coups additionnés
-1220 initiaux 1 : absent du simulateur | simulateur | E1 : le bonus vient après chaque coup (script AfterDamageCheck), soit 1,25 en moyenne sur les six premiers ; le simulateur écrit 1,3
+1220 initiaux 1 : absent du simulateur | moyenne | E1 : le bonus vient après chaque coup (script AfterDamageCheck), soit 1,25 en moyenne sur les six premiers, valeur écrite dans le simulateur
 1220 énergie 0.5 : facteur | pareil | Chimère volante, sa propre jauge : un point pour deux attaques
 1224 action 1 : absent du simulateur | pareil | l'attaque renforcée part aussitôt (`do epee`)
-1224 efficacite 1 : absent du simulateur | simulateur | Maître d'une autre voie : +100 % de robustesse réduite ; le simulateur retire 10 points fixes
+1224 efficacite 1 : absent du simulateur | pareil | Maître d'une autre voie : +100 % de robustesse réduite ; le simulateur retire une seconde fois la robustesse de l'attaque
 1302 dégâts 1.28 : absent du simulateur | pareil | ultime à 90 d'énergie : le simulateur attend toujours celui à 180
 1304 def% 0.24 : absent du simulateur | moyenne | technique tirée au sort : 36 % est le cas le plus fréquent
 1304 def% 0.6 : absent du simulateur | moyenne | voir la ligne du dessus
@@ -44,7 +44,7 @@
 1308 énergie 1 : facteur | pareil | Rêve flétri, sa propre jauge
 1310 wbe 0.5 : types | pareil | en Combustion complète, SAM n'a que l'attaque normale et la compétence renforcées
 1310 wbe 1 : types | pareil | voir la ligne du dessus
-1317 dégâts 1.8 : absent du simulateur | simulateur | technique de Rappa : 180 % de Rupture en plus aux ennemis voisins de chaque cible
+1317 dégâts 1.8 : absent du simulateur | moyenne | technique de Rappa : 180 % de Rupture en plus aux ennemis voisins de chaque cible
 1321 sbreak 0.4 : montant | pareil | E1 du Dahlia : la base donne le total, 40 % compris
 1401 dégâts 0.3 : absent du simulateur | pareil | hors des modes simulés (Univers simulé ou parallèle)
 1401 dégâts 0.99 : absent du simulateur | pareil | voir la ligne du dessus
