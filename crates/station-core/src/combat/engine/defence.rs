@@ -32,11 +32,23 @@ impl<'a> Sim<'a> {
         // Gel posé par un kit : même tour perdu que le gel d'une rupture.
         let frozen = frozen || self.units[f].effects.iter().any(|e| self.names.get(e.id).starts_with("gele"));
         if self.units[f].broken {
+            self.fire(Event::Recover, f, f, 1.0, 1.0, 0.0, 0);
+            self.bury(NONE);
+            if self.over || !self.units[f].active {
+                self.current = NONE;
+                self.cut();
+                return;
+            }
+        }
+        let stay = self.units[f].stay.take();
+        if self.units[f].broken && stay.is_none() {
             self.mend(f);
             self.units[f].guard = self.units[f].quirk == Quirk::Sam;
         }
         self.turn_opens(f);
-        if frozen {
+        if let Some(x) = stay {
+            self.units[f].rem = GAUGE * x;
+        } else if frozen {
             self.units[f].rem = GAUGE * 0.5;
         } else if self.souls[f].beast.is_some() {
             self.beast_acts(f);

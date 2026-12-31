@@ -159,3 +159,24 @@ fn ascension_de_l_allegresse() {
     });
     assert!(ascended, "l'ultime du Pionnier ne suit pas l'Ascension");
 }
+
+/// Floraison incomplète de Ruan Mei : l'ennemi qui allait sortir de la Rupture y reste un tour de plus.
+#[test]
+fn floraison_de_ruan_mei() {
+    use station_core::combat::builds;
+    use station_core::kits::{Kits, Tier};
+    let f = frozen();
+    let d = f.data();
+    let kits = Kits::from_json(include_bytes!("../../../src-tauri/catalogue/kits.json")).unwrap();
+    let n = &f.rot.rotations.iter().find(|r| r.id == 3022).unwrap().nodes[1];
+    let fight = f.rot.fight(n, None, &f.lib);
+    // Tours d'ennemis finis en Rupture : d'habitude, un ennemi en sort au début de son tour.
+    let held = |ids: [u32; 4]| {
+        let team = ids.map(|i| fighter(&d, &builds::model(&d, kits.character(i).unwrap(), Tier::Expert, None, 5.0).unwrap()).unwrap());
+        let o = Sim::new(&fight, &team, &f.lib.names, station_core::combat::setup::Style::default(), true).run();
+        let ends = |x: &&station_core::combat::engine::Frame| x.state.iter().any(|s| s.unit == x.who && s.foe != 0 && s.broken);
+        o.film.iter().filter(|x| x.kind == "turn").filter(ends).count()
+    };
+    let (with, without) = (held([1310, 1303, 1225, 1301]), held([1310, 1309, 1225, 1301]));
+    assert!(with >= 2 && with > without, "{with} tours prolongés avec elle, {without} sans");
+}

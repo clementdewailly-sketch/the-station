@@ -71,7 +71,7 @@ impl<'a> Sim<'a> {
             | Stmt::Pause { .. } | Stmt::Stage { .. } => self.stmt_flow(s, c),
             Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. }
             | Stmt::Tough { .. } | Stmt::Shatter { .. } => self.stmt_hit(s, c),
-            Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
+            Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Stay { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
             | Stmt::Sp { .. } | Stmt::SpMax { .. } | Stmt::Spent { .. } | Stmt::Mend { .. } | Stmt::Heal { .. } | Stmt::Shield { .. }
             | Stmt::Absorb { .. } | Stmt::Suffer { .. } | Stmt::Cleanse { .. } | Stmt::Ward { .. }
             | Stmt::Lose { .. } | Stmt::Punch { .. } | Stmt::Banger { .. } => self.stmt_support(s, c),
@@ -518,6 +518,11 @@ impl<'a> Sim<'a> {
                             e.dur += n;
                         }
                     }
+                }
+            }
+            Stmt::Stay { sel, by } => {
+                for u in self.select(*sel, c).iter() {
+                    self.units[u].stay = Some(self.eval(by, &Ctx { u, ..*c }));
                 }
             }
             Stmt::Adv { sel, filter, by } => {

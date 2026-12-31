@@ -213,6 +213,7 @@ impl Reader {
                 Stmt::Ward { sel, n, .. } => self.act("controle", *sel, n),
                 Stmt::Energy { sel, n, .. } => self.act("énergie", *sel, n),
                 Stmt::Sp(n) => self.act("pc", Sel::Allies, n),
+                Stmt::Stay { sel, by } => self.act("action", *sel, by),
                 Stmt::Adv { sel, by, .. } => self.act("action", *sel, by),
                 Stmt::Heal { sel, n } | Stmt::Mend { sel, n } => self.act("soin", *sel, n),
                 Stmt::Shield { sel, n, .. } => self.act("bouclier", *sel, n),

@@ -46,6 +46,7 @@ char 1015 { role dps
 - Ascension de l'Allégresse : `has(self, faces)` ; ses valeurs sont celles de la compétence 29 (`$29.x`), et `$929.x` donne les mêmes renforcées par l'eidolon 2 d'Aha (marque `faces2`).
 - `pass debt x to foes` (Dette d'Allégresse) : l'ennemi commence chaque nouvelle phase avec une part `x` de ses PV en moins.
 - `stage NOM [on cible]` : pose la marque que le script d'un boss cherche, pour qu'il applique lui-même l'effet de mode (`3110018`, `3110019`, `3033096`). Le nom se lit dans `BattleEventAbility` ou `StrongChallengeEX_Environment_Ability`.
+- `on recover` : un ennemi (`tgt`) va sortir de l'état de Rupture ; `linger tgt x` l'y laisse, lui fait perdre ce tour et le fait rejouer après `x` d'action (Floraison incomplète de Ruan Mei).
 - `on phase` : un ennemi (`tgt`) change de phase.
 - Effets laissés par une rupture : `faille_saignement`, `faille_brulure`, `faille_gel`, `faille_choc`, `faille_erosion`, `faille_enchevetrement`, `faille_emprisonnement`. Posés par le moteur, ils comptent comme des affaiblissements ; un kit peut les lire avec `stk(tgt, faille_gel)`.
 - Une attaque qui se relance elle-même doit fermer sa porte avant de partir (`busy = 1; do …; busy = 0`, voir Mydei). Une chaîne de plus de 16 réactions est coupée et signalée dans les accrocs du combat (« réactions en chaîne trop longues »).
