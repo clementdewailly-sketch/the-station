@@ -171,6 +171,7 @@ impl Env<'_> {
                 cond => Stmt::If { cond, yes: self.block(yes), no: self.block(no) },
             },
             Stmt::Repeat { n, body } => Stmt::Repeat { n: x(n), body: self.block(body) },
+            Stmt::Bounce { n, body } => Stmt::Bounce { n: x(n), body: self.block(body) },
             Stmt::Adv { sel, filter, by } => Stmt::Adv { sel: *sel, filter: o(filter), by: x(by) },
             Stmt::Energy { sel, filter, n, raw } => {
                 Stmt::Energy { sel: *sel, filter: o(filter), n: x(n), raw: *raw }
@@ -300,7 +301,7 @@ fn spread_from(b: &Block, hits: &Hits, seen: &mut [usize; 3]) -> Block {
                         *a = (*a).max(b);
                     }
                 }
-                Stmt::Repeat { body, .. } => *body = spread_from(body, hits, seen),
+                Stmt::Repeat { body, .. } | Stmt::Bounce { body, .. } => *body = spread_from(body, hits, seen),
                 _ => {}
             }
             s

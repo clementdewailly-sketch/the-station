@@ -143,6 +143,8 @@ pub enum Finding {
 pub struct AllyReport {
     pub id: u32,
     pub damage: f64,
+    /// Dégâts pour 100 de valeur d'action.
+    pub rate: f64,
     /// Part des dégâts de l'équipe.
     pub share: f64,
     /// Normale, compétence, ultime, suivi, continus, faille, additionnels, mémosprite, allégresse, brut.
@@ -311,6 +313,7 @@ impl Context<'_> {
             .map(|(((b, f), t), wants)| AllyReport {
                 id: b.character,
                 damage: t.total,
+                rate: t.total / o.time.max(1.0) * 100.0,
                 share: t.total / o.damage.max(1.0),
                 kinds: t.by_kind,
                 turns: t.turns,

@@ -112,6 +112,7 @@ impl<'a> Sim<'a> {
                 return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
             }
             Func::NBroken => return self.foes().filter(|&f| self.units[f].broken).count() as f64,
+            Func::MaxStk => return self.foes().map(|f| self.call(Func::Stk, Who::U, arg, &Ctx { u: f, ..*c })).fold(0.0, f64::max),
             Func::NAllies => return self.units[..self.foe0].iter().filter(|x| x.active && !x.timer).count() as f64,
             Func::NShield => return (0..self.n_chars).filter(|&i| self.units[i].active && !self.units[i].shield.is_empty()).count() as f64,
             Func::MaxWeak => return self.foes().map(|f| self.nweak(f)).max().unwrap_or(0) as f64,
