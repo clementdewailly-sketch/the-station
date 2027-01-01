@@ -151,7 +151,7 @@
           {:else if planError}
             <p class="notice small">{planError}</p>
           {:else if !plans}
-            <p class="dim row wait" aria-live="polite"><Icon name="simulation" size={18} />Recherche de tes meilleures équipes pour ce mode…</p>
+            <p class="dim row wait" aria-live="polite"><Icon name="simulation" size={18} /><span class="grow">Recherche de tes meilleures équipes pour ce mode…</span></p>
           {:else if ranked.length}
             <h3>Tes meilleures équipes ici</h3>
             <ul>

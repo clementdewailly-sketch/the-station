@@ -1,6 +1,13 @@
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
+/** Un guillemet français ne se retrouve jamais seul en bout de ligne : ses espaces deviennent insécables. */
+const quotes: Plugin = {
+  name: "guillemets",
+  enforce: "pre",
+  transform: (code, id) => (/\/ui\/src\/.*\.(svelte|ts)$/.test(id) && /« | »/.test(code) ? { code: code.replaceAll("« ", "«\u00a0").replaceAll(" »", "\u00a0»"), map: null } : undefined),
+};
+
 /** Ce qu'il faut à l'iPhone pour installer la page comme une app (version web seulement). */
 const install: Plugin = {
   name: "installation-web",
@@ -17,7 +24,7 @@ const install: Plugin = {
     <meta name="theme-color" content="#0f131d" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com https://act.hoyoverse.com https://act-webstatic.hoyoverse.com https://act-upload.hoyoverse.com https://webstatic.hoyoverse.com https://uploadstatic.mihoyo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com https://enka.network https://static.wikia.nocookie.net https://act.hoyoverse.com https://act-webstatic.hoyoverse.com https://act-upload.hoyoverse.com https://webstatic.hoyoverse.com https://uploadstatic.mihoyo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com" />
   </head>`,
       ),
 };
@@ -28,7 +35,7 @@ export default defineConfig(({ mode }) => ({
   root: "ui",
   base: mode === "web" ? "./" : "/",
   ...(mode === "web" ? { publicDir: "../target/web/public" } : {}),
-  plugins: [svelte(), ...(mode === "web" ? [install] : [])],
+  plugins: [quotes, svelte(), ...(mode === "web" ? [install] : [])],
   worker: { format: "es" },
   clearScreen: false,
   server: { port: 1420, strictPort: true },
