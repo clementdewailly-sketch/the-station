@@ -17,6 +17,9 @@ export const releases: Release[] = [
     version: "0.17.0",
     date: "1er janvier 2027",
     notes: [
+      "Simulateur : tous les écarts connus avec le jeu sont corrigés. La rupture extrême compte une fois par attaque, les provocations et les bonus des ennemis se dissipent, et Achéron gagne ses points quand un allié pose un malus.",
+      "Une vingtaine de personnages jouent mieux leur vrai kit, dont Ruan Mei, Phaénon, Yunli, Pela, Jiaoqiu et Cygne noir, et cinq cônes aussi.",
+      "Arbitre de l'instable : les carapaces du boss s'usent à chaque attaque, et ce combat avance environ deux fois plus vite qu'avant.",
       "Fiches de personnages : « Dans le calcul des dégâts » relu pour tout le monde. Chaque effet dit à qui il profite, les doublons ont disparu et les dégâts additionnels portent leur vrai nom.",
       "Pionnière du Souvenir : les compétences de Mem sont maintenant sur sa fiche.",
       "Ennemis : les boss récents, comme le Crâne divin de l'indulgence, ont leur image à la place d'une silhouette.",
