@@ -12,8 +12,9 @@
   });
 </script>
 
+<!-- Le wiki qui fournit les images les plus récentes refuse celles demandées depuis un autre site. -->
 {#if src && !failed}
-  <img {src} {alt} class:figure width={figure ? undefined : size} height={figure ? undefined : size} decoding="async" onerror={() => (failed = true)} />
+  <img {src} {alt} class:figure width={figure ? undefined : size} height={figure ? undefined : size} decoding="async" referrerpolicy="no-referrer" onerror={() => (failed = true)} />
 {:else}
   <span class="none" class:figure style:--size="{size}px" role="img" aria-label={alt}><Icon name="boss" size={figure ? 48 : Math.round(size * 0.5)} /></span>
 {/if}

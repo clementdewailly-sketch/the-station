@@ -150,7 +150,7 @@ export const tagNames: Record<string, string> = {
 
 /** Voies de l'Univers parallèle : icône du catalogue quand elle existe. */
 const pathIcons: Record<string, string> = {
-  Remembrance: "Remembrance", Nihility: "Nihility", TheHunt: "Hunt", Destruction: "Destruction", Elation: "Elation", Erudition: "Erudition", Harmony: "Harmony",
+  Remembrance: "Remembrance", Nihility: "Nihility", TheHunt: "Hunt", Destruction: "Destruction", Elation: "Elation", Erudition: "Erudition", Harmony: "Harmony", Propagation: "Propagation",
 };
 export const pathIcon = (key: string) => (pathIcons[key] ? `icon/path/${pathIcons[key]}.png` : "");
 export const shortPath = (name: string) => name.replace(/^(L'|La |Le )/, "");

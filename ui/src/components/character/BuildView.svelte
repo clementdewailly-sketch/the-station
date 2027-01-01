@@ -2,7 +2,7 @@
   // Le build du joueur : cône, reliques, traces, stats, équipes, historique.
   import { api, type OwnedCharacter, type RelicFit } from "../../lib/api";
   import { app, catalogue } from "../../lib/store.svelte";
-  import { gendered, slotNames, statName, statValue } from "../../lib/format";
+  import { gendered, slotNames, statName, statValue, plural } from "../../lib/format";
   import GameImage from "../GameImage.svelte";
   import Stars from "../Stars.svelte";
   import Term from "../Term.svelte";
@@ -79,7 +79,7 @@
                 <li class="row">
                   <span class="grow">{statName(s.property)}</span>
                   <span class="num">{statValue(s.property, s.value)}</span>
-                  <span class="rolls dim small" title="{s.rolls} jet(s)">{"▮".repeat(s.rolls)}</span>
+                  <span class="rolls dim small" title={plural(s.rolls, "jet")}>{"▮".repeat(s.rolls)}</span>
                 </li>
               {/each}
             </ul>

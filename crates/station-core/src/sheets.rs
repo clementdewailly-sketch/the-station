@@ -635,8 +635,18 @@ pub fn build(files: &Files, lang: &str, revision: &str, game_version: &str, buil
         let is_enhanced = |t: &str| t.len() == prefix.len() + 3 && t.starts_with(&prefix);
         let (new_trees, trees): (Vec<_>, Vec<_>) = c.skill_trees.iter().partition(|t| is_enhanced(t));
         let has_enhanced = !new_trees.is_empty();
+        // La source ne donne les compétences de Mem qu'à l'un des deux pionniers
+        // du Souvenir, alors qu'elles sont les mêmes pour les deux.
+        let twin = id(&c.id)?.checked_sub(1).filter(|t| c.id.starts_with("800") && t % 2 == 1);
+        let memo: Vec<String> = match twin {
+            Some(t) if !c.skills.iter().any(|s| s.starts_with(&prefix)) => {
+                let start = format!("1{t}");
+                raw.skills.keys().filter(|s| s.len() == start.len() + 2 && s.starts_with(&start)).cloned().collect()
+            }
+            _ => Vec::new(),
+        };
         let (new_skills, skills): (Vec<_>, Vec<_>) =
-            c.skills.iter().partition(|s| has_enhanced && s.len() == prefix.len() + 2 && s.starts_with(&prefix));
+            c.skills.iter().chain(&memo).partition(|s| has_enhanced && s.len() == prefix.len() + 2 && s.starts_with(&prefix));
         let enhanced = if has_enhanced {
             let new_ranks: Vec<String> = c.ranks.iter().map(|r| format!("1{r}")).collect();
             let ranks = if new_ranks.iter().all(|r| raw.ranks.contains_key(r)) { &new_ranks } else { &c.ranks };

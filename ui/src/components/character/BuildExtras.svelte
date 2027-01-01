@@ -2,7 +2,7 @@
   // Traces, stats finales et historique d'un build (bas de la fiche).
   import { api, type BuildEntry, type OwnedCharacter } from "../../lib/api";
   import { app } from "../../lib/store.svelte";
-  import { dateTime, finalStat, finalStats, sourceName, traceNames } from "../../lib/format";
+  import { dateTime, finalStat, finalStats, sourceName, traceNames, plural } from "../../lib/format";
   import { changes } from "../../lib/history";
   import { ask } from "../../lib/dialogs";
   import Icon from "../Icon.svelte";
@@ -73,7 +73,7 @@
             <button class="ghost icon-only" aria-label="Supprimer l'étape du {dateTime(h.started_at)}" onclick={() => remove(h)}><Icon name="close" size={15} /></button>
           </div>
           {#if diff === null}
-            <p class="small dim">Premier état connu : niveau {h.data.level}, {h.data.relics.length} relique(s).</p>
+            <p class="small dim">Premier état connu : niveau {h.data.level}, {plural(h.data.relics.length, "relique")}.</p>
           {:else if diff.length === 0}
             <p class="small dim">Informations complétées, aucun changement d'équipement.</p>
           {:else}

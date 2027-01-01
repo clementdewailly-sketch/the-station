@@ -262,11 +262,12 @@ const base = {
   niveaux,
   ennemis: ennemis.filter(Boolean),
 };
-// Certains ennemis récents n'ont pas encore d'image dans la source de l'app : elle ne doit pas les demander.
+// Certains ennemis récents n'ont pas encore d'image dans la source de l'app, ni au wiki Fandom (images-ennemis.json) : elle ne doit pas les demander.
+const WIKI = JSON.parse(readFileSync(new URL("../complement/images-ennemis.json", import.meta.url), "utf8"));
 const IMAGES = "https://raw.githubusercontent.com/umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput/monsterroundicon";
 await Promise.all(base.ennemis.map(async (e) => {
   const code = await fetch(`${IMAGES}/${e.icone}.png`, { method: "HEAD" }).then((r) => r.status, () => 0);
-  if (code === 404) e.sans_image = true;
+  if (code === 404 && !WIKI[e.icone]) e.sans_image = true;
 }));
 publier(sortie, base);
 if (brut) writeFileSync(brut, JSON.stringify(bruts, null, 1));

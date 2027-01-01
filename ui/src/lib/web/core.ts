@@ -167,7 +167,7 @@ const here: Record<string, (a: Record<string, string>) => Promise<unknown>> = {
 /** Images des nouveautés du jeu, que la source habituelle n'a pas encore. */
 export async function newImages(): Promise<Map<string, string>> {
   const { images } = await (await fetch(`${root}donnees/complement.json`)).json();
-  const found = Object.entries(images as Record<string, string[]>).map(([path, urls]) => [path, urls.find((u) => u.startsWith("https://raw.githubusercontent.com/"))]);
+  const found = Object.entries(images as Record<string, string[]>).map(([path, urls]) => [path, urls.find((u) => u.startsWith("https://raw.githubusercontent.com/")) ?? urls[0]]);
   return new Map(found.filter((x): x is [string, string] => !!x[1]));
 }
 

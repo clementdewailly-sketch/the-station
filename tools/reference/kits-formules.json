@@ -1811,6 +1811,8 @@
   ["f=energie.max var", null],
   ["f=dgt var", {"de": ["1151203"], "v": {"n": "$1151203.1 + $1151203.2 * n", "par": "point d'entrain"}, "reste": null}],
   ["f=def% var", {"de": ["151204"], "v": {"n": "-$151204.8 - $151204.9 * n", "par": "point d'entrain"}}],
+  ["a=action de=151207 si=pendant_son_tour", null],
+  ["a=action de=151207", {"v": "0 - $151207.3"}],
   ["a=dégâts si=E6 var", {"v": "$1151201.2 * (1 + $e6.1)"}],
   ["a=dégâts si=sans_E6 var", {"v": "$1151201.2"}],
   ["+", {"de": ["151204"], "f": "pv.conv", "v": {"stat": "pv", "taux": "$151204.1"}, "sur": "esprit"}],

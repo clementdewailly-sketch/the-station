@@ -84,7 +84,7 @@
       {/if}
     </section>
     <div class="row">
-      <SearchBox bind:value={view.search} label="Nom ou effet, en français ou en anglais" />
+      <SearchBox bind:value={view.search} label="Nom ou effet (FR ou EN)" />
       <Segmented label="Rang" bind:value={view.rank} options={[{ id: 0, label: "Toutes" }, ...[4, 3, 2, 1].map((n) => ({ id: n, label: rankNames[n] }))]} />
       <select aria-label="Voie" bind:value={view.path}><option value={0}>Toutes les Voies</option>{#each pack.paths as p (p.id)}<option value={p.id}>{shortPath(p.name)}</option>{/each}</select>
       <select aria-label="Thème" bind:value={view.tag}><option value="">Tous les thèmes</option>{#each tags as t (t)}<option value={t}>{tagNames[t] ?? t}</option>{/each}</select>

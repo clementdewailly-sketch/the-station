@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, inWeb } from "../lib/api";
   import { app } from "../lib/store.svelte";
-  import { ago, pageTitle } from "../lib/format";
+  import { ago, pageTitle, plural } from "../lib/format";
   import { ask } from "../lib/dialogs";
   import AccountOverview from "../components/AccountOverview.svelte";
   import HoyolabPanel from "../components/HoyolabPanel.svelte";
@@ -40,8 +40,8 @@
     const r = await app.run(() => api.importShowcase(acc.id));
     if (r) {
       const { added, updated, relics, skipped } = r.report;
-      let msg = `Vitrine lue : ${added} personnage(s) ajouté(s), ${updated} mis à jour, ${relics} relique(s).`;
-      if (skipped) msg += ` ${skipped} élément(s) trop récent(s) pour le catalogue ont été ignorés.`;
+      let msg = `Vitrine lue : ${plural(added, "personnage")} ajouté${added > 1 ? "s" : ""}, ${updated} mis à jour, ${plural(relics, "relique")}.`;
+      if (skipped) msg += skipped > 1 ? ` ${skipped} éléments trop récents pour le catalogue ont été ignorés.` : " Un élément trop récent pour le catalogue a été ignoré.";
       app.toast("ok", msg);
       await app.refreshAccounts();
     }

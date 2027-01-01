@@ -168,6 +168,7 @@ input, select, textarea {
   transition: border-color var(--speed), background var(--speed);
 }
 input::placeholder { color: var(--text-dim); opacity: 1; }
+input:placeholder-shown { text-overflow: ellipsis; }
 input:hover, select:hover { background: var(--fill-strong); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 1.1em; height: 1.1em; min-height: 0; }
