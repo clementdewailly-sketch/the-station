@@ -309,6 +309,8 @@ pub enum Stmt {
     /// Le lanceur, ou l'unité nommée après `by`, joue une de ses capacités.
     Do { ab: u16, by: Who },
     Adv { sel: Sel, filter: Option<Expr>, by: Expr },
+    /// Pendant « recover » : l'ennemi reste en Rupture, perd ce tour et rejoue après cette part d'action.
+    Stay { sel: Sel, by: Expr },
     Energy { sel: Sel, filter: Option<Expr>, n: Expr, raw: bool },
     Sp(Expr),
     SpMax(Expr),
@@ -430,9 +432,11 @@ pub enum Event {
     Shielded,
     /// Un ennemi (`tgt`) change de phase.
     Phase,
+    /// Un ennemi (`tgt`) va sortir de l'état de Rupture, à son tour.
+    Recover,
 }
 
-pub const N_EVENTS: usize = 41;
+pub const N_EVENTS: usize = 42;
 
 pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -476,6 +480,7 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("fatal", Event::Fatal),
     ("shielded", Event::Shielded),
     ("phase", Event::Phase),
+    ("recover", Event::Recover),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.

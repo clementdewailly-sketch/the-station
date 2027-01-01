@@ -152,6 +152,8 @@ struct Unit {
     left: u32,
     /// Faiblesses protégées : la robustesse ne baisse pas.
     guard: bool,
+    /// Sortie de Rupture repoussée : part d'action avant le prochain tour.
+    stay: Option<f64>,
     /// DGT subis augmentés jusqu'à la fin de la faille.
     open: bool,
 }

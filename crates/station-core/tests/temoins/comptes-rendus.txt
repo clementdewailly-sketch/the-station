@@ -7,93 +7,71 @@ moc-1037-1 film 14.348 foe 4 Répétitions -0 8174130
 moc-1037-1 film 43.687 turn 1  -0 8174130
 moc-1037-1 film 43.687 skill 1 skill 11132.2 8174130
 moc-1037-1 film 43.687 ab 1 rotiun -0 8165060
-moc-1037-1 film 44.765 turn 2  -0 8165060
-moc-1037-1 film 44.765 basic 2 basic 1170.28 8164790
-moc-1037-1 film 44.765 ult 2 ult -0 8164790
-moc-1037-1 film 52.609 turn 5  10227.7 8154570
-moc-1037-1 film 52.609 foe 5 Lumière noire -0 8150310
-moc-1037-1 film 52.609 foe 5 Icône de l'Éternuitée -0 9191500
-moc-1037-1 film 65.92 turn 3  -0 9191500
-moc-1037-1 film 65.92 ult 1 ult 25532.8 9168110
-moc-1037-1 film 65.92 skill 3 skill -0 9169180
-moc-1037-1 film 65.92 ab 3 fleur -0 9169180
-moc-1037-1 film 71.74 turn 4  11368.8 9157810
-moc-1037-1 film 71.74 foe 4 Tout casser ! -0 9153190
-moc-1037-1 film 71.74 ab 3 fleur -0 9153190
-moc-1037-1 film 71.74 ult 3 ult 33416.2 9119780
-moc-1037-1 film 71.74 ab 3 fleur -0 9122090
-moc-1037-1 film 72.362 turn 0  -0 9122090
-moc-1037-1 film 72.362 skill 0 skill 24006.7 9099140
-moc-1037-1 film 98.295 turn 1  -0 9099140
-moc-1037-1 film 98.295 skill 1 skill 18646.7 9099140
-moc-1037-1 film 98.295 ab 1 rotiun -0 9081770
-moc-1037-1 film 105.219 turn 5  11368.8 9070400
-moc-1037-1 film 105.219 foe 5 Lumière noire -0 9066150
-moc-1037-1 film 105.219 foe 6 Flèche du torrent -0 9063310
-moc-1037-1 film 105.219 foe 7 Flèche du torrent -0 9060470
-moc-1037-1 film 105.219 foe 5 Prophétie de l'éclipse -0 9060470
-moc-1037-1 film 119.374 turn 2  -0 9060470
-moc-1037-1 film 119.374 ult 0 ult 352016 8711290
-moc-1037-1 film 119.374 basic 2 basic 2202.67 8711920
-moc-1037-1 film 126.633 turn 0  -0 8711920
-moc-1037-1 film 126.633 skill 0 skill 41167 8672030
-moc-1037-1 film 130.14 turn 3  -0 8672030
-moc-1037-1 film 130.14 ult 1 ult 35009.8 8637960
-moc-1037-1 film 130.14 basic 3 basic 5595.53 8633620
-moc-1037-1 film 150 cycle 18446744073709551615  -0 8449180
-moc-1037-1 film 152.903 turn 1  -0 8449180
-moc-1037-1 film 152.903 skill 1 skill 16211.1 8449180
-moc-1037-1 film 152.903 ab 1 rotiun -0 8432970
-moc-1037-1 film 157.828 turn 5  11368.8 8421600
-moc-1037-1 film 157.828 foe 5 Requiem ardent -0 8415290
-moc-1037-1 film 157.828 foe 6 Flèche du torrent -0 8415290
-moc-1037-1 film 157.828 foe 7 Flèche du torrent -0 8415290
-moc-1037-1 film 157.828 ult 2 ult -0 8415290
-moc-1037-1 film 175.994 turn 4  19669.9 8395620
-moc-1037-1 film 175.994 foe 4 Balayage droit ! -0 8392650
-moc-1037-1 film 175.994 foe 4 Hyper hype -0 8392650
-moc-1037-1 film 175.994 ult 1 ult 134010 8258640
-moc-1037-1 film 193.984 turn 2  -0 8258640
-moc-1037-1 film 193.984 basic 2 basic 1126.37 8257520
-moc-1037-1 film 198.994 turn 0  -0 8257520
-moc-1037-1 film 198.994 skill 0 skill 25389.2 8232130
-moc-1037-1 film 207.511 turn 1  -0 8232130
-moc-1037-1 film 207.511 basic 1 basic 6077.9 8226050
-moc-1037-1 film 207.511 ab 1 rotiun -0 8226050
-moc-1037-1 film 227.594 turn 5  13116.8 8212930
-moc-1037-1 film 227.594 foe 5 Lumière noire -0 8211920
-moc-1037-1 film 227.594 foe 6 Flèche du torrent -0 8210900
-moc-1037-1 film 227.594 foe 7 Flèche du torrent -0 8210260
-moc-1037-1 film 227.594 foe 5 Icône de l'Éternuitée -0 9352190
-moc-1037-1 film 233.386 turn 4  6817.96 9345370
-moc-1037-1 film 233.386 foe 4 Balayage gauche ! -0 9345370
-moc-1037-1 film 233.386 foe 4 Répétitions -0 9345370
-moc-1037-1 film 250 cycle 18446744073709551615  -0 9345370
-moc-1037-1 film 268.593 turn 2  -0 9345370
-moc-1037-1 film 268.593 skill 2 skill -0 9345370
-moc-1037-1 film 280.204 turn 5  5292.61 9340080
-moc-1037-1 film 280.204 foe 5 Lumière noire -0 9339990
-moc-1037-1 film 280.204 foe 6 Flèche du torrent -0 9339990
-moc-1037-1 film 280.204 foe 7 Flèche du torrent -0 9339990
-moc-1037-1 film 280.204 foe 8 Flèche du torrent -0 9339990
-moc-1037-1 film 280.204 foe 9 Flèche du torrent -0 9339990
-moc-1037-1 film 280.204 foe 5 Prophétie de l'éclipse -0 9339990
-moc-1037-1 analyse advices [{"agree":1.0,"character":1218,"clear":5409.77,"effort":"cone","from":22000,"gain":0.0791424,"kind":"cone","owner":null,"to":23029},{"agree":0.888889,"character":1308,"clear":5702.21,"effort":"cone","from":21001,"gain":0.029363,"kind":"cone","owner":null,"to":23024}]
-moc-1037-1 analyse allies [{"assumed":true,"damage":2245170.0,"gaps":[],"healing":0.0,"id":1308,"kinds":[233472.0,244791.0,1637170.0,0.0,38571.1,91165.1,0.0,0.0,0.0,0.0],"lowest_hp":0.000359248,"rate":144849.0,"share":0.259853,"shielding":0.0,"turns":22,"ults":6,"wants":[["CriticalDamageBase",0.0125641],["CriticalChanceBase",0.0106565]]},{"assumed":true,"damage":1891290.0,"gaps":[],"healing":4229.08,"id":1218,"kinds":[41763.7,341535.0,663249.0,0.0,499311.0,345435.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000331517,"rate":122019.0,"share":0.218896,"shielding":0.0,"turns":26,"ults":20,"wants":[["CriticalChanceBase",0.0093059],["BreakDamageAddedRatioBase",0.00655807],["AttackAddedRatio",0.00654593]]},{"assumed":true,"damage":1013080.0,"gaps":[],"healing":0.0,"id":1303,"kinds":[28217.7,0.0,0.0,0.0,0.0,984865.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000212588,"rate":65360.2,"share":0.117253,"shielding":0.0,"turns":21,"ults":15,"wants":[["BreakDamageAddedRatioBase",0.0224232]]},{"assumed":true,"damage":804474.0,"gaps":[],"healing":375282.0,"id":1203,"kinds":[50776.9,0.0,753698.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000299329,"rate":51901.6,"share":0.093109,"shielding":0.0,"turns":24,"ults":22,"wants":[["AttackAddedRatio",0.00621266]]}]
-moc-1037-1 analyse best 5761.01
+moc-1037-1 film 43.687 ult 1 ult 15603.4 8150360
+moc-1037-1 film 44.765 turn 2  -0 8150360
+moc-1037-1 film 44.765 basic 2 basic 1212.24 8149150
+moc-1037-1 film 44.765 ult 2 ult -0 8149150
+moc-1037-1 film 52.609 turn 5  11368.8 8137780
+moc-1037-1 film 52.609 foe 5 Lumière noire -0 8133520
+moc-1037-1 film 52.609 foe 5 Icône de l'Éternuitée -0 9174710
+moc-1037-1 film 65.92 turn 3  -0 9174710
+moc-1037-1 film 65.92 skill 3 skill -0 9175840
+moc-1037-1 film 65.92 ab 3 fleur -0 9175840
+moc-1037-1 film 71.74 turn 4  11368.8 9164470
+moc-1037-1 film 71.74 foe 4 Tout casser ! -0 9160270
+moc-1037-1 film 71.74 ab 3 fleur -0 9160270
+moc-1037-1 film 72.362 turn 0  -0 9160270
+moc-1037-1 film 72.362 skill 0 skill 26010.3 9136570
+moc-1037-1 film 98.295 turn 1  -0 9136570
+moc-1037-1 film 98.295 ult 3 ult 23421.6 9113140
+moc-1037-1 film 98.295 ab 3 fleur -0 9115250
+moc-1037-1 film 98.295 skill 1 skill 27387.3 9115250
+moc-1037-1 film 98.295 ab 1 rotiun -0 9088390
+moc-1037-1 film 98.295 ult 0 ult 302301 8786610
+moc-1037-1 film 105.219 turn 5  11368.8 8775250
+moc-1037-1 film 105.219 foe 5 Lumière noire -0 8770990
+moc-1037-1 film 105.219 foe 6 Flèche du torrent -0 8770990
+moc-1037-1 film 105.219 foe 7 Flèche du torrent -0 8770990
+moc-1037-1 film 105.219 foe 5 Prophétie de l'éclipse -0 8770990
+moc-1037-1 film 119.374 turn 2  -0 8770990
+moc-1037-1 film 119.374 basic 2 basic 2202.67 8771280
+moc-1037-1 film 126.633 turn 0  -0 8771280
+moc-1037-1 film 126.633 skill 0 skill 32756.3 8739650
+moc-1037-1 film 130.14 turn 3  -0 8739650
+moc-1037-1 film 130.14 basic 3 basic 5309.93 8735620
+moc-1037-1 film 143.48 turn 4  33531.2 8702090
+moc-1037-1 film 150 cycle 18446744073709551615  -0 8556320
+moc-1037-1 film 157.828 turn 5  11368.8 8544960
+moc-1037-1 film 157.828 foe 5 Requiem ardent -0 8538570
+moc-1037-1 film 157.828 foe 6 Flèche du torrent -0 8535940
+moc-1037-1 film 157.828 foe 7 Flèche du torrent -0 8534290
+moc-1037-1 film 157.828 ult 2 ult -0 8534290
+moc-1037-1 film 175.994 turn 4  8938.66 8525350
+moc-1037-1 film 175.994 foe 4 Balayage droit ! -0 8525350
+moc-1037-1 film 175.994 foe 4 Hyper hype -0 8525350
+moc-1037-1 film 193.984 turn 2  -0 8525350
+moc-1037-1 film 193.984 skill 2 skill -0 8525350
+moc-1037-1 film 198.956 turn 5  4165.09 8521190
+moc-1037-1 film 198.956 foe 5 Lumière noire -0 8520220
+moc-1037-1 film 198.956 foe 6 Flèche du torrent -0 8519570
+moc-1037-1 film 198.956 foe 7 Flèche du torrent -0 8519230
+moc-1037-1 film 198.956 foe 5 Icône de l'Éternuitée -0 9671170
+moc-1037-1 analyse advices [{"agree":1.0,"character":1218,"clear":5283.96,"effort":"cone","from":22000,"gain":0.0905991,"kind":"cone","owner":null,"to":23029},{"agree":1.0,"character":1308,"clear":5576.37,"effort":"cone","from":21001,"gain":0.0402739,"kind":"cone","owner":null,"to":23024}]
+moc-1037-1 analyse allies [{"assumed":true,"damage":2235430.0,"gaps":[],"healing":66.9538,"id":1308,"kinds":[229525.0,241290.0,1634180.0,0.0,39274.9,91165.1,0.0,0.0,0.0,0.0],"lowest_hp":0.000359248,"rate":144221.0,"share":0.256854,"shielding":0.0,"turns":22,"ults":6,"wants":[["CriticalDamageBase",0.0154019],["CriticalChanceBase",0.0132979],["AttackAddedRatio",0.0076914],["DefenceAddedRatio",0.00605623],["HPAddedRatio",0.00573259]]},{"assumed":true,"damage":2053300.0,"gaps":[],"healing":4229.08,"id":1218,"kinds":[41763.7,341535.0,675694.0,0.0,648872.0,345435.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000331517,"rate":132471.0,"share":0.235927,"shielding":0.0,"turns":26,"ults":20,"wants":[["BreakDamageAddedRatioBase",0.0069776],["CriticalChanceBase",0.00594917]]},{"assumed":true,"damage":912525.0,"gaps":[],"healing":0.0,"id":1303,"kinds":[28132.2,0.0,0.0,0.0,0.0,884393.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000212588,"rate":58872.6,"share":0.10485,"shielding":0.0,"turns":21,"ults":15,"wants":[]},{"assumed":true,"damage":818068.0,"gaps":[],"healing":372445.0,"id":1203,"kinds":[50776.9,0.0,767291.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000299329,"rate":52778.6,"share":0.0939972,"shielding":0.0,"turns":24,"ults":22,"wants":[["CriticalChanceBase",0.00504322]]}]
+moc-1037-1 analyse best 5597.33
 moc-1037-1 analyse carry 1308
 moc-1037-1 analyse choice null
 moc-1037-1 analyse choices []
-moc-1037-1 analyse clear 5874.71
+moc-1037-1 analyse clear 5810.38
 moc-1037-1 analyse covered true
-moc-1037-1 analyse damage 8640140.0
+moc-1037-1 analyse damage 8703110.0
 moc-1037-1 analyse findings [{"character":1308,"kind":"element","resisted":1.0},{"breaks":25,"kind":"broken","share":0.464912}]
 moc-1037-1 analyse goal 550.0
 moc-1037-1 analyse hp 28012900.0
-moc-1037-1 analyse odds {"done":0.0272805,"rescues":[],"wins":0.0}
+moc-1037-1 analyse odds {"done":0.0193759,"rescues":[],"wins":0.0}
 moc-1037-1 analyse plan null
-moc-1037-1 analyse tests 1447
-moc-1037-1 analyse worst 6136.58
+moc-1037-1 analyse tests 1383
+moc-1037-1 analyse worst 6081.85
 pf-2028-2 combats 0/400 propres 0 temps None choix Some(3031366) carry 1413
 pf-2028-2 film 0 start 18446744073709551615  -0 7025690
 pf-2028-2 film 0 turn 4  -0 7025690

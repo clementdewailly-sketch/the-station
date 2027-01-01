@@ -140,6 +140,7 @@ impl<'a> Sim<'a> {
             gauge: 0.0,
             left: 0,
             guard: false,
+            stay: None,
             open: false,
         }
     }

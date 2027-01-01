@@ -773,7 +773,7 @@ char 1403 { role support vise skill soi      # Tribbie
 
 char 1303 { role support vise skill soi ult tous      # Ruan Mei
   tech { do skill }
-  var tone; var zone; var bloom
+  var tone; var zone
   use skill if tone <= 0
   use basic
   basic { hit one $1 atk }
@@ -783,7 +783,11 @@ char 1303 { role support vise skill soi ult tous      # Ruan Mei
   pass dmg $02.1 + (tr(3) ? max(0, min(0.36, floor((self.be - 1.2) / 0.1) * 0.06)) : 0), wbe $02.2 to allies if tone > 0
   pass pen $03.1, defign e(1) ? 0.2 : 0 to allies if zone > 0
   pass spd% $1 to mates
-  on break { shatter tgt $2 + (e(6) ? 2 : 0); if zone > 0 { shatter tgt $03.5; adv tgt -($03.3 * self.be + $03.4) } if e(4) { buff self be 1 dur 3 id rm4 } }
+  # Floraison incomplète : posée par les attaques dans la zone, elle joue quand l'ennemi va sortir de
+  # la Rupture, même si la zone a disparu, et une seule fois par Rupture.
+  on touch if zone > 0 && !has(tgt, bloom) && !has(tgt, eclos) { buff tgt mark id bloom }
+  on recover { if has(tgt, bloom) { drop tgt bloom; buff tgt mark id eclos; linger tgt $03.3 * self.be + $03.4; shatter tgt $03.5 } else { drop tgt eclos } }
+  on break { shatter tgt $2 + (e(6) ? 2 : 0); if e(4) { buff self be 1 dur 3 id rm4 } }
   t1 { pass be 0.2 to allies }
   e2 { pass atk% 0.4 to allies if tgt.broken }
 }
