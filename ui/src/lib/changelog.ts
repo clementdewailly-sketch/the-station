@@ -14,6 +14,16 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.17.0",
+    date: "1er janvier 2027",
+    notes: [
+      "Fiches de personnages : « Dans le calcul des dégâts » relu pour tout le monde. Chaque effet dit à qui il profite, les doublons ont disparu et les dégâts additionnels portent leur vrai nom.",
+      "Pionnière du Souvenir : les compétences de Mem sont maintenant sur sa fiche.",
+      "Ennemis : les boss récents, comme le Crâne divin de l'indulgence, ont leur image à la place d'une silhouette.",
+      "iPhone : la semaine de l'Univers parallèle se lit mieux sur un petit écran.",
+    ],
+  },
+  {
     version: "0.16.0",
     date: "30 décembre 2026",
     notes: [
