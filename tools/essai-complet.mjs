@@ -178,8 +178,9 @@ export async function tour({ page, send, wait, until, port }) {
   }
   await step("Composer une équipe", async () => {
     await open("Guerres des monnaies");
-    await page("document.querySelectorAll('main [role=tab]')[0].click()");
-    await wait(300);
+    // Par son nom : sur PC, le premier onglet est « En direct ».
+    await click("main [role=tab]", "Composer");
+    await until("onglet Composer", () => page("[...document.querySelectorAll('main button.primary')].some((b) => b.innerText.includes('Chercher'))"), 10);
     const start = Date.now();
     await click("main button.primary", "Chercher");
     await until("équipes proposées", () => page("document.querySelectorAll('main article').length"), 20);

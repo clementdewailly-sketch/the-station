@@ -140,6 +140,10 @@ impl<'a> Sim<'a> {
             gauge: 0.0,
             left: 0,
             guard: false,
+            stay: None,
+            slain: None,
+            auras: None,
+            used: false,
             open: false,
         }
     }
@@ -236,6 +240,9 @@ impl<'a> Sim<'a> {
         }
         for (e, me) in ents {
             for p in &e.passives {
+                if p.shown {
+                    self.auras.push(Aura { inst, me, sel: p.sel, cond: p.cond.clone() });
+                }
                 for m in &p.mods {
                     self.passives[m.stat as usize].push(PRef {
                         inst,

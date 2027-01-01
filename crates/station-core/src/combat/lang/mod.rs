@@ -100,10 +100,10 @@ stats! {
     Cr "cr", Cd "cd", Dmg "dmg", Pen "pen", DefIgn "defign",
     // Sur les ennemis.
     Vuln "vuln", DefDown "defdown", ResDown "resdown", DmgDown "dmgdown",
-    Be "be", Wbe "wbe", BrkDmg "brkdmg", SBreak "sbreak", NoWeak "noweak",
+    Be "be", Wbe "wbe", BrkDmg "brkdmg", SBreak "sbreak", SbHit "sbhit", NoWeak "noweak",
     Err "err", Ehr "ehr", Eres "eres", Ohb "ohb", InHeal "inheal", ShieldB "shieldb",
     // Chances de résister à un effet de contrôle.
-    Steady "steady",
+    Steady "steady", Hardy "hardy",
     True "true", Ela "elation", ElaConv "elaconv", Merry "merry", Mult "mult",
     Dr "dr", Aggro "aggro", AhaSpd "ahaspd", Exo "exo", Debt "debt",
     // La robustesse retirée compte aussi en super faille avant la rupture.

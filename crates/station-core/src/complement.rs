@@ -18,8 +18,12 @@ use crate::sheets::{ConeSheet, ExEidolon, Item, Sheet, SheetPack};
 pub const COMPLEMENT_FORMAT: u32 = 1;
 
 /// Hébergeurs d'où une image du complément peut venir.
-const IMAGE_HOSTS: &[&str] =
-    &["https://raw.githubusercontent.com/fribbels/hsr-optimizer/", "https://enka.network/ui/hsr/"];
+const IMAGE_HOSTS: &[&str] = &[
+    "https://raw.githubusercontent.com/fribbels/hsr-optimizer/",
+    "https://raw.githubusercontent.com/umaichanuwu/StarRailTextures/",
+    "https://enka.network/ui/hsr/",
+    "https://static.wikia.nocookie.net/houkai-star-rail/",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComplementInfo {

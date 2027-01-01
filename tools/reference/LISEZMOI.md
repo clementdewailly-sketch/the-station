@@ -87,7 +87,7 @@ Multiplicateurs identiques pour plus de 300 attaques ; les écarts restants vien
 que le wiki range avec l'attaque, et de versions différentes. Huit ennemis ont 0 de RÉS aux effets de base
 dans les tables et 10 à 20 % sur le wiki : les tables font foi ici, à vérifier en jeu.
 
-Personnages, cônes et ensembles, trois sources :
+Personnages, cônes et ensembles :
 
 - **Textes du jeu** : l'essai `every_number_of_the_texts_is_in_the_base` cherche dans la base chaque pourcentage et
   chaque nombre des textes (3 786) ; 13 exceptions, chacune expliquée dans l'essai.
@@ -95,8 +95,8 @@ Personnages, cônes et ensembles, trois sources :
 - **Wiki Fandom** (valeurs) : tous les personnages, environ 6 000 nombres, aucun désaccord. Il recopie les
   textes du jeu : il confirme une valeur, pas la façon de la comprendre. Pour les dix versions d'avant Novaflare,
   que Prydwen ne montre plus, il est la seule deuxième source ; leurs textes anglais ont été relus ligne à ligne.
-
-Les cônes et les ensembles n'ont que le jeu pour source.
+- **Cônes et ensembles** au wiki Fandom : 1 835 et 230 nombres. Deux désaccords, au rang 4 de Mushy Shroomy's
+  Adventures (20 au lieu de 18) et de Flickering Stars (106 au lieu de 108) : fautes du wiki, la progression des rangs le montre.
 
 ## Pièges
 

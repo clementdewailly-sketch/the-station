@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type PoolStats, type Pull } from "../lib/api";
   import { app } from "../lib/store.svelte";
-  import { pageTitle } from "../lib/format";
+  import { pageTitle, plural } from "../lib/format";
   import { openFile, saveFile } from "../lib/dialogs";
   import { jadesLeft, loadDone } from "../lib/achievements.svelte";
   import { warps } from "../lib/warps.svelte";
@@ -44,7 +44,7 @@
     busy = false;
     if (!r) return;
     for (const f of r) {
-      app.toast("ok", `${f.format}, UID ${f.uid} : ${f.report.added} saut(s) ajouté(s), ${f.report.already_known} déjà connu(s).`);
+      app.toast("ok", `${f.format}, UID ${f.uid} : ${plural(f.report.added, "saut")} ajouté${f.report.added > 1 ? "s" : ""}, ${f.report.already_known} déjà connu${f.report.already_known > 1 ? "s" : ""}.`);
     }
     if (r[0]) await app.savePrefs({ activeAccount: r[0].account.id });
     await app.refreshAccounts();

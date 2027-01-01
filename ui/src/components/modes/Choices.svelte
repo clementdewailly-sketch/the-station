@@ -41,7 +41,7 @@
   <div class="row"><Segmented label="Type de choix" bind:value={tab} options={tabs} /></div>
   {#if tab !== "companions"}
     <div class="row">
-      <SearchBox bind:value={search} label="Nom ou effet, en français ou en anglais" />
+      <SearchBox bind:value={search} label="Nom ou effet (FR ou EN)" />
       {#if tab === "strategies"}
         <Segmented label="Qualité" bind:value={quality} options={[{ id: "", label: "Toutes" }, ...(Object.entries(qualityNames) as [Quality, string][]).map(([id, label]) => ({ id, label }))]} />
         <select aria-label="Plan" bind:value={plane}><option value={0}>Tous les plans</option>{#each [1, 2, 3] as n (n)}<option value={n}>Plan {n}</option>{/each}</select>

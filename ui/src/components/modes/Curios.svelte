@@ -23,7 +23,7 @@
 </script>
 
 <div class="stack all">
-  <div class="row"><SearchBox bind:value={search} label="Nom ou effet, en français ou en anglais" /><Segmented label="Type" bind:value={kind} {options} /><span class="small dim num">{curios.length + wonders.length}</span></div>
+  <div class="row"><SearchBox bind:value={search} label="Nom ou effet (FR ou EN)" /><Segmented label="Type" bind:value={kind} {options} /><span class="small dim num">{curios.length + wonders.length}</span></div>
   {#if curios.length}
     <div class="grid" style:--min="330px">
       {#each curios as c (c.id)}

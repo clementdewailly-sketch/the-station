@@ -127,7 +127,7 @@ struct Unit {
     /// DÉF de base d'un ennemi.
     def: f64,
     weak: u8,
-    implants: Vec<(u8, i32)>,
+    implants: Vec<(u8, i32, usize)>,
     res: [f64; 7],
     tough: f64,
     max_tough: f64,
@@ -152,6 +152,14 @@ struct Unit {
     left: u32,
     /// Faiblesses protégées : la robustesse ne baisse pas.
     guard: bool,
+    /// Sortie de Rupture repoussée : part d'action avant le prochain tour.
+    stay: Option<f64>,
+    /// Qui lui a porté le coup fatal, et avec quel type d'attaque.
+    slain: Option<(usize, Mask)>,
+    /// Auras (`pass shown`) portées, un bit chacune ; rien tant que l'ennemi vient d'arriver.
+    auras: Option<u32>,
+    /// Son action de ce tour est déjà prise.
+    used: bool,
     /// DGT subis augmentés jusqu'à la fin de la faille.
     open: bool,
 }
@@ -175,6 +183,14 @@ struct PRef {
     dynamic: bool,
     /// Complète un taux critique en le lisant.
     fills_cr: bool,
+}
+
+/// Aura qui compte comme un affaiblissement chez l'ennemi tant que sa condition tient.
+struct Aura {
+    inst: usize,
+    me: usize,
+    sel: Sel,
+    cond: Option<Expr>,
 }
 
 struct HRef {
@@ -209,7 +225,7 @@ struct Ctx {
 }
 
 /// Action en cours : robustesse encore à appliquer, ce qui a été touché.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Action {
     single: f64,
     aoe: f64,
@@ -217,6 +233,8 @@ struct Action {
     hit_mask: u32,
     is_attack: bool,
     debuffed: bool,
+    /// Robustesse retirée à un ennemi déjà brisé : (auteur, ennemi, élément, montant, étiquettes).
+    spent: Vec<(usize, usize, u8, f64, Mask)>,
 }
 
 /// Compétence prête à l'emploi.
@@ -386,6 +404,7 @@ pub struct Sim<'a> {
     units: Vec<Unit>,
     insts: Vec<Inst>,
     passives: Vec<Vec<PRef>>,
+    auras: Vec<Aura>,
     /// Conversions de stats en cours de calcul, pour ne pas tourner en rond.
     busy: std::cell::Cell<[u32; 3]>,
     handlers: Vec<Vec<HRef>>,
@@ -405,7 +424,8 @@ pub struct Sim<'a> {
     queue: Vec<usize>,
     wave_left: usize,
     punch: f64,
-    extras: Vec<usize>,
+    /// Tours supplémentaires en attente ; le booléen dit si le kit y permet l'ultime de l'unité.
+    extras: Vec<(usize, bool)>,
     current: usize,
     action: Action,
     depth: u32,
@@ -445,6 +465,8 @@ pub struct Sim<'a> {
     last_skill: Vec<Option<Ready>>,
     /// Dégâts déjà infligés au début du dernier instant d'Aha.
     aha_from: f64,
+    /// Nom du dégât sur la durée en train d'agir.
+    ticking: u16,
     /// Tirages au sort ; 0 : tout compte pour sa moyenne.
     dice: u64,
     /// Graine et rang des tirages propres aux kits (`rand`).
@@ -561,6 +583,7 @@ impl<'a> Sim<'a> {
             insts: Vec::new(),
             busy: std::cell::Cell::new([0; 3]),
             passives: (0..N_STATS).map(|_| Vec::new()).collect(),
+            auras: Vec::new(),
             handlers: (0..N_EVENTS).map(|_| Vec::new()).collect(),
             plays: Vec::new(),
             ult_if: Vec::new(),
@@ -598,6 +621,7 @@ impl<'a> Sim<'a> {
             lost: false,
             gratis: false,
             aha_from: 0.0,
+            ticking: 0,
             dice: 0,
             fortune: (0, Default::default()),
             crits: None,

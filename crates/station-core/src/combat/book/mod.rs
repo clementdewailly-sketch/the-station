@@ -243,7 +243,8 @@ impl Book {
             let s = b.sym(n);
             let base = b.sym(n.split('~').next().unwrap_or(n));
             let mut m = b.modifier(base, j);
-            m.bad = b.book.titles.get(n).or_else(|| b.book.titles.get(n.split('~').next()?)).is_some_and(|t| t.1 == 1);
+            let kind = b.book.titles.get(n).or_else(|| b.book.titles.get(n.split('~').next()?)).map_or(0, |t| t.1);
+            (m.bad, m.good) = (kind == 1, kind == 3);
             b.book.modifiers.insert(s, Arc::new(m));
             parts.insert((2, s), b.take());
         }

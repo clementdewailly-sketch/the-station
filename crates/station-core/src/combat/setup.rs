@@ -343,18 +343,17 @@ pub fn skill_level(v: &Variant, b: &Build, skill: u32) -> usize {
 }
 
 /// Identifiant complet d'une compétence à partir de son suffixe.
-pub fn skill_id(sheet: &Sheet, suffix: u32) -> u32 {
+pub fn skill_id(sheet: &Sheet, original: bool, suffix: u32) -> u32 {
     if suffix >= 100 {
         return 1_000_000 + sheet.id * 100 + suffix - 100;
     }
-    let base = if sheet.enhanced.is_some() { 10_000 + sheet.id } else { sheet.id };
-    base * 100 + suffix
+    sheet.prefix(original) * 100 + suffix
 }
 
 /// Stats hors combat : base, cône, traces et reliques.
 pub fn statics(d: &Data, b: &Build) -> Option<Statics> {
     let sheet = d.sheets.character(b.character)?;
-    let v = sheet.latest();
+    let v = sheet.version(b.original);
     let level = b.level.clamp(1, 80);
     let [hp, atk, def] = sheet.base_stats(level, b.promotion.max(promotion_for(level)))?;
     let mut st = Statics { base_atk: atk, base_hp: hp, base_def: def, base_spd: sheet.speed, ..Default::default() };
@@ -448,7 +447,7 @@ fn same_path(d: &Data, character: u32, cone: u32) -> bool {
 pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
     let sheet = d.sheets.character(b.character)?;
     let info = d.catalogue.character(b.character)?;
-    let v = sheet.latest();
+    let v = sheet.version(b.original);
     let param = |suffix: u32, i: u8| {
         // 900 : l'Ex-eidolon, qui n'a pas de niveaux.
         if suffix == 900 {
@@ -456,18 +455,18 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
         }
         // 929 : la compétence 29 (Ascension de l'Allégresse) renforcée par l'eidolon 2 d'Aha.
         let (suffix, boosted) = if suffix == 929 { (29, true) } else { (suffix, false) };
-        let id = skill_id(sheet, suffix);
+        let id = skill_id(sheet, b.original, suffix);
         let Some(s) = v.skills.iter().find(|s| s.id == id) else {
             // La source ne décrit le mnémesprit du Pionnier que pour une de ses deux formes.
             let twin = d.sheets.character(b.character.checked_sub(1).filter(|t| *t >= 8000)?)?;
-            let s = twin.latest().skills.iter().find(|s| s.id == skill_id(twin, suffix))?;
+            let s = twin.latest().skills.iter().find(|s| s.id == skill_id(twin, false, suffix))?;
             let level = b.point_level(s.point + 1000, 6, (0, 0)).max(1) as usize;
             return s.params.get(level - 1)?.get((i as usize).checked_sub(1)?).copied();
         };
         let level = if boosted { 2 } else { skill_level(v, b, id) };
         s.params.get(level - 1)?.get((i as usize).checked_sub(1)?).copied()
     };
-    let base = if sheet.enhanced.is_some() { 10_000 + sheet.id } else { sheet.id };
+    let base = sheet.prefix(b.original);
     let trace = |k: u32| {
         v.points.iter().find(|p| p.id == base * 1000 + 100 + k).is_some_and(|p| {
             let need = p.levels.first().map_or((0, 0), |l| (l.promotion, l.level));
@@ -483,10 +482,8 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
         pieces: 0,
     };
     let mut gaps = Vec::new();
-    if b.original && sheet.enhanced.is_some() {
-        gaps.push("Novaflare désactivé en jeu : la simulation joue quand même la version renforcée.".into());
-    }
-    let found = d.library.scripts.get(&(Kind::Character, b.character));
+    let kind = if b.original && sheet.enhanced.is_some() { Kind::Former } else { Kind::Character };
+    let found = d.library.scripts.get(&(kind, b.character));
     let kit = match found {
         Some(s) => {
             gaps.extend(s.notes.iter().cloned());
@@ -526,7 +523,7 @@ pub fn fighter(d: &Data, b: &Build) -> Option<Fighter> {
             .abilities
             .iter()
             .map(|a| {
-                let i = (a.skill > 0).then(|| d.skills.get(&skill_id(sheet, a.skill))).flatten();
+                let i = (a.skill > 0).then(|| d.skills.get(&skill_id(sheet, b.original, a.skill))).flatten();
                 let i = i.cloned().unwrap_or_default();
                 Ready::new(
                     a.name,

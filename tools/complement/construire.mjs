@@ -343,6 +343,21 @@ function leSucces(a) {
 // Images : Fribbels les reprend souvent dès la sortie, Enka pour le reste
 // ---------------------------------------------------------------------------
 
+const TEXTURES = `${RAW}/umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput`;
+/** Ennemis récents que la source des textures n'a pas encore : images du wiki Fandom, tant qu'elles manquent. */
+async function imagesEnnemis(images) {
+  const wiki = JSON.parse(readFileSync(new URL("./images-ennemis.json", import.meta.url), "utf8"));
+  const absente = async (u) => (await fetch(u, { method: "HEAD" }).catch(() => null))?.status === 404;
+  await Promise.all(Object.entries(wiki).map(async ([icone, adresse]) => {
+    if (await absente(`${TEXTURES}/monsterroundicon/${icone}.png`)) images[`monster/icon/${icone}.png`] = [`${adresse}/revision/latest/scale-to-width-down/160`];
+    if (await absente(`${TEXTURES}/monsterfigure/${icone}.png`)) images[`monster/figure/${icone}.png`] = [`${adresse}/revision/latest/scale-to-width-down/640`];
+  }));
+  // StarRailRes n'a pas l'emblème de cette Voie, qu'aucun personnage ne suit.
+  images["icon/path/Propagation.png"] = ["https://static.wikia.nocookie.net/houkai-star-rail/images/a/a0/Path_Propagation.png/revision/latest/scale-to-width-down/128"];
+  // Deux versions de la Lance de glace, une seule image ronde.
+  images["monster/icon/Monster_1002012.png"] = [`${TEXTURES}/monsterroundicon/Monster_1002011.png`];
+}
+
 /** Garde les adresses qui répondent. Un hébergeur injoignable d'ici n'est pas écarté : l'app essaiera. */
 async function verifierImages(images) {
   const injoignables = new Set();
@@ -458,6 +473,7 @@ async function main() {
     return { id, name: net(texte(o.ItemName)), rarity: RARETES[o.Rarity], icon };
   });
   const ex = exEidolons(Object.values(await duJeu("AvatarExRankConfig")), jeu, images);
+  await imagesEnnemis(images);
   await verifierImages(images);
 
   // Noms anglais, pour la lecture à l'écran : tout ce que noms-en.json n'a pas,

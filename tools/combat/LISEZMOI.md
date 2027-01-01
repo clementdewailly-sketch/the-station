@@ -46,7 +46,18 @@ char 1015 { role dps
 - Ascension de l'Allégresse : `has(self, faces)` ; ses valeurs sont celles de la compétence 29 (`$29.x`), et `$929.x` donne les mêmes renforcées par l'eidolon 2 d'Aha (marque `faces2`).
 - `pass debt x to foes` (Dette d'Allégresse) : l'ennemi commence chaque nouvelle phase avec une part `x` de ses PV en moins.
 - `stage NOM [on cible]` : pose la marque que le script d'un boss cherche, pour qu'il applique lui-même l'effet de mode (`3110018`, `3110019`, `3033096`). Le nom se lit dans `BattleEventAbility` ou `StrongChallengeEX_Environment_Ability`.
+- `on recover` : un ennemi (`tgt`) va sortir de l'état de Rupture ; `linger tgt x` l'y laisse, lui fait perdre ce tour et le fait rejouer après `x` d'action (Floraison incomplète de Ruan Mei).
 - `on phase` : un ennemi (`tgt`) change de phase.
+- `on arrive` : un ennemi (`tgt`) entre en renfort, sa vague déjà commencée, ou invoqué. « Lorsqu'une cible ennemie entre en combat » s'écrit donc `on start`, `on wave` et `on arrive`.
+- `former <id> { … }`, après le bloc `char` : le kit d'avant Novaflare, joué quand le joueur l'a désactivé. Ses paramètres viennent des fiches d'origine.
+- `pass shown … to foes if …` : aura que le jeu montre comme un affaiblissement (`StatusType` = `Debuff` dans `AvatarStatusConfig.json`). Elle compte dans `ndebuff`, et son déploiement donne un point à Achéron. La condition doit dire quand l'aura est là, pas la valeur. `pass shown to foes if …` : une marque sans autre effet.
+- Une Faiblesse posée (`implant`) n'est pas un affaiblissement par elle-même : ajouter `debuff … mark` quand la table la montre ainsi (Luciole, Boothill, Phaïnon). `unplant sel` retire celles que le porteur a posées.
+- Une marque dont le nom commence par `compte_` est un compteur du kit : elle ne compte pas comme affaiblissement.
+- `adj` vu d'un allié : ses voisins dans l'ordre de l'équipe.
+- Dans un combat « moyen », une marque posée avec `chance` l'est ou non, aussi souvent que dans le jeu ; un effet chiffré est posé en proportion.
+- `on kill` : `src` est l'auteur du coup fatal et `is(…)` lit son attaque.
+- L'énergie d'une attaque qui rebondit est donnée à chaque rebond (`SPBase` de chaque coup) : la compter dans `en`. Un `hit rnd` placé après `hit one` ne retire pas de robustesse sans `t`.
+- `OnAfterHit` se produit à chaque coup, fraction comprise : écrire le nombre de coups, ou `on harm`.
 - Effets laissés par une rupture : `faille_saignement`, `faille_brulure`, `faille_gel`, `faille_choc`, `faille_erosion`, `faille_enchevetrement`, `faille_emprisonnement`. Posés par le moteur, ils comptent comme des affaiblissements ; un kit peut les lire avec `stk(tgt, faille_gel)`.
 - Une attaque qui se relance elle-même doit fermer sa porte avant de partir (`busy = 1; do …; busy = 0`, voir Mydei). Une chaîne de plus de 16 réactions est coupée et signalée dans les accrocs du combat (« réactions en chaîne trop longues »).
 - Durées : un effet vieillit au début du tour de son porteur sans compter le tour de pose. `now` après `dur` : le tour de pose compte ; `early` : retiré au début du tour, avant d'agir (`LifeStepMoment` du script). `adv 9` = « agit immédiatement ».
@@ -59,7 +70,15 @@ char 1015 { role dps
 - Avant d'écrire un facteur, lire sa condition dans le script (`ModifyDamageData`, `ByAttackType`) : `Attacker_AllDamageTypeAddedRatio` = `dmg`, `Defender_AllDamageTypeTakenRatio` = `vuln` (même posé par l'attaquant), `Attacker_BaseDamageMultiRatio` et `IndependentDamageAddedRatio` = `mult`, `BreakDamageExtraAddedRatio` = `brkdmg`. Le tableau facteur par type de dégâts est dans `tests/facteurs.rs`.
 - `self.givers` : nombre d’alliés dont au moins un bonus agit sur l’unité (première trace d’Ellen).
 - `nbroken` : ennemis en état de Rupture. `u.baseatk` : ATQ de base, que les bonus en pourcentage multiplient. `on dottick if is(Fire)` : l'élément du dégât sur la durée se lit comme une étiquette.
-- `bounce n { … }` : comme `repeat`, mais chaque passage vise un ennemi debout tiré au hasard ; `one`, `adj` et `tgt` suivent alors cette cible. À prendre plutôt que `hit rnd … x n` dès qu'un coup touche aussi les voisins ou pose un effet. La robustesse de chaque coup se donne avec `t`. `maxstk(nom)` : plus grand nombre de cumuls parmi les ennemis. `hit … among` : seulement les ennemis que l'attaque vient de toucher.
+- `bounce n { … }` : comme `repeat`, mais chaque passage vise un ennemi debout tiré au hasard ; `one`, `adj` et `tgt` suivent alors cette cible. À prendre plutôt que `hit rnd … x n` dès qu'un coup touche aussi les voisins ou pose un effet. La robustesse de chaque coup se donne avec `t`. `maxstk(nom)` : plus grand nombre de cumuls parmi les ennemis. `hit … among` : seulement les ennemis que l'attaque vient de toucher. `bounce n sel { … }` tire parmi d’autres cibles (`adj` : un voisin au hasard).
+- `each sel { … }` joue le bloc une fois par cible, `tgt` étant chacune à son tour : une probabilité ou un compte propre à chaque ennemi s’écrit ainsi.
+- Un nombre négatif après `add` retire des cumuls ; à zéro, l’effet s’en va. `strip sel n` dissipe n bonus d’un ennemi, `u.nbuff` les compte (type 3 de `MonsterStatusConfig`).
+- Rupture extrême : `sbreak` tombe une fois par attaque, à la fin ; `sbhit` coup par coup (Rappa, suivi du Dahlia). `endattack` la fait tomber avant que le kit retire ses bonus passagers (Luciole).
+- `extra self free` : tour supplémentaire pendant lequel l’unité peut lancer son ultime ; sans `free`, il attend la fin (`OnPhase1` absent). `passtour sel` : l’unité a déjà pris son action de ce tour (compétence de soutien de Himeko • Nova).
+- `timer nom now spd …` : ce compte à rebours agit tout de suite, puis suit sa VIT, relue à chaque tour (Phaïnon).
+- `debuff … mark id provoc_nom` : l’ennemi ne vise plus que le lanceur. `hardy` : chances de résister à un dégât sur la durée, comme `steady` pour les contrôles. `id roti_nom` compte comme une brûlure et suit sa résistance.
+- `on afflict` : un affaiblissement vient d’être posé (`src` le pose, `tgt` le reçoit), à chaque pose ; `u.mydebuff` : nombre de ceux du porteur. `ticked(nom)` dans `on dottick` : ce dégât-là vient d’agir.
+- Les variables ne descendent jamais sous zéro : ne pas compter à rebours au-delà.
 - `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.
 - Contrôles : `debuff … mark id gele_nom dur 1 chance p` fait perdre son tour à l'ennemi ; un nom qui commence par `prison` suit la résistance à l'emprisonnement. `chance` tient compte des résistances propres de l'ennemi, aussi pour `dot`.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang/tree.rs`.
@@ -72,7 +91,7 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 - Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
 - Cible principale (`main_foe`, `engine/values.rs`) : l'ennemi qui a le plus de PV. Exception : si la robustesse du boss est verrouillée, on vise d'abord ceux dont les scripts l'entament (`Beast::lever`, lu dans `DamageStance`), à condition d'avoir l'élément qui les brise.
 - Dans un effet, une variable sans cible appartient au porteur de l'effet, puis à celui qui l'a posé.
-- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Deux personnages n'en ont pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat, et March 7th (Préservation), dont le gel n'agit pas sur les boss (le gel posé par l'équipe n'est pas simulé).
+- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Un seul n'en a pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat.
 
 `live.rs` joue 400 combats avec de vrais tirages, choisit la façon de jouer qui gagne le plus, puis rend une victoire typique (ou une défaite typique) image par image pour l'écran « Regarder le combat ».
 
@@ -123,7 +142,7 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 ## Limites connues
 
-- Seuls le gel, l'emprisonnement et les dégâts sur la durée posés par les kits suivent la résistance propre à leur type ; les autres affaiblissements ne regardent que la RÉS aux effets.
+- Résistances propres à un type : le jeu n'en donne aux ennemis que pour les contrôles (gel, emprisonnement, enchevêtrement), la brûlure, l'érosion et le choc. Les autres affaiblissements ne regardent que la RÉS aux effets ; ce n'est pas une simplification.
 - Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
 - Barres multiples : vider une barre qui n'est pas la dernière donne ses dégâts de rupture, sans retard ni malus.
@@ -139,7 +158,8 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 - Relevé du 24 décembre 2026, Arbitrage, sans eidolon : 18 équipes sur 22 à moins de 40 % d'écart (en échelle logarithmique, moyenne 0,27). Restent trop lentes : Luciole sans soigneur (×1,9), Himeko Nova avec Welt (×1,5 et ×1,6).
 - Relevé du 28 décembre 2026, Ombre 3022, test `classement` : avec des reliques moyennes (`QUALITE=3`, par défaut, comme l'app pour un personnage absent du compte), corrélation 0,94 / 0,84 / 0,83 et temps médian 0,89 fois celui des joueurs. Avec d'excellentes reliques (`QUALITE=5`), 0,93 / 0,60 / 0,86 et 0,76 fois : les joueurs relevés n'ont pas tous un équipement parfait.
 - Avant de chercher une erreur dans une équipe trop lente, la rejouer avec des eidolons : `BUILDS=fichier.json` contenant `{"1310":{"eidolon":2}}`. Avec l'eidolon 2 des attaquants, Luciole passe à ×1,3 et les équipes de Himeko Nova avec Welt tombent entre ×1,0 et ×1,1 ; avec l'eidolon 1 pour tous, 18 équipes sur 22 deviennent plus rapides que la moyenne publique. L'écart restant tient donc en bonne partie à la composition des joueurs relevés.
-- Aiôn ★ Aha reste trop rapide (×0,6 et ×0,8). Son kit suit les scripts du jeu, et la moyenne publique la place derrière le Pionnier de l'Allégresse, ce qui laisse penser à un échantillon peu représentatif : à vérifier sur un vrai combat.
+- Aiôn ★ Aha, relevé du 1er janvier 2027, Ombre 3022 : ses équipes font 0,71 fois le temps des joueurs au premier combat, comme les équipes d'Allégresse sans elle (0,69), et 1,03 fois au troisième. L'écart ne vient donc pas de son kit. Face aux combats filmés : 142 à 169 contre 183 (avant le dernier lot), et 247 à 339 selon l’effet choisi contre moins de 300.
+- Ombre 3022, deuxième combat, 1er janvier 2027 : la corrélation passe de 0,79 à 0,73 à cause de deux équipes de Huohuo (Saber 23 % plus rapide, Archer 8 %). Son talent rend un point d'énergie par soin et ne s'arrête plus au sixième : c'est le script.
 
 - Relevé du 29 décembre 2026, Fiction pure 2027 (`fictions`, voir `tools/fiabilite/LISEZMOI.md`) : score simulé 0,83 / 1,00 / 0,90 fois celui des joueurs sans eidolon, corrélation 0,46 / 0,81 / 0,89, sans aucun réglage. Le premier combat classe donc moins bien les équipes que les deux autres.
 

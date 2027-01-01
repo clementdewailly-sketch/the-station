@@ -65,15 +65,15 @@ impl<'a> Sim<'a> {
 
     pub(super) fn stmt(&mut self, s: &Stmt, c: &Ctx) {
         match s {
-            Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Bounce { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. }
+            Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Bounce { .. } | Stmt::Each { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. } | Stmt::Used { .. }
             | Stmt::Again { .. } | Stmt::Aha { .. } | Stmt::AhaAdv { .. } | Stmt::Els { .. }
             | Stmt::FreeUlt { .. } | Stmt::Summon { .. } | Stmt::Dismiss { .. } | Stmt::Away { .. }
             | Stmt::Pause { .. } | Stmt::Stage { .. } => self.stmt_flow(s, c),
-            Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. }
-            | Stmt::Tough { .. } | Stmt::Shatter { .. } => self.stmt_hit(s, c),
-            Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
+            Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. } | Stmt::Unplant { .. }
+            | Stmt::Tough { .. } | Stmt::Shatter { .. } | Stmt::EndAttack => self.stmt_hit(s, c),
+            Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Stay { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
             | Stmt::Sp { .. } | Stmt::SpMax { .. } | Stmt::Spent { .. } | Stmt::Mend { .. } | Stmt::Heal { .. } | Stmt::Shield { .. }
-            | Stmt::Absorb { .. } | Stmt::Suffer { .. } | Stmt::Cleanse { .. } | Stmt::Ward { .. }
+            | Stmt::Absorb { .. } | Stmt::Suffer { .. } | Stmt::Cleanse { .. } | Stmt::Strip { .. } | Stmt::Ward { .. }
             | Stmt::Lose { .. } | Stmt::Punch { .. } | Stmt::Banger { .. } => self.stmt_support(s, c),
         }
     }
@@ -101,18 +101,24 @@ impl<'a> Sim<'a> {
                     self.run_block(body, c);
                 }
             }
-            Stmt::Bounce { n, body } => {
+            Stmt::Bounce { n, sel, body } => {
                 let n = self.eval(n, c).round().clamp(0.0, 60.0) as u32;
                 for _ in 0..n {
                     // Un ennemi à terre n'est plus visé tant qu'il en reste un debout.
-                    let mut up: Vec<usize> = self.foes().filter(|&f| self.units[f].hp > 0.0).collect();
+                    let all = self.select(*sel, c);
+                    let mut up: Vec<usize> = all.iter().filter(|&f| self.units[f].hp > 0.0).collect();
                     if up.is_empty() {
-                        up = self.foes().collect();
+                        up = all.iter().collect();
                     }
                     if up.is_empty() {
                         return;
                     }
                     let f = up[((self.luck() * up.len() as f64) as usize).min(up.len() - 1)];
+                    self.run_block(body, &Ctx { tgt: f, u: f, ..*c });
+                }
+            }
+            Stmt::Each { sel, body } => {
+                for f in self.select(*sel, c).iter() {
                     self.run_block(body, &Ctx { tgt: f, u: f, ..*c });
                 }
             }
@@ -130,11 +136,16 @@ impl<'a> Sim<'a> {
                 let who = if self.units[me].timer { self.units[me].owner } else { me };
                 self.perform_named(who, *ab, tgt, 0.0, 1.0);
             }
-            Stmt::Extra { sel } => {
+            Stmt::Extra { sel, free } => {
                 for u in self.select(*sel, c).iter() {
                     if self.extras.len() < 6 {
-                        self.extras.push(u);
+                        self.extras.push((u, *free));
                     }
+                }
+            }
+            Stmt::Used { sel } => {
+                for u in self.select(*sel, c).iter() {
+                    self.units[u].used = true;
                 }
             }
             Stmt::Summon { memo } => self.summon(c, *memo),
@@ -280,8 +291,21 @@ impl<'a> Sim<'a> {
                     }
                     return;
                 }
-                // En moyenne aussi, un rebond ne vise que des ennemis encore debout.
-                if *sel == Sel::Rnd {
+                // En moyenne aussi, un rebond ne vise que des ennemis encore debout, relus à chaque rebond.
+                if *sel == Sel::Rnd && times > 1.0 && targets.n > 1 {
+                    let mut left = times;
+                    while left > 1e-9 {
+                        let mut one = s.clone();
+                        if let Stmt::Hit { times, .. } = &mut one {
+                            *times = Some(Expr::Num(left.min(1.0)));
+                        }
+                        self.stmt_hit(&one, &c);
+                        left -= 1.0;
+                    }
+                    return;
+                }
+                // Un total à partager ne l'est qu'entre les ennemis encore debout.
+                if matches!(sel, Sel::Rnd | Sel::Split) {
                     let mut up = Set16::new();
                     targets.iter().filter(|&f| self.units[f].hp > 0.0).for_each(|f| up.push(f));
                     if up.n > 0 {
@@ -366,6 +390,7 @@ impl<'a> Sim<'a> {
                     } else {
                         unit.dots.push(Dot { id: *id, src: c.me, el, mult: m, scale: *scale, dur, stacks: add.min(max) });
                     }
+                    self.fire(Event::Afflict, c.me, u, 1.0, 1.0, 0.0, 0);
                 }
             }
             Stmt::Proc { sel, frac, id } => {
@@ -383,6 +408,7 @@ impl<'a> Sim<'a> {
                     let dots = self.units[u].dots.clone();
                     for d in dots.iter().filter(|d| d.lasting() && id.is_none_or(|i| i == d.id)) {
                         self.tick_dot(u, d, k);
+                        self.ticking = d.id;
                         self.fire(Event::DotTick, d.src, u, 0.0, share, 0.0, tag::DOT | tag::element(d.el));
                     }
                 }
@@ -422,12 +448,22 @@ impl<'a> Sim<'a> {
                     } else {
                         own
                     };
+                    let me = c.me;
                     let imp = &mut self.units[u].implants;
                     match imp.iter_mut().find(|i| i.0 == el) {
                         Some(i) => i.1 = i.1.max(dur),
-                        None => imp.push((el, dur)),
+                        None => imp.push((el, dur, me)),
                     }
                     self.fire(Event::Implant, c.me, u, 1.0, 1.0, 0.0, tag::element(el));
+                }
+            }
+            Stmt::Unplant { sel } => {
+                let mut c = *c;
+                if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
+                    c.tgt = self.main_foe(c.me);
+                }
+                for u in self.select(*sel, &c).iter() {
+                    self.units[u].implants.retain(|i| i.2 != c.me);
                 }
             }
             Stmt::Tough { sel, filter, n, fixed } => {
@@ -446,6 +482,7 @@ impl<'a> Sim<'a> {
                     self.erode(a, u, n, el, &c, *fixed);
                 }
             }
+            Stmt::EndAttack => self.super_break(c),
             Stmt::Shatter { sel, mult, upto } => {
                 let mut c = *c;
                 if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
@@ -491,15 +528,26 @@ impl<'a> Sim<'a> {
                         // Combat moyen : un contrôle a lieu en entier ou pas du tout.
                         if hold.is_some() {
                             p = p.round();
+                        } else if self.dice == 0 && mods.iter().all(|m| m.stat == Stat::Mark) {
+                            // Une marque est posée ou non : tirage régulier, aussi souvent que dans le jeu.
+                            p = (self.luck() < p) as u8 as f64;
                         }
                     }
-                    if p <= 0.0 || add <= 0.0 {
+                    if add < 0.0 {
+                        // Un nombre négatif retire des cumuls.
+                        self.shed(u, *id, -add);
+                        continue;
+                    }
+                    if p <= 0.0 || add == 0.0 {
                         continue;
                     }
                     let vals: Vec<_> = mods.iter().map(|m| (m.stat, m.mask, self.eval(&m.value, &uc) * p)).collect();
                     self.apply(u, *id, c.me, dur, *tick, add, max, *own, *debuff, vals);
                     if *debuff {
-                        self.action.debuffed = true;
+                        if !self.names.silent(*id) {
+                            self.action.debuffed = true;
+                            self.fire(Event::Afflict, c.me, u, 1.0, 1.0, 0.0, 0);
+                        }
                     }
                 }
             }
@@ -518,6 +566,11 @@ impl<'a> Sim<'a> {
                             e.dur += n;
                         }
                     }
+                }
+            }
+            Stmt::Stay { sel, by } => {
+                for u in self.select(*sel, c).iter() {
+                    self.units[u].stay = Some(self.eval(by, &Ctx { u, ..*c }));
                 }
             }
             Stmt::Adv { sel, filter, by } => {
@@ -604,6 +657,13 @@ impl<'a> Sim<'a> {
                     self.cleanse(u, n as usize);
                 }
             }
+            Stmt::Strip { sel, n } => {
+                let foe0 = self.foe0;
+                for u in self.select(*sel, c).iter().filter(|&u| u >= foe0) {
+                    let n = self.eval(n, &Ctx { u, ..*c });
+                    self.strip(u, n as usize);
+                }
+            }
             Stmt::Ward { sel, n, team } => {
                 for u in self.select(*sel, c).iter() {
                     let n = self.eval(n, &Ctx { u, ..*c });
@@ -648,6 +708,8 @@ pub(super) fn control(name: &str) -> Option<u8> {
     match name {
         n if n.starts_with("gele") => Some(2),
         n if n.starts_with("prison") => Some(6),
+        // Les Charbons ardents de Jiaoqiu comptent comme une brûlure.
+        n if n.starts_with("roti") => Some(1),
         _ => None,
     }
 }

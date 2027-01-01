@@ -53,7 +53,12 @@ impl<'a> Sim<'a> {
         if u >= self.foe0 || !self.is_dark(c.caster) {
             return false;
         }
-        if self.book().modifier(c.beast, name).is_none_or(|m| m.flags & flag::CTRL == 0) {
+        let Some(flags) = self.book().modifier(c.beast, name).map(|m| m.flags) else { return false };
+        if flags & flag::DOT != 0 {
+            let hardy = self.stat(u, Stat::Hardy, &self.ctx(0, u));
+            return hardy > 0.0 && self.fate() < hardy;
+        }
+        if flags & flag::CTRL == 0 {
             return false;
         }
         let steady = self.stat(u, Stat::Steady, &self.ctx(0, u));
@@ -82,6 +87,20 @@ impl<'a> Sim<'a> {
             let Some(uid) = last else { return };
             self.fire_mark(u, uid, On::Dispel, Ev::of(u));
             self.detach(u, uid);
+        }
+    }
+
+    pub(in crate::combat::engine) fn boons(&self, f: usize) -> usize {
+        self.souls[f].marks.iter().filter(|m| m.def.good && !m.dying).count()
+    }
+
+    /// Une capacité dissipe des bonus d'un ennemi, les plus récents d'abord.
+    pub(in crate::combat::engine) fn strip(&mut self, f: usize, n: usize) {
+        for _ in 0..n {
+            let last = self.souls[f].marks.iter().filter(|m| m.def.good && !m.dying).map(|m| m.uid).max();
+            let Some(uid) = last else { return };
+            self.fire_mark(f, uid, On::Dispel, Ev::of(f));
+            self.detach(f, uid);
         }
     }
 

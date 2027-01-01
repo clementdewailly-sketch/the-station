@@ -14,6 +14,21 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.17.0",
+    date: "1er janvier 2027",
+    notes: [
+      "Simulateur : les règles de combat relues une à une face au jeu, et corrigées. La rupture extrême compte une fois par attaque, les provocations et les bonus des ennemis se dissipent, et Achéron gagne ses points quand un allié pose un malus.",
+      "Une trentaine de personnages jouent mieux leur vrai kit, dont Ruan Mei, Phaénon, Yunli, Pela, Jiaoqiu, Cygne noir, Huohuo, Welt et Sampo, et plusieurs cônes aussi.",
+      "Les attaques qui rebondissent donnent la bonne énergie, et les effets posés à l'arrivée d'un ennemi touchent aussi les renforts.",
+      "Novaflare désactivée dans ton jeu : la fiche s'ouvre sur la version d'origine du personnage, et la simulation la joue.",
+      "Arbitre de l'instable : les carapaces du boss s'usent à chaque attaque, et ce combat avance environ deux fois plus vite qu'avant.",
+      "Fiches de personnages : « Dans le calcul des dégâts » relu pour tout le monde. Chaque effet dit à qui il profite, les doublons ont disparu et les dégâts additionnels portent leur vrai nom.",
+      "Pionnière du Souvenir : les compétences de Mem sont maintenant sur sa fiche.",
+      "Ennemis : les boss récents, comme le Crâne divin de l'indulgence, ont leur image à la place d'une silhouette.",
+      "iPhone : la semaine de l'Univers parallèle se lit mieux sur un petit écran.",
+    ],
+  },
+  {
     version: "0.16.0",
     date: "30 décembre 2026",
     notes: [

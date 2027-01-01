@@ -7,7 +7,7 @@ use station_core::combat::builds;
 use station_core::combat::engine::{Outcome, Sim};
 use station_core::combat::lang::parse;
 use station_core::combat::rotations::foe_def;
-use station_core::combat::setup::{fighter, mode_script, Attack, Build, Fight, Fighter, Foe, Shape, Style, Wave};
+use station_core::combat::setup::{fighter, mode_script, Attack, Build, ConeRef, Fight, Fighter, Foe, Shape, Style, Wave};
 use station_core::kits::{Kits, Tier};
 
 /// Dégâts de rupture de base au niveau 80.
@@ -549,4 +549,210 @@ fn le_score_des_fantomes_monte_avec_le_temps() {
             before = o.stages;
         }
     }
+}
+
+/// Plusieurs personnages aux kits écrits pour l'essai ; les cônes sont ceux de l'app.
+fn squad(kits: &str, ids: &[u32], cone: Option<u32>, foes: Vec<Foe>, limit: f64) -> Outcome {
+    let mut f = fixtures();
+    let all = include_str!("../../../src-tauri/catalogue/combat.txt");
+    let cones = cone.map_or(String::new(), |c| {
+        let from = all.find(&format!("\ncone {c} {{")).unwrap();
+        let end = all[from..].find("\n}\n").unwrap();
+        all[from..from + end + 3].to_string()
+    });
+    f.lib = parse(&format!("{kits}{cones}")).unwrap_or_else(|e| panic!("{e}"));
+    let team: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let cone = cone.filter(|_| i == 0).map(|id| ConeRef { id, level: 80, promotion: 6, rank: 1 });
+            fighter(&f.data(), &Build { character: *id, level: 80, promotion: 6, traces: Some(Default::default()), cone, ..Default::default() }).unwrap()
+        })
+        .collect();
+    let fight = Fight {
+        fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }], modes: Vec::new(),
+        limit, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None,
+    };
+    Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run()
+}
+
+/// Rupture extrême : une fois par attaque, à la fin, pour toute la robustesse retirée ; coup par
+/// coup seulement pour les kits qui le disent (Rappa, suivi du Dahlia).
+#[test]
+fn la_rupture_extreme_vient_a_la_fin_de_l_attaque() {
+    let run = |stat: &str| {
+        let kit = format!("char 1102 {{ role dps\n var n\n use basic\n pass {stat} 1\n basic {{ n += 1; if n == 1 {{ hit one 0.001 atk t 20 }} else {{ hit one 0.001 atk t 10; hit one 0.001 atk t 10; hit one 0.001 atk t 10 }} }} }}");
+        let o = duel(&kit, vec![dummy(true)], 200.0);
+        let act = o.film.iter().filter(|f| f.label == "basic").nth(1).unwrap();
+        act.blows.iter().map(|b| (b.scale, b.dmg)).collect::<Vec<_>>()
+    };
+    let (whole, each) = (run("sbreak"), run("sbhit"));
+    let pick = |v: &[(&str, f64)]| v.iter().enumerate().filter(|(_, b)| b.0 == "super").map(|(i, b)| (i, b.1)).collect::<Vec<_>>();
+    let (a, b) = (pick(&whole), pick(&each));
+    assert!(a.len() == 1 && a[0].0 == whole.len() - 1 && b.len() > 1, "{whole:?} {each:?}");
+    assert!((a[0].1 / b.iter().map(|x| x.1).sum::<f64>() - 1.0).abs() < 1e-9);
+}
+
+/// Un nombre de cumuls négatif en retire, et l'effet s'en va à zéro.
+#[test]
+fn les_cumuls_se_retirent() {
+    let kit = "char 1102 { role dps\n var n\n use basic\n basic { n += 1; if n == 1 { debuff one mark id pile max 5 add 3 } else { debuff one mark id pile add -2 } hit one 100 * stk(tgt, pile) flat crit 0, 0 } }";
+    let o = duel(kit, vec![Foe { toughness: 1e6, ..dummy(true) }], 300.0);
+    let n: Vec<_> = o.film.iter().filter(|f| f.label == "basic").map(|f| f.blows.iter().filter(|b| b.dmg.abs() > 0.0).map(|b| b.dmg).sum::<f64>()).collect();
+    assert!((n[0] / n[1] - 3.0).abs() < 1e-9 && n[2] == 0.0, "3, 1 puis 0 cumul : {n:?}");
+}
+
+/// Un ennemi provoqué ne vise que celui qui l'a provoqué.
+#[test]
+fn la_provocation_choisit_la_cible() {
+    let run = |taunt: &str| {
+        let kits = format!(
+            "char 1102 {{ role dps\n use basic\n basic {{ hit one 1 flat }}\n on struck {{ hit one 1000 * w flat crit 0, 0 }} }}
+             char 1001 {{ role support\n use basic\n basic {{ hit one 1 flat; {taunt} }} }}\n"
+        );
+        let foe = Foe { atk: 1.0, speed: 60.0, toughness: 1e6, ..dummy(false) };
+        let o = squad(&kits, &[1102, 1001], None, vec![foe], 300.0);
+        o.film.iter().flat_map(|f| &f.blows).filter(|b| b.from == 0 && b.dmg > 20.0).count()
+    };
+    assert!(run("") > 0);
+    assert_eq!(run("debuff one mark dur 5 id provoc_essai"), 0);
+}
+
+/// Un tour supplémentaire ne laisse partir l'ultime que si le kit le permet (Ellen, Astra Yao).
+#[test]
+fn l_ultime_attend_la_fin_d_un_tour_supplementaire() {
+    let run = |free: &str| {
+        let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ n += 1; hit one 1 flat; if n == 1 {{ extra self {free} }} }}\n on allyturn if n == 1 {{ energy self 200 }}\n ult {{ hit one 1 flat }} }}");
+        duel(&kit, vec![dummy(true)], 100.0).film.iter().map(|f| f.label.clone()).filter(|l| l == "basic" || l == "ult").collect::<Vec<_>>()
+    };
+    assert_eq!((run("").join(" "), run("free").join(" ")), ("basic basic ult".into(), "basic ult basic".into()));
+}
+
+/// Cône 21021 : un seul allié sous la moitié de son énergie en reçoit.
+#[test]
+fn un_cone_ne_sert_qu_un_allie() {
+    let kits = "char 1105 { role support\n use basic\n pass spd 100 to self\n basic { hit one 1 flat } }
+                char 1102 { role dps\n use basic\n on start { energy self -40 }\n basic { hit one 1 flat } }
+                char 1002 { role dps\n use basic\n on start { energy self -40 }\n basic { hit one 1 flat } }\n";
+    let total = |cone| {
+        let o = squad(kits, &[1105, 1102, 1002], cone, vec![dummy(true)], 60.0);
+        let s = &o.film.last().unwrap().state;
+        (s[1].energy, s[2].energy)
+    };
+    let (a, b) = (total(None), total(Some(21021)));
+    let gain = [b.0 - a.0, b.1 - a.1];
+    assert!((gain[0] + gain[1] - 8.0).abs() < 1e-6 && gain.contains(&0.0), "{a:?} {b:?}");
+}
+
+/// Cône 21040 : il faut deux ennemis attaqués ayant la Faiblesse de l'élément du porteur.
+#[test]
+fn un_cone_compte_les_faiblesses_touchees() {
+    let run = |weak: u8| {
+        let kit = "char 1013 { role dps\n use basic\n basic { hit foes 1 atk } }\n";
+        let foe = |w| Foe { weak: w, ..dummy(true) };
+        let o = squad(kit, &[1013], Some(21040), vec![foe(0x7f), foe(weak)], 250.0);
+        let hits: Vec<_> = o.film.iter().filter(|f| f.label == "basic").map(|f| f.blows[0].parts[3]).collect();
+        hits[1] / hits[0]
+    };
+    assert!(run(0x7f) > 1.005 && (run(0) - 1.0).abs() < 1e-9, "{} {}", run(0x7f), run(0));
+}
+
+/// Cône 23047 : chaque malus du porteur compte, Enchantement compris ; l'allié qui attaque accélère.
+#[test]
+fn l_enchantement_compte_les_malus_du_porteur() {
+    let kit = "char 1106 { role dps\n use basic\n basic { debuff one mark dur 3 id aa; debuff one mark dur 3 id bb; dot one cc 1 atk dur 3; hit one 1 flat } }\n";
+    let o = squad(kit, &[1106], Some(23047), vec![Foe { toughness: 1e6, ..dummy(true) }], 110.0);
+    let dot = o.film.iter().flat_map(|f| &f.blows).find(|b| b.parts[6] > 1.0).map(|b| b.parts[6]);
+    assert!(dot.is_some_and(|x| (x - 1.2).abs() < 1e-6), "{dot:?}");
+}
+
+/// Un affaiblissement posé par un morceau de capacité (`do`) compte pour la capacité entière :
+/// Achéron en gagne un point, une seule fois.
+#[test]
+fn un_morceau_de_capacite_compte_pour_la_capacite() {
+    let kit = "char 1102 { role dps\n var n\n use basic\n basic { each foes { do pose } hit one 1 flat }\n ab pose { debuff tgt mark dur 2 id aa }\n on tainted { n += 1 }\n on turnend { hit one 1000 * n flat crit 0, 0 } }";
+    let o = duel(kit, vec![Foe { toughness: 1e6, ..dummy(true) }, Foe { toughness: 1e6, ..dummy(true) }], 100.0);
+    let d: f64 = o.film.iter().flat_map(|f| &f.blows).filter(|b| b.dmg > 100.0).map(|b| b.dmg).sum();
+    assert!((400.0..600.0).contains(&d), "{d}");
+}
+
+/// Nombre relevé dans un combat d'essai : le kit l'écrit en coups de `1000 × n`, que la défense (0,5)
+/// et la robustesse (0,9) réduisent.
+fn told(o: &Outcome) -> f64 {
+    o.film.iter().flat_map(|f| &f.blows).filter(|b| b.dmg > 100.0).map(|b| b.dmg / 0.45 / 1000.0).sum::<f64>().round()
+}
+
+const TELL: &str = "on turnend { if n > 0 { hit one 1000 * n flat crit 0, 0 } n = 0 }";
+
+/// Une aura `pass shown` compte comme un affaiblissement, et son déploiement comme une pose :
+/// une seule fois, et pas pour un ennemi qui arrive ensuite dedans.
+#[test]
+fn une_aura_montree_compte_comme_un_affaiblissement() {
+    let run = |word: &str, n: &str| {
+        let kit = format!("char 1102 {{ role dps\n var n; var zone; var tours\n use basic\n basic {{ zone = 1; hit one 1 flat }}\n pass {word} resdown 0 to foes if zone > 0\n {n}\n {TELL} }}");
+        told(&duel(&kit, vec![Foe { toughness: 1e6, ..dummy(true) }], 250.0))
+    };
+    let (posed, seen) = ("on tainted { n += 1 }", "on turnend if tours == 0 { tours = 1; each foes { n = tgt.ndebuff } }");
+    assert_eq!((run("shown", posed), run("", posed)), (1.0, 0.0));
+    let seen = |word| run(word, seen);
+    assert_eq!((seen("shown"), seen("")), (1.0, 0.0));
+}
+
+/// « Lorsqu'une cible ennemie entre en combat » : aussi pour les renforts d'une vague en cours.
+#[test]
+fn un_renfort_declenche_les_effets_d_entree() {
+    let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit foes 50 flat crit 0, 0 }}\n on arrive {{ n += 1 }}\n {TELL} }}");
+    let o = duel(&kit, [vec![Foe { hp: 1.0, toughness: 1e6, ..dummy(false) }; 5], vec![Foe { toughness: 1e6, ..dummy(true) }; 2]].concat(), 100.0);
+    assert_eq!(told(&o), 2.0);
+}
+
+/// `on kill` connaît l'attaque qui a donné le coup fatal (Dan Heng, Ashveil, Pionnier).
+#[test]
+fn un_ennemi_vaincu_l_est_par_une_attaque() {
+    let run = |what: &str| {
+        let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit foes 50 flat crit 0, 0 }}\n on kill if is({what}) {{ n += 1 }}\n {TELL} }}");
+        told(&duel(&kit, vec![Foe { hp: 1.0, ..dummy(false) }, Foe { toughness: 1e6, ..dummy(true) }], 100.0))
+    };
+    assert_eq!((run("basic"), run("ult")), (1.0, 0.0));
+}
+
+/// Une marque posée « avec 50 % de chances » l'est une fois sur deux, même dans un combat moyen.
+#[test]
+fn une_marque_au_hasard_ne_prend_pas_toujours() {
+    let count = |p: f64| {
+        let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit one 1 flat; repeat 40 {{ drop foes aa; debuff one mark id aa dur 3 chance {p}; n += has(tgt, aa) }} }}\n {TELL} }}");
+        told(&duel(&kit, vec![Foe { toughness: 1e6, ..dummy(true) }], 100.0))
+    };
+    assert!((18.0..=22.0).contains(&count(0.5)), "{} {} {}", count(0.1), count(0.5), count(1.0));
+}
+
+/// Les voisins d'un allié sont ceux qui jouent à côté de lui (soin de Huohuo).
+#[test]
+fn les_voisins_d_un_allie_suivent_l_ordre_de_l_equipe() {
+    let kits = "char 1105 { role support\n use basic\n basic { hit one 1 flat; each carry { energy adj 7 raw } } }
+                char 1002 { role support\n basic { hit one 1 flat } }
+                char 1102 { role dps\n basic { hit one 1 flat } }
+                char 1008 { role support\n basic { hit one 1 flat } }\n";
+    let energy = |ids: &[u32], i: usize| {
+        let o = squad(kits, ids, None, vec![dummy(true)], 1.0e-9 + 160.0);
+        o.film.iter().rev().find_map(|f| f.state.get(i).map(|s| s.energy)).unwrap()
+    };
+    // Même personnage, à côté puis loin du porteur.
+    assert!(energy(&[1105, 1002, 1102, 1008], 1) > energy(&[1002, 1105, 1008, 1102], 0) + 6.0);
+}
+
+/// Novaflare désactivé : le kit d'origine (`former`), avec ses propres multiplicateurs.
+#[test]
+fn sans_novaflare_le_kit_d_origine_joue() {
+    let mut f = fixtures();
+    f.lib = parse("char 1005 { role dps\n use basic\n basic { hit one 100 flat } }\nformer 1005 { role dps\n use basic\n basic { hit one 300 flat } }").unwrap();
+    let hit = |original: bool| {
+        let b = Build { character: 1005, level: 80, promotion: 6, original, traces: Some(Default::default()), ..Default::default() };
+        let team = [fighter(&f.data(), &b).unwrap()];
+        let foes = vec![Foe { toughness: 1e6, ..dummy(true) }];
+        let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }], modes: Vec::new(), limit: 110.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        o.film.iter().flat_map(|f| &f.blows).map(|b| b.dmg).next().unwrap()
+    };
+    assert!((hit(true) / hit(false) - 3.0).abs() < 1e-6, "{} {}", hit(true), hit(false));
 }

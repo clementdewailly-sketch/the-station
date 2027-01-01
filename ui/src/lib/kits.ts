@@ -45,7 +45,7 @@ export function improvementText(i: Improvement): string {
     case "cone": {
       const to = list(coneNames(i.to));
       const from = i.from === null ? "" : (gendered(catalogue.lightCones.get(i.from)?.name ?? "le cône actuel"));
-      return from ? `Remplacer « ${from} » par ${to}` : `Équiper un cône de lumière : ${to}`;
+      return from ? `Remplacer « ${from} » par ${to}` : `Équiper un cône de lumière\u00a0: ${to}`;
     }
     case "cone_level":
       return `Monter le cône du niveau ${i.from} au niveau ${i.to}`;

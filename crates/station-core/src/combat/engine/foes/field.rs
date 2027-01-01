@@ -319,6 +319,7 @@ impl<'a> Sim<'a> {
                     self.emit(On::EnterBattle, u, Ev::of(u));
                 }
                 self.auras();
+                self.reinforce(new);
             }
             Op::Kill { who, silent } => {
                 for u in self.aim(who, c).iter() {

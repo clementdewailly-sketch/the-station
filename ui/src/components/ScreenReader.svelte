@@ -2,7 +2,7 @@
   // Panneau de la lecture à l'écran : mise en route, état en direct, aide.
   import { api, inTauri, type TourChoice } from "../lib/api";
   import { app, catalogue } from "../lib/store.svelte";
-  import { characterName, slotNames } from "../lib/format";
+  import { characterName, slotNames, plural } from "../lib/format";
   import Icon from "./Icon.svelte";
   import TourDialog from "./TourDialog.svelte";
 
@@ -257,7 +257,7 @@
         </p>
         <div class="row">
           <button disabled={s.samples_left > 0} onclick={() => app.run(() => api.screenSamples())}>
-            {s.samples_left > 0 ? `Encore ${s.samples_left} capture(s) à prendre` : "Prendre des captures de test"}
+            {s.samples_left > 0 ? `Encore ${plural(s.samples_left, "capture")} à prendre` : "Prendre des captures de test"}
           </button>
           <button onclick={openSamples}>Ouvrir le dossier</button>
         </div>

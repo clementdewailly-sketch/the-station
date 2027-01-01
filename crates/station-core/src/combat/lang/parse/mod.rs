@@ -117,6 +117,7 @@ pub fn parse(src: &str) -> Result<Library> {
     while p.pos < p.toks.len() {
         let kind = match p.ident()?.as_str() {
             "char" => Kind::Character,
+            "former" => Kind::Former,
             "cone" => Kind::Cone,
             "set" => Kind::Set,
             "mode" => Kind::Mode,
@@ -274,10 +275,11 @@ impl Parser {
                     }
                 }
                 "pass" => {
-                    let mods = self.mods()?;
+                    let shown = self.word("shown");
+                    let mods = if shown && self.is_word("to") { Vec::new() } else { self.mods()? };
                     let sel = if self.word("to") { self.sel()? } else { Sel::One(Who::Me) };
                     let cond = self.cond()?;
-                    ent.passives.push(Passive { gate, mods, sel, cond });
+                    ent.passives.push(Passive { gate, mods, sel, cond, shown });
                 }
                 "on" => {
                     let e = self.ident()?;
@@ -379,6 +381,8 @@ impl Parser {
                             loop {
                                 if self.word("hp") {
                                     m.hp = Some(self.expr()?);
+                                } else if self.word("now") {
+                                    m.now = true;
                                 } else if self.word("spd") {
                                     m.spd = Some(self.expr()?);
                                 } else {

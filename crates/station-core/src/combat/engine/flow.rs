@@ -18,6 +18,7 @@ impl<'a> Sim<'a> {
         };
         let (zone, hit) = (chosen(TechKind::Zone), chosen(TechKind::Hit));
         self.gratis = true;
+        self.sync_auras();
         for i in 0..self.n_chars {
             for t in &fighters[i].kit.techs {
                 let used = match t.kind {
@@ -32,7 +33,12 @@ impl<'a> Sim<'a> {
                     self.mark("technique", i, 0.0);
                 }
                 let c = Ctx { tgt: self.main_foe(i), src: i, u: i, ..self.ctx(self.first_inst(i), i) };
+                self.action.debuffed = false;
                 self.run_block(&t.body, &c);
+                self.sync_auras();
+                if std::mem::take(&mut self.action.debuffed) {
+                    self.fire(Event::Tainted, i, c.tgt, 1.0, 1.0, 0.0, 0);
+                }
                 self.bury(i);
             }
         }
@@ -74,9 +80,9 @@ impl<'a> Sim<'a> {
                 self.out.snags.push("combat sans fin".into());
                 break;
             }
-            if let Some(u) = (!self.extras.is_empty()).then(|| self.extras.remove(0)) {
+            if let Some((u, free)) = (!self.extras.is_empty()).then(|| self.extras.remove(0)) {
                 if self.units[u].active {
-                    self.act(u, true);
+                    self.act(u, true, free);
                 }
                 continue;
             }
@@ -140,7 +146,7 @@ impl<'a> Sim<'a> {
                     self.ults();
                 }
             } else {
-                self.act(next, false);
+                self.act(next, false, false);
             }
         }
         self.seal();

@@ -363,7 +363,7 @@ fn tidy(f: &mut Frame, book: Option<&super::book::Book>) {
             .filter(|e| e.0 != "MCommon_Servant")
             .filter_map(|(id, n, dur, _)| {
                 let (name, kind) = book?.titles.get(&id)?;
-                Some((name.clone(), n, dur, *kind > 0))
+                Some((name.clone(), n, dur, matches!(kind, 1 | 2)))
             })
             .collect();
     }

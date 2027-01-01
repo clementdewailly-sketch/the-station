@@ -8,12 +8,9 @@
 #   moyenne    le simulateur joue un effet aléatoire ou variable par sa moyenne, ou son cas le plus probable
 #   simulateur vrai manque ou vraie erreur du simulateur : effacer la ligne une fois corrigé
 
-1001 dégâts 0.5 : absent du simulateur | simulateur | technique de March 7th : gèle au début du combat (50 % de l'ATQ au dégel)
 1101 spdp 0.3 : durée | pareil | un tour « après avoir agi » : le premier des deux tours comptés est celui que la compétence vient d'offrir
 1101 tc 1 : absent du simulateur | pareil | le coup critique garanti est écrit dans l'attaque normale elle-même (`crit tr(1) ? 1`)
-1103 dégâts 0.3 : montant | moyenne | E1 de Serval : 60 % à un seul voisin au hasard ; le simulateur donne la moitié aux deux
 1105 soins 0.375 : absent du simulateur | pareil | talent de Natasha : écrit dans chacun de ses soins (`lowhp <= … ? 1 + …`)
-1106 vit% 0.1 : absent du simulateur | simulateur | E2 de Pela : VIT +10 % pendant 2 tours après avoir retiré un bonus
 1108 dr 0.15 : montant | moyenne | T3 de Sampo : 15 % de dégâts reçus en moins des ennemis sous Faille du vent, comptés sur tous dès sa première attaque
 1111 dégâts 0.24 : absent du simulateur | simulateur | technique de Luka : pose le Saignement de la compétence
 1111 dégâts 3.718 : montant | moyenne | voir la ligne du dessus
@@ -27,13 +24,11 @@
 1213 dégâts 2.6 : absent du simulateur | moyenne | première version renforcée de l'attaque normale : le simulateur choisit toujours la deuxième ou la troisième
 1213 pc -2 : facteur | pareil | coût de l'attaque renforcée, lu dans les fiches
 1213 énergie 5 : montant | simulateur | attaque de suivi de l'Ex-eidolon : le texte ne parle pas d'énergie, à vérifier
-1217 énergie 2 : montant | pareil | deux soins du talent à la suite, un point d'énergie chacun
 1218 dégâts 4.8 : montant | pareil | la Brûlure du talent (180 %) et les 300 % de l'E2, additionnés
-1220 dégâts 5.4 : montant | pareil | les six premiers coups additionnés
-1220 initiaux 1 : absent du simulateur | simulateur | E1 : le bonus vient après chaque coup (script AfterDamageCheck), soit 1,25 en moyenne sur les six premiers ; le simulateur écrit 1,3
+1220 initiaux 1 : absent du simulateur | moyenne | E1 : le bonus vient après chaque coup (script AfterDamageCheck), soit 1,25 en moyenne sur les six premiers, valeur écrite dans le simulateur
 1220 énergie 0.5 : facteur | pareil | Chimère volante, sa propre jauge : un point pour deux attaques
 1224 action 1 : absent du simulateur | pareil | l'attaque renforcée part aussitôt (`do epee`)
-1224 efficacite 1 : absent du simulateur | simulateur | Maître d'une autre voie : +100 % de robustesse réduite ; le simulateur retire 10 points fixes
+1224 efficacite 1 : absent du simulateur | pareil | Maître d'une autre voie : +100 % de robustesse réduite ; le simulateur retire une seconde fois la robustesse de l'attaque
 1302 dégâts 1.28 : absent du simulateur | pareil | ultime à 90 d'énergie : le simulateur attend toujours celui à 180
 1304 def% 0.24 : absent du simulateur | moyenne | technique tirée au sort : 36 % est le cas le plus fréquent
 1304 def% 0.6 : absent du simulateur | moyenne | voir la ligne du dessus
@@ -44,7 +39,6 @@
 1308 énergie 1 : facteur | pareil | Rêve flétri, sa propre jauge
 1310 wbe 0.5 : types | pareil | en Combustion complète, SAM n'a que l'attaque normale et la compétence renforcées
 1310 wbe 1 : types | pareil | voir la ligne du dessus
-1317 dégâts 1.8 : absent du simulateur | simulateur | technique de Rappa : 180 % de Rupture en plus aux ennemis voisins de chaque cible
 1321 sbreak 0.4 : montant | pareil | E1 du Dahlia : la base donne le total, 40 % compris
 1401 dégâts 0.3 : absent du simulateur | pareil | hors des modes simulés (Univers simulé ou parallèle)
 1401 dégâts 0.99 : absent du simulateur | pareil | voir la ligne du dessus
@@ -53,7 +47,7 @@
 1407 pv.conv 1 : absent du simulateur | pareil | voir la ligne du dessus
 1407 soin 1 : montant | pareil | l'allié garde 1 PV
 1407 énergie 10200 : montant | pareil | Nouvelle pousse, sa propre jauge
-1408 spd esprit 4.8 : montant | pareil | 60 % de la VIT de base, multipliés par les 8 tours supplémentaires que ce minuteur contient
+1408 spd esprit 4.2 : montant | pareil | 60 % de la VIT de base, sept fois : le premier des huit tours est immédiat, les sept autres se suivent à cette VIT
 1408 tour 1 : absent du simulateur | pareil | les tours de Khaslana sont ceux d'un minuteur
 1408 énergie 1 : montant | pareil | Flammes divines, sa propre jauge
 1409 tour 1 : absent du simulateur | pareil | Ica attaque aussitôt (`do sortie by mem`)
@@ -61,7 +55,6 @@
 1413 énergie 10 : absent du simulateur | pareil | énergie de l'attaque du mnémesprit, lue dans les fiches
 1415 tour 1 : absent du simulateur | pareil | le Démiurge attaque aussitôt
 1415 énergie 1 : montant | pareil | Réminiscence, sa propre jauge
-1415 énergie 24 : absent du simulateur | moyenne | 24 d’énergie quand Cyrène vise Hyacine : le simulateur vise toujours un autre allié
 1501 pc -1 : montant | pareil | coût d'une Pêche aux vues
 1502 allegresse 1 : absent du simulateur | pareil | Belle aubaine : l'Allégresse la plus haute est choisie dans la ligne de l'attaque (`elation self.elation`)
 1502 initiaux 1.5 : absent du simulateur | pareil | E4 de Yao Guang : écrit dans le tour d'Aha (`mult e(4) ? 1.5`)
@@ -74,7 +67,6 @@
 1510 dégâts 1.89 : absent du simulateur | pareil | total affiché par le texte, voir la ligne du dessus
 1510 dégâts 5.715 : absent du simulateur | pareil | total affiché par le texte, voir la ligne du dessus
 1510 initiaux 1.3 : absent du simulateur | pareil | écrit dans chaque coup : « e(2) ? 1.3 : 1 »
-1510 tour 1 : absent du simulateur | pareil | tour offert seulement pour lancer un ultime, que le simulateur lance déjà dès qu'il est prêt
 1511 énergie 1 : facteur | pareil | Souhaissence, sa propre jauge
 1513 vit 25 : absent du simulateur | pareil | écrit « ahaspd 25 », la VIT d'Aha seule
 8001 soin 0.15 : absent du simulateur | pareil | technique : soigne avant le combat, déjà commencé à PV pleins
@@ -87,6 +79,14 @@ ensemble 124 cr 1 : montant | pareil | 20 % ou 32 % fixés en début de combat, 
 ensemble 124 tc 0.2 : absent du simulateur | pareil | voir la ligne du dessus
 ensemble 130 cr 1 : montant | pareil | 10 % ou 18 % fixés en début de combat, gardés dans une variable
 ensemble 130 tc 0.18 : absent du simulateur | pareil | voir la ligne du dessus
-cône 21011 dmg 0.12 : types | moyenne | le bonus va à l'attaquant sans vérifier qu'il a le type du porteur
-cône 21021 énergie 2.6667 : montant | moyenne | 8 d'énergie à un allié au hasard sur trois
-cône 21021 énergie 8 : absent du simulateur | moyenne | voir la ligne du dessus
+1205 origine soin -0.5 : montant | pareil | PV ramenés à la moitié avant l'ultime
+1306 origine cd 0.69 : durée | pareil | trace 2 : jusqu'au début du tour suivant
+1310 origine wbe 0.5 : types | pareil | en Combustion, seules les deux attaques renforcées sont possibles
+1310 origine wbe 1 : types | pareil | voir la ligne du dessus
+1006 origine resdown.Fire 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Ice 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Imaginary 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Physical 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Quantum 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Thunder 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Wind 0.2 : durée | pareil | un tour de plus par la trace 2

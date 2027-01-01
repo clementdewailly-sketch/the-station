@@ -77,8 +77,8 @@
   const open = (t: string) => app.setParams({ tab: t });
 
   const sheet = $derived(catalogue.sheetPack ? catalogue.sheets.get(id) : undefined);
-  // Les personnages remis à niveau par le jeu ont deux versions ; la nouvelle d'abord.
-  let original = $state(false);
+  // Les personnages remis à niveau par le jeu ont deux versions ; d'abord celle qu'il joue, ou la nouvelle.
+  let original = $derived(owned?.novaflare === false);
   const variant = $derived(sheet && ((!original && sheet.enhanced) || sheet.base));
   // Effets lus dans les scripts du jeu ; la version renforcée a sa propre liste.
   const lines = $derived(reference.kits?.persos[variant === sheet?.enhanced ? `1${id}` : String(id)]);
@@ -118,7 +118,7 @@
       {#if versioned && sheet?.enhanced}
         <div class="row version">
           <Segmented label="Version du personnage" bind:value={original} options={[{ id: false, label: "Version renforcée" }, { id: true, label: "Version d'origine" }]} />
-          {#if owned?.novaflare === false}<p class="notice small"><Term word="Novaflare" /> désactivé dans ton jeu : ton personnage joue sa version d'origine. Réactive-le en jeu : les kits, l'analyse et la simulation visent la version renforcée.</p>
+          {#if owned?.novaflare === false}<p class="notice small"><Term word="Novaflare" /> désactivé dans ton jeu : ton personnage joue sa version d'origine. La simulation la joue telle quelle. Réactive-le en jeu : les kits et l'analyse visent la version renforcée.</p>
           {:else}<p class="small dim"><Term word="Novaflare" />{owned?.novaflare ? " activé dans ton jeu" : ""} : le jeu a renforcé ce personnage. Les kits et l'analyse visent cette version.</p>{/if}
         </div>
       {/if}

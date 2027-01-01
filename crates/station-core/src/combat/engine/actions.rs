@@ -81,6 +81,8 @@ impl<'a> Sim<'a> {
             self.hurt(who, burn, 1.0);
         }
         self.run_block(&a.body, &c);
+        self.super_break(&c);
+        self.sync_auras();
         let nhit = self.action.hit_mask.count_ones() as f64;
         let (attack, debuffed) = (self.action.is_attack && nhit > 0.0, self.action.debuffed);
         self.dealt = self.pure - before;
@@ -127,11 +129,17 @@ impl<'a> Sim<'a> {
         if debuffed {
             self.fire(Event::Debuffed, u, tgt, 1.0, 1.0, nhit, a.tags);
         }
+        self.sync_auras();
         // Relu à la fin : une réaction à l'attaque a pu poser le sien.
         if self.action.debuffed && a.tags & tag::TAGS != 0 {
             self.fire(Event::Tainted, u, tgt, 1.0, 1.0, nhit, a.tags);
         }
+        // Robustesse retirée par une réaction à cette attaque.
+        self.super_break(&c);
+        // Un morceau de capacité (sans type) a posé un affaiblissement : c'est la capacité entière qui l'a fait.
+        let posed = self.action.debuffed && a.tags & tag::TAGS == 0;
         self.action = saved;
+        self.action.debuffed |= posed;
         self.depth -= 1;
         self.cut();
         if self.trace {

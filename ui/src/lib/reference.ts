@@ -194,12 +194,13 @@ export function sheetParams(variant: Pick<Variant, "skills">, level: (skill: num
 export const topParams = (variant: Pick<Variant, "skills">) => sheetParams(variant, (_, max) => (max <= 9 ? 6 : 10));
 
 /** Une valeur dite au joueur : « 30 % », « 12 % par cumul » ; `null` s'il manque un paramètre. */
+const either = new Intl.ListFormat("fr-FR", { type: "disjunction" });
 export function valueText(v: RefValue | undefined, flat: boolean, params: Params, cone?: number[]): string | null {
   if (v === undefined) return null;
   if (typeof v === "object" && !Array.isArray(v)) return "stat" in v ? shareText(v, flat, params, cone) : countText(v, flat, params, cone);
   if (Array.isArray(v)) {
     const all = v.map((x) => valueText(x, flat, params, cone));
-    return all.includes(null) ? null : [...new Set(all)].join(" ou ");
+    return all.includes(null) ? null : either.format([...new Set(all)] as string[]);
   }
   const say = (n: number) => (flat ? nf.format(n) : `${nf.format(n * 100)} %`);
   if (typeof v === "number") return say(v);

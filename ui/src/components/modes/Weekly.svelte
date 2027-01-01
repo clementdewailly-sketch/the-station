@@ -43,6 +43,7 @@
     modes.plan.targets = [...new Set([...modes.plan.targets, ...w.equations])];
     void app.go("universe", { tab: "planner" });
   }
+  const english = (w: Week) => w.en?.replace(/^Cyclical Extrapolation: /, "") ?? "";
   const short = (name: string) => name.replace(/^Calcul cyclique\s*:\s*/, "");
   const day = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 </script>
@@ -65,7 +66,7 @@
   {#if week}
     <section class="panel stack">
       <div class="row">
-        <div class="grow stack tight"><span class="caps">Défi de la semaine (Calcul cyclique)</span><h2>{short(week.name)}</h2><span class="small dim" lang="en">{week.en?.replace(/^Cyclical Extrapolation: /, "")}</span></div>
+        <div class="stack tight title"><span class="caps">Défi de la semaine (Calcul cyclique)</span><h2>{short(week.name)}</h2>{#if english(week) !== short(week.name)}<span class="small dim" lang="en">{english(week)}</span>{/if}</div>
         <span class="row dim"><Icon name="time" size={16} />encore {left(nextWeek(now, offset()), now)}</span>
         <WeeklyCheck what="challenge" label="Défi terminé" />
         <WeeklyCheck what="points" label="Points récupérés" title="Récompenses de points, à gagner dans l'Univers parallèle, l'Univers simulé ou les Guerres des monnaies" />
@@ -107,6 +108,7 @@
 <style>
   .all { gap: var(--s4); }
   .tight { gap: var(--s2); }
+  .title { flex: 1 1 14rem; }
   .planes { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
   .foe { display: flex; flex-direction: column; gap: 4px; }
   .foe + .foe { border-top: 1px solid var(--edge); padding-top: var(--s2); }
