@@ -74,9 +74,9 @@ impl<'a> Sim<'a> {
                 self.out.snags.push("combat sans fin".into());
                 break;
             }
-            if let Some(u) = (!self.extras.is_empty()).then(|| self.extras.remove(0)) {
+            if let Some((u, free)) = (!self.extras.is_empty()).then(|| self.extras.remove(0)) {
                 if self.units[u].active {
-                    self.act(u, true);
+                    self.act(u, true, free);
                 }
                 continue;
             }
@@ -140,7 +140,7 @@ impl<'a> Sim<'a> {
                     self.ults();
                 }
             } else {
-                self.act(next, false);
+                self.act(next, false, false);
             }
         }
         self.seal();

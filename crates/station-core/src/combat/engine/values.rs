@@ -111,6 +111,7 @@ impl<'a> Sim<'a> {
             Func::NReady => {
                 return self.foes().filter(|&f| self.units[f].rem <= 0.0 && !self.units[f].paused && self.souls[f].leader == NONE).count() as f64
             }
+            Func::Ticked => return (self.ticking as u32 == arg) as u8 as f64,
             Func::NBroken => return self.foes().filter(|&f| self.units[f].broken).count() as f64,
             Func::MaxStk => return self.foes().map(|f| self.call(Func::Stk, Who::U, arg, &Ctx { u: f, ..*c })).fold(0.0, f64::max),
             Func::NAllies => return self.units[..self.foe0].iter().filter(|x| x.active && !x.timer).count() as f64,
@@ -176,7 +177,13 @@ impl<'a> Sim<'a> {
             Func::Energy => unit.energy,
             Func::MaxEnergy => self.caps.get(u).map_or(0.0, |c| c.0),
             Func::Broken => unit.broken as u8 as f64,
+            Func::NBuff => self.boons(u) as f64,
             Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
+            Func::MyDebuff => {
+                let mine = |s: usize| s == c.me || self.units[s].owner == c.me;
+                let n = unit.effects.iter().filter(|e| e.debuff && mine(e.src)).count();
+                (n + unit.dots.iter().filter(|d| mine(d.src)).count()) as f64
+            }
             Func::NDot => unit.dots.iter().filter(|d| d.lasting()).count() as f64,
             Func::DotOf => unit.dots.iter().any(|d| d.lasting() && tag::element(d.el) & arg != 0) as u8 as f64,
             Func::NWeak => self.nweak(u) as f64,

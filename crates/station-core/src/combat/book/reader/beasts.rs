@@ -146,6 +146,7 @@ impl Reader {
         Modifier {
             name,
             bad: false,
+            good: false,
             flags: self.flags(&j["BehaviorFlagList"]),
             stacking,
             max: self.opt(&j["MaxLayer"]),

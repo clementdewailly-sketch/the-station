@@ -154,6 +154,8 @@ struct Unit {
     guard: bool,
     /// Sortie de Rupture repoussée : part d'action avant le prochain tour.
     stay: Option<f64>,
+    /// Son action de ce tour est déjà prise.
+    used: bool,
     /// DGT subis augmentés jusqu'à la fin de la faille.
     open: bool,
 }
@@ -211,7 +213,7 @@ struct Ctx {
 }
 
 /// Action en cours : robustesse encore à appliquer, ce qui a été touché.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Action {
     single: f64,
     aoe: f64,
@@ -219,6 +221,8 @@ struct Action {
     hit_mask: u32,
     is_attack: bool,
     debuffed: bool,
+    /// Robustesse retirée à un ennemi déjà brisé : (auteur, ennemi, élément, montant, étiquettes).
+    spent: Vec<(usize, usize, u8, f64, Mask)>,
 }
 
 /// Compétence prête à l'emploi.
@@ -407,7 +411,8 @@ pub struct Sim<'a> {
     queue: Vec<usize>,
     wave_left: usize,
     punch: f64,
-    extras: Vec<usize>,
+    /// Tours supplémentaires en attente ; le booléen dit si le kit y permet l'ultime de l'unité.
+    extras: Vec<(usize, bool)>,
     current: usize,
     action: Action,
     depth: u32,
@@ -447,6 +452,8 @@ pub struct Sim<'a> {
     last_skill: Vec<Option<Ready>>,
     /// Dégâts déjà infligés au début du dernier instant d'Aha.
     aha_from: f64,
+    /// Nom du dégât sur la durée en train d'agir.
+    ticking: u16,
     /// Tirages au sort ; 0 : tout compte pour sa moyenne.
     dice: u64,
     /// Graine et rang des tirages propres aux kits (`rand`).
@@ -600,6 +607,7 @@ impl<'a> Sim<'a> {
             lost: false,
             gratis: false,
             aha_from: 0.0,
+            ticking: 0,
             dice: 0,
             fortune: (0, Default::default()),
             crits: None,

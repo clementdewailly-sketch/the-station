@@ -171,7 +171,10 @@ impl Env<'_> {
                 cond => Stmt::If { cond, yes: self.block(yes), no: self.block(no) },
             },
             Stmt::Repeat { n, body } => Stmt::Repeat { n: x(n), body: self.block(body) },
-            Stmt::Bounce { n, body } => Stmt::Bounce { n: x(n), body: self.block(body) },
+            Stmt::Bounce { n, sel, body } => Stmt::Bounce { n: x(n), sel: *sel, body: self.block(body) },
+            Stmt::EndAttack => Stmt::EndAttack,
+            Stmt::Used { sel } => Stmt::Used { sel: *sel },
+            Stmt::Each { sel, body } => Stmt::Each { sel: *sel, body: self.block(body) },
             Stmt::Stay { sel, by } => Stmt::Stay { sel: *sel, by: x(by) },
             Stmt::Adv { sel, filter, by } => Stmt::Adv { sel: *sel, filter: o(filter), by: x(by) },
             Stmt::Energy { sel, filter, n, raw } => {
@@ -187,6 +190,7 @@ impl Env<'_> {
             }
             Stmt::Absorb(n) => Stmt::Absorb(x(n)),
             Stmt::Suffer { sel, n } => Stmt::Suffer { sel: *sel, n: x(n) },
+            Stmt::Strip { sel, n } => Stmt::Strip { sel: *sel, n: x(n) },
             Stmt::Cleanse { sel, n } => Stmt::Cleanse { sel: *sel, n: x(n) },
             Stmt::Ward { sel, n, team } => Stmt::Ward { sel: *sel, n: x(n), team: *team },
             Stmt::Lose { sel, n } => Stmt::Lose { sel: *sel, n: x(n) },
@@ -209,6 +213,7 @@ impl Env<'_> {
         Entity {
             name: e.name,
             timer: e.timer,
+            now: e.now,
             hp: self.opt(&e.hp),
             spd: self.opt(&e.spd),
             abilities: e
@@ -302,7 +307,7 @@ fn spread_from(b: &Block, hits: &Hits, seen: &mut [usize; 3]) -> Block {
                         *a = (*a).max(b);
                     }
                 }
-                Stmt::Repeat { body, .. } | Stmt::Bounce { body, .. } => *body = spread_from(body, hits, seen),
+                Stmt::Repeat { body, .. } | Stmt::Bounce { body, .. } | Stmt::Each { body, .. } => *body = spread_from(body, hits, seen),
                 _ => {}
             }
             s

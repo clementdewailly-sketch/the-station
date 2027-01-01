@@ -29,7 +29,7 @@ impl<'a> Sim<'a> {
         let mut dmg = power * split * t.scale;
         if !truth && !h.bare {
             let ca = self.ctx(0, a);
-            let cu = self.ctx(0, u);
+            let cu = Ctx { tgt: if self.is_abstract(a) { NONE } else { a }, ..self.ctx(0, u) };
             if !self.is_abstract(a) {
                 dmg *= (1.0 - self.stat(a, Stat::DmgDown, &ca)).max(0.05) * self.souls[a].dealt;
                 dmg *= 1.0 + self.stat(a, Stat::Dmg, &ca) + t.add[Stat::Dmg as usize];
@@ -42,7 +42,7 @@ impl<'a> Sim<'a> {
             };
             dmg *= 1.0 - def / (def + 200.0 + 10.0 * level);
             dmg *= 1.0 + self.stat(u, Stat::Vuln, &cu) + t.add[Stat::Vuln as usize];
-            dmg *= (1.0 - self.stat(u, Stat::Dr, &cu)).max(0.05) * self.souls[u].taken;
+            dmg *= (1.0 - self.stat(u, Stat::Dr, &cu)).max(0.0) * self.souls[u].taken;
             dmg *= 1.0 - self.souls[u].res[h.el as usize];
             // Un ennemi ne fait de critique que si un de ses effets lui en donne la chance.
             let cr = if dot || self.is_abstract(a) { 0.0 } else { self.stat(a, Stat::Cr, &ca) + t.add[Stat::Cr as usize] };

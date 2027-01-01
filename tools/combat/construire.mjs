@@ -72,7 +72,7 @@ const noms = [
   "ChallengeStoryGroupExtra", "ChallengeBossGroupExtra",
   "ChallengePeakGroupConfig", "ChallengePeakConfig", "ChallengePeakBossConfig", "BattleTargetConfig",
   "AvatarConfig", "AvatarConfigLD", "AvatarConfigEnhanced", "AvatarServantConfig",
-  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig", "BattleEventConfig", "BattleEventData", "BattleEventSkillConfig",
+  "AvatarSkillConfig", "AvatarSkillConfigLD", "AvatarServantSkillConfig", "ElationSkill", "StatusConfig", "MonsterStatusConfig", "BattleEventConfig", "BattleEventData", "BattleEventSkillConfig",
 ];
 const T = Object.fromEntries(await Promise.all(noms.map(async (n) => [n, await excel(n)])));
 const [FR, EN] = await Promise.all([table("TextMap/TextMapFR.json"), table("TextMap/TextMapEN.json")]);
@@ -414,11 +414,11 @@ const scripts = await comportements(presents, {
   dire, arrondi,
 });
 // Noms affichés par le jeu pour les états, et s'ils sont néfastes
-// (1 : un soigneur peut les retirer, 2 : non).
+// (1 : un soigneur peut les retirer, 2 : non) ; 3 : bonus qu'une attaque peut dissiper.
 scripts.titles = {};
-for (const x of T.StatusConfig) {
+for (const x of [...T.MonsterStatusConfig.filter((s) => s.StatusType !== "Other"), ...T.StatusConfig]) {
   const nom = scripts.modifiers[x.ModifierName] && dire(x.StatusName);
-  if (nom) scripts.titles[x.ModifierName] = [nom, x.StatusType !== "Debuff" ? 0 : x.CanDispel ? 1 : 2];
+  if (nom) scripts.titles[x.ModifierName] = [nom, x.StatusType === "Debuff" ? (x.CanDispel ? 1 : 2) : x.StatusType === "Buff" && x.CanDispel ? 3 : 0];
 }
 const compris = presents.filter((i) => scripts.monsters[i]);
 if (compris.length < presents.length * 0.8) throw new Error(`comportements : ${compris.length} ennemis sur ${presents.length}`);

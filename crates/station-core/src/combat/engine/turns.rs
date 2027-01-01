@@ -5,6 +5,11 @@ use super::*;
 impl<'a> Sim<'a> {
     /// Ultimes disponibles : les soutiens d'abord, l'attaquant principal ensuite.
     pub(super) fn ults(&mut self) {
+        self.ults_of(None);
+    }
+
+    /// Lance les ultimes prêts ; `only` : ceux d'une seule unité.
+    fn ults_of(&mut self, only: Option<usize>) {
         // Une occasion de plus passée pour les ultimes qu'on garde.
         for i in 0..self.n_chars.min(4) {
             let ready = self.caps[i].0 > 0.0 && self.units[i].energy + 1e-6 >= self.caps[i].0;
@@ -17,7 +22,7 @@ impl<'a> Sim<'a> {
             let mut pick = NONE;
             for i in 0..self.n_chars {
                 let (cap, _, _) = self.caps[i];
-                if self.souls[i].no[0] || self.dazed(i) {
+                if self.souls[i].no[0] || self.dazed(i) || only.is_some_and(|u| u != i) {
                     continue;
                 }
                 if cap <= 0.0 || !self.units[i].active || self.units[i].energy + 1e-6 < cap {
@@ -199,7 +204,7 @@ impl<'a> Sim<'a> {
         plays.abilities.iter().find(|a| a.name == BASIC).cloned()
     }
 
-    pub(super) fn act(&mut self, u: usize, extra: bool) {
+    pub(super) fn act(&mut self, u: usize, extra: bool, free: bool) {
         let saved = self.current;
         if !self.units[u].active {
             return;
@@ -210,6 +215,14 @@ impl<'a> Sim<'a> {
             self.units[u].rem = GAUGE;
         }
         let owner = self.units[u].owner;
+        // La VIT d'un compte à rebours se relit à chaque tour (Phaïnon, eidolon 1 : ennemis vaincus).
+        if !extra && self.units[u].timer && self.units[u].entity > 0 {
+            let fighters = self.fighters;
+            if let Some(e) = fighters[owner].kit.memos[self.units[u].entity - 1].spd.as_ref() {
+                let c = Ctx { me: u, ..self.ctx(self.first_inst(owner), u) };
+                self.units[u].st.base_spd = self.eval(e, &c);
+            }
+        }
         if self.units[u].entity == 0 && u < self.n_chars {
             self.out.allies[owner].turns += 1;
         }
@@ -239,9 +252,12 @@ impl<'a> Sim<'a> {
             }
         }
         self.bury(u);
-        // Aucun ultime ne part pendant un tour supplémentaire : il attend la fin.
+        // Aucun ultime ne part pendant un tour supplémentaire : il attend la fin, sauf celui de
+        // l'unité quand son kit le permet (Astra Yao, Ellen E6).
         if !extra {
             self.ults();
+        } else if free {
+            self.ults_of(Some(u));
         }
         if self.over {
             self.current = saved;
@@ -252,7 +268,8 @@ impl<'a> Sim<'a> {
         if dazed {
             self.mark("entrave", u, 0.0);
         }
-        if self.units[u].active && !dazed && !(self.units[u].paused && u < self.n_chars) {
+        let used = std::mem::take(&mut self.units[u].used);
+        if self.units[u].active && !dazed && !used && !(self.units[u].paused && u < self.n_chars) {
             self.action_begins(u);
             let aim = self.order(u, false).and_then(|o| self.aimed(o));
             let a = self.choose(u);
