@@ -223,6 +223,9 @@ impl<'a> Sim<'a> {
             if let Some(t) = t.filter(|&t| g.has(t)) {
                 return t;
             }
+            if let Some(t) = self.baited(by).filter(|&t| g.has(t)) {
+                return t;
+            }
             let orders: Vec<_> = self
                 .souls
                 .iter()

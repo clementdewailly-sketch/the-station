@@ -221,10 +221,14 @@ impl<'a> Sim<'a> {
         let any = self.stat(a, Stat::NoWeak, &hc);
         let factor = if self.is_weak(f, el) { 1.0 } else { any.min(1.0) };
         if self.units[f].broken {
-            let sb = if fixed { 0.0 } else { self.stat(a, Stat::SBreak, &hc) };
-            if sb > 0.0 {
-                let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
-                self.strike(a, f, sb * amount / 30.0, Scale::Super, el, &sc, None, 0.0);
+            if !fixed {
+                // Coup par coup : Rappa et l'attaque de suivi du Dahlia seulement.
+                let sb = self.stat(a, Stat::SbHit, &hc);
+                if sb > 0.0 {
+                    let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
+                    self.strike(a, f, sb * amount / 30.0, Scale::Super, el, &sc, None, 0.0);
+                }
+                self.spend(a, f, amount, el, c);
             }
             if self.units[f].exo > 0.0 && factor > 0.0 {
                 self.units[f].exo -= amount * factor;
@@ -235,9 +239,7 @@ impl<'a> Sim<'a> {
             }
         } else if factor > 0.0 {
             if !fixed && self.stat(a, Stat::SbAny, &hc) > 0.0 {
-                let sb = self.stat(a, Stat::SBreak, &hc);
-                let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
-                self.strike(a, f, sb * amount * factor / 30.0, Scale::Super, el, &sc, None, 0.0);
+                self.spend(a, f, amount * factor, el, c);
             }
             self.units[f].tough -= amount * factor;
             if self.units[f].tough <= 0.0 {
@@ -248,6 +250,31 @@ impl<'a> Sim<'a> {
                     // Une barre parmi plusieurs : les dégâts de rupture seuls, sans retard ni malus.
                     self.shatter(a, f, el, false, c);
                 }
+            }
+        }
+    }
+
+    /// Robustesse retirée, à rendre en rupture extrême : une fois par attaque et par cible, à la fin.
+    fn spend(&mut self, a: usize, f: usize, amount: f64, el: u8, c: &Ctx) {
+        match self.action.spent.iter_mut().find(|s| (s.0, s.1, s.2) == (a, f, el)) {
+            Some(s) => s.3 += amount,
+            None => self.action.spent.push((a, f, el, amount, c.tags)),
+        }
+        if self.depth == 0 {
+            self.super_break(c);
+        }
+    }
+
+    /// Rupture extrême de l'attaque qui se termine.
+    pub(super) fn super_break(&mut self, c: &Ctx) {
+        for (a, f, el, amount, tags) in std::mem::take(&mut self.action.spent) {
+            if !self.units[f].active || self.units[f].hp <= 0.0 {
+                continue;
+            }
+            let sb = self.stat(a, Stat::SBreak, &Ctx { tgt: f, u: a, src: a, tags: tags | tag::element(el), ..*c });
+            if sb > 0.0 {
+                let sc = Ctx { tags: tag::BREAK | tag::SUPER, ..*c };
+                self.strike(a, f, sb * amount / 30.0, Scale::Super, el, &sc, None, 0.0);
             }
         }
     }
@@ -302,6 +329,7 @@ impl<'a> Sim<'a> {
                 self.apply(f, id, a, 1, Tick::Holder, 1.0, 1.0, false, true, vec![(Stat::SpdP, 0, -0.1 * p)]);
             }
             self.action.debuffed = true;
+            self.fire(Event::Afflict, a, f, 1.0, 1.0, 0.0, 0);
             delay += match el {
                 5 => 0.2 * (1.0 + be) * p,
                 6 => 0.3 * (1.0 + be) * p,

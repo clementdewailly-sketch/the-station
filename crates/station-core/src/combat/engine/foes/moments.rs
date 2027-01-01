@@ -85,6 +85,20 @@ impl<'a> Sim<'a> {
         }
     }
 
+    pub(in crate::combat::engine) fn boons(&self, f: usize) -> usize {
+        self.souls[f].marks.iter().filter(|m| m.def.good && !m.dying).count()
+    }
+
+    /// Une capacité dissipe des bonus d'un ennemi, les plus récents d'abord.
+    pub(in crate::combat::engine) fn strip(&mut self, f: usize, n: usize) {
+        for _ in 0..n {
+            let last = self.souls[f].marks.iter().filter(|m| m.def.good && !m.dying).map(|m| m.uid).max();
+            let Some(uid) = last else { return };
+            self.fire_mark(f, uid, On::Dispel, Ev::of(f));
+            self.detach(f, uid);
+        }
+    }
+
     /// Des états vont être dissipés.
     pub(super) fn dispelled(&mut self, u: usize, flags: Flags) {
         if self.souls[u].hears & On::Dispel.bit() == 0 {

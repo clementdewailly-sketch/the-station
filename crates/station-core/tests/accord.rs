@@ -133,7 +133,7 @@ fn names(s: Stat) -> Vec<&'static str> {
         Stat::Ela | Stat::ElaConv => vec!["allegresse", "allegresse.conv"],
         Stat::Merry => vec!["egaiement"],
         Stat::Mult => vec!["initiaux", "mult+"],
-        Stat::True | Stat::SBreak => vec!["dégâts"],
+        Stat::True | Stat::SBreak | Stat::SbHit => vec!["dégâts"],
         Stat::Dr => vec!["reduction", "vuln", "res"],
         // Marques, état du moteur, dégâts réels (une ligne « dégâts » de la base), exo-rupture.
         _ => vec![],
@@ -209,7 +209,7 @@ impl Reader {
                     self.block(yes);
                     self.block(no);
                 }
-                Stmt::Repeat { body, .. } | Stmt::Bounce { body, .. } => self.block(body),
+                Stmt::Repeat { body, .. } | Stmt::Bounce { body, .. } | Stmt::Each { body, .. } => self.block(body),
                 Stmt::Ward { sel, n, .. } => self.act("controle", *sel, n),
                 Stmt::Energy { sel, n, .. } => self.act("énergie", *sel, n),
                 Stmt::Sp(n) => self.act("pc", Sel::Allies, n),
@@ -219,7 +219,7 @@ impl Reader {
                 Stmt::Shield { sel, n, .. } => self.act("bouclier", *sel, n),
                 Stmt::Hit { sel, mult, .. } | Stmt::Dot { sel, mult, .. } | Stmt::Shatter { sel, mult, .. } => self.act("dégâts", *sel, mult),
                 Stmt::Proc { sel, frac, .. } => self.act("dégâts", *sel, frac),
-                Stmt::Extra { sel } => self.act("tour", *sel, &Expr::Num(1.0)),
+                Stmt::Extra { sel, .. } => self.act("tour", *sel, &Expr::Num(1.0)),
                 Stmt::AhaAdv(n) => self.act("action", Sel::One(Who::Me), n),
                 Stmt::Aha { .. } => self.act("tour", Sel::One(Who::Me), &Expr::Num(1.0)),
                 _ => {}

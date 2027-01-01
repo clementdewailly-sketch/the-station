@@ -130,6 +130,12 @@ pub enum Func {
     Broken,
     /// Nombre d'affaiblissements sur l'unité.
     NDebuff,
+    /// Ceux que le porteur a posés lui-même.
+    MyDebuff,
+    /// Le dégât sur la durée qui vient d'agir porte ce nom.
+    Ticked,
+    /// Bonus dissipables d'un ennemi.
+    NBuff,
     NDot,
     /// Porte un dégât sur la durée d'un des éléments donnés : dotof(qui, Fire+Wind).
     DotOf,
@@ -305,7 +311,11 @@ pub enum Stmt {
     If { cond: Expr, yes: Block, no: Block },
     Repeat { n: Expr, body: Block },
     /// Comme `repeat`, mais chaque passage vise un ennemi debout tiré au hasard.
-    Bounce { n: Expr, body: Block },
+    Bounce { n: Expr, sel: Sel, body: Block },
+    /// Fin des coups : la rupture extrême tombe ici, avant que le kit retire ses bonus passagers.
+    EndAttack,
+    /// Joue le bloc une fois par ennemi visé, `tgt` étant chacun à son tour.
+    Each { sel: Sel, body: Block },
     /// Le lanceur, ou l'unité nommée après `by`, joue une de ses capacités.
     Do { ab: u16, by: Who },
     Adv { sel: Sel, filter: Option<Expr>, by: Expr },
@@ -327,6 +337,8 @@ pub enum Stmt {
     Suffer { sel: Sel, n: Expr },
     /// Retire des affaiblissements posés par l'ennemi, les plus récents d'abord.
     Cleanse { sel: Sel, n: Expr },
+    /// Dissipe n bonus d'un ennemi.
+    Strip { sel: Sel, n: Expr },
     /// Effets de contrôle que l'unité ignorera ; `team` : dépensé par toute
     /// l'équipe à la fin de l'action qui en a posé un.
     Ward { sel: Sel, n: Expr, team: bool },
@@ -335,7 +347,8 @@ pub enum Stmt {
     Quake { n: Expr, times: Expr },
     Punch(Expr),
     Banger { sel: Sel, filter: Option<Expr>, n: Expr, dur: Expr },
-    Extra { sel: Sel },
+    /// Tour supplémentaire ; `free` : l'unité peut y lancer son ultime.
+    Extra { sel: Sel, free: bool },
     Summon { memo: u16 },
     Dismiss { memo: u16 },
     /// Met des unités hors du combat, ou les y remet.
@@ -414,6 +427,8 @@ pub enum Event {
     /// Une action, même ennemie, se termine et un ennemi a reçu un affaiblissement,
     /// y compris par un effet déclenché après l'attaque.
     Tainted,
+    /// Un allié (`src`) vient de poser un affaiblissement à un ennemi (`tgt`), à chaque pose.
+    Afflict,
     PunchGain,
     BangerGain,
     EnergyGain,
@@ -436,7 +451,7 @@ pub enum Event {
     Recover,
 }
 
-pub const N_EVENTS: usize = 42;
+pub const N_EVENTS: usize = 43;
 
 pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -466,6 +481,7 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("spgain", Event::SpGain),
     ("debuffed", Event::Debuffed),
     ("tainted", Event::Tainted),
+    ("afflict", Event::Afflict),
     ("punchgain", Event::PunchGain),
     ("bangergain", Event::BangerGain),
     ("energygain", Event::EnergyGain),
@@ -558,6 +574,8 @@ pub struct Entity {
     pub name: u16,
     /// Ni ciblable ni soigné, sans stats propres.
     pub timer: bool,
+    /// Joue dès son arrivée, sans attendre une jauge.
+    pub now: bool,
     pub hp: Option<Expr>,
     pub spd: Option<Expr>,
     pub abilities: Vec<Ability>,

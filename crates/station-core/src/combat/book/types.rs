@@ -533,6 +533,8 @@ pub struct Modifier {
     pub flags: Flags,
     /// Affaiblissement qu'un soigneur peut retirer.
     pub bad: bool,
+    /// Bonus d'un ennemi qu'une capacité peut dissiper (Pela, Luka, Luocha).
+    pub good: bool,
     pub stacking: Stacking,
     pub max: Option<Val>,
     pub layers: Option<Val>,

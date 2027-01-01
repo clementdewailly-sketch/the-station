@@ -379,6 +379,8 @@ impl Parser {
                             loop {
                                 if self.word("hp") {
                                     m.hp = Some(self.expr()?);
+                                } else if self.word("now") {
+                                    m.now = true;
                                 } else if self.word("spd") {
                                     m.spd = Some(self.expr()?);
                                 } else {

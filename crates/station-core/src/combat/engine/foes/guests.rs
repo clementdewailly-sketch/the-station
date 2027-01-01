@@ -66,7 +66,7 @@ impl<'a> Sim<'a> {
     pub(super) fn extra_action(&mut self, u: usize, name: Sym) {
         let Some(b) = self.souls[u].beast else {
             if u < self.n_chars {
-                self.act(u, true);
+                self.act(u, true, false);
             }
             return;
         };

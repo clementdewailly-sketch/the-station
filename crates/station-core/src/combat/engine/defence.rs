@@ -14,6 +14,7 @@ impl<'a> Sim<'a> {
         for d in &dots {
             self.tick_dot(f, d, 1.0);
             if d.lasting() {
+                self.ticking = d.id;
                 self.fire(Event::DotTick, d.src, f, 1.0, 1.0, 0.0, tag::DOT | tag::element(d.el));
             }
         }
@@ -182,18 +183,27 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Allié qui a provoqué cet ennemi (effet dont le nom commence par `provoc`).
+    pub(super) fn baited(&self, f: usize) -> Option<usize> {
+        let e = self.units[f].effects.iter().rev().find(|e| e.debuff && self.names.get(e.id).starts_with("provoc"))?;
+        self.units[e.src].active.then_some(e.src)
+    }
+
     pub(super) fn foe_attack(&mut self, f: usize, a: Attack, name: &str) {
         let c = self.ctx(0, f);
         let power = self.units[f].st.base_atk * a.mult * (1.0 - self.stat(f, Stat::DmgDown, &c)).max(0.05);
         let level = self.units[f].level;
         let targets: Vec<usize> = (0..self.foe0).filter(|&i| self.units[i].active && !self.units[i].timer && !self.souls[i].hidden).collect();
-        let aggro: Vec<f64> = targets
+        let mut aggro: Vec<f64> = targets
             .iter()
             .map(|&i| {
                 let base = self.taunt(i);
                 base * (1.0 + self.stat(i, Stat::Aggro, &self.ctx(0, i))).max(0.05)
             })
             .collect();
+        if let Some(k) = self.baited(f).and_then(|u| targets.iter().position(|&t| t == u)) {
+            aggro.iter_mut().enumerate().for_each(|(i, a)| *a = (i == k) as u8 as f64);
+        }
         let sum: f64 = aggro.iter().sum();
         let n = targets.len();
         if self.trace {
@@ -235,11 +245,11 @@ impl<'a> Sim<'a> {
             if w <= 0.0 {
                 continue;
             }
-            let c = self.ctx(0, u);
+            let c = Ctx { tgt: f, ..self.ctx(0, u) };
             let def = self.total(u, Scale::Def, &c);
             // Voisins d'une attaque de zone : dégâts réduits si le jeu le dit.
             let power = if a.side > 0.0 && aim.is_some_and(|k0| k0 != k) { power * a.side / a.mult } else { power };
-            let dmg = power * (1.0 - def / (def + 200.0 + 10.0 * level)) * (1.0 - self.stat(u, Stat::Dr, &c)).max(0.05);
+            let dmg = power * (1.0 - def / (def + 200.0 + 10.0 * level)) * (1.0 - self.stat(u, Stat::Dr, &c)).max(0.0);
             self.mark("touche", u, dmg * w);
             self.hurt(u, dmg * w, w);
             self.fire(Event::Struck, u, f, dmg * w, w, 0.0, 0);

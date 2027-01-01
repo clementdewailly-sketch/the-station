@@ -60,7 +60,15 @@ char 1015 { role dps
 - Avant d'écrire un facteur, lire sa condition dans le script (`ModifyDamageData`, `ByAttackType`) : `Attacker_AllDamageTypeAddedRatio` = `dmg`, `Defender_AllDamageTypeTakenRatio` = `vuln` (même posé par l'attaquant), `Attacker_BaseDamageMultiRatio` et `IndependentDamageAddedRatio` = `mult`, `BreakDamageExtraAddedRatio` = `brkdmg`. Le tableau facteur par type de dégâts est dans `tests/facteurs.rs`.
 - `self.givers` : nombre d’alliés dont au moins un bonus agit sur l’unité (première trace d’Ellen).
 - `nbroken` : ennemis en état de Rupture. `u.baseatk` : ATQ de base, que les bonus en pourcentage multiplient. `on dottick if is(Fire)` : l'élément du dégât sur la durée se lit comme une étiquette.
-- `bounce n { … }` : comme `repeat`, mais chaque passage vise un ennemi debout tiré au hasard ; `one`, `adj` et `tgt` suivent alors cette cible. À prendre plutôt que `hit rnd … x n` dès qu'un coup touche aussi les voisins ou pose un effet. La robustesse de chaque coup se donne avec `t`. `maxstk(nom)` : plus grand nombre de cumuls parmi les ennemis. `hit … among` : seulement les ennemis que l'attaque vient de toucher.
+- `bounce n { … }` : comme `repeat`, mais chaque passage vise un ennemi debout tiré au hasard ; `one`, `adj` et `tgt` suivent alors cette cible. À prendre plutôt que `hit rnd … x n` dès qu'un coup touche aussi les voisins ou pose un effet. La robustesse de chaque coup se donne avec `t`. `maxstk(nom)` : plus grand nombre de cumuls parmi les ennemis. `hit … among` : seulement les ennemis que l'attaque vient de toucher. `bounce n sel { … }` tire parmi d’autres cibles (`adj` : un voisin au hasard).
+- `each sel { … }` joue le bloc une fois par cible, `tgt` étant chacune à son tour : une probabilité ou un compte propre à chaque ennemi s’écrit ainsi.
+- Un nombre négatif après `add` retire des cumuls ; à zéro, l’effet s’en va. `strip sel n` dissipe n bonus d’un ennemi, `u.nbuff` les compte (type 3 de `MonsterStatusConfig`).
+- Rupture extrême : `sbreak` tombe une fois par attaque, à la fin ; `sbhit` coup par coup (Rappa, suivi du Dahlia). `endattack` la fait tomber avant que le kit retire ses bonus passagers (Luciole).
+- `extra self free` : tour supplémentaire pendant lequel l’unité peut lancer son ultime ; sans `free`, il attend la fin (`OnPhase1` absent).
+- `timer nom now spd …` : ce compte à rebours agit tout de suite, puis suit sa VIT, relue à chaque tour (Phaïnon).
+- `debuff … mark id provoc_nom` : l’ennemi ne vise plus que le lanceur. `id roti_nom` compte comme une brûlure et suit sa résistance.
+- `on afflict` : un affaiblissement vient d’être posé (`src` le pose, `tgt` le reçoit), à chaque pose ; `u.mydebuff` : nombre de ceux du porteur. `ticked(nom)` dans `on dottick` : ce dégât-là vient d’agir.
+- Les variables ne descendent jamais sous zéro : ne pas compter à rebours au-delà.
 - `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.
 - Contrôles : `debuff … mark id gele_nom dur 1 chance p` fait perdre son tour à l'ennemi ; un nom qui commence par `prison` suit la résistance à l'emprisonnement. `chance` tient compte des résistances propres de l'ennemi, aussi pour `dot`.
 - La liste complète des événements, stats et fonctions est dans `crates/station-core/src/combat/lang/tree.rs`.
@@ -73,7 +81,7 @@ Rien n'est écrit à la main : `scripts.mjs` lit l'IA (`Config/ConfigAI`), les a
 - Les formules du jeu sont des suites d'octets : 0 constante, 1 variable, 2 à 5 opérations, 6 modulo, 14 négation, 16 appel de fonction (suivi du nombre d'arguments), 17 fin. Tout autre octet est signalé.
 - Cible principale (`main_foe`, `engine/values.rs`) : l'ennemi qui a le plus de PV. Exception : si la robustesse du boss est verrouillée, on vise d'abord ceux dont les scripts l'entament (`Beast::lever`, lu dans `DamageStance`), à condition d'avoir l'élément qui les brise.
 - Dans un effet, une variable sans cible appartient au porteur de l'effet, puis à celui qui l'a posé.
-- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Deux personnages n'en ont pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat, et March 7th (Préservation), dont le gel n'agit pas sur les boss (le gel posé par l'équipe n'est pas simulé).
+- La technique d'avant-combat d'un personnage s'écrit `tech { … }` dans `combat.txt`, comme une compétence. Sans elle, l'app joue le combat sans technique. Un seul n'en a pas, exprès : le Pionnier (Destruction), dont le soin a lieu avant le combat.
 
 `live.rs` joue 400 combats avec de vrais tirages, choisit la façon de jouer qui gagne le plus, puis rend une victoire typique (ou une défaite typique) image par image pour l'écran « Regarder le combat ».
 
@@ -124,7 +132,7 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 
 ## Limites connues
 
-- Seuls le gel, l'emprisonnement et les dégâts sur la durée posés par les kits suivent la résistance propre à leur type ; les autres affaiblissements ne regardent que la RÉS aux effets.
+- Résistances propres à un type : le jeu n'en donne aux ennemis que pour les contrôles (gel, emprisonnement, enchevêtrement), la brûlure, l'érosion et le choc. Les autres affaiblissements ne regardent que la RÉS aux effets ; ce n'est pas une simplification.
 - Les conseils comparent des combats « moyens » (critiques à leur moyenne, personne ne tombe) ; les chances de victoire viennent des combats à vrais tirages.
 - L'équipe est jouée par des règles simples, pas par un joueur : elle ne garde pas un ultime pour une phase précise.
 - Barres multiples : vider une barre qui n'est pas la dernière donne ses dégâts de rupture, sans retard ni malus.

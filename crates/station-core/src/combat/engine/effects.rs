@@ -71,6 +71,16 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Retire des cumuls d'un effet ; à zéro, il s'en va.
+    pub(super) fn shed(&mut self, u: usize, id: u16, n: f64) {
+        self.units[u].effects.retain_mut(|e| {
+            if e.id == id {
+                e.stacks -= n;
+            }
+            e.id != id || e.stacks > 1e-9
+        });
+    }
+
     pub(super) fn entity(&self, owner: usize, name: u16) -> Option<usize> {
         let k = self.fighters.get(owner)?.kit.memos.iter().position(|m| m.name == name)? + 1;
         self.units[..self.foe0].iter().position(|u| u.owner == owner && u.entity == k)
@@ -98,7 +108,7 @@ impl<'a> Sim<'a> {
         let unit = &mut self.units[u];
         unit.st = st;
         unit.active = true;
-        unit.rem = GAUGE;
+        unit.rem = if ent.now { 0.0 } else { GAUGE };
         unit.effects.clear();
         unit.paused = spd <= 0.0;
         unit.hp = 1.0;

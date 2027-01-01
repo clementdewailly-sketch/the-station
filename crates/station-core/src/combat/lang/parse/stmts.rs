@@ -187,7 +187,13 @@ impl Parser {
             }
             "repeat" => Stmt::Repeat { n: self.expr()?, body: self.block()? },
             "linger" => Stmt::Stay { sel: self.sel()?, by: self.expr()? },
-            "bounce" => Stmt::Bounce { n: self.expr()?, body: self.block()? },
+            "bounce" => {
+                let n = self.expr()?;
+                let sel = if self.is_sym("{") { Sel::Foes } else { self.sel()? };
+                Stmt::Bounce { n, sel, body: self.block()? }
+            }
+            "endattack" => Stmt::EndAttack,
+            "each" => Stmt::Each { sel: self.sel()?, body: self.block()? },
             "do" => {
                 let ab = self.name()?;
                 Stmt::Do { ab, by: if self.word("by") { self.who()? } else { Who::Me } }
@@ -217,6 +223,7 @@ impl Parser {
             }
             "absorb" => Stmt::Absorb(self.expr()?),
             "suffer" => Stmt::Suffer { sel: self.sel()?, n: self.expr()? },
+            "strip" => Stmt::Strip { sel: self.sel()?, n: self.expr()? },
             "cleanse" => Stmt::Cleanse { sel: self.sel()?, n: self.expr()? },
             "ward" => Stmt::Ward { sel: self.sel()?, n: self.expr()?, team: self.word("team") },
             "quake" => {
@@ -232,7 +239,7 @@ impl Parser {
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
                 Stmt::Banger { sel, filter, n, dur }
             }
-            "extra" => Stmt::Extra { sel: self.sel()? },
+            "extra" => Stmt::Extra { sel: self.sel()?, free: self.word("free") },
             "summon" => Stmt::Summon { memo: self.name()? },
             "dismiss" => Stmt::Dismiss { memo: self.name()? },
             "pause" => Stmt::Pause { sel: self.sel()?, on: true },
