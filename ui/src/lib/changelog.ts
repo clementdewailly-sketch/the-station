@@ -19,6 +19,7 @@ export const releases: Release[] = [
     notes: [
       "Simulateur : tous les écarts connus avec le jeu sont corrigés. La rupture extrême compte une fois par attaque, les provocations et les bonus des ennemis se dissipent, et Achéron gagne ses points quand un allié pose un malus.",
       "Une vingtaine de personnages jouent mieux leur vrai kit, dont Ruan Mei, Phaénon, Yunli, Pela, Jiaoqiu et Cygne noir, et cinq cônes aussi.",
+      "Novaflare désactivée dans ton jeu : la fiche s'ouvre sur la version d'origine du personnage, et la simulation la joue.",
       "Arbitre de l'instable : les carapaces du boss s'usent à chaque attaque, et ce combat avance environ deux fois plus vite qu'avant.",
       "Fiches de personnages : « Dans le calcul des dégâts » relu pour tout le monde. Chaque effet dit à qui il profite, les doublons ont disparu et les dégâts additionnels portent leur vrai nom.",
       "Pionnière du Souvenir : les compétences de Mem sont maintenant sur sa fiche.",
