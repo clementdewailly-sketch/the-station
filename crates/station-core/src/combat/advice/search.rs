@@ -77,7 +77,7 @@ pub(super) fn apply(d: &Data, b: &mut Build, c: &Change) -> bool {
             b.promotion = 6;
         }
         Change::Trace { skill, to, .. } => {
-            let ids = skill_points(d, b.character, skill);
+            let ids = skill_points(d, b.character, b.original, skill);
             let Some(t) = b.traces.as_mut() else { return false };
             for id in ids {
                 t.insert(id, *to);
@@ -120,9 +120,9 @@ pub(super) fn slot_of(name: &str) -> Option<Slot> {
 }
 
 /// Points de trace d'une compétence, par nom simple.
-pub(super) fn skill_points(d: &Data, character: u32, skill: &str) -> Vec<u32> {
+pub(super) fn skill_points(d: &Data, character: u32, original: bool, skill: &str) -> Vec<u32> {
     let Some(s) = d.sheets.character(character) else { return Vec::new() };
-    let v = s.latest();
+    let v = s.version(original);
     v.skills
         .iter()
         .filter(|k| skill_name(&k.kind) == Some(skill))
@@ -340,9 +340,9 @@ impl Lab<'_> {
         }
         let Some(traces) = &b.traces else { return };
         let Some(sheet) = self.ctx.data.sheets.character(b.character) else { return };
-        let v = sheet.latest();
+        let v = sheet.version(b.original);
         for (name, goal) in [("basic", 6), ("skill", 10), ("ult", 10), ("talent", 10), ("elation", 10), ("memo", 6)] {
-            let points = skill_points(self.ctx.data, b.character, name);
+            let points = skill_points(self.ctx.data, b.character, b.original, name);
             let Some(from) = points
                 .iter()
                 .map(|p| {
@@ -364,7 +364,7 @@ impl Lab<'_> {
                 self.attempt(i, Change::Trace { skill: name.into(), from, to: max }, Effort::Materials);
             }
         }
-        let base = if sheet.enhanced.is_some() { 10_000 + sheet.id } else { sheet.id };
+        let base = sheet.prefix(b.original);
         for index in 1..=3 {
             let id = base * 1000 + 100 + index;
             if v.points.iter().any(|p| p.id == id) && !has_point(traces, id) {

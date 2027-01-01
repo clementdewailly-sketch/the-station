@@ -182,6 +182,16 @@ impl Sheet {
     pub fn latest(&self) -> &Variant {
         self.enhanced.as_ref().unwrap_or(&self.base)
     }
+
+    /// La version en jeu : celle d'origine si le joueur a désactivé Novaflare.
+    pub fn version(&self, original: bool) -> &Variant {
+        if original { &self.base } else { self.latest() }
+    }
+
+    /// Identifiant de tête de ses compétences et de ses traces.
+    pub fn prefix(&self, original: bool) -> u32 {
+        if self.enhanced.is_some() && !original { 10_000 + self.id } else { self.id }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

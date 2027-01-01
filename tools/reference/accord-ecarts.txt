@@ -24,7 +24,6 @@
 1213 dégâts 2.6 : absent du simulateur | moyenne | première version renforcée de l'attaque normale : le simulateur choisit toujours la deuxième ou la troisième
 1213 pc -2 : facteur | pareil | coût de l'attaque renforcée, lu dans les fiches
 1213 énergie 5 : montant | simulateur | attaque de suivi de l'Ex-eidolon : le texte ne parle pas d'énergie, à vérifier
-1217 énergie 2 : montant | pareil | deux soins du talent à la suite, un point d'énergie chacun
 1218 dégâts 4.8 : montant | pareil | la Brûlure du talent (180 %) et les 300 % de l'E2, additionnés
 1220 initiaux 1 : absent du simulateur | moyenne | E1 : le bonus vient après chaque coup (script AfterDamageCheck), soit 1,25 en moyenne sur les six premiers, valeur écrite dans le simulateur
 1220 énergie 0.5 : facteur | pareil | Chimère volante, sa propre jauge : un point pour deux attaques
@@ -80,3 +79,14 @@ ensemble 124 cr 1 : montant | pareil | 20 % ou 32 % fixés en début de combat, 
 ensemble 124 tc 0.2 : absent du simulateur | pareil | voir la ligne du dessus
 ensemble 130 cr 1 : montant | pareil | 10 % ou 18 % fixés en début de combat, gardés dans une variable
 ensemble 130 tc 0.18 : absent du simulateur | pareil | voir la ligne du dessus
+1205 origine soin -0.5 : montant | pareil | PV ramenés à la moitié avant l'ultime
+1306 origine cd 0.69 : durée | pareil | trace 2 : jusqu'au début du tour suivant
+1310 origine wbe 0.5 : types | pareil | en Combustion, seules les deux attaques renforcées sont possibles
+1310 origine wbe 1 : types | pareil | voir la ligne du dessus
+1006 origine resdown.Fire 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Ice 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Imaginary 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Physical 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Quantum 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Thunder 0.2 : durée | pareil | un tour de plus par la trace 2
+1006 origine resdown.Wind 0.2 : durée | pareil | un tour de plus par la trace 2

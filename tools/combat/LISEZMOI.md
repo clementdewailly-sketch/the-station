@@ -48,6 +48,16 @@ char 1015 { role dps
 - `stage NOM [on cible]` : pose la marque que le script d'un boss cherche, pour qu'il applique lui-même l'effet de mode (`3110018`, `3110019`, `3033096`). Le nom se lit dans `BattleEventAbility` ou `StrongChallengeEX_Environment_Ability`.
 - `on recover` : un ennemi (`tgt`) va sortir de l'état de Rupture ; `linger tgt x` l'y laisse, lui fait perdre ce tour et le fait rejouer après `x` d'action (Floraison incomplète de Ruan Mei).
 - `on phase` : un ennemi (`tgt`) change de phase.
+- `on arrive` : un ennemi (`tgt`) entre en renfort, sa vague déjà commencée, ou invoqué. « Lorsqu'une cible ennemie entre en combat » s'écrit donc `on start`, `on wave` et `on arrive`.
+- `former <id> { … }`, après le bloc `char` : le kit d'avant Novaflare, joué quand le joueur l'a désactivé. Ses paramètres viennent des fiches d'origine.
+- `pass shown … to foes if …` : aura que le jeu montre comme un affaiblissement (`StatusType` = `Debuff` dans `AvatarStatusConfig.json`). Elle compte dans `ndebuff`, et son déploiement donne un point à Achéron. La condition doit dire quand l'aura est là, pas la valeur. `pass shown to foes if …` : une marque sans autre effet.
+- Une Faiblesse posée (`implant`) n'est pas un affaiblissement par elle-même : ajouter `debuff … mark` quand la table la montre ainsi (Luciole, Boothill, Phaïnon). `unplant sel` retire celles que le porteur a posées.
+- Une marque dont le nom commence par `compte_` est un compteur du kit : elle ne compte pas comme affaiblissement.
+- `adj` vu d'un allié : ses voisins dans l'ordre de l'équipe.
+- Dans un combat « moyen », une marque posée avec `chance` l'est ou non, aussi souvent que dans le jeu ; un effet chiffré est posé en proportion.
+- `on kill` : `src` est l'auteur du coup fatal et `is(…)` lit son attaque.
+- L'énergie d'une attaque qui rebondit est donnée à chaque rebond (`SPBase` de chaque coup) : la compter dans `en`. Un `hit rnd` placé après `hit one` ne retire pas de robustesse sans `t`.
+- `OnAfterHit` se produit à chaque coup, fraction comprise : écrire le nombre de coups, ou `on harm`.
 - Effets laissés par une rupture : `faille_saignement`, `faille_brulure`, `faille_gel`, `faille_choc`, `faille_erosion`, `faille_enchevetrement`, `faille_emprisonnement`. Posés par le moteur, ils comptent comme des affaiblissements ; un kit peut les lire avec `stk(tgt, faille_gel)`.
 - Une attaque qui se relance elle-même doit fermer sa porte avant de partir (`busy = 1; do …; busy = 0`, voir Mydei). Une chaîne de plus de 16 réactions est coupée et signalée dans les accrocs du combat (« réactions en chaîne trop longues »).
 - Durées : un effet vieillit au début du tour de son porteur sans compter le tour de pose. `now` après `dur` : le tour de pose compte ; `early` : retiré au début du tour, avant d'agir (`LifeStepMoment` du script). `adv 9` = « agit immédiatement ».
@@ -148,7 +158,8 @@ Une nouvelle instruction de kit s'ajoute dans `lang/tree`, `lang/parse/stmts` et
 - Relevé du 24 décembre 2026, Arbitrage, sans eidolon : 18 équipes sur 22 à moins de 40 % d'écart (en échelle logarithmique, moyenne 0,27). Restent trop lentes : Luciole sans soigneur (×1,9), Himeko Nova avec Welt (×1,5 et ×1,6).
 - Relevé du 28 décembre 2026, Ombre 3022, test `classement` : avec des reliques moyennes (`QUALITE=3`, par défaut, comme l'app pour un personnage absent du compte), corrélation 0,94 / 0,84 / 0,83 et temps médian 0,89 fois celui des joueurs. Avec d'excellentes reliques (`QUALITE=5`), 0,93 / 0,60 / 0,86 et 0,76 fois : les joueurs relevés n'ont pas tous un équipement parfait.
 - Avant de chercher une erreur dans une équipe trop lente, la rejouer avec des eidolons : `BUILDS=fichier.json` contenant `{"1310":{"eidolon":2}}`. Avec l'eidolon 2 des attaquants, Luciole passe à ×1,3 et les équipes de Himeko Nova avec Welt tombent entre ×1,0 et ×1,1 ; avec l'eidolon 1 pour tous, 18 équipes sur 22 deviennent plus rapides que la moyenne publique. L'écart restant tient donc en bonne partie à la composition des joueurs relevés.
-- Aiôn ★ Aha reste trop rapide (×0,6 et ×0,8). Son kit suit les scripts du jeu, et la moyenne publique la place derrière le Pionnier de l'Allégresse, ce qui laisse penser à un échantillon peu représentatif : à vérifier sur un vrai combat.
+- Aiôn ★ Aha, relevé du 1er janvier 2027, Ombre 3022 : ses équipes font 0,71 fois le temps des joueurs au premier combat, comme les équipes d'Allégresse sans elle (0,69), et 1,03 fois au troisième. L'écart ne vient donc pas de son kit. Face aux combats filmés : 142 à 169 contre 183 (avant le dernier lot), et 247 à 339 selon l’effet choisi contre moins de 300.
+- Ombre 3022, deuxième combat, 1er janvier 2027 : la corrélation passe de 0,79 à 0,73 à cause de deux équipes de Huohuo (Saber 23 % plus rapide, Archer 8 %). Son talent rend un point d'énergie par soin et ne s'arrête plus au sixième : c'est le script.
 
 - Relevé du 29 décembre 2026, Fiction pure 2027 (`fictions`, voir `tools/fiabilite/LISEZMOI.md`) : score simulé 0,83 / 1,00 / 0,90 fois celui des joueurs sans eidolon, corrélation 0,46 / 0,81 / 0,89, sans aucun réglage. Le premier combat classe donc moins bien les équipes que les deux autres.
 

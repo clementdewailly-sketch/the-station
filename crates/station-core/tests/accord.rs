@@ -596,12 +596,13 @@ fn differences() -> BTreeMap<String, String> {
     ids.sort_by_key(|(k, i)| (*k as u8, *i));
     for (kind, id) in ids {
         match kind {
-            Kind::Character => {
+            Kind::Character | Kind::Former => {
+                let original = kind == Kind::Former;
                 let (Some(k), Some(sheet)) = (kits.character(id), f.sheets.character(id)) else { continue };
-                let key = if sheet.enhanced.is_some() { format!("1{id}") } else { id.to_string() };
+                let key = sheet.prefix(original).to_string();
                 let Some(l) = base["persos"].get(&key) else { continue };
                 let mut skills: HashMap<String, Vec<Vec<f64>>> = HashMap::new();
-                for s in &sheet.latest().skills {
+                for s in &sheet.version(original).skills {
                     skills.insert(s.id.to_string(), s.params.clone());
                 }
                 if let Some(twin) = id.checked_sub(1).filter(|t| *t >= 8000).and_then(|t| f.sheets.character(t)) {
@@ -624,9 +625,10 @@ fn differences() -> BTreeMap<String, String> {
                     })
                     .collect();
                 let mut b = builds::model(&d, k, Tier::Expert, None, 3.0).unwrap();
+                b.original = original;
                 b.cone = None;
                 b.relics.clear();
-                let points = &sheet.latest().points;
+                let points = &sheet.version(original).points;
                 b.traces = Some(points.iter().map(|p| (p.id, if p.max_level > 6 { 10 } else { p.max_level })).collect());
                 let scripts: Vec<_> = [0, 1, 2, 4, 6]
                     .into_iter()
@@ -651,7 +653,7 @@ fn differences() -> BTreeMap<String, String> {
                     let levels: Vec<Param> = [6, 7, 10, 12].map(param).into();
                     known.extend(lines(&base["persos"][CYRENE.to_string()], &levels).into_iter().filter(|l| l.text.contains("\"cible : ")).map(|l| Line { loose: true, who: [For::Own, For::Team].into(), ..l }));
                 }
-                let seen = compare(&id.to_string(), &element, &sim, &known, &mut out);
+                let seen = compare(&if original { format!("{id} origine") } else { id.to_string() }, &element, &sim, &known, &mut out);
                 odes.extend(known.iter().zip(&seen).skip(own).filter(|(_, s)| **s).map(|(l, _)| l.text.clone()));
             }
             Kind::Cone => {

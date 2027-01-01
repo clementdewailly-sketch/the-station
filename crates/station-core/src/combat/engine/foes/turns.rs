@@ -309,6 +309,7 @@ impl<'a> Sim<'a> {
             self.after_attack(f, Group::EMPTY);
         }
         self.skill_ends(f, targets);
+        self.sync_auras();
         if std::mem::replace(&mut self.action.debuffed, debuffed) {
             self.fire(Event::Tainted, f, f, 1.0, 1.0, 0.0, 0);
         }

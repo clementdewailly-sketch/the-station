@@ -127,7 +127,7 @@ struct Unit {
     /// DÉF de base d'un ennemi.
     def: f64,
     weak: u8,
-    implants: Vec<(u8, i32)>,
+    implants: Vec<(u8, i32, usize)>,
     res: [f64; 7],
     tough: f64,
     max_tough: f64,
@@ -154,6 +154,10 @@ struct Unit {
     guard: bool,
     /// Sortie de Rupture repoussée : part d'action avant le prochain tour.
     stay: Option<f64>,
+    /// Qui lui a porté le coup fatal, et avec quel type d'attaque.
+    slain: Option<(usize, Mask)>,
+    /// Auras (`pass shown`) portées, un bit chacune ; rien tant que l'ennemi vient d'arriver.
+    auras: Option<u32>,
     /// Son action de ce tour est déjà prise.
     used: bool,
     /// DGT subis augmentés jusqu'à la fin de la faille.
@@ -179,6 +183,14 @@ struct PRef {
     dynamic: bool,
     /// Complète un taux critique en le lisant.
     fills_cr: bool,
+}
+
+/// Aura qui compte comme un affaiblissement chez l'ennemi tant que sa condition tient.
+struct Aura {
+    inst: usize,
+    me: usize,
+    sel: Sel,
+    cond: Option<Expr>,
 }
 
 struct HRef {
@@ -392,6 +404,7 @@ pub struct Sim<'a> {
     units: Vec<Unit>,
     insts: Vec<Inst>,
     passives: Vec<Vec<PRef>>,
+    auras: Vec<Aura>,
     /// Conversions de stats en cours de calcul, pour ne pas tourner en rond.
     busy: std::cell::Cell<[u32; 3]>,
     handlers: Vec<Vec<HRef>>,
@@ -570,6 +583,7 @@ impl<'a> Sim<'a> {
             insts: Vec::new(),
             busy: std::cell::Cell::new([0; 3]),
             passives: (0..N_STATS).map(|_| Vec::new()).collect(),
+            auras: Vec::new(),
             handlers: (0..N_EVENTS).map(|_| Vec::new()).collect(),
             plays: Vec::new(),
             ult_if: Vec::new(),

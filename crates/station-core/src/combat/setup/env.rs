@@ -234,7 +234,7 @@ impl Env<'_> {
                 .passives
                 .iter()
                 .filter(|p| self.open(p.gate))
-                .map(|p| Passive { gate: Gate::Always, mods: self.mods(&p.mods), sel: p.sel, cond: self.opt(&p.cond) })
+                .map(|p| Passive { gate: Gate::Always, mods: self.mods(&p.mods), sel: p.sel, cond: self.opt(&p.cond), shown: p.shown })
                 .filter(|p| !matches!(p.cond, Some(Expr::Num(0.0))))
                 .collect(),
             handlers: e
