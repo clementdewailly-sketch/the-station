@@ -173,6 +173,7 @@ impl Env<'_> {
             Stmt::Repeat { n, body } => Stmt::Repeat { n: x(n), body: self.block(body) },
             Stmt::Bounce { n, sel, body } => Stmt::Bounce { n: x(n), sel: *sel, body: self.block(body) },
             Stmt::EndAttack => Stmt::EndAttack,
+            Stmt::Used { sel } => Stmt::Used { sel: *sel },
             Stmt::Each { sel, body } => Stmt::Each { sel: *sel, body: self.block(body) },
             Stmt::Stay { sel, by } => Stmt::Stay { sel: *sel, by: x(by) },
             Stmt::Adv { sel, filter, by } => Stmt::Adv { sel: *sel, filter: o(filter), by: x(by) },

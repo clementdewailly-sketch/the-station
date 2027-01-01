@@ -154,6 +154,8 @@ struct Unit {
     guard: bool,
     /// Sortie de Rupture repoussée : part d'action avant le prochain tour.
     stay: Option<f64>,
+    /// Son action de ce tour est déjà prise.
+    used: bool,
     /// DGT subis augmentés jusqu'à la fin de la faille.
     open: bool,
 }

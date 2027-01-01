@@ -103,7 +103,7 @@ stats! {
     Be "be", Wbe "wbe", BrkDmg "brkdmg", SBreak "sbreak", SbHit "sbhit", NoWeak "noweak",
     Err "err", Ehr "ehr", Eres "eres", Ohb "ohb", InHeal "inheal", ShieldB "shieldb",
     // Chances de résister à un effet de contrôle.
-    Steady "steady",
+    Steady "steady", Hardy "hardy",
     True "true", Ela "elation", ElaConv "elaconv", Merry "merry", Mult "mult",
     Dr "dr", Aggro "aggro", AhaSpd "ahaspd", Exo "exo", Debt "debt",
     // La robustesse retirée compte aussi en super faille avant la rupture.

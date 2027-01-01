@@ -349,6 +349,8 @@ pub enum Stmt {
     Banger { sel: Sel, filter: Option<Expr>, n: Expr, dur: Expr },
     /// Tour supplémentaire ; `free` : l'unité peut y lancer son ultime.
     Extra { sel: Sel, free: bool },
+    /// L’unité a déjà utilisé l’action de ce tour (compétence de soutien de Himeko • Nova).
+    Used { sel: Sel },
     Summon { memo: u16 },
     Dismiss { memo: u16 },
     /// Met des unités hors du combat, ou les y remet.

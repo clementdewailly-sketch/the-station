@@ -68,7 +68,6 @@
 1510 dégâts 1.89 : absent du simulateur | pareil | total affiché par le texte, voir la ligne du dessus
 1510 dégâts 5.715 : absent du simulateur | pareil | total affiché par le texte, voir la ligne du dessus
 1510 initiaux 1.3 : absent du simulateur | pareil | écrit dans chaque coup : « e(2) ? 1.3 : 1 »
-1510 tour 1 : absent du simulateur | pareil | tour offert seulement pour lancer un ultime, que le simulateur lance déjà dès qu'il est prêt
 1511 énergie 1 : facteur | pareil | Souhaissence, sa propre jauge
 1513 vit 25 : absent du simulateur | pareil | écrit « ahaspd 25 », la VIT d'Aha seule
 8001 soin 0.15 : absent du simulateur | pareil | technique : soigne avant le combat, déjà commencé à PV pleins

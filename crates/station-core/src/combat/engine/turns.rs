@@ -268,7 +268,8 @@ impl<'a> Sim<'a> {
         if dazed {
             self.mark("entrave", u, 0.0);
         }
-        if self.units[u].active && !dazed && !(self.units[u].paused && u < self.n_chars) {
+        let used = std::mem::take(&mut self.units[u].used);
+        if self.units[u].active && !dazed && !used && !(self.units[u].paused && u < self.n_chars) {
             self.action_begins(u);
             let aim = self.order(u, false).and_then(|o| self.aimed(o));
             let a = self.choose(u);

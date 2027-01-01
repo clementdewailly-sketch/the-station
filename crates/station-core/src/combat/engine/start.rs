@@ -141,6 +141,7 @@ impl<'a> Sim<'a> {
             left: 0,
             guard: false,
             stay: None,
+            used: false,
             open: false,
         }
     }

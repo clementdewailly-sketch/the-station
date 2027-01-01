@@ -65,7 +65,7 @@ impl<'a> Sim<'a> {
 
     pub(super) fn stmt(&mut self, s: &Stmt, c: &Ctx) {
         match s {
-            Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Bounce { .. } | Stmt::Each { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. }
+            Stmt::If { .. } | Stmt::Repeat { .. } | Stmt::Bounce { .. } | Stmt::Each { .. } | Stmt::Do { .. } | Stmt::Set { .. } | Stmt::Extra { .. } | Stmt::Used { .. }
             | Stmt::Again { .. } | Stmt::Aha { .. } | Stmt::AhaAdv { .. } | Stmt::Els { .. }
             | Stmt::FreeUlt { .. } | Stmt::Summon { .. } | Stmt::Dismiss { .. } | Stmt::Away { .. }
             | Stmt::Pause { .. } | Stmt::Stage { .. } => self.stmt_flow(s, c),
@@ -141,6 +141,11 @@ impl<'a> Sim<'a> {
                     if self.extras.len() < 6 {
                         self.extras.push((u, *free));
                     }
+                }
+            }
+            Stmt::Used { sel } => {
+                for u in self.select(*sel, c).iter() {
+                    self.units[u].used = true;
                 }
             }
             Stmt::Summon { memo } => self.summon(c, *memo),

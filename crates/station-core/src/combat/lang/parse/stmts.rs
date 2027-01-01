@@ -239,6 +239,7 @@ impl Parser {
                 let dur = if self.word("dur") { self.expr()? } else { Expr::Num(2.0) };
                 Stmt::Banger { sel, filter, n, dur }
             }
+            "passtour" => Stmt::Used { sel: self.sel()? },
             "extra" => Stmt::Extra { sel: self.sel()?, free: self.word("free") },
             "summon" => Stmt::Summon { memo: self.name()? },
             "dismiss" => Stmt::Dismiss { memo: self.name()? },

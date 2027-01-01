@@ -64,9 +64,9 @@ char 1015 { role dps
 - `each sel { … }` joue le bloc une fois par cible, `tgt` étant chacune à son tour : une probabilité ou un compte propre à chaque ennemi s’écrit ainsi.
 - Un nombre négatif après `add` retire des cumuls ; à zéro, l’effet s’en va. `strip sel n` dissipe n bonus d’un ennemi, `u.nbuff` les compte (type 3 de `MonsterStatusConfig`).
 - Rupture extrême : `sbreak` tombe une fois par attaque, à la fin ; `sbhit` coup par coup (Rappa, suivi du Dahlia). `endattack` la fait tomber avant que le kit retire ses bonus passagers (Luciole).
-- `extra self free` : tour supplémentaire pendant lequel l’unité peut lancer son ultime ; sans `free`, il attend la fin (`OnPhase1` absent).
+- `extra self free` : tour supplémentaire pendant lequel l’unité peut lancer son ultime ; sans `free`, il attend la fin (`OnPhase1` absent). `passtour sel` : l’unité a déjà pris son action de ce tour (compétence de soutien de Himeko • Nova).
 - `timer nom now spd …` : ce compte à rebours agit tout de suite, puis suit sa VIT, relue à chaque tour (Phaïnon).
-- `debuff … mark id provoc_nom` : l’ennemi ne vise plus que le lanceur. `id roti_nom` compte comme une brûlure et suit sa résistance.
+- `debuff … mark id provoc_nom` : l’ennemi ne vise plus que le lanceur. `hardy` : chances de résister à un dégât sur la durée, comme `steady` pour les contrôles. `id roti_nom` compte comme une brûlure et suit sa résistance.
 - `on afflict` : un affaiblissement vient d’être posé (`src` le pose, `tgt` le reçoit), à chaque pose ; `u.mydebuff` : nombre de ceux du porteur. `ticked(nom)` dans `on dottick` : ce dégât-là vient d’agir.
 - Les variables ne descendent jamais sous zéro : ne pas compter à rebours au-delà.
 - `rand` : tirage entre 0 et 1, neuf à chaque lecture (tuiles de Qingque, cadeaux de Sparxie). Dans un combat « moyen », c'est une suite régulière, pour que deux réglages restent comparables.

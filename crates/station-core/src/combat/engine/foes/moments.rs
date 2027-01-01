@@ -53,7 +53,12 @@ impl<'a> Sim<'a> {
         if u >= self.foe0 || !self.is_dark(c.caster) {
             return false;
         }
-        if self.book().modifier(c.beast, name).is_none_or(|m| m.flags & flag::CTRL == 0) {
+        let Some(flags) = self.book().modifier(c.beast, name).map(|m| m.flags) else { return false };
+        if flags & flag::DOT != 0 {
+            let hardy = self.stat(u, Stat::Hardy, &self.ctx(0, u));
+            return hardy > 0.0 && self.fate() < hardy;
+        }
+        if flags & flag::CTRL == 0 {
             return false;
         }
         let steady = self.stat(u, Stat::Steady, &self.ctx(0, u));
