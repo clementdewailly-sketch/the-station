@@ -162,7 +162,12 @@ impl<'a> Sim<'a> {
         if let Some(d) = &mut self.den {
             d.striker = (a, d.hit_of(tags, scale));
         }
+        let pool = self.pool(f);
+        let alive = self.units[pool].hp > 0.0;
         let hit = self.hurt_foe(f, dmg);
+        if alive && self.units[pool].hp <= 0.0 {
+            self.units[pool].slain = Some((a, tags));
+        }
         if let Some(d) = &mut self.den {
             d.striker = (NONE, 0);
         }

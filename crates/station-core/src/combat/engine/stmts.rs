@@ -69,7 +69,7 @@ impl<'a> Sim<'a> {
             | Stmt::Again { .. } | Stmt::Aha { .. } | Stmt::AhaAdv { .. } | Stmt::Els { .. }
             | Stmt::FreeUlt { .. } | Stmt::Summon { .. } | Stmt::Dismiss { .. } | Stmt::Away { .. }
             | Stmt::Pause { .. } | Stmt::Stage { .. } => self.stmt_flow(s, c),
-            Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. }
+            Stmt::Hit { .. } | Stmt::Dot { .. } | Stmt::Proc { .. } | Stmt::Quake { .. } | Stmt::Implant { .. } | Stmt::Unplant { .. }
             | Stmt::Tough { .. } | Stmt::Shatter { .. } | Stmt::EndAttack => self.stmt_hit(s, c),
             Stmt::Buff { .. } | Stmt::Drop { .. } | Stmt::Extend { .. } | Stmt::Stay { .. } | Stmt::Adv { .. } | Stmt::Energy { .. }
             | Stmt::Sp { .. } | Stmt::SpMax { .. } | Stmt::Spent { .. } | Stmt::Mend { .. } | Stmt::Heal { .. } | Stmt::Shield { .. }
@@ -448,12 +448,22 @@ impl<'a> Sim<'a> {
                     } else {
                         own
                     };
+                    let me = c.me;
                     let imp = &mut self.units[u].implants;
                     match imp.iter_mut().find(|i| i.0 == el) {
                         Some(i) => i.1 = i.1.max(dur),
-                        None => imp.push((el, dur)),
+                        None => imp.push((el, dur, me)),
                     }
                     self.fire(Event::Implant, c.me, u, 1.0, 1.0, 0.0, tag::element(el));
+                }
+            }
+            Stmt::Unplant { sel } => {
+                let mut c = *c;
+                if c.tgt == NONE || !self.units[c.tgt].foe || !self.units[c.tgt].active {
+                    c.tgt = self.main_foe(c.me);
+                }
+                for u in self.select(*sel, &c).iter() {
+                    self.units[u].implants.retain(|i| i.2 != c.me);
                 }
             }
             Stmt::Tough { sel, filter, n, fixed } => {
@@ -518,6 +528,9 @@ impl<'a> Sim<'a> {
                         // Combat moyen : un contrôle a lieu en entier ou pas du tout.
                         if hold.is_some() {
                             p = p.round();
+                        } else if self.dice == 0 && mods.iter().all(|m| m.stat == Stat::Mark) {
+                            // Une marque est posée ou non : tirage régulier, aussi souvent que dans le jeu.
+                            p = (self.luck() < p) as u8 as f64;
                         }
                     }
                     if add < 0.0 {
@@ -531,8 +544,10 @@ impl<'a> Sim<'a> {
                     let vals: Vec<_> = mods.iter().map(|m| (m.stat, m.mask, self.eval(&m.value, &uc) * p)).collect();
                     self.apply(u, *id, c.me, dur, *tick, add, max, *own, *debuff, vals);
                     if *debuff {
-                        self.action.debuffed = true;
-                        self.fire(Event::Afflict, c.me, u, 1.0, 1.0, 0.0, 0);
+                        if !self.names.silent(*id) {
+                            self.action.debuffed = true;
+                            self.fire(Event::Afflict, c.me, u, 1.0, 1.0, 0.0, 0);
+                        }
                     }
                 }
             }

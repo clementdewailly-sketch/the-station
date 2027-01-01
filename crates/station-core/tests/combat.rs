@@ -64,14 +64,15 @@ use station_core::combat::setup::{mode_script, ConeRef, MISSING};
     };
     for (kind, id) in f.lib.scripts.keys() {
         match kind {
-            Kind::Character => {
+            Kind::Character | Kind::Former => {
                 let Some(k) = kits.character(*id) else { continue };
                 let mut b = builds::model(&d, k, Tier::Expert, None, 3.0).unwrap();
+                b.original = *kind == Kind::Former;
                 for eidolon in [0, 6] {
                     b.eidolon = eidolon;
                     b.ex = eidolon == 6;
                     fighter(&d, &b).unwrap();
-                    check(format!("personnage {id} E{eidolon}"));
+                    check(format!("personnage {id} E{eidolon}{}", if b.original { ", sans Novaflare" } else { "" }));
                 }
             }
             Kind::Cone => {

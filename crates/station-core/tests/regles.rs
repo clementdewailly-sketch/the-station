@@ -675,3 +675,84 @@ fn un_morceau_de_capacite_compte_pour_la_capacite() {
     let d: f64 = o.film.iter().flat_map(|f| &f.blows).filter(|b| b.dmg > 100.0).map(|b| b.dmg).sum();
     assert!((400.0..600.0).contains(&d), "{d}");
 }
+
+/// Nombre relevé dans un combat d'essai : le kit l'écrit en coups de `1000 × n`, que la défense (0,5)
+/// et la robustesse (0,9) réduisent.
+fn told(o: &Outcome) -> f64 {
+    o.film.iter().flat_map(|f| &f.blows).filter(|b| b.dmg > 100.0).map(|b| b.dmg / 0.45 / 1000.0).sum::<f64>().round()
+}
+
+const TELL: &str = "on turnend { if n > 0 { hit one 1000 * n flat crit 0, 0 } n = 0 }";
+
+/// Une aura `pass shown` compte comme un affaiblissement, et son déploiement comme une pose :
+/// une seule fois, et pas pour un ennemi qui arrive ensuite dedans.
+#[test]
+fn une_aura_montree_compte_comme_un_affaiblissement() {
+    let run = |word: &str, n: &str| {
+        let kit = format!("char 1102 {{ role dps\n var n; var zone; var tours\n use basic\n basic {{ zone = 1; hit one 1 flat }}\n pass {word} resdown 0 to foes if zone > 0\n {n}\n {TELL} }}");
+        told(&duel(&kit, vec![Foe { toughness: 1e6, ..dummy(true) }], 250.0))
+    };
+    let (posed, seen) = ("on tainted { n += 1 }", "on turnend if tours == 0 { tours = 1; each foes { n = tgt.ndebuff } }");
+    assert_eq!((run("shown", posed), run("", posed)), (1.0, 0.0));
+    let seen = |word| run(word, seen);
+    assert_eq!((seen("shown"), seen("")), (1.0, 0.0));
+}
+
+/// « Lorsqu'une cible ennemie entre en combat » : aussi pour les renforts d'une vague en cours.
+#[test]
+fn un_renfort_declenche_les_effets_d_entree() {
+    let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit foes 50 flat crit 0, 0 }}\n on arrive {{ n += 1 }}\n {TELL} }}");
+    let o = duel(&kit, [vec![Foe { hp: 1.0, toughness: 1e6, ..dummy(false) }; 5], vec![Foe { toughness: 1e6, ..dummy(true) }; 2]].concat(), 100.0);
+    assert_eq!(told(&o), 2.0);
+}
+
+/// `on kill` connaît l'attaque qui a donné le coup fatal (Dan Heng, Ashveil, Pionnier).
+#[test]
+fn un_ennemi_vaincu_l_est_par_une_attaque() {
+    let run = |what: &str| {
+        let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit foes 50 flat crit 0, 0 }}\n on kill if is({what}) {{ n += 1 }}\n {TELL} }}");
+        told(&duel(&kit, vec![Foe { hp: 1.0, ..dummy(false) }, Foe { toughness: 1e6, ..dummy(true) }], 100.0))
+    };
+    assert_eq!((run("basic"), run("ult")), (1.0, 0.0));
+}
+
+/// Une marque posée « avec 50 % de chances » l'est une fois sur deux, même dans un combat moyen.
+#[test]
+fn une_marque_au_hasard_ne_prend_pas_toujours() {
+    let count = |p: f64| {
+        let kit = format!("char 1102 {{ role dps\n var n\n use basic\n basic {{ hit one 1 flat; repeat 40 {{ drop foes aa; debuff one mark id aa dur 3 chance {p}; n += has(tgt, aa) }} }}\n {TELL} }}");
+        told(&duel(&kit, vec![Foe { toughness: 1e6, ..dummy(true) }], 100.0))
+    };
+    assert!((18.0..=22.0).contains(&count(0.5)), "{} {} {}", count(0.1), count(0.5), count(1.0));
+}
+
+/// Les voisins d'un allié sont ceux qui jouent à côté de lui (soin de Huohuo).
+#[test]
+fn les_voisins_d_un_allie_suivent_l_ordre_de_l_equipe() {
+    let kits = "char 1105 { role support\n use basic\n basic { hit one 1 flat; each carry { energy adj 7 raw } } }
+                char 1002 { role support\n basic { hit one 1 flat } }
+                char 1102 { role dps\n basic { hit one 1 flat } }
+                char 1008 { role support\n basic { hit one 1 flat } }\n";
+    let energy = |ids: &[u32], i: usize| {
+        let o = squad(kits, ids, None, vec![dummy(true)], 1.0e-9 + 160.0);
+        o.film.iter().rev().find_map(|f| f.state.get(i).map(|s| s.energy)).unwrap()
+    };
+    // Même personnage, à côté puis loin du porteur.
+    assert!(energy(&[1105, 1002, 1102, 1008], 1) > energy(&[1002, 1105, 1008, 1102], 0) + 6.0);
+}
+
+/// Novaflare désactivé : le kit d'origine (`former`), avec ses propres multiplicateurs.
+#[test]
+fn sans_novaflare_le_kit_d_origine_joue() {
+    let mut f = fixtures();
+    f.lib = parse("char 1005 { role dps\n use basic\n basic { hit one 100 flat } }\nformer 1005 { role dps\n use basic\n basic { hit one 300 flat } }").unwrap();
+    let hit = |original: bool| {
+        let b = Build { character: 1005, level: 80, promotion: 6, original, traces: Some(Default::default()), ..Default::default() };
+        let team = [fighter(&f.data(), &b).unwrap()];
+        let foes = vec![Foe { toughness: 1e6, ..dummy(true) }];
+        let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes }], modes: Vec::new(), limit: 110.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
+        let o = Sim::new(&fight, &team, &f.lib.names, Style::default(), true).run();
+        o.film.iter().flat_map(|f| &f.blows).map(|b| b.dmg).next().unwrap()
+    };
+    assert!((hit(true) / hit(false) - 3.0).abs() < 1e-6, "{} {}", hit(true), hit(false));
+}

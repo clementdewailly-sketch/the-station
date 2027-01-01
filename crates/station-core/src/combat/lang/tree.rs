@@ -360,6 +360,8 @@ pub enum Stmt {
     /// Relance la dernière compétence utilisée, sans son coût.
     Again { sel: Sel },
     Implant { sel: Sel, element: Option<u8>, dur: Expr },
+    /// Retire les faiblesses que le lanceur avait posées.
+    Unplant { sel: Sel },
     /// Aha joue aussitôt, avec un nombre fixe de punchlines.
     Aha { n: Expr, mult: Expr },
     /// Avance l'action d'Aha, sans déclencher de Moment d'Aha.
@@ -451,9 +453,11 @@ pub enum Event {
     Phase,
     /// Un ennemi (`tgt`) va sortir de l'état de Rupture, à son tour.
     Recover,
+    /// Un ennemi (`tgt`) entre en renfort, la vague déjà commencée.
+    Arrive,
 }
 
-pub const N_EVENTS: usize = 43;
+pub const N_EVENTS: usize = 44;
 
 pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("start", Event::Start),
@@ -499,6 +503,7 @@ pub(super) const EVENTS: [(&str, Event); N_EVENTS] = [
     ("shielded", Event::Shielded),
     ("phase", Event::Phase),
     ("recover", Event::Recover),
+    ("arrive", Event::Arrive),
 ];
 
 /// Condition d'activation d'un élément : eidolon ou trace majeure.
@@ -520,6 +525,8 @@ pub struct Passive {
     pub mods: Vec<Mod>,
     pub sel: Sel,
     pub cond: Option<Expr>,
+    /// Aura montrée au jeu comme un affaiblissement : elle compte dans `ndebuff`.
+    pub shown: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -620,6 +627,8 @@ pub struct Script {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Character,
+    /// Personnage dont le joueur a désactivé Novaflare : son kit d'origine.
+    Former,
     Cone,
     Set,
     /// Effet de mode de jeu ou de boss.
@@ -639,6 +648,11 @@ pub struct Names {
 }
 
 impl Names {
+    /// Marque tenue par le moteur pour un kit : le jeu n'y voit pas un affaiblissement de plus.
+    pub fn silent(&self, id: u16) -> bool {
+        self.get(id).starts_with("compte_")
+    }
+
     pub fn id(&mut self, s: &str) -> u16 {
         if let Some(&i) = self.index.get(s) {
             return i;

@@ -178,10 +178,16 @@ impl<'a> Sim<'a> {
             Func::MaxEnergy => self.caps.get(u).map_or(0.0, |c| c.0),
             Func::Broken => unit.broken as u8 as f64,
             Func::NBuff => self.boons(u) as f64,
-            Func::NDebuff => (unit.effects.iter().filter(|e| e.debuff).count() + unit.dots.len()) as f64,
+            Func::NDebuff => {
+                (unit.effects.iter().filter(|e| e.debuff && !self.names.silent(e.id)).count()
+                    + unit.dots.len()
+                    + unit.auras.unwrap_or(0).count_ones() as usize) as f64
+            }
             Func::MyDebuff => {
                 let mine = |s: usize| s == c.me || self.units[s].owner == c.me;
-                let n = unit.effects.iter().filter(|e| e.debuff && mine(e.src)).count();
+                let n = unit.effects.iter().filter(|e| e.debuff && mine(e.src) && !self.names.silent(e.id)).count();
+                let worn = unit.auras.unwrap_or(0);
+                let n = n + (0..self.auras.len()).filter(|&k| worn >> k & 1 != 0 && mine(self.auras[k].me)).count();
                 (n + unit.dots.iter().filter(|d| mine(d.src)).count()) as f64
             }
             Func::NDot => unit.dots.iter().filter(|d| d.lasting()).count() as f64,
@@ -397,6 +403,14 @@ impl<'a> Sim<'a> {
         let mut out = Set16::new();
         let foe = c.tgt != NONE && self.units[c.tgt].foe;
         match sel {
+            // Voisins d'un allié : ceux qui se tiennent à côté de lui dans l'équipe.
+            Sel::Adj if c.tgt < self.n_chars => {
+                for i in 0..self.n_chars {
+                    if i.abs_diff(c.tgt) == 1 && self.units[i].active {
+                        out.push(i);
+                    }
+                }
+            }
             Sel::One(w) => {
                 let u = self.who(w, c);
                 if u != NONE && self.units[u].active {

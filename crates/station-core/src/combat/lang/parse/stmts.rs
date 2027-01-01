@@ -248,6 +248,7 @@ impl Parser {
             "rejoin" => Stmt::Away { sel: self.sel()?, on: false },
             "resume" => Stmt::Pause { sel: self.sel()?, on: false },
             "again" => Stmt::Again { sel: self.sel()? },
+            "unplant" => Stmt::Unplant { sel: self.sel()? },
             "implant" => {
                 let sel = self.sel()?;
                 // « any » : faiblesse à tous les éléments.

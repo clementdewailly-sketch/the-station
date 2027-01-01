@@ -3,6 +3,30 @@
 use super::*;
 
 impl<'a> Sim<'a> {
+    /// Relit les auras montrées comme affaiblissements. Une aura qui se déploie vaut un
+    /// affaiblissement posé par l'action en cours ; un ennemi qui arrive dedans, non.
+    pub(super) fn sync_auras(&mut self) {
+        if self.auras.is_empty() {
+            return;
+        }
+        for f in self.foe0..self.foe0 + FIELD {
+            if !self.units[f].active {
+                continue;
+            }
+            let mut now = 0u32;
+            for (k, a) in self.auras.iter().enumerate() {
+                let c = Ctx { u: f, ..self.ctx(a.inst, a.me) };
+                let on = self.units[a.me].active
+                    && self.covers(a.sel, a.me, f, &c)
+                    && a.cond.as_ref().is_none_or(|x| self.eval(x, &c) != 0.0);
+                now |= (on as u32) << k;
+            }
+            let new = self.units[f].auras.is_some_and(|old| now & !old != 0);
+            self.units[f].auras = Some(now);
+            self.action.debuffed |= new;
+        }
+    }
+
     /// Probabilité qu'un affaiblissement prenne.
     pub(super) fn land(&mut self, chance: f64, me: usize, u: usize) -> f64 {
         let p = self.odds(chance, me, u);

@@ -81,12 +81,14 @@ impl<'a> Sim<'a> {
 
     /// Un ennemi vient de tomber.
     pub(super) fn gone(&mut self, f: usize, by: usize) {
+        // Le coup fatal dit qui l'a vaincu, et comment : une attaque de suivi au milieu d'une autre action…
+        let (by, tags) = self.units[f].slain.take().unwrap_or((by, 0));
         self.out.kills += 1;
         self.wave_left = self.wave_left.saturating_sub(1);
         let owner = self.units.get(by).map_or(NONE, |u| u.owner);
         self.give_energy(owner, if self.fight.fiction { 5.0 } else { 10.0 }, false);
         // `w` : 0 pour un ennemi emporté par la chute de l'élite, qui ne remplit pas la Ferveur.
-        self.fire(Event::Kill, by, f, 1.0, if self.swept { 0.0 } else { 1.0 }, 0.0, 0);
+        self.fire(Event::Kill, by, f, 1.0, if self.swept { 0.0 } else { 1.0 }, 0.0, tags);
         self.units[f].effects.clear();
         self.units[f].dots.clear();
         if self.souls[f].summoner != NONE {
@@ -152,7 +154,7 @@ impl<'a> Sim<'a> {
 
     pub(super) fn refill(&mut self) {
         loop {
-            self.fill_up();
+            self.fill_up(true);
             if (self.foe0..self.foe0 + FIELD).any(|f| self.units[f].active) || self.over {
                 return;
             }
@@ -179,8 +181,10 @@ impl<'a> Sim<'a> {
             }
             self.load_wave();
             self.tell(crate::combat::book::On::WaveMonster, Ev::NOTHING);
+            let debuffed = self.action.debuffed;
             self.fire(Event::Wave, NONE, NONE, self.wave as f64, 1.0, 0.0, 0);
             self.techniques(true);
+            self.action.debuffed = debuffed;
         }
     }
 
@@ -188,11 +192,23 @@ impl<'a> Sim<'a> {
         let w = &self.fight.waves[self.wave];
         self.queue = (0..w.foes.len()).collect();
         self.wave_left = w.foes.len();
-        self.fill_up();
+        self.fill_up(false);
+    }
+
+    /// Des ennemis arrivent en renfort. Ce que les kits leur posent à l'entrée n'est pas dû à l'action en cours.
+    pub(super) fn reinforce(&mut self, new: Group) {
+        let debuffed = self.action.debuffed;
+        for f in new.iter() {
+            if self.units[f].active {
+                self.fire(Event::Arrive, NONE, f, 1.0, 1.0, 0.0, 0);
+            }
+        }
+        self.sync_auras();
+        self.action.debuffed = debuffed;
     }
 
     /// Fait entrer les ennemis de la vague tant qu'il y a de la place.
-    pub(super) fn fill_up(&mut self) {
+    pub(super) fn fill_up(&mut self, late: bool) {
         let mut new = Group::EMPTY;
         while !self.queue.is_empty() {
             let slots = self.foe0..self.foe0 + FIELD;
@@ -207,6 +223,7 @@ impl<'a> Sim<'a> {
                 new.push(self.admit(foe, NONE, crate::combat::book::Spot::Last, None));
             } else if let Some(slot) = (self.foe0..self.foe0 + FRONT).find(|&i| !self.units[i].active) {
                 self.place_foe(slot, foe);
+                new.push(slot);
                 if !self.line.contains(&slot) {
                     self.line.push(slot);
                     self.line.sort_unstable();
@@ -215,6 +232,9 @@ impl<'a> Sim<'a> {
         }
         if self.scripted() && new.iter().next().is_some() {
             self.arrive(new);
+        }
+        if late {
+            self.reinforce(new);
         }
     }
 
