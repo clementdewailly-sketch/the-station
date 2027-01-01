@@ -118,7 +118,7 @@
       {#if versioned && sheet?.enhanced}
         <div class="row version">
           <Segmented label="Version du personnage" bind:value={original} options={[{ id: false, label: "Version renforcée" }, { id: true, label: "Version d'origine" }]} />
-          {#if owned?.novaflare === false}<p class="notice small"><Term word="Novaflare" /> désactivé dans ton jeu : ton personnage joue sa version d'origine. La simulation aussi. Les kits conseillés et l'analyse, eux, visent la version renforcée : pense à le réactiver.</p>
+          {#if owned?.novaflare === false}<p class="notice small"><Term word="Novaflare" /> désactivé dans ton jeu : ton personnage joue sa version d'origine. La simulation la joue telle quelle. Réactive-le en jeu : les kits et l'analyse visent la version renforcée.</p>
           {:else}<p class="small dim"><Term word="Novaflare" />{owned?.novaflare ? " activé dans ton jeu" : ""} : le jeu a renforcé ce personnage. Les kits et l'analyse visent cette version.</p>{/if}
         </div>
       {/if}
