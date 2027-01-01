@@ -1085,93 +1085,6 @@
    ]
   },
   {
-   "id": "6ae2eb85874f7519f7c8d648",
-   "title": "« 7 Jardin des bêtes et 4 Combo » Chimères, à l'attaque !",
-   "author": "NuageMystique",
-   "version": "4.7",
-   "edited_at": 1793256325,
-   "labels": [
-    "Boost rapide au Niv. 9"
-   ],
-   "hard": true,
-   "stages": [
-    {
-     "phase": "early",
-     "front": [
-      140502,
-      130602,
-      141302,
-      141002
-     ],
-     "back": [
-      141202
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "middle",
-     "front": [
-      140502,
-      141302,
-      141002,
-      140402
-     ],
-     "back": [
-      140602,
-      141202,
-      120802
-     ],
-     "carry": [],
-     "items": {},
-     "others": []
-    },
-    {
-     "phase": "final",
-     "front": [
-      140202,
-      140502,
-      131302,
-      140902
-     ],
-     "back": [
-      121502,
-      140602,
-      141302,
-      141002,
-      140402
-     ],
-     "carry": [
-      140202
-     ],
-     "items": {
-      "140202": [
-       47030101,
-       47030108,
-       47030105
-      ],
-      "140502": [
-       47030105,
-       47030102,
-       47030102
-      ]
-     },
-     "others": []
-    }
-   ],
-   "strategies": [
-    350401,
-    350301,
-    303101
-   ],
-   "environments": [
-    114,
-    120,
-    121
-   ]
-  },
-  {
    "id": "6ae2eb85874f7519f7c8d655",
    "title": "« 6 Invocation et 3 Grand restaurant chryséen » Agrou !",
    "author": "NuageMystique",
@@ -1251,6 +1164,93 @@
     350101,
     303101,
     251401
+   ],
+   "environments": [
+    114,
+    120,
+    121
+   ]
+  },
+  {
+   "id": "6ae2eb85874f7519f7c8d648",
+   "title": "« 7 Jardin des bêtes et 4 Combo » Chimères, à l'attaque !",
+   "author": "NuageMystique",
+   "version": "4.7",
+   "edited_at": 1793256325,
+   "labels": [
+    "Boost rapide au Niv. 9"
+   ],
+   "hard": true,
+   "stages": [
+    {
+     "phase": "early",
+     "front": [
+      140502,
+      130602,
+      141302,
+      141002
+     ],
+     "back": [
+      141202
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "middle",
+     "front": [
+      140502,
+      141302,
+      141002,
+      140402
+     ],
+     "back": [
+      140602,
+      141202,
+      120802
+     ],
+     "carry": [],
+     "items": {},
+     "others": []
+    },
+    {
+     "phase": "final",
+     "front": [
+      140202,
+      140502,
+      131302,
+      140902
+     ],
+     "back": [
+      121502,
+      140602,
+      141302,
+      141002,
+      140402
+     ],
+     "carry": [
+      140202
+     ],
+     "items": {
+      "140202": [
+       47030101,
+       47030108,
+       47030105
+      ],
+      "140502": [
+       47030105,
+       47030102,
+       47030102
+      ]
+     },
+     "others": []
+    }
+   ],
+   "strategies": [
+    350401,
+    350301,
+    303101
    ],
    "environments": [
     114,
@@ -2796,5 +2796,5 @@
    ]
   }
  ],
- "built_at": 1798734525
+ "built_at": 1798807992
 }
