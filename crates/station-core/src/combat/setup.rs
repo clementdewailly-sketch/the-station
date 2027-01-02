@@ -207,6 +207,9 @@ impl Fight {
     }
 }
 
+/// Ultimes dont l'attente se règle un par un, pour chaque équipier.
+pub const HELD: usize = 4;
+
 /// Façon de jouer : essayée sous plusieurs formes, comme le ferait un joueur
 /// qui cherche la meilleure rotation.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -219,7 +222,13 @@ pub struct Style {
     pub hold: bool,
     /// Pour chaque équipier, celui dont il attend le tour pour lancer son
     /// ultime (lui-même compris).
+    /// À partir de 4 : celui (moins 4) dont il attend l'ultime, pour lancer le sien juste après.
     pub cue: [Option<u8>; 4],
+    /// Occasions que chacun laisse passer, une fois prêt, avant ses premiers ultimes : comme un
+    /// joueur qui connaît le combat. Il s'en présente une au début et à la fin de chaque tour ;
+    /// 1 : seulement ne pas enchaîner sur l'ultime qui vient de le remplir.
+    #[serde(default)]
+    pub wait: [[u8; HELD]; 4],
     /// Part de la jauge à parcourir par les ennemis à leur arrivée.
     pub foe_delay: f64,
     /// PV des ennemis par rapport à la normale : 1 pour un vrai combat. De
@@ -231,7 +240,7 @@ pub struct Style {
 
 impl Default for Style {
     fn default() -> Self {
-        Self { carry: 0, reserve: 1.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false }
+        Self { carry: 0, reserve: 1.0, hold: false, cue: [None; 4], wait: [[0; HELD]; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false }
     }
 }
 

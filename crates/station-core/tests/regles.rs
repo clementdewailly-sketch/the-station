@@ -756,3 +756,42 @@ fn sans_novaflare_le_kit_d_origine_joue() {
     };
     assert!((hit(true) / hit(false) - 3.0).abs() < 1e-6, "{} {}", hit(true), hit(false));
 }
+
+/// Un ultime gardé quelques occasions part plus tard ; sans attente demandée, dès qu'il est prêt,
+/// même quand c'est l'ultime d'un équipier qui vient de le remplir.
+#[test]
+fn un_ultime_attend_le_nombre_d_occasions_voulu() {
+    let kit = "char 1102 { role support\n use basic\n basic { hit one 1 atk }\n ult { energy allies 500 raw } }";
+    let mut f = fixtures();
+    f.lib = parse(kit).unwrap_or_else(|e| panic!("{e}"));
+    let b = Build { character: 1102, level: 80, promotion: 6, traces: Some(Default::default()), ..Default::default() };
+    let team = [fighter(&f.data(), &b).unwrap(), fighter(&f.data(), &b).unwrap()];
+    let fight = Fight { fiction: false,
+        waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![dummy(true)] }],
+        modes: Vec::new(),
+        limit: 600.0,
+        first: 150.0,
+        renew: false,
+        minions: Vec::new(),
+        guest_atk: 1.0,
+        guest_spd: 1.0,
+        book: None,
+    };
+    // Instant du premier ultime de chacun.
+    let first = |style: Style| {
+        let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
+        [0, 1].map(|u| o.film.iter().position(|x| x.kind == "ult" && x.who == u).expect("ultime"))
+    };
+    let free = first(Style::default());
+    assert!(free[1] > free[0]);
+    let mut late = Style::default();
+    late.wait[0][0] = 4;
+    late.wait[1][0] = 4;
+    assert!(first(late)[0] > free[0], "l'attente ne retarde rien");
+    // Le second attend l'ultime du premier, que celui-ci garde.
+    let mut pair = Style::default();
+    pair.wait[0][0] = 4;
+    pair.cue[1] = Some(4);
+    let p = first(pair);
+    assert!(p[1] > p[0] && p[0] > free[0], "{p:?} après {free:?}");
+}

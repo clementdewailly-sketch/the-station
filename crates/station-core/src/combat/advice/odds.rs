@@ -8,13 +8,22 @@ use super::*;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Start {
     style: Style,
+    /// La même, avec le moment des ultimes affiné pour cet équipement : celle des combats montrés.
+    tuned: Style,
     bouts: Vec<Bout>,
 }
 
 impl Start {
     pub(super) fn play(duel: &Duel) -> Self {
-        let (style, _) = duel.style();
-        Self { style, bouts: duel.many(style, FIRST..=FIRST + PROOF - 1) }
+        let (style, cost) = duel.style();
+        let many = |style| duel.many(style, FIRST..=FIRST + PROOF - 1);
+        let bouts = many(style);
+        // Déjà sûre de gagner : ces conseils-là ne regardent pas la vitesse.
+        if bouts.iter().filter(|b| b.won).count() as f64 >= SAFE * PROOF as f64 {
+            return Self { style, tuned: style, bouts };
+        }
+        let tuned = duel.polish(style, cost);
+        Self { style, tuned, bouts: if tuned == style { bouts } else { many(tuned) } }
     }
 }
 
@@ -28,7 +37,7 @@ impl Context<'_> {
     pub(super) fn odds(&self, bench: &Bench, builds: &[Build], team: &[Fighter], advices: &[Advice], roster: &[Build], start: Option<Start>) -> (Odds, u32) {
         let (d, fight) = (self.data, bench.fight);
         let start = start.filter(|s| s.bouts.len() as u64 == PROOF);
-        let Start { style, bouts: base } = start.unwrap_or_else(|| Start::play(&Duel { fight, lib: d.library, team }));
+        let Start { style, tuned, bouts: base } = start.unwrap_or_else(|| Start::play(&Duel { fight, lib: d.library, team }));
         let seeds: Vec<u64> = (FIRST..FIRST + PROOF).collect();
         let share = |l: &[Bout]| l.iter().filter(|b| b.won).count() as f64 / l.len().max(1) as f64;
         let wins = share(&base);
@@ -102,30 +111,34 @@ impl Context<'_> {
                 self.team(&all).filter(|t| t.iter().all(|f| f.covered))
             })
             .collect();
-        let play = |k: usize, seeds: &[u64]| -> Vec<Bout> {
+        let play = |k: usize, style: Style, seeds: &[u64]| -> Vec<Bout> {
             let Some(team) = &teams[k] else { return Vec::new() };
             let duel = Duel { fight, lib: d.library, team };
             seeds.iter().map(|&s| Bout::new(s, duel.run(style, s, false))).collect()
         };
-        // D'abord un tri rapide : victoires, puis dégâts infligés.
-        let all: Vec<usize> = (0..jobs.len()).filter(|&k| teams[k].is_some()).collect();
+        // D'abord un tri rapide : victoires, puis dégâts infligés. Le moment affiné des ultimes ne
+        // convient pas toujours au nouvel équipement : chaque essai garde la façon qui lui va le mieux.
+        let ways = if tuned == style { vec![style] } else { vec![tuned, style] };
+        let all: Vec<(usize, Style)> = (0..jobs.len()).filter(|&k| teams[k].is_some()).flat_map(|k| ways.iter().map(move |w| (k, *w))).collect();
         let score = |l: &[Bout]| l.iter().map(|b| if b.won { 2.0 } else { b.done }).sum::<f64>();
         let heat = &seeds[..TRY as usize];
         let floor = score(&base[..TRY as usize]);
-        let tried = parallel(&all, |&k| play(k, heat));
+        let tried = parallel(&all, |&(k, w)| play(k, w, heat));
         count += all.len() as u32 * TRY as u32;
-        let mut left: Vec<(usize, f64, Vec<bool>)> = all
+        let mut left: Vec<(usize, f64, Vec<bool>, Style)> = all
             .into_iter()
             .zip(tried)
-            .map(|(k, l)| (k, score(&l), l.iter().map(|b| b.won).collect()))
-            .filter(|x: &(usize, f64, Vec<bool>)| x.1 > floor)
+            .map(|((k, w), l)| (k, score(&l), l.iter().map(|b| b.won).collect(), w))
+            .filter(|x: &(usize, f64, Vec<bool>, Style)| x.1 > floor)
             .collect();
         left.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut seen = HashSet::new();
+        left.retain(|x| seen.insert(x.0));
         left.truncate(10);
         // Les combats du tri servent encore : il ne reste qu'à jouer les autres.
         let rest = &seeds[TRY as usize..];
-        let pairs: Vec<(usize, u64)> = left.iter().flat_map(|x| rest.iter().map(move |s| (x.0, *s))).collect();
-        let played = parallel(&pairs, |&(k, s)| play(k, &[s]).pop().is_some_and(|b| b.won));
+        let pairs: Vec<(usize, Style, u64)> = left.iter().flat_map(|x| rest.iter().map(move |s| (x.0, x.3, *s))).collect();
+        let played = parallel(&pairs, |&(k, w, s)| play(k, w, &[s]).pop().is_some_and(|b| b.won));
         count += pairs.len() as u32;
         for (x, more) in left.iter().zip(played.chunks(rest.len())) {
             let won: Vec<bool> = x.2.iter().chain(more).copied().collect();

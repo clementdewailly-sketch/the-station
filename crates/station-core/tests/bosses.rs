@@ -208,6 +208,8 @@ fn recit() {
     // Par défaut la façon de jouer de l'app ; RAPIDE=1 : celle des combats moyens.
     let duel = Duel { fight: &fight, lib: &b.lib, team: &b.team };
     let style = if var("RAPIDE", 0) == 1 { team::Bench::new(&fight, &b.lib).play(&b.team).unwrap().style } else { duel.style().0 };
+    // FIN=1 : avec le moment des ultimes affiné, comme le combat montré par l'app.
+    let style = if var("FIN", 0) == 1 { duel.polish(style, 0.0) } else { style };
     // COMBATS=n : seulement le bilan de n combats.
     if var("COMBATS", 0u64) > 0 {
         let l = duel.many(style, 1000..=999 + var("COMBATS", 0u64));
@@ -239,7 +241,9 @@ fn joute() {
                 let fight = b.rot.fight(n, n.choices.get(var("CHOIX", 0usize)).copied(), &b.lib);
                 let d = Duel { fight: &fight, lib: &b.lib, team: &b.team };
                 let t0 = std::time::Instant::now();
-                let style = d.style().0;
+                let (style, cost) = d.style();
+                // FIN=1 : avec le moment des ultimes affiné, comme le combat montré par l'app.
+                let style = if var("FIN", 0) == 1 { d.polish(style, cost) } else { style };
                 let search = t0.elapsed();
                 let k = var("COMBATS", 40);
                 let l = d.many(style, 1000..=999 + k);

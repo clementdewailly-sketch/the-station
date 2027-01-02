@@ -10,6 +10,8 @@ impl<'a> Sim<'a> {
 
     /// Lance les ultimes prêts ; `only` : ceux d'une seule unité.
     fn ults_of(&mut self, only: Option<usize>) {
+        /// Occasions laissées passer, au plus, en attendant l'ultime d'un équipier.
+        const LINGER: u8 = 12;
         // Une occasion de plus passée pour les ultimes qu'on garde.
         for i in 0..self.n_chars.min(4) {
             let ready = self.caps[i].0 > 0.0 && self.units[i].energy + 1e-6 >= self.caps[i].0;
@@ -47,9 +49,17 @@ impl<'a> Sim<'a> {
                 if order.is_some_and(|o| self.steps[i].held <= o.wait) {
                     continue;
                 }
+                if i < 4 && self.style.wait[i].get(self.steps[i].ults as usize).is_some_and(|w| self.steps[i].held < *w) {
+                    continue;
+                }
                 // Le tour attendu ne viendra pas si l'autre est tombé.
                 if let Some(c) = self.style.cue.get(i).copied().flatten().map(usize::from) {
-                    if self.current != c && self.units[c].active {
+                    let late = match c.checked_sub(4) {
+                        None => self.current != c && self.units[c].active,
+                        // Juste après l'ultime d'un équipier, sans l'attendre indéfiniment.
+                        Some(j) => j != i && self.units[j].active && self.steps[j].ults == self.steps[i].seen[j] && self.steps[i].held <= LINGER,
+                    };
+                    if late {
                         continue;
                     }
                 }
@@ -79,6 +89,7 @@ impl<'a> Sim<'a> {
             if pick < 4 {
                 self.steps[pick].ults += 1;
                 self.steps[pick].held = 0;
+                self.steps[pick].seen = std::array::from_fn(|j| self.steps[j].ults);
             }
             let tgt = aim.unwrap_or_else(|| self.main_foe_for(pick, tag::ULT));
             self.perform_named(pick, ULT, tgt, 0.0, 1.0);
