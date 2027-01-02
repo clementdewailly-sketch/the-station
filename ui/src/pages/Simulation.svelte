@@ -215,7 +215,7 @@
       <section class="panel wait-panel" aria-live="polite">
         <span class="disc"><Icon name="simulation" size={24} /></span>
         <p><strong>{live ? "Recherche de conseils" : "Simulation en cours"}</strong></p>
-        <p class="dim small">L'app rejoue ce combat des milliers de fois en changeant un réglage à la fois.</p>
+        <p class="dim small">L'app rejoue ce combat des milliers de fois en changeant un réglage à la fois. Un long combat peut demander une minute, surtout sur iPhone.</p>
       </section>
     {:else if failure}
       <p class="notice">{failure}</p>

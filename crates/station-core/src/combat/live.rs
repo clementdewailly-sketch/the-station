@@ -30,8 +30,8 @@ const LONGEST: usize = 14;
 /// Manches sans progrès avant d'arrêter.
 const PATIENCE: usize = 16;
 /// Valeurs d'action jouées au plus en affinant : un combat long coûte autant de calcul que
-/// plusieurs courts.
-const EFFORT: f64 = 4e6;
+/// plusieurs courts. Dans une page web, un seul fil calcule : on s'arrête plus tôt.
+const EFFORT: f64 = if cfg!(target_family = "wasm") { 1e6 } else { 4e6 };
 /// Meilleures façons de jouer rejouées pour finir, sur des combats neufs.
 const FINALS: usize = 6;
 /// Combats rejoués pour le résultat.

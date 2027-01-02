@@ -14,6 +14,13 @@ export function newSince(seen: string | null, current: string): Release[] {
 
 export const releases: Release[] = [
   {
+    version: "0.17.1",
+    date: "2 janvier 2027",
+    notes: [
+      "Simulateur : l'équipe garde ses ultimes pour le bon moment, comme un joueur qui connaît le combat. Les victoires sont plus rapides et plus fréquentes, et le calcul prend quelques secondes de plus.",
+    ],
+  },
+  {
     version: "0.17.0",
     date: "1er janvier 2027",
     notes: [
