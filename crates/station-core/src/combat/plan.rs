@@ -59,4 +59,6 @@ pub struct Progress {
     pub ults: u16,
     /// Occasions déjà laissées passer pour l'ultime en attente.
     pub held: u8,
+    /// Ultimes de chaque équipier déjà lancés lors du dernier sien.
+    pub seen: [u16; 4],
 }

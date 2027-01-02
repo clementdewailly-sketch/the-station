@@ -10,7 +10,7 @@ use super::advice::parallel;
 use super::engine::{Fall, Frame, Outcome, Sim, FULL};
 use super::lang::Library;
 use super::rotations::{Node, Rotations};
-use super::setup::{Fight, Fighter, Style};
+use super::setup::{Fight, Fighter, Style, HELD};
 use super::team::carries;
 
 /// Combats joués pour départager les façons de jouer, à chaque étape : on
@@ -21,6 +21,19 @@ const FINE: [u64; 2] = [8, 32];
 /// Réglages d'ultimes ajoutés au plus, et combats neufs pour les confirmer.
 const ROUNDS: usize = 3;
 const PROOF: u64 = 96;
+/// Affinage d'un combat précis : manches, façons de jouer essayées à chacune, meilleures dont
+/// elles partent, et plus longue attente en occasions.
+const REPLAYS: usize = 48;
+const BROOD: usize = 48;
+const PARENTS: usize = 24;
+const LONGEST: usize = 14;
+/// Manches sans progrès avant d'arrêter.
+const PATIENCE: usize = 16;
+/// Valeurs d'action jouées au plus en affinant : un combat long coûte autant de calcul que
+/// plusieurs courts. Dans une page web, un seul fil calcule : on s'arrête plus tôt.
+const EFFORT: f64 = if cfg!(target_family = "wasm") { 1e6 } else { 4e6 };
+/// Meilleures façons de jouer rejouées pour finir, sur des combats neufs.
+const FINALS: usize = 6;
 /// Combats rejoués pour le résultat.
 pub const FIGHTS: u64 = 400;
 /// Colonnes du graphique des temps de victoire.
@@ -126,6 +139,62 @@ impl Duel<'_> {
         }
     }
 
+    /// Affine le moment des ultimes pour ce combat précis, comme un joueur qui le rejoue : attendre
+    /// l'ultime d'un équipier, garder un peu l'un des premiers. Plusieurs décisions changent à la
+    /// fois : souvent, aucune n'aide seule. Trop propre à un équipement pour servir à en comparer
+    /// d'autres : voir `style`.
+    pub fn polish(&self, style: Style, cost: f64) -> Style {
+        let n = self.team.len().min(4);
+        let mut known = Costs::new();
+        // Les meilleures déjà vues, parmi celles qui ont joué tous leurs combats.
+        let leaders = |known: &Costs, keep: usize| {
+            let mut l: Vec<(f64, Style)> = known.iter().filter(|k| k.1.len() as u64 == HEATS[2]).map(|k| (k.1.iter().sum(), k.0)).collect();
+            l.sort_by(|a, b| a.0.total_cmp(&b.0));
+            l.into_iter().take(keep).map(|x| x.1).collect::<Vec<_>>()
+        };
+        // Toujours la même suite : le même combat donne toujours le même résultat.
+        let mut rng = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut roll = |n: usize| {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            (rng >> 11) as usize % n
+        };
+        // Une équipe qui perd presque toujours n'a pas besoin de ce degré de précision.
+        let rounds = if cost < 2.0 * self.fight.limit { REPLAYS } else { REPLAYS / 8 };
+        let (mut lead, mut still) = (None, 0);
+        for _ in 0..rounds {
+            let best = leaders(&known, PARENTS);
+            still = if best.first() == lead.as_ref() { still + 1 } else { 0 };
+            lead = best.first().copied();
+            let spent: f64 = known.iter().flat_map(|k| &k.1).map(|c| c.min(self.fight.limit)).sum();
+            if still > PATIENCE || spent > EFFORT {
+                break;
+            }
+            let mut next = vec![best.first().copied().unwrap_or(style)];
+            while next.len() < BROOD {
+                let mut s = if best.is_empty() { style } else { best[roll(best.len())] };
+                for _ in 0..1 + roll(3) {
+                    let i = roll(n);
+                    match roll(8) {
+                        0 => s.reserve = roll(3) as f64,
+                        1 => s.hold = !s.hold,
+                        2 | 3 => s.cue[i] = [None, Some(roll(n) as u8), Some(4 + roll(n) as u8)][roll(3)],
+                        _ => s.wait[i][roll(HELD)] = [0, 1 + roll(LONGEST) as u8][roll(2)],
+                    }
+                }
+                if !next.contains(&s) {
+                    next.push(s);
+                }
+            }
+            self.race(next, &HEATS, &mut known);
+        }
+        // D'autres tirages départagent les finalistes : sinon on garderait un coup de chance.
+        let fresh = |s: &Style| self.many(*s, 501..=500 + PROOF).iter().map(|b| b.cost(self.fight.limit)).sum::<f64>();
+        let finals = [style].into_iter().chain(leaders(&known, FINALS)).map(|s| (fresh(&s), s));
+        finals.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(style, |x| x.1)
+    }
+
     /// Tournoi entre façons de jouer : un quart passe à chaque manche. Un combat
     /// déjà joué (même façon, mêmes tirages) n'est jamais rejoué.
     fn race(&self, mut left: Vec<Style>, heats: &[u64], known: &mut Costs) -> (Style, f64) {
@@ -228,7 +297,7 @@ pub struct Live {
 pub fn live(rot: &Rotations, lib: &Library, node: &Node, ids: &[u32], team: &[Fighter]) -> Live {
     let options: Vec<Option<u32>> =
         if node.choices.is_empty() { vec![None] } else { node.choices.iter().map(|c| Some(*c)).collect() };
-    let (choice, fight, style, _) = options
+    let (choice, fight, style, cost) = options
         .into_iter()
         .map(|c| {
             let fight = rot.fight(node, c, lib);
@@ -238,6 +307,7 @@ pub fn live(rot: &Rotations, lib: &Library, node: &Node, ids: &[u32], team: &[Fi
         .min_by(|a, b| a.3.total_cmp(&b.3))
         .expect("au moins une option");
     let duel = Duel { fight: &fight, lib, team };
+    let style = duel.polish(style, cost);
     // D'autres tirages que ceux qui ont choisi la façon de jouer.
     let mut bouts = duel.many(style, 1001..=1000 + FIGHTS);
     let n = bouts.len() as f64;

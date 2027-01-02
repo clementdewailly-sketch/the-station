@@ -44,53 +44,54 @@ moc-1037-1 film 71.74 ab 1 braise -0 9171880
 moc-1037-1 film 71.74 ab 1 attise -0 9160510
 moc-1037-1 film 71.74 foe 4 Tout casser ! -0 9156310
 moc-1037-1 film 71.74 ab 3 fleur -0 9156310
-moc-1037-1 film 71.74 ult 3 ult 26204.7 9130100
-moc-1037-1 film 71.74 ab 3 fleur -0 9132580
-moc-1037-1 film 71.74 ult 0 ult 330715 8803740
-moc-1037-1 film 71.74 turn 0  -0 8803740
-moc-1037-1 film 71.74 skill 0 skill 32708.8 8771560
-moc-1037-1 film 98.295 turn 1  -0 8771560
-moc-1037-1 film 98.295 basic 1 basic 77967.6 8693590
-moc-1037-1 film 98.295 ab 1 talent -0 8693590
-moc-1037-1 film 98.295 ab 1 braise -0 8693590
-moc-1037-1 film 98.295 ab 1 attise -0 8694120
-moc-1037-1 film 105.219 turn 5  11368.8 8694120
-moc-1037-1 film 105.219 ab 1 braise -0 8694120
-moc-1037-1 film 105.219 ab 1 attise -0 8682750
-moc-1037-1 film 105.219 foe 5 Lumière noire -0 8678500
-moc-1037-1 film 105.219 foe 6 Flèche du torrent -0 8678500
-moc-1037-1 film 105.219 foe 7 Flèche du torrent -0 8678500
-moc-1037-1 film 105.219 foe 5 Prophétie de l'éclipse -0 8678500
-moc-1037-1 film 119.374 turn 2  -0 8678500
-moc-1037-1 film 119.374 basic 2 basic 2202.67 8678790
-moc-1037-1 film 130.14 turn 3  -0 8678790
-moc-1037-1 film 130.14 skill 3 skill -0 8681320
-moc-1037-1 film 130.14 ab 3 fleur -0 8681320
-moc-1037-1 film 143.48 turn 4  32106.5 8681320
-moc-1037-1 film 143.48 ab 1 braise -0 8681320
-moc-1037-1 film 143.48 ab 1 attise -0 8649210
-moc-1037-1 film 144.102 turn 0  -0 8649210
-moc-1037-1 film 144.102 skill 0 skill 22101.8 8627110
-moc-1037-1 film 150 cycle 18446744073709551615  -0 8442670
-moc-1037-1 film 157.828 turn 5  11368.8 8442670
-moc-1037-1 film 157.828 ab 1 braise -0 8442670
-moc-1037-1 film 157.828 ab 1 attise -0 8431310
-moc-1037-1 film 157.828 foe 5 Requiem ardent -0 8424910
-moc-1037-1 film 157.828 foe 6 Flèche du torrent -0 8422330
-moc-1037-1 film 157.828 foe 7 Flèche du torrent -0 8420860
-moc-1037-1 film 157.828 ult 2 ult -0 8420860
-moc-1037-1 film 157.828 ult 3 ult 24386.7 8396470
-moc-1037-1 film 157.828 ab 3 fleur -0 8397130
-moc-1037-1 film 175.994 turn 4  7203.83 8389930
-moc-1037-1 film 175.994 foe 4 Balayage droit ! -0 8388080
-moc-1037-1 film 175.994 foe 4 Hyper hype -0 8388080
-moc-1037-1 film 193.984 turn 2  -0 8388080
-moc-1037-1 film 193.984 skill 2 skill -0 8388080
-moc-1037-1 film 198.956 turn 5  4165.09 8383910
-moc-1037-1 film 198.956 foe 5 Lumière noire -0 8382940
-moc-1037-1 film 198.956 foe 6 Flèche du torrent -0 8382850
-moc-1037-1 film 198.956 foe 7 Flèche du torrent -0 8382850
-moc-1037-1 film 198.956 foe 5 Icône de l'Éternuitée -0 9527320
+moc-1037-1 film 72.362 turn 0  -0 9156310
+moc-1037-1 film 72.362 ult 3 ult 31118 9125190
+moc-1037-1 film 72.362 ab 3 fleur -0 9127670
+moc-1037-1 film 72.362 ult 0 ult 328370 8801170
+moc-1037-1 film 72.362 skill 0 skill 22759 8778940
+moc-1037-1 film 98.295 turn 1  -0 8778940
+moc-1037-1 film 98.295 skill 1 skill 87127.9 8778940
+moc-1037-1 film 98.295 ab 1 talent -0 8778940
+moc-1037-1 film 98.295 ab 1 braise -0 8778940
+moc-1037-1 film 98.295 ab 1 attise -0 8778940
+moc-1037-1 film 98.295 ab 1 talent -0 8778940
+moc-1037-1 film 98.295 ab 1 braise -0 8778940
+moc-1037-1 film 98.295 ab 1 attise -0 8691810
+moc-1037-1 film 98.295 ab 1 braise -0 8691810
+moc-1037-1 film 98.295 ab 1 attise -0 8692340
+moc-1037-1 film 105.219 turn 5  11368.8 8692340
+moc-1037-1 film 105.219 ab 1 braise -0 8692340
+moc-1037-1 film 105.219 ab 1 attise -0 8680970
+moc-1037-1 film 105.219 foe 5 Lumière noire -0 8676720
+moc-1037-1 film 105.219 foe 6 Flèche du torrent -0 8676720
+moc-1037-1 film 105.219 foe 7 Flèche du torrent -0 8676720
+moc-1037-1 film 105.219 foe 5 Prophétie de l'éclipse -0 8676720
+moc-1037-1 film 119.374 turn 2  -0 8676720
+moc-1037-1 film 119.374 basic 2 basic 2202.67 8677010
+moc-1037-1 film 126.633 turn 0  -0 8677010
+moc-1037-1 film 126.633 skill 0 skill 22141.2 8655990
+moc-1037-1 film 130.14 turn 3  -0 8655990
+moc-1037-1 film 130.14 basic 3 basic 4304.26 8652970
+moc-1037-1 film 143.48 turn 4  32106.5 8652970
+moc-1037-1 film 143.48 ab 1 braise -0 8652970
+moc-1037-1 film 143.48 ab 1 attise -0 8620860
+moc-1037-1 film 150 cycle 18446744073709551615  -0 8406680
+moc-1037-1 film 157.828 turn 5  11368.8 8406680
+moc-1037-1 film 157.828 ab 1 braise -0 8395310
+moc-1037-1 film 157.828 foe 5 Requiem ardent -0 8388920
+moc-1037-1 film 157.828 foe 6 Flèche du torrent -0 8386350
+moc-1037-1 film 157.828 foe 7 Flèche du torrent -0 8384700
+moc-1037-1 film 157.828 ult 2 ult -0 8384700
+moc-1037-1 film 175.994 turn 4  7203.83 8377490
+moc-1037-1 film 175.994 foe 4 Balayage droit ! -0 8377490
+moc-1037-1 film 175.994 foe 4 Hyper hype -0 8377490
+moc-1037-1 film 193.984 turn 2  -0 8377490
+moc-1037-1 film 193.984 skill 2 skill -0 8377490
+moc-1037-1 film 198.956 turn 5  -0 8377490
+moc-1037-1 film 198.956 foe 5 Lumière noire -0 8376530
+moc-1037-1 film 198.956 foe 6 Flèche du torrent -0 8375880
+moc-1037-1 film 198.956 foe 7 Flèche du torrent -0 8375530
+moc-1037-1 film 198.956 foe 5 Icône de l'Éternuitée -0 9519210
 moc-1037-1 analyse advices [{"agree":1.0,"character":1218,"clear":5126.88,"effort":"cone","from":22000,"gain":0.0764708,"kind":"cone","owner":null,"to":23029},{"agree":0.888889,"character":1308,"clear":5349.37,"effort":"cone","from":21001,"gain":0.0363919,"kind":"cone","owner":null,"to":23024}]
 moc-1037-1 analyse allies [{"assumed":true,"damage":2882140.0,"gaps":[],"healing":66.9538,"id":1308,"kinds":[208603.0,318381.0,2240520.0,0.0,12530.9,102106.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000359248,"rate":185944.0,"share":0.307626,"shielding":0.0,"turns":22,"ults":7,"wants":[["CriticalDamageBase",0.021209],["CriticalChanceBase",0.0205826],["SpeedDelta",0.0114244]]},{"assumed":true,"damage":2010000.0,"gaps":[],"healing":2013.22,"id":1218,"kinds":[71120.9,299125.0,586677.0,0.0,678789.0,374285.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000331517,"rate":129677.0,"share":0.214538,"shielding":0.0,"turns":26,"ults":19,"wants":[["SpeedDelta",0.0299272]]},{"assumed":true,"damage":950871.0,"gaps":[],"healing":205.913,"id":1303,"kinds":[27189.1,0.0,0.0,0.0,0.0,923682.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000212588,"rate":61346.5,"share":0.101491,"shielding":0.0,"turns":21,"ults":15,"wants":[["BreakDamageAddedRatioBase",0.0164884]]},{"assumed":true,"damage":846841.0,"gaps":[],"healing":354006.0,"id":1203,"kinds":[47962.6,0.0,798878.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"lowest_hp":0.000299329,"rate":54634.9,"share":0.0903878,"shielding":0.0,"turns":24,"ults":21,"wants":[]}]
 moc-1037-1 analyse best 5244.56
@@ -103,9 +104,9 @@ moc-1037-1 analyse damage 9368970.0
 moc-1037-1 analyse findings [{"character":1308,"kind":"element","resisted":1.0},{"breaks":30,"kind":"broken","share":0.5694}]
 moc-1037-1 analyse goal 550.0
 moc-1037-1 analyse hp 28012900.0
-moc-1037-1 analyse odds {"done":0.0215246,"rescues":[],"wins":0.0}
+moc-1037-1 analyse odds {"done":0.0212457,"rescues":[],"wins":0.0}
 moc-1037-1 analyse plan null
-moc-1037-1 analyse tests 1630
+moc-1037-1 analyse tests 1662
 moc-1037-1 analyse worst 5785.52
 pf-2028-2 combats 0/400 propres 0 temps None choix Some(3031366) carry 1407
 pf-2028-2 film 0 start 18446744073709551615  -0 7025690
@@ -114,270 +115,288 @@ pf-2028-2 film 0 ab 3 garde -0 7025690
 pf-2028-2 film 0 ab 4 play -0 7025690
 pf-2028-2 film 0 ab 4 breath1 38438.4 6978750
 pf-2028-2 film 0 ab 3 garde -0 6978750
-pf-2028-2 film 0 ab 4 breath1 48003.6 6922250
-pf-2028-2 film 0 ab 3 garde -0 6922250
-pf-2028-2 film 0 ab 4 breath1 58140.2 6855610
-pf-2028-2 film 0 ab 3 garde -0 6719040
-pf-2028-2 film 0 ab 3 garde -0 6719040
-pf-2028-2 film 0 turn 5  -0 6719040
-pf-2028-2 film 0 ab 3 garde -0 6719040
-pf-2028-2 film 0 ab 5 dusk 10511.7 6708530
-pf-2028-2 film 0 ab 3 garde -0 6685770
-pf-2028-2 film 47.214 turn 3  -0 6685770
-pf-2028-2 film 47.214 ab 3 garde -0 6685770
-pf-2028-2 film 47.214 skill 3 skill -0 6692710
-pf-2028-2 film 47.214 ab 3 garde -0 6693870
-pf-2028-2 film 47.214 ult 3 ult -0 6717210
-pf-2028-2 film 47.214 ab 6 sortie 131816 6585910
-pf-2028-2 film 47.214 ab 3 garde -0 6542540
-pf-2028-2 film 47.214 turn 5  -0 6542540
-pf-2028-2 film 47.214 ab 3 garde -0 6545860
-pf-2028-2 film 47.214 ab 5 dream 233151 6308690
-pf-2028-2 film 47.214 ab 3 garde -0 6263090
-pf-2028-2 film 60.606 turn 4  -0 6263090
-pf-2028-2 film 60.606 ab 4 play -0 6263090
-pf-2028-2 film 60.606 ab 4 breath1 83381.7 6168840
-pf-2028-2 film 60.606 ab 3 garde -0 6147730
-pf-2028-2 film 60.606 ab 4 breath1 178398 6147730
-pf-2028-2 film 60.606 aha 7  255706 5702760
-pf-2028-2 film 60.606 ab 3 garde -0 5681720
-pf-2028-2 film 60.606 ab 4 breath1 195502 5475360
-pf-2028-2 film 60.606 ab 3 garde -0 5482420
-pf-2028-2 film 62.621 turn 1  -0 5482420
-pf-2028-2 film 62.621 ult 2 ult 334648 5151520
-pf-2028-2 film 62.621 ab 3 garde -0 5175180
-pf-2028-2 film 62.621 skill 1 skill -0 5175180
-pf-2028-2 film 62.621 turn 0  -0 5175180
-pf-2028-2 film 62.621 skill 0 joint 321470 4853710
-pf-2028-2 film 62.621 ab 3 garde -0 4858650
-pf-2028-2 film 62.621 turn 5  -0 4858650
-pf-2028-2 film 62.621 ab 5 dusk 46443.3 4812210
-pf-2028-2 film 62.621 ab 3 garde -0 4572490
-pf-2028-2 film 62.621 foe 11  -0 4835120
-pf-2028-2 film 82.835 turn 2  -0 4835120
-pf-2028-2 film 82.835 skill 2 skill -0 4839230
-pf-2028-2 film 82.835 ab 3 garde -0 4842240
-pf-2028-2 film 82.835 turn 5  -0 4842240
-pf-2028-2 film 82.835 ab 5 dream 861156 3976670
-pf-2028-2 film 82.835 ab 3 garde -0 4065260
-pf-2028-2 film 94.429 turn 3  -0 4065260
-pf-2028-2 film 94.429 skill 3 skill -0 4075510
-pf-2028-2 film 94.429 ab 6 sortie 439802 3740380
-pf-2028-2 film 103.535 aha 7  628486 3079450
-pf-2028-2 film 107.226 turn 4  -0 3079450
-pf-2028-2 film 107.226 ab 3 garde -0 3083780
-pf-2028-2 film 107.226 ab 4 play -0 3083780
-pf-2028-2 film 107.226 ab 4 breath1 136000 2936910
-pf-2028-2 film 107.226 ab 3 garde -0 2939300
-pf-2028-2 film 107.226 ab 4 breath1 176315 2752120
-pf-2028-2 film 107.226 ab 3 garde -0 2686160
-pf-2028-2 film 107.226 ab 4 breath1 238350 2436940
-pf-2028-2 film 107.226 ab 3 garde -0 2348280
-pf-2028-2 film 107.226 ab 4 breath1 267665 2069750
-pf-2028-2 film 107.226 ab 3 garde -0 2026610
-pf-2028-2 film 107.226 ab 4 ravage 297508 2357960
-pf-2028-2 film 125.241 turn 1  -0 2357960
-pf-2028-2 film 125.241 ult 1 ult -0 2357960
-pf-2028-2 film 125.241 skill 1 skill -0 2357490
-pf-2028-2 film 125.241 turn 0  -0 2357490
-pf-2028-2 film 125.241 skill 0 skill 16538.6 2331240
-pf-2028-2 film 125.241 ab 3 garde -0 2333270
-pf-2028-2 film 125.474 turn 3  -0 2333270
-pf-2028-2 film 125.474 skill 3 skill -0 2338710
-pf-2028-2 film 125.474 ab 6 sortie 356904 1981510
-pf-2028-2 film 126.206 turn 2  -0 1981510
-pf-2028-2 film 126.206 ab 3 garde -0 1982930
-pf-2028-2 film 126.206 skill 2 skill -0 1986820
-pf-2028-2 film 126.206 ab 3 garde -0 1987460
-pf-2028-2 film 126.206 turn 5  -0 1987460
-pf-2028-2 film 126.206 ab 5 dream 842636 1139830
-pf-2028-2 film 126.206 ab 3 garde -0 1234710
-pf-2028-2 film 150 cycle 18446744073709551615  -0 1234710
-pf-2028-2 film 166.324 turn 3  -0 1234710
-pf-2028-2 film 166.324 basic 3 basic 4224.21 1203640
-pf-2028-2 film 166.324 ult 3 ult -0 1209510
-pf-2028-2 film 166.324 ab 6 sortie 235578 976317
-pf-2028-2 film 166.324 ab 3 garde -0 34253.5
-pf-2028-2 film 166.324 foe 15  -0 34253.5
-pf-2028-2 film 166.324 wave 18446744073709551615  -0 15756900
-pf-2028-2 film 166.324 ult 0 ult -0 15790900
-pf-2028-2 film 166.324 ab 3 garde -0 15790900
-pf-2028-2 film 166.324 turn 4  -0 15790900
-pf-2028-2 film 166.324 ab 4 play -0 15790900
-pf-2028-2 film 166.324 ab 4 breath1 59449.4 15722900
-pf-2028-2 film 166.324 ab 3 garde -0 15724600
-pf-2028-2 film 166.324 ab 4 breath1 130876 15724600
-pf-2028-2 film 166.324 aha 7  174074 15411200
-pf-2028-2 film 166.324 ab 3 garde -0 15412900
-pf-2028-2 film 166.324 ab 4 breath1 139429 15264900
-pf-2028-2 film 166.324 ab 3 garde -0 15266700
-pf-2028-2 film 166.324 ab 4 breath1 183782 15074400
-pf-2028-2 film 166.324 ab 3 garde -0 15076200
-pf-2028-2 film 172.833 turn 1  -0 15076200
-pf-2028-2 film 172.833 skill 1 skill -0 15075100
-pf-2028-2 film 172.833 turn 0  -0 15075100
-pf-2028-2 film 172.833 skill 0 joint 282900 14792200
-pf-2028-2 film 172.833 ab 3 garde -0 14796800
-pf-2028-2 film 186.869 aha 7  585341 13409400
-pf-2028-2 film 186.869 foe 12  -0 13409400
-pf-2028-2 film 186.869 foe 17  -0 14048500
-pf-2028-2 film 195.391 turn 2  -0 14048500
-pf-2028-2 film 195.391 skill 2 skill -0 14055000
-pf-2028-2 film 195.391 ab 3 garde -0 14058400
-pf-2028-2 film 195.391 turn 5  -0 14058400
-pf-2028-2 film 195.391 ab 5 dream 241011 13813000
-pf-2028-2 film 195.391 ab 3 garde -0 13815600
-pf-2028-2 film 207.174 turn 3  -0 13815600
-pf-2028-2 film 207.174 skill 3 skill -0 13825500
-pf-2028-2 film 207.174 ab 6 sortie 325826 13369100
-pf-2028-2 film 226.93 turn 4  -0 13369100
-pf-2028-2 film 226.93 ab 3 garde -0 13371100
-pf-2028-2 film 226.93 ab 4 play -0 13371100
-pf-2028-2 film 226.93 ab 4 breath1 97576.9 13265000
-pf-2028-2 film 226.93 ab 3 garde -0 13267300
-pf-2028-2 film 226.93 ab 4 breath1 107084 13151700
-pf-2028-2 film 226.93 ab 3 garde -0 13153800
-pf-2028-2 film 226.93 ab 4 breath1 85439.9 13059900
-pf-2028-2 film 226.93 ab 3 garde -0 13062000
-pf-2028-2 film 226.93 ab 4 breath1 102241 12951300
-pf-2028-2 film 226.93 ab 3 garde -0 12914500
-pf-2028-2 film 235.453 turn 1  -0 12914500
-pf-2028-2 film 235.453 ult 2 ult 266306 12652000
-pf-2028-2 film 235.453 ab 3 garde -0 12654500
-pf-2028-2 film 235.453 skill 1 skill -0 12654500
-pf-2028-2 film 235.453 turn 0  -0 12654500
-pf-2028-2 film 235.453 skill 0 joint 520401 12134100
-pf-2028-2 film 235.453 ab 3 garde -0 11766500
-pf-2028-2 film 235.453 foe 10  -0 12011700
-pf-2028-2 film 235.453 turn 5  -0 12011700
-pf-2028-2 film 235.453 ab 5 dusk 80718.2 11930900
-pf-2028-2 film 235.453 ab 3 garde -0 11973400
-pf-2028-2 film 248.023 turn 3  -0 11973400
-pf-2028-2 film 248.023 skill 3 skill -0 11983800
-pf-2028-2 film 248.023 ab 6 sortie 464096 11395200
-pf-2028-2 film 248.023 turn 5  -0 11395200
-pf-2028-2 film 248.023 ab 3 garde -0 11397500
-pf-2028-2 film 248.023 ab 5 dream 429221 10964800
-pf-2028-2 film 248.023 ab 3 garde -0 10558800
-pf-2028-2 film 248.023 foe 18  -0 10952800
-pf-2028-2 film 249.657 turn 13  -0 10952800
-pf-2028-2 film 249.657 foe 13 Création de l'éclat lunaire -0 10952100
-pf-2028-2 film 249.657 foe 13 Double premier croissant -0 10952100
-pf-2028-2 film 250 cycle 18446744073709551615  -0 10952100
-pf-2028-2 film 270.202 aha 7  381103 10571000
-pf-2028-2 film 271.042 turn 2  -0 10571000
-pf-2028-2 film 271.042 skill 2 skill -0 10574700
-pf-2028-2 film 271.042 ab 3 garde -0 10575400
-pf-2028-2 film 271.042 turn 5  -0 10575400
-pf-2028-2 film 271.042 ab 5 dream 284466 10286200
-pf-2028-2 film 271.042 ab 3 garde -0 9888610
-pf-2028-2 film 271.042 foe 15  -0 10133700
-pf-2028-2 film 287.536 turn 4  -0 10133700
-pf-2028-2 film 287.536 ab 4 play -0 10133700
-pf-2028-2 film 287.536 ab 4 breath1 60507.3 10064700
-pf-2028-2 film 287.536 ab 3 garde -0 10066700
-pf-2028-2 film 287.536 ab 4 breath1 82168.5 9976060
-pf-2028-2 film 287.536 ab 3 garde -0 9978080
-pf-2028-2 film 287.536 ab 4 breath1 69570.6 9900010
-pf-2028-2 film 287.536 ab 3 garde -0 9902080
-pf-2028-2 film 287.536 ab 4 breath1 167177 9902080
-pf-2028-2 film 287.536 aha 7  161246 9565160
-pf-2028-2 film 287.536 ab 3 garde -0 9567040
-pf-2028-2 film 287.536 ab 4 ravage 209772 8490190
-pf-2028-2 film 287.536 foe 12  -0 9129250
-pf-2028-2 film 295.238 turn 3  -0 9129250
-pf-2028-2 film 295.238 basic 3 basic 1768.06 9126110
-pf-2028-2 film 295.238 ult 3 ult -0 9131970
-pf-2028-2 film 295.238 ab 6 sortie 251487 8881270
-pf-2028-2 film 295.238 ab 3 garde -0 8879980
-pf-2028-2 film 298.074 turn 1  -0 8879980
-pf-2028-2 film 298.074 ab 3 garde -0 8879890
-pf-2028-2 film 298.074 ult 1 ult -0 8879890
-pf-2028-2 film 298.074 skill 1 skill -0 8878870
-pf-2028-2 film 298.074 turn 0  -0 8878870
-pf-2028-2 film 298.074 skill 0 skill 41405.9 8827290
-pf-2028-2 film 298.074 ab 3 garde -0 8828960
-pf-2028-2 film 329.2 turn 2  -0 8828960
-pf-2028-2 film 329.2 skill 2 skill -0 8832730
-pf-2028-2 film 329.2 ab 3 garde -0 8833790
-pf-2028-2 film 329.2 turn 5  -0 8833790
-pf-2028-2 film 329.2 ab 5 dream 240569 8588520
-pf-2028-2 film 329.2 ab 3 garde -0 8561250
-pf-2028-2 film 331.121 turn 3  -0 8561250
-pf-2028-2 film 331.121 skill 3 skill -0 8565540
-pf-2028-2 film 331.121 ab 6 sortie 222674 8342550
-pf-2028-2 film 345.407 turn 14  -0 8342550
-pf-2028-2 film 345.407 ab 3 garde -0 8343290
-pf-2028-2 film 345.407 foe 14 Battement d'ailes -0 8342750
-pf-2028-2 film 345.407 ab 3 garde -0 8343360
-pf-2028-2 film 345.407 ult 0 ult -0 8377360
-pf-2028-2 film 345.407 turn 4  -0 8377360
-pf-2028-2 film 345.407 ab 4 play -0 8377360
-pf-2028-2 film 345.407 ab 4 breath1 75073.4 8293780
-pf-2028-2 film 345.407 ab 3 garde -0 8295520
-pf-2028-2 film 345.407 ab 4 breath1 117931 8169090
-pf-2028-2 film 345.407 ab 3 garde -0 8170650
-pf-2028-2 film 345.407 ab 4 breath1 149867 8012280
-pf-2028-2 film 345.407 ab 3 garde -0 8013900
-pf-2028-2 film 345.407 ab 4 breath1 179807 7825600
-pf-2028-2 film 345.407 ab 3 garde -0 7827220
-pf-2028-2 film 345.665 turn 1  -0 7827220
-pf-2028-2 film 345.665 ult 2 ult 291409 7539600
-pf-2028-2 film 345.665 ab 3 garde -0 7125310
-pf-2028-2 film 345.665 foe 14  -0 7370430
-pf-2028-2 film 345.665 skill 1 skill -0 7370430
-pf-2028-2 film 345.665 turn 0  -0 7370430
-pf-2028-2 film 345.665 ab 3 garde -0 7372360
-pf-2028-2 film 345.665 skill 0 joint 359133 7013230
-pf-2028-2 film 345.665 ab 3 garde -0 7042620
-pf-2028-2 film 345.665 turn 5  -0 7042620
-pf-2028-2 film 345.665 ab 5 dusk 80718.2 6961900
-pf-2028-2 film 345.665 ab 3 garde -0 6851970
-pf-2028-2 film 350 cycle 18446744073709551615  -0 6851970
-pf-2028-2 film 359.313 aha 7  496283 5964130
-pf-2028-2 film 359.313 foe 8  -0 6358070
-pf-2028-2 film 370.491 turn 13  59689.9 6298380
-pf-2028-2 film 370.491 foe 13 Création de l'éclat lunaire -0 6298380
-pf-2028-2 film 370.491 foe 13 Triple croissant de lune -0 6298380
-pf-2028-2 film 370.491 ab 3 garde -0 6301870
-pf-2028-2 film 378.335 turn 3  -0 6301870
-pf-2028-2 film 378.335 skill 3 skill -0 6307520
-pf-2028-2 film 378.335 ab 6 sortie 350007 5956940
-pf-2028-2 film 378.335 turn 5  -0 5956940
-pf-2028-2 film 378.335 ab 3 garde -0 5959290
-pf-2028-2 film 378.335 ab 5 dream 464984 5491250
-pf-2028-2 film 378.335 ab 3 garde -0 5198910
-pf-2028-2 film 378.335 foe 16  -0 5444030
-pf-2028-2 film 403.99 turn 2  -0 5444030
-pf-2028-2 film 403.99 skill 2 skill -0 5447740
-pf-2028-2 film 403.99 ab 3 garde -0 5448670
-pf-2028-2 film 403.99 turn 5  -0 5448670
-pf-2028-2 film 403.99 ab 5 dream 231077 5212890
-pf-2028-2 film 403.99 ab 3 garde -0 5213500
-pf-2028-2 film 406.013 turn 4  -0 5213500
-pf-2028-2 film 406.013 ab 4 play -0 5213500
-pf-2028-2 film 406.013 ab 4 breath1 101000 5104000
-pf-2028-2 film 406.013 ab 3 garde -0 5106020
-pf-2028-2 film 406.013 ab 4 breath1 112749 4984770
-pf-2028-2 film 406.013 ab 3 garde -0 4986780
-pf-2028-2 film 406.013 ab 4 breath1 126377 4851900
-pf-2028-2 film 406.013 ab 3 garde -0 4853980
-pf-2028-2 film 406.013 ab 4 breath1 80518.9 4764960
-pf-2028-2 film 406.013 ab 3 garde -0 4873830
-pf-2028-2 film 406.013 aha 7  192812 4260120
-pf-2028-2 film 406.013 foe 15  -0 4505240
-pf-2028-2 film 408.286 turn 1  -0 4505240
-pf-2028-2 film 408.286 skill 1 skill -0 4505240
-pf-2028-2 film 408.286 turn 0  -0 4505240
-pf-2028-2 film 408.286 ab 3 garde -0 4507220
-pf-2028-2 film 408.286 skill 0 joint 276083 4231140
-pf-2028-2 film 408.286 ab 3 garde -0 4235030
-pf-2028-2 film 425.549 turn 3  -0 4235030
-pf-2028-2 film 425.549 skill 3 skill -0 4242660
-pf-2028-2 film 425.549 ult 3 ult -0 4265940
-pf-2028-2 film 425.549 ab 6 sortie 348642 3918440
-pf-2028-2 film 425.549 ab 3 garde -0 3908810
-pf-2028-2 film 443.321 aha 7  349271 3559540
+pf-2028-2 film 0 ab 4 breath1 40282.5 6929970
+pf-2028-2 film 0 ab 3 garde -0 6929970
+pf-2028-2 film 0 ab 4 breath1 54598.9 6866870
+pf-2028-2 film 0 ab 3 garde -0 6730300
+pf-2028-2 film 0 ab 3 garde -0 6730300
+pf-2028-2 film 0 turn 5  -0 6730300
+pf-2028-2 film 0 ab 3 garde -0 6730300
+pf-2028-2 film 0 ab 5 dusk 10511.7 6719790
+pf-2028-2 film 0 ab 3 garde -0 6697030
+pf-2028-2 film 47.214 turn 3  -0 6697030
+pf-2028-2 film 47.214 ab 3 garde -0 6697030
+pf-2028-2 film 47.214 skill 3 skill -0 6703980
+pf-2028-2 film 47.214 ab 3 garde -0 6705130
+pf-2028-2 film 47.214 ult 3 ult -0 6728470
+pf-2028-2 film 47.214 ab 6 sortie 131816 6597170
+pf-2028-2 film 47.214 ab 3 garde -0 6553810
+pf-2028-2 film 47.214 turn 5  -0 6553810
+pf-2028-2 film 47.214 ab 3 garde -0 6557120
+pf-2028-2 film 47.214 ab 5 dream 233151 6319950
+pf-2028-2 film 47.214 ab 3 garde -0 6274350
+pf-2028-2 film 60.606 turn 4  -0 6274350
+pf-2028-2 film 60.606 ab 4 play -0 6274350
+pf-2028-2 film 60.606 ab 4 breath1 83381.7 6180100
+pf-2028-2 film 60.606 ab 3 garde -0 6159000
+pf-2028-2 film 60.606 ab 4 breath1 156019 6159000
+pf-2028-2 film 60.606 aha 7  250647 5741460
+pf-2028-2 film 60.606 ab 3 garde -0 5720420
+pf-2028-2 film 60.606 ab 4 breath1 170978 5538580
+pf-2028-2 film 60.606 ab 3 garde -0 5488360
+pf-2028-2 film 62.621 turn 1  -0 5488360
+pf-2028-2 film 62.621 ult 2 ult 329062 5163040
+pf-2028-2 film 62.621 ab 3 garde -0 5179140
+pf-2028-2 film 62.621 skill 1 skill -0 5179140
+pf-2028-2 film 62.621 turn 0  -0 5179140
+pf-2028-2 film 62.621 skill 0 joint 278379 4900760
+pf-2028-2 film 62.621 ab 3 garde -0 4905700
+pf-2028-2 film 62.621 turn 5  -0 4905700
+pf-2028-2 film 62.621 ab 5 dusk 46443.3 4859260
+pf-2028-2 film 62.621 ab 3 garde -0 4862490
+pf-2028-2 film 82.835 turn 2  -0 4862490
+pf-2028-2 film 82.835 skill 2 skill -0 4866600
+pf-2028-2 film 82.835 ab 3 garde -0 4869600
+pf-2028-2 film 82.835 turn 5  -0 4869600
+pf-2028-2 film 82.835 ab 5 dream 922444 3942750
+pf-2028-2 film 82.835 ab 3 garde -0 3727150
+pf-2028-2 film 82.835 foe 11  -0 4217390
+pf-2028-2 film 94.429 turn 3  -0 4217390
+pf-2028-2 film 94.429 skill 3 skill -0 4227640
+pf-2028-2 film 94.429 ab 6 sortie 440327 3877440
+pf-2028-2 film 103.535 aha 7  662149 3215290
+pf-2028-2 film 107.226 turn 4  -0 3215290
+pf-2028-2 film 107.226 ab 3 garde -0 3219610
+pf-2028-2 film 107.226 ab 4 play -0 3219610
+pf-2028-2 film 107.226 ab 4 breath1 199862 3008880
+pf-2028-2 film 107.226 ab 3 garde -0 3011270
+pf-2028-2 film 107.226 ab 4 breath1 179715 2820690
+pf-2028-2 film 107.226 ab 3 garde -0 2754730
+pf-2028-2 film 107.226 ab 4 breath1 197871 2545990
+pf-2028-2 film 107.226 ab 3 garde -0 2457330
+pf-2028-2 film 107.226 ab 4 breath1 273516 2172950
+pf-2028-2 film 107.226 ab 3 garde -0 2129810
+pf-2028-2 film 107.226 ab 4 ravage 374817 2904230
+pf-2028-2 film 125.241 turn 1  -0 2904230
+pf-2028-2 film 125.241 skill 1 skill -0 2903760
+pf-2028-2 film 125.241 turn 0  -0 2903760
+pf-2028-2 film 125.241 ult 1 ult -0 2903760
+pf-2028-2 film 125.241 skill 0 skill 72085.7 2821960
+pf-2028-2 film 125.241 ab 3 garde -0 2823990
+pf-2028-2 film 125.474 turn 3  -0 2823990
+pf-2028-2 film 125.474 skill 3 skill -0 2829430
+pf-2028-2 film 125.474 ab 6 sortie 356904 2472230
+pf-2028-2 film 126.206 turn 2  -0 2472230
+pf-2028-2 film 126.206 ab 3 garde -0 2473650
+pf-2028-2 film 126.206 skill 2 skill -0 2477540
+pf-2028-2 film 126.206 ab 3 garde -0 2478180
+pf-2028-2 film 126.206 turn 5  -0 2478180
+pf-2028-2 film 126.206 ab 5 dream 842636 1630550
+pf-2028-2 film 126.206 ab 3 garde -0 1746550
+pf-2028-2 film 150 cycle 18446744073709551615  -0 1746550
+pf-2028-2 film 166.324 turn 3  -0 1746550
+pf-2028-2 film 166.324 basic 3 basic 4224.21 1715490
+pf-2028-2 film 166.324 ult 3 ult -0 1721350
+pf-2028-2 film 166.324 ab 6 sortie 230276 1493460
+pf-2028-2 film 166.324 ab 3 garde -0 1472510
+pf-2028-2 film 166.324 ult 0 ult -0 1506510
+pf-2028-2 film 166.324 ab 3 garde -0 1506500
+pf-2028-2 film 166.324 turn 4  -0 1506500
+pf-2028-2 film 166.324 ab 4 play -0 1506500
+pf-2028-2 film 166.324 ab 4 breath1 78780.2 1418160
+pf-2028-2 film 166.324 ab 3 garde -0 1419850
+pf-2028-2 film 166.324 ab 4 breath1 92499.2 1318850
+pf-2028-2 film 166.324 ab 3 garde -0 1252260
+pf-2028-2 film 166.324 ab 4 breath1 161213 1252260
+pf-2028-2 film 166.324 aha 7  274634 806888
+pf-2028-2 film 166.324 ab 3 garde -0 717594
+pf-2028-2 film 166.324 ab 4 breath1 210180 498914
+pf-2028-2 film 166.324 ab 3 garde -0 39039.6
+pf-2028-2 film 166.324 foe 15  -0 39039.6
+pf-2028-2 film 166.324 wave 18446744073709551615  -0 15761700
+pf-2028-2 film 172.833 turn 1  -0 15761700
+pf-2028-2 film 172.833 skill 1 skill -0 15761700
+pf-2028-2 film 172.833 turn 0  -0 15761700
+pf-2028-2 film 172.833 skill 0 joint 293859 15467800
+pf-2028-2 film 172.833 ab 3 garde -0 15472400
+pf-2028-2 film 186.869 aha 7  408329 15064100
+pf-2028-2 film 195.391 turn 2  -0 15064100
+pf-2028-2 film 195.391 skill 2 skill -0 15070700
+pf-2028-2 film 195.391 ab 3 garde -0 15074100
+pf-2028-2 film 195.391 turn 5  -0 15074100
+pf-2028-2 film 195.391 ab 5 dream 272625 14797000
+pf-2028-2 film 195.391 ab 3 garde -0 14799600
+pf-2028-2 film 207.174 turn 3  -0 14799600
+pf-2028-2 film 207.174 skill 3 skill -0 14809900
+pf-2028-2 film 207.174 ab 6 sortie 371783 14266700
+pf-2028-2 film 212.944 turn 4  -0 14266700
+pf-2028-2 film 212.944 ab 3 garde -0 14268600
+pf-2028-2 film 212.944 ab 4 play -0 14268600
+pf-2028-2 film 212.944 ab 4 breath1 139001 14121100
+pf-2028-2 film 212.944 ab 3 garde -0 14123400
+pf-2028-2 film 212.944 ab 4 breath1 128210 13986700
+pf-2028-2 film 212.944 ab 3 garde -0 13989000
+pf-2028-2 film 212.944 ab 4 breath1 138665 13841900
+pf-2028-2 film 212.944 ab 3 garde -0 13844300
+pf-2028-2 film 212.944 ab 4 breath1 193671 13642100
+pf-2028-2 film 212.944 ab 3 garde -0 12899100
+pf-2028-2 film 212.944 foe 10  -0 12899100
+pf-2028-2 film 212.944 foe 19  -0 13538200
+pf-2028-2 film 235.453 turn 1  -0 13538200
+pf-2028-2 film 235.453 ult 2 ult 222038 13319900
+pf-2028-2 film 235.453 ab 3 garde -0 13322500
+pf-2028-2 film 235.453 skill 1 skill -0 13322500
+pf-2028-2 film 235.453 turn 0  -0 13322500
+pf-2028-2 film 235.453 skill 0 joint 467791 12854700
+pf-2028-2 film 235.453 ab 3 garde -0 12932800
+pf-2028-2 film 235.453 turn 5  -0 12932800
+pf-2028-2 film 235.453 ab 5 dusk 75014.9 12857800
+pf-2028-2 film 235.453 ab 3 garde -0 12684000
+pf-2028-2 film 248.023 turn 3  -0 12684000
+pf-2028-2 film 248.023 skill 3 skill -0 12694400
+pf-2028-2 film 248.023 ab 6 sortie 464096 12215400
+pf-2028-2 film 248.023 turn 5  -0 12215400
+pf-2028-2 film 248.023 ab 3 garde -0 12217700
+pf-2028-2 film 248.023 ab 5 dream 470420 11743800
+pf-2028-2 film 248.023 ab 3 garde -0 11744500
+pf-2028-2 film 249.657 turn 16  -0 11744500
+pf-2028-2 film 249.657 foe 16 Création de l'éclat lunaire -0 11743700
+pf-2028-2 film 249.657 ab 3 garde -0 11744300
+pf-2028-2 film 249.657 foe 16 Double premier croissant -0 11744300
+pf-2028-2 film 250 cycle 18446744073709551615  -0 11744300
+pf-2028-2 film 259.564 turn 4  -0 11744300
+pf-2028-2 film 259.564 ab 4 play -0 11744300
+pf-2028-2 film 259.564 ab 4 breath1 195737 11540100
+pf-2028-2 film 259.564 ab 3 garde -0 11542100
+pf-2028-2 film 259.564 ab 4 breath1 215916 11317600
+pf-2028-2 film 259.564 ab 3 garde -0 11319600
+pf-2028-2 film 259.564 ab 4 breath1 238278 11072800
+pf-2028-2 film 259.564 ab 3 garde -0 11074800
+pf-2028-2 film 259.564 ab 4 breath1 212277 10854100
+pf-2028-2 film 259.564 ab 3 garde -0 10856100
+pf-2028-2 film 259.564 ab 4 ravage 255501 9484680
+pf-2028-2 film 259.564 foe 12  -0 9484680
+pf-2028-2 film 259.564 foe 14  -0 9484680
+pf-2028-2 film 259.564 foe 18  -0 10368900
+pf-2028-2 film 270.202 aha 7  320383 10048500
+pf-2028-2 film 271.042 turn 2  -0 10048500
+pf-2028-2 film 271.042 skill 2 skill -0 10052100
+pf-2028-2 film 271.042 ab 3 garde -0 10052500
+pf-2028-2 film 271.042 turn 5  -0 10052500
+pf-2028-2 film 271.042 ab 5 dream 251266 9796510
+pf-2028-2 film 271.042 ab 3 garde -0 9780020
+pf-2028-2 film 295.238 turn 3  -0 9780020
+pf-2028-2 film 295.238 basic 3 basic 1294.68 9777350
+pf-2028-2 film 295.238 ult 3 ult -0 9783210
+pf-2028-2 film 295.238 ab 6 sortie 194342 9589450
+pf-2028-2 film 295.238 ab 3 garde -0 9588370
+pf-2028-2 film 298.074 turn 1  -0 9588370
+pf-2028-2 film 298.074 ab 3 garde -0 9588280
+pf-2028-2 film 298.074 skill 1 skill -0 9587260
+pf-2028-2 film 298.074 turn 0  -0 9587260
+pf-2028-2 film 298.074 skill 0 skill 39232.6 9537910
+pf-2028-2 film 298.074 ab 3 garde -0 9539570
+pf-2028-2 film 317.435 turn 8  -0 9539570
+pf-2028-2 film 317.435 foe 8 Battement d'ailes -0 9539030
+pf-2028-2 film 317.435 ab 3 garde -0 9540090
+pf-2028-2 film 328.913 turn 19  -0 9540090
+pf-2028-2 film 328.913 foe 19 Battement d'ailes -0 9539600
+pf-2028-2 film 328.913 ab 3 garde -0 9540660
+pf-2028-2 film 332.991 turn 16  -0 9540660
+pf-2028-2 film 332.991 foe 16 Six pleines lunes -0 9538490
+pf-2028-2 film 332.991 ab 3 garde -0 9539750
+pf-2028-2 film 332.991 ult 0 ult -0 9573750
+pf-2028-2 film 332.991 turn 4  -0 9573750
+pf-2028-2 film 332.991 ab 4 play -0 9573750
+pf-2028-2 film 332.991 ab 4 breath1 50805.7 9514450
+pf-2028-2 film 332.991 ab 3 garde -0 9516860
+pf-2028-2 film 332.991 ab 4 breath1 87624.4 9420740
+pf-2028-2 film 332.991 ab 3 garde -0 9423160
+pf-2028-2 film 332.991 ab 4 breath1 193759 9423160
+pf-2028-2 film 332.991 aha 7  201834 9019060
+pf-2028-2 film 332.991 ab 3 garde -0 9021540
+pf-2028-2 film 332.991 ab 4 breath1 192589 8820450
+pf-2028-2 film 332.991 ab 3 garde -0 8419400
+pf-2028-2 film 332.991 foe 8  -0 8664520
+pf-2028-2 film 342.452 turn 3  -0 8664520
+pf-2028-2 film 342.452 skill 3 skill -0 8671410
+pf-2028-2 film 342.452 ab 6 sortie 338434 8332860
+pf-2028-2 film 342.898 turn 10  -0 8332860
+pf-2028-2 film 342.898 ab 3 garde -0 8335920
+pf-2028-2 film 342.898 foe 10 Déviation structurelle -0 8335920
+pf-2028-2 film 342.898 turn 15  -0 8335920
+pf-2028-2 film 342.898 foe 15 Déviation structurelle -0 8335920
+pf-2028-2 film 343.192 turn 2  -0 8335920
+pf-2028-2 film 343.192 skill 2 skill -0 8342510
+pf-2028-2 film 343.192 ab 3 garde -0 8344820
+pf-2028-2 film 343.192 turn 5  -0 8344820
+pf-2028-2 film 343.192 ab 5 dream 368681 7971670
+pf-2028-2 film 343.192 ab 3 garde -0 7690060
+pf-2028-2 film 343.192 foe 19  -0 8084000
+pf-2028-2 film 350 cycle 18446744073709551615  -0 8084000
+pf-2028-2 film 360.694 turn 1  -0 8084000
+pf-2028-2 film 360.694 ab 3 garde -0 8085940
+pf-2028-2 film 360.694 ult 2 ult 236311 7853410
+pf-2028-2 film 360.694 ab 3 garde -0 7855630
+pf-2028-2 film 360.694 skill 1 skill -0 7855630
+pf-2028-2 film 360.694 turn 0  -0 7855630
+pf-2028-2 film 360.694 ab 3 garde -0 7857780
+pf-2028-2 film 360.694 ult 1 ult -0 7857780
+pf-2028-2 film 360.694 skill 0 joint 451449 7399560
+pf-2028-2 film 360.694 ab 3 garde -0 7387670
+pf-2028-2 film 360.694 turn 5  -0 7387670
+pf-2028-2 film 360.694 ab 5 dusk 66773.2 7320760
+pf-2028-2 film 360.694 ab 3 garde -0 7322050
+pf-2028-2 film 374.465 aha 7  547044 6632760
+pf-2028-2 film 378.335 turn 3  -0 6632760
+pf-2028-2 film 378.335 skill 3 skill -0 6637770
+pf-2028-2 film 378.335 ab 6 sortie 358255 6278950
+pf-2028-2 film 378.335 ult 3 ult -0 6294840
+pf-2028-2 film 378.335 ab 6 sortie 249580 6046800
+pf-2028-2 film 378.335 ab 3 garde -0 5637560
+pf-2028-2 film 378.335 foe 13  -0 5637560
+pf-2028-2 film 378.335 ab 3 garde -0 6032930
+pf-2028-2 film 378.335 turn 5  -0 6032930
+pf-2028-2 film 378.335 ab 5 dream 586102 5441630
+pf-2028-2 film 378.335 ab 3 garde -0 5226110
+pf-2028-2 film 378.335 foe 12  -0 5471230
+pf-2028-2 film 379.051 turn 4  -0 5471230
+pf-2028-2 film 379.051 ab 4 play -0 5471230
+pf-2028-2 film 379.051 ab 4 breath1 122397 5337970
+pf-2028-2 film 379.051 ab 3 garde -0 5339530
+pf-2028-2 film 379.051 ab 4 breath1 147332 5181330
+pf-2028-2 film 379.051 ab 3 garde -0 5182890
+pf-2028-2 film 379.051 ab 4 breath1 109518 5062510
+pf-2028-2 film 379.051 ab 3 garde -0 5064130
+pf-2028-2 film 379.051 ab 4 breath1 150009 4903250
+pf-2028-2 film 379.051 ab 3 garde -0 4904870
+pf-2028-2 film 400.219 turn 2  -0 4904870
+pf-2028-2 film 400.219 skill 2 skill -0 4911470
+pf-2028-2 film 400.219 ab 3 garde -0 4913660
+pf-2028-2 film 400.219 turn 5  -0 4913660
+pf-2028-2 film 400.219 ab 5 dream 455450 4453750
+pf-2028-2 film 400.219 ab 3 garde -0 4462560
+pf-2028-2 film 408.286 turn 1  -0 4462560
+pf-2028-2 film 408.286 ab 3 garde -0 4464480
+pf-2028-2 film 408.286 skill 1 skill -0 4464480
+pf-2028-2 film 408.286 turn 0  -0 4464480
+pf-2028-2 film 408.286 ab 3 garde -0 4466400
+pf-2028-2 film 408.286 skill 0 joint 266577 4199830
+pf-2028-2 film 408.286 ab 3 garde -0 3414220
+pf-2028-2 film 408.286 foe 18  -0 4053280
+pf-2028-2 film 425.549 turn 3  -0 4053280
+pf-2028-2 film 425.549 skill 3 skill -0 4062960
+pf-2028-2 film 425.549 ab 6 sortie 345766 3716840
+pf-2028-2 film 439.657 turn 4  -0 3716840
+pf-2028-2 film 439.657 ab 3 garde -0 3720870
+pf-2028-2 film 439.657 ab 4 play -0 3720870
+pf-2028-2 film 439.657 ab 4 breath1 111614 3598390
+pf-2028-2 film 439.657 ab 3 garde -0 3600810
+pf-2028-2 film 439.657 ab 4 breath1 125878 3464060
+pf-2028-2 film 439.657 ab 3 garde -0 3466540
+pf-2028-2 film 439.657 ab 4 breath1 109373 3346300
+pf-2028-2 film 439.657 ab 3 garde -0 3348780
+pf-2028-2 film 439.657 ab 4 ravage 144874 3195730
 pf-2028-2 analyse advices []
 pf-2028-2 analyse allies [{"assumed":true,"damage":5303460.0,"gaps":[],"healing":14224.5,"id":1407,"kinds":[0.0,336539.0,0.0,0.0,0.0,46112.4,56760.1,4864050.0,0.0,0.0],"lowest_hp":0.881131,"rate":1178550.0,"share":0.304061,"shielding":0.0,"turns":6,"ults":2,"wants":[["CriticalDamageBase",0.0191155],["HPAddedRatio",0.0156154]]},{"assumed":true,"damage":0.0,"gaps":[],"healing":0.0,"id":1306,"kinds":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"lowest_hp":0.647377,"rate":0.0,"share":0.0,"shielding":0.0,"turns":7,"ults":3,"wants":[]},{"assumed":true,"damage":5874480.0,"gaps":[],"healing":15252.5,"id":1413,"kinds":[0.0,0.0,0.0,0.0,0.0,19146.3,0.0,5855330.0,0.0,0.0],"lowest_hp":0.636247,"rate":1305440.0,"share":0.336798,"shielding":0.0,"turns":8,"ults":4,"wants":[]},{"assumed":true,"damage":2932080.0,"gaps":[],"healing":169148.0,"id":1409,"kinds":[13560.9,0.0,0.0,0.0,0.0,12875.7,15290.2,2890350.0,0.0,0.0],"lowest_hp":0.659097,"rate":651573.0,"share":0.168103,"shielding":0.0,"turns":10,"ults":3,"wants":[["HPAddedRatio",0.0083654]]}]
 pf-2028-2 analyse best 870.608
@@ -390,7 +409,7 @@ pf-2028-2 analyse damage 17442100.0
 pf-2028-2 analyse findings [{"character":1413,"kind":"element","resisted":0.952753},{"breaks":32,"kind":"broken","share":0.105052},{"character":1413,"gain":0.0846788,"kind":"hold_ultimates"},{"kind":"wasted","points":24.0}]
 pf-2028-2 analyse goal 600.0
 pf-2028-2 analyse hp 82018600.0
-pf-2028-2 analyse odds {"done":0.511604,"rescues":[],"wins":0.0}
+pf-2028-2 analyse odds {"done":0.519823,"rescues":[],"wins":0.0}
 pf-2028-2 analyse plan null
 pf-2028-2 analyse tests 1474
 pf-2028-2 analyse worst 919.118
@@ -398,191 +417,212 @@ aa-12-4 combats 0/400 propres 0 temps None choix Some(3033060) carry 1501
 aa-12-4 film 0 start 18446744073709551615  -0 26984900
 aa-12-4 film 0 aha 4  -0 26984900
 aa-12-4 film 0 ela 3 els -0 26984900
-aa-12-4 film 0 ela 2 els 200703 26784200
-aa-12-4 film 0 ela 0 els 327018 26457200
-aa-12-4 film 0 ela 1 els 276194 26181000
-aa-12-4 film 0 skill 2 skill -0 26181000
-aa-12-4 film 18.601 turn 1  -0 26181000
-aa-12-4 film 18.601 fua 1 skill 192952 25988100
-aa-12-4 film 36.158 turn 3  -0 25988100
-aa-12-4 film 36.158 basic 3 star 151358 25839200
-aa-12-4 film 47.348 turn 5  -0 25839200
-aa-12-4 film 47.348 foe 5 Spectacle de marionnettes du destin -0 25837800
-aa-12-4 film 47.348 foe 5 Jeu de mains ! -0 26423800
-aa-12-4 film 65.068 aha 4  -0 26423800
-aa-12-4 film 65.068 ela 3 els -0 26423800
-aa-12-4 film 65.068 ela 2 els 215005 26208800
-aa-12-4 film 65.068 ela 0 els 370851 25837900
-aa-12-4 film 65.068 ela 1 els 304571 25568000
-aa-12-4 film 65.068 foe 9  -0 25506100
-aa-12-4 film 80.605 turn 1  -0 25506100
-aa-12-4 film 80.605 fua 1 skill 270575 25235500
-aa-12-4 film 81.268 turn 0  -0 25235500
-aa-12-4 film 81.268 basic 0 live 425086 24810400
-aa-12-4 film 86.278 turn 2  -0 24810400
-aa-12-4 film 86.278 basic 2 basic 23477.7 24787000
-aa-12-4 film 86.278 ult 2 ult -0 24787000
-aa-12-4 film 86.278 aha 4  -0 24787000
-aa-12-4 film 86.278 ela 3 els -0 24787000
-aa-12-4 film 86.278 ela 2 els 322084 24464900
-aa-12-4 film 86.278 ela 0 els 908217 23556700
-aa-12-4 film 86.278 ela 1 els 583306 22973400
-aa-12-4 film 86.278 ult 1 ult 1679760 21293600
-aa-12-4 film 94.697 turn 5  -0 21293600
-aa-12-4 film 94.697 foe 5 Sacrement masticatoire -0 21291900
-aa-12-4 film 94.697 foe 5 Jeu de mains ! -0 22463900
-aa-12-4 film 96.42 turn 3  -0 22463900
-aa-12-4 film 96.42 basic 3 star 401998 22064400
-aa-12-4 film 96.42 ult 3 ult -0 22064400
-aa-12-4 film 96.42 turn 0  -0 22064400
-aa-12-4 film 117.122 aha 4  -0 22064400
-aa-12-4 film 117.122 ela 3 els -0 22064400
-aa-12-4 film 117.122 ela 2 els 839016 21227200
-aa-12-4 film 117.122 foe 10  -0 21226100
-aa-12-4 film 117.122 ela 0 els 1953130 19846200
-aa-12-4 film 117.122 foe 11  -0 19845100
-aa-12-4 film 117.122 foe 12  -0 19844300
-aa-12-4 film 117.122 foe 13  -0 19844300
-aa-12-4 film 117.122 ela 1 els 1296940 18547300
-aa-12-4 film 117.122 ult 0 ult 592379 17954900
-aa-12-4 film 142.045 turn 5  -0 17954900
-aa-12-4 film 142.045 foe 5 Sacrement masticatoire -0 17953600
-aa-12-4 film 142.045 foe 5 Jeu de mains ! -0 19125500
-aa-12-4 film 142.609 turn 1  -0 19125500
-aa-12-4 film 142.609 fua 1 skill 876413 18249100
-aa-12-4 film 156.683 turn 3  -0 18249100
-aa-12-4 film 156.683 basic 3 star 705123 17581300
-aa-12-4 film 156.683 foe 14  -0 17423300
-aa-12-4 film 156.683 foe 15  -0 17421900
-aa-12-4 film 156.683 foe 16  -0 17420700
-aa-12-4 film 160.581 turn 0  -0 17420700
-aa-12-4 film 160.581 basic 0 live 943262 16477400
-aa-12-4 film 169.475 turn 2  -0 16477400
-aa-12-4 film 169.475 basic 2 basic 47344.4 16430100
-aa-12-4 film 182.191 aha 4  -0 16430100
-aa-12-4 film 182.191 ela 3 els -0 16430100
-aa-12-4 film 182.191 ela 2 els 670200 15759900
-aa-12-4 film 182.191 ela 0 els 1861190 13898700
-aa-12-4 film 182.191 ela 1 els 1063930 12834800
-aa-12-4 film 189.394 turn 5  -0 12834800
-aa-12-4 film 189.394 foe 5 Sacrement masticatoire -0 12833500
-aa-12-4 film 189.394 foe 5 Jeu de mains ! -0 14005500
-aa-12-4 film 204.613 turn 1  -0 14005500
-aa-12-4 film 204.613 fua 1 skill 881725 13123800
-aa-12-4 film 204.613 ult 1 ult 2380060 11599200
-aa-12-4 film 204.613 foe 9  -0 11598400
-aa-12-4 film 204.613 foe 10  -0 11597600
-aa-12-4 film 204.613 foe 11  -0 11597600
-aa-12-4 film 204.613 foe 12  -0 11596800
-aa-12-4 film 216.946 turn 3  -0 11596800
-aa-12-4 film 216.946 basic 3 star 90983 11507200
-aa-12-4 film 216.946 ult 3 ult -0 11507200
-aa-12-4 film 234.186 aha 4  -0 11507200
-aa-12-4 film 234.186 ela 3 els -0 11507200
-aa-12-4 film 234.186 ela 1 els 461962 11045300
-aa-12-4 film 248.58 turn 5  -0 11045300
-aa-12-4 film 248.58 foe 5 Sacrement masticatoire -0 11044700
-aa-12-4 film 248.58 foe 5 Jeu de mains ! -0 12216700
-aa-12-4 film 277.209 turn 3  -0 12216700
-aa-12-4 film 277.209 basic 3 star 131255 12086800
-aa-12-4 film 295.928 turn 5  -0 12086800
-aa-12-4 film 295.928 foe 5 Mort et vol à la tire -0 11016300
-aa-12-4 film 299.125 aha 4  -0 11016300
-aa-12-4 film 299.125 ela 3 els -0 11016300
-aa-12-4 film 299.125 ela 1 els 292880 10723400
-aa-12-4 film 300 cycle 18446744073709551615  -0 10723400
-aa-12-4 film 313.966 turn 1  -0 10723400
-aa-12-4 film 313.966 fua 1 skill 270581 10452800
-aa-12-4 film 337.471 turn 3  -0 10452800
-aa-12-4 film 337.471 basic 3 star 91244.7 10363000
-aa-12-4 film 343.277 turn 5  -0 10363000
-aa-12-4 film 343.277 foe 5 Sacrement masticatoire -0 10362300
-aa-12-4 film 343.277 foe 5 Jeu de mains ! -0 11534300
-aa-12-4 film 364.064 aha 4  -0 11534300
-aa-12-4 film 364.064 ela 3 els -0 11534300
-aa-12-4 film 364.064 ela 1 els 296504 11237800
-aa-12-4 film 364.064 foe 20 Défaite -0 10789100
-aa-12-4 film 375.97 turn 1  -0 10789100
-aa-12-4 film 375.97 fua 1 skill 214613 10574400
-aa-12-4 film 390.625 turn 5  -0 10574400
-aa-12-4 film 390.625 foe 5 Mort et vol à la tire -0 10273700
-aa-12-4 film 400 cycle 18446744073709551615  -0 10273700
-aa-12-4 film 429.003 aha 4  -0 10273700
-aa-12-4 film 429.003 ela 3 els -0 10273700
-aa-12-4 film 429.003 ela 1 els 119214 10154500
-aa-12-4 film 429.003 ult 1 ult 345129 9809340
-aa-12-4 film 437.973 turn 1  -0 9809340
-aa-12-4 film 437.973 fua 1 skill 103010 9706330
-aa-12-4 film 437.973 turn 5  -0 9706330
-aa-12-4 film 437.973 foe 5 Sacrement masticatoire -0 9705760
-aa-12-4 film 437.973 foe 5 Jeu de mains ! -0 10877700
-aa-12-4 film 445.083 turn 3  -0 10877700
-aa-12-4 film 445.083 basic 3 star 106362 10772800
-aa-12-4 film 480.954 aha 4  -0 10772800
-aa-12-4 film 480.954 ela 3 els -0 10772800
-aa-12-4 film 480.954 ela 1 els 141088 10631700
-aa-12-4 film 480.954 foe 20 Défaite -0 10176200
-aa-12-4 film 480.954 ult 3 ult -0 10176200
-aa-12-4 film 485.322 turn 5  -0 10176200
-aa-12-4 film 485.322 foe 5 Mort et vol à la tire -0 9667060
-aa-12-4 film 500 cycle 18446744073709551615  -0 9667060
-aa-12-4 film 505.345 turn 3  -0 9667060
-aa-12-4 film 505.345 basic 3 star 94049.8 9574440
-aa-12-4 film 532.67 turn 5  -0 9574440
-aa-12-4 film 532.67 foe 5 Sacrement masticatoire -0 9573860
-aa-12-4 film 532.67 foe 5 Jeu de mains ! -0 10745800
-aa-12-4 film 545.893 aha 4  -0 10745800
-aa-12-4 film 545.893 ela 3 els -0 10745800
-aa-12-4 film 545.893 ela 1 els 288658 10457200
-aa-12-4 film 545.893 foe 20 Défaite -0 10001800
-aa-12-4 film 565.608 turn 3  -0 10001800
-aa-12-4 film 565.608 basic 3 star 93476.9 9909780
-aa-12-4 film 580.019 turn 5  -0 9909780
-aa-12-4 film 580.019 foe 5 Mort et vol à la tire -0 9506660
-aa-12-4 film 594.674 turn 1  -0 9506660
-aa-12-4 film 594.674 fua 1 skill 117109 9389550
-aa-12-4 film 600 cycle 18446744073709551615  -0 9389550
-aa-12-4 film 610.832 aha 4  -0 9389550
-aa-12-4 film 610.832 ela 3 els -0 9389550
-aa-12-4 film 610.832 ela 1 els 175237 9214310
-aa-12-4 film 625.871 turn 3  -0 9214310
-aa-12-4 film 625.871 basic 3 star 78146.5 9137590
-aa-12-4 film 627.367 turn 5  -0 9137590
-aa-12-4 film 627.367 foe 5 Sacrement masticatoire -0 9136940
-aa-12-4 film 627.367 foe 5 Jeu de mains ! -0 10308900
-aa-12-4 film 656.678 turn 1  -0 10308900
-aa-12-4 film 656.678 fua 1 skill 130077 10178800
-aa-12-4 film 656.678 ult 1 ult 392827 9786000
-aa-12-4 film 662.783 aha 4  -0 9786000
-aa-12-4 film 662.783 ela 3 els -0 9786000
-aa-12-4 film 662.783 ela 1 els 197038 9588950
-aa-12-4 film 662.783 foe 20 Défaite -0 9197550
-aa-12-4 film 674.716 turn 5  -0 9197550
-aa-12-4 film 674.716 foe 5 Mort et vol à la tire -0 8984550
-aa-12-4 film 700 cycle 18446744073709551615  -0 8984550
-aa-12-4 film 718.682 turn 1  -0 8984550
-aa-12-4 film 718.682 fua 1 skill 93812.2 8890730
-aa-12-4 film 722.064 turn 5  -0 8890730
-aa-12-4 film 722.064 foe 5 Sacrement masticatoire -0 8890160
-aa-12-4 film 722.064 foe 5 Jeu de mains ! -0 10062100
-aa-12-4 film 727.721 aha 4  -0 10062100
-aa-12-4 film 727.721 ela 3 els -0 10062100
-aa-12-4 film 727.721 ela 1 els 154175 9907960
-aa-12-4 film 727.721 foe 20 Défaite -0 9645660
-aa-12-4 film 727.721 foe 14  -0 8859320
-aa-12-4 film 739.139 turn 3  -0 8859320
-aa-12-4 film 739.139 skill 3 skill -0 8861430
-aa-12-4 film 739.139 ult 3 ult -0 8861430
-aa-12-4 film 769.413 turn 5  -0 8861430
-aa-12-4 film 769.413 foe 5 Sacrement masticatoire -0 8860650
-aa-12-4 film 769.413 foe 5 Jeu de mains ! -0 10032600
-aa-12-4 film 780.686 turn 1  -0 10032600
-aa-12-4 film 780.686 fua 1 skill 135952 9896670
-aa-12-4 film 792.66 aha 4  -0 9896670
-aa-12-4 film 792.66 ela 3 els -0 9896670
-aa-12-4 film 792.66 ela 1 els 371308 9525350
-aa-12-4 film 792.66 foe 20 Défaite -0 9333430
-aa-12-4 film 792.66 foe 16  -0 8756430
+aa-12-4 film 0 ela 2 els 198835 26786100
+aa-12-4 film 0 ela 0 els 346423 26439700
+aa-12-4 film 0 ela 1 els 307223 26132500
+aa-12-4 film 0 skill 2 skill -0 26132500
+aa-12-4 film 18.601 turn 1  -0 26132500
+aa-12-4 film 18.601 fua 1 skill 154068 25978400
+aa-12-4 film 36.158 turn 3  -0 25978400
+aa-12-4 film 36.158 basic 3 star 115553 25865400
+aa-12-4 film 47.348 turn 5  -0 25865400
+aa-12-4 film 47.348 foe 5 Spectacle de marionnettes du destin -0 25863900
+aa-12-4 film 47.348 foe 5 Jeu de mains ! -0 26449900
+aa-12-4 film 65.068 aha 4  -0 26449900
+aa-12-4 film 65.068 ela 3 els -0 26449900
+aa-12-4 film 65.068 ela 2 els 180822 26269100
+aa-12-4 film 65.068 ela 0 els 462668 25806400
+aa-12-4 film 65.068 ela 1 els 276007 25580300
+aa-12-4 film 65.068 foe 9  -0 25579200
+aa-12-4 film 65.068 foe 20 Défaite -0 25552200
+aa-12-4 film 65.068 foe 8  -0 25552200
+aa-12-4 film 68.559 turn 2  -0 25552200
+aa-12-4 film 68.559 basic 2 basic 18330.1 25533800
+aa-12-4 film 68.559 ult 2 ult -0 25533800
+aa-12-4 film 68.559 aha 4  -0 25533800
+aa-12-4 film 68.559 ela 3 els -0 25533800
+aa-12-4 film 68.559 ela 2 els 408947 25124900
+aa-12-4 film 68.559 ela 0 els 721160 24403700
+aa-12-4 film 68.559 ela 1 els 655079 23748700
+aa-12-4 film 81.268 turn 0  -0 23748700
+aa-12-4 film 81.268 basic 0 live 661471 23087200
+aa-12-4 film 81.268 ult 1 ult 1999900 21087300
+aa-12-4 film 94.697 turn 5  -0 21087300
+aa-12-4 film 94.697 foe 5 Sacrement masticatoire -0 21085800
+aa-12-4 film 94.697 foe 5 Jeu de mains ! -0 22257800
+aa-12-4 film 98.325 turn 1  -0 22257800
+aa-12-4 film 98.325 basic 1 basic 118438 22139400
+aa-12-4 film 117.122 aha 4  -0 22139400
+aa-12-4 film 117.122 ela 3 els -0 22139400
+aa-12-4 film 117.122 ela 2 els 853846 21309100
+aa-12-4 film 117.122 foe 12  -0 21308000
+aa-12-4 film 117.122 ela 0 els 1994300 19674200
+aa-12-4 film 117.122 foe 10  -0 19673300
+aa-12-4 film 117.122 foe 11  -0 19672600
+aa-12-4 film 117.122 foe 13  -0 19672600
+aa-12-4 film 117.122 ela 1 els 964223 18708400
+aa-12-4 film 118.846 turn 3  -0 18708400
+aa-12-4 film 118.846 basic 3 star 109163 18601200
+aa-12-4 film 118.846 ult 3 ult -0 18601200
+aa-12-4 film 137.118 turn 2  -0 18601200
+aa-12-4 film 137.118 basic 2 basic 32345.2 18568800
+aa-12-4 film 142.045 turn 5  -0 18568800
+aa-12-4 film 142.045 foe 5 Sacrement masticatoire -0 18567900
+aa-12-4 film 142.045 foe 5 Jeu de mains ! -0 19739800
+aa-12-4 film 179.109 turn 3  -0 19739800
+aa-12-4 film 179.109 basic 3 star 128984 19612700
+aa-12-4 film 182.361 aha 4  -0 19612700
+aa-12-4 film 182.361 ela 3 els -0 19612700
+aa-12-4 film 182.361 ela 2 els 655104 18957600
+aa-12-4 film 182.361 ela 1 els 879544 18259600
+aa-12-4 film 182.361 foe 9  -0 18258200
+aa-12-4 film 182.361 foe 14  -0 18256900
+aa-12-4 film 182.361 foe 15  -0 18234200
+aa-12-4 film 189.394 turn 5  -0 18234200
+aa-12-4 film 189.394 foe 5 Sacrement masticatoire -0 18233300
+aa-12-4 film 189.394 foe 5 Jeu de mains ! -0 19405300
+aa-12-4 film 205.677 turn 2  -0 19405300
+aa-12-4 film 205.677 skill 2 skill -0 19405300
+aa-12-4 film 236.742 turn 5  -0 19405300
+aa-12-4 film 236.742 foe 5 Mort et vol à la tire -0 18232200
+aa-12-4 film 239.371 turn 3  -0 18232200
+aa-12-4 film 239.371 basic 3 star 117665 18116400
+aa-12-4 film 247.599 aha 4  -0 18116400
+aa-12-4 film 247.599 ela 3 els -0 18116400
+aa-12-4 film 247.599 ela 2 els 304777 17811600
+aa-12-4 film 247.599 ela 1 els 466539 17345100
+aa-12-4 film 247.993 turn 1  -0 17345100
+aa-12-4 film 247.993 fua 1 skill 408381 16936700
+aa-12-4 film 274.236 turn 2  -0 16936700
+aa-12-4 film 274.236 basic 2 basic 27655 16909000
+aa-12-4 film 284.091 turn 5  -0 16909000
+aa-12-4 film 284.091 foe 5 Sacrement masticatoire -0 16908100
+aa-12-4 film 284.091 foe 5 Jeu de mains ! -0 18080100
+aa-12-4 film 299.634 turn 3  -0 18080100
+aa-12-4 film 299.634 basic 3 star 130005 17952000
+aa-12-4 film 300 cycle 18446744073709551615  -0 17952000
+aa-12-4 film 309.997 turn 1  -0 17952000
+aa-12-4 film 309.997 fua 1 skill 336963 17615000
+aa-12-4 film 309.997 ult 1 ult 17845.6 16778300
+aa-12-4 film 309.997 ult 2 ult -0 16778300
+aa-12-4 film 309.997 aha 4  -0 16778300
+aa-12-4 film 309.997 ela 3 els -0 16778300
+aa-12-4 film 309.997 ela 2 els 192974 16585400
+aa-12-4 film 309.997 ela 1 els 209082 16376300
+aa-12-4 film 309.997 aha 4  -0 16376300
+aa-12-4 film 309.997 ela 3 els -0 16376300
+aa-12-4 film 309.997 ela 2 els 211850 16164400
+aa-12-4 film 309.997 ela 1 els 324470 15840000
+aa-12-4 film 343.277 turn 5  -0 15840000
+aa-12-4 film 343.277 foe 5 Sacrement masticatoire -0 15839000
+aa-12-4 film 343.277 foe 5 Jeu de mains ! -0 17011000
+aa-12-4 film 359.897 turn 3  -0 17011000
+aa-12-4 film 359.897 skill 3 skill -0 17013800
+aa-12-4 film 359.897 ult 3 ult -0 17013800
+aa-12-4 film 372.001 turn 1  -0 17013800
+aa-12-4 film 372.001 fua 1 skill 242945 16770900
+aa-12-4 film 375.235 aha 4  -0 16770900
+aa-12-4 film 375.235 ela 3 els -0 16770900
+aa-12-4 film 375.235 ela 2 els 501700 16269200
+aa-12-4 film 375.235 ela 1 els 538073 15731100
+aa-12-4 film 375.235 foe 20 Défaite -0 15549900
+aa-12-4 film 375.235 foe 8  -0 15537500
+aa-12-4 film 375.235 foe 11  -0 15536500
+aa-12-4 film 390.625 turn 5  -0 15536500
+aa-12-4 film 390.625 foe 5 Sacrement masticatoire -0 15535500
+aa-12-4 film 390.625 foe 5 Jeu de mains ! -0 16707500
+aa-12-4 film 400 cycle 18446744073709551615  -0 16707500
+aa-12-4 film 400.659 turn 2  -0 16707500
+aa-12-4 film 400.659 basic 2 basic 31127.1 16676400
+aa-12-4 film 420.16 turn 3  -0 16676400
+aa-12-4 film 420.16 basic 3 star 171974 16506300
+aa-12-4 film 437.973 turn 5  -0 16506300
+aa-12-4 film 437.973 foe 5 Mort et vol à la tire -0 15465700
+aa-12-4 film 440.473 aha 4  -0 15465700
+aa-12-4 film 440.473 ela 3 els -0 15465700
+aa-12-4 film 440.473 ela 2 els 304001 15161700
+aa-12-4 film 440.473 ela 1 els 452180 14709500
+aa-12-4 film 469.217 turn 2  -0 14709500
+aa-12-4 film 469.217 skill 2 skill -0 14709500
+aa-12-4 film 480.422 turn 3  -0 14709500
+aa-12-4 film 480.422 basic 3 star 139669 14571700
+aa-12-4 film 481.353 turn 1  -0 14571700
+aa-12-4 film 481.353 fua 1 skill 309809 14261900
+aa-12-4 film 481.353 ult 1 ult 1220720 13041200
+aa-12-4 film 485.322 turn 5  -0 13041200
+aa-12-4 film 485.322 foe 5 Sacrement masticatoire -0 13040100
+aa-12-4 film 485.322 foe 5 Jeu de mains ! -0 14212100
+aa-12-4 film 492.664 aha 4  -0 14212100
+aa-12-4 film 492.664 ela 3 els -0 14212100
+aa-12-4 film 492.664 ela 2 els 275470 13936600
+aa-12-4 film 492.664 ela 1 els 563712 13372900
+aa-12-4 film 492.664 foe 20 Défaite -0 13063600
+aa-12-4 film 500 cycle 18446744073709551615  -0 13063600
+aa-12-4 film 532.67 turn 5  -0 13063600
+aa-12-4 film 532.67 foe 5 Mort et vol à la tire -0 12896900
+aa-12-4 film 537.776 turn 2  -0 12896900
+aa-12-4 film 537.776 basic 2 basic 15403.4 12881400
+aa-12-4 film 540.685 turn 3  -0 12881400
+aa-12-4 film 540.685 basic 3 star 121497 12761900
+aa-12-4 film 557.902 aha 4  -0 12761900
+aa-12-4 film 557.902 ela 3 els -0 12761900
+aa-12-4 film 557.902 ela 2 els 130796 12631100
+aa-12-4 film 557.902 ela 1 els 244930 12386200
+aa-12-4 film 557.902 ult 2 ult -0 12386200
+aa-12-4 film 557.902 aha 4  -0 12386200
+aa-12-4 film 557.902 ela 3 els -0 12386200
+aa-12-4 film 557.902 ela 2 els 168498 12217700
+aa-12-4 film 557.902 ela 1 els 356643 11861000
+aa-12-4 film 580.019 turn 5  -0 11861000
+aa-12-4 film 580.019 foe 5 Sacrement masticatoire -0 11859900
+aa-12-4 film 580.019 foe 5 Jeu de mains ! -0 13031900
+aa-12-4 film 590.705 turn 1  -0 13031900
+aa-12-4 film 590.705 fua 1 skill 398052 12633800
+aa-12-4 film 600 cycle 18446744073709551615  -0 12633800
+aa-12-4 film 600.948 turn 3  -0 12633800
+aa-12-4 film 600.948 skill 3 skill -0 12636600
+aa-12-4 film 600.948 ult 3 ult -0 12636600
+aa-12-4 film 623.141 aha 4  -0 12636600
+aa-12-4 film 623.141 ela 3 els -0 12636600
+aa-12-4 film 623.141 ela 2 els 409131 12227500
+aa-12-4 film 623.141 ela 1 els 586209 11706900
+aa-12-4 film 623.141 foe 9  -0 11706200
+aa-12-4 film 623.141 foe 13  -0 11621400
+aa-12-4 film 627.367 turn 5  -0 11621400
+aa-12-4 film 627.367 foe 5 Sacrement masticatoire -0 11620300
+aa-12-4 film 627.367 foe 5 Jeu de mains ! -0 12792300
+aa-12-4 film 649.457 turn 2  -0 12792300
+aa-12-4 film 649.457 basic 2 basic 18509.1 12773700
+aa-12-4 film 652.709 turn 1  -0 12773700
+aa-12-4 film 652.709 fua 1 skill 351850 12421900
+aa-12-4 film 652.709 ult 1 ult 1377280 11001400
+aa-12-4 film 675.332 aha 4  -0 11001400
+aa-12-4 film 675.332 ela 3 els -0 11001400
+aa-12-4 film 675.332 ela 2 els 382605 10618800
+aa-12-4 film 675.332 ela 1 els 494748 10124000
+aa-12-4 film 686.553 turn 3  -0 10124000
+aa-12-4 film 686.553 basic 3 star 127821 9998110
+aa-12-4 film 686.553 turn 5  -0 9998110
+aa-12-4 film 686.553 foe 5 Sacrement masticatoire -0 9996880
+aa-12-4 film 686.553 foe 5 Jeu de mains ! -0 11168900
+aa-12-4 film 700 cycle 18446744073709551615  -0 11168900
+aa-12-4 film 714.713 turn 1  -0 11168900
+aa-12-4 film 714.713 fua 1 skill 420698 10748200
+aa-12-4 film 733.902 turn 5  -0 10748200
+aa-12-4 film 733.902 foe 5 Mort et vol à la tire -0 9830090
+aa-12-4 film 740.57 aha 4  -0 9830090
+aa-12-4 film 740.57 ela 3 els -0 9830090
+aa-12-4 film 740.57 ela 2 els 316363 9513730
+aa-12-4 film 740.57 ela 1 els 268458 9245270
+aa-12-4 film 746.815 turn 3  -0 9245270
+aa-12-4 film 746.815 basic 3 star 87985.1 9159100
+aa-12-4 film 765.364 turn 2  -0 9159100
+aa-12-4 film 765.364 skill 2 skill -0 9159100
+aa-12-4 film 776.717 turn 1  -0 9159100
+aa-12-4 film 776.717 fua 1 skill 179379 8979720
+aa-12-4 film 781.25 turn 5  -0 8979720
+aa-12-4 film 781.25 foe 5 Sacrement masticatoire -0 8978610
+aa-12-4 film 781.25 foe 5 Jeu de mains ! -0 10150600
 aa-12-4 analyse advices [{"agree":1.0,"character":1511,"clear":712.93,"effort":"cone","from":22007,"gain":0.11375,"kind":"cone","owner":null,"to":23065},{"agree":1.0,"character":1503,"clear":754.875,"effort":"cone","from":21064,"gain":0.0616082,"kind":"cone","owner":null,"to":23055},{"agree":1.0,"character":1502,"clear":765.295,"effort":"cone","from":21064,"gain":0.048655,"kind":"cone","owner":null,"to":23054},{"agree":0.888889,"character":1501,"clear":788.223,"effort":"cone","from":21065,"gain":0.0201525,"kind":"cone","owner":null,"to":23053}]
 aa-12-4 analyse allies [{"assumed":true,"damage":56679900.0,"gaps":[],"healing":0.0,"id":1501,"kinds":[540818.0,0.0,234668.0,0.0,0.0,29093.7,0.0,0.0,55875400.0,0.0],"lowest_hp":0.000369552,"rate":7084990.0,"share":0.534319,"shielding":0.0,"turns":18,"ults":7,"wants":[["CriticalChanceBase",0.0295412],["AttackAddedRatio",0.0116199],["SpeedDelta",0.00531323]]},{"assumed":true,"damage":38167800.0,"gaps":[],"healing":0.0,"id":1511,"kinds":[0.0,0.0,0.0,0.0,0.0,25827.3,0.0,0.0,28426100.0,9715800.0],"lowest_hp":0.000225515,"rate":4770970.0,"share":0.359806,"shielding":0.0,"turns":13,"ults":8,"wants":[["SpeedDelta",0.0163583],["CriticalChanceBase",0.0102132],["CriticalDamageBase",0.00993834]]},{"assumed":true,"damage":10765900.0,"gaps":[],"healing":0.0,"id":1502,"kinds":[34821.8,0.0,0.0,0.0,175060.0,77790.3,0.0,0.0,10478200.0,0.0],"lowest_hp":0.000270531,"rate":1345730.0,"share":0.101489,"shielding":0.0,"turns":11,"ults":4,"wants":[["SpeedDelta",0.0367841],["CriticalDamageBase",0.00681875]]},{"assumed":true,"damage":465164.0,"gaps":[],"healing":33159.2,"id":1503,"kinds":[53084.5,0.0,0.0,0.0,0.0,19861.3,0.0,0.0,392218.0,0.0],"lowest_hp":0.000362928,"rate":58145.5,"share":0.00438508,"shielding":0.0,"turns":13,"ults":7,"wants":[["SpeedDelta",0.0548586]]}]
 aa-12-4 analyse best 772.947
@@ -595,7 +635,7 @@ aa-12-4 analyse damage 106079000.0
 aa-12-4 analyse findings [{"character":1501,"kind":"element","resisted":1.0},{"breaks":14,"kind":"broken","share":0.0816485}]
 aa-12-4 analyse goal 400.0
 aa-12-4 analyse hp 112453000.0
-aa-12-4 analyse odds {"done":0.188097,"rescues":[{"character":1503,"effort":"cone","from":21064,"kind":"cone","owner":null,"to":23055,"wins":0.770833}],"wins":0.0}
+aa-12-4 analyse odds {"done":0.193126,"rescues":[{"character":1503,"effort":"cone","from":21064,"kind":"cone","owner":null,"to":23055,"wins":0.739583}],"wins":0.0}
 aa-12-4 analyse plan null
-aa-12-4 analyse tests 1915
+aa-12-4 analyse tests 1979
 aa-12-4 analyse worst 825.597

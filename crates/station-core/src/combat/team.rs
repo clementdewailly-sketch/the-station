@@ -205,7 +205,7 @@ impl<'a> Bench<'a> {
     pub fn glance(&self, team: &[Fighter], stop: f64) -> Option<(f64, Style)> {
         let ways = carries(team)
             .into_iter()
-            .flat_map(|carry| [1.0, 0.0].map(|reserve| Style { carry, reserve, hold: false, cue: [None; 4], foe_delay: 0.8, foe_hp: 1.0, finish: false }));
+            .flat_map(|carry| [1.0, 0.0].map(|reserve| Style { carry, reserve, hold: false, cue: [None; 4], wait: Default::default(), foe_delay: 0.8, foe_hp: 1.0, finish: false }));
         self.quickest(team, ways, 1, stop).into_iter().next()
     }
 
@@ -247,7 +247,7 @@ pub fn styles(team: &[Fighter]) -> Vec<Style> {
     for carry in carries(team) {
         for reserve in [0.0, 1.0, 2.0] {
             for hold in [false, true] {
-                out.push(Style { carry, reserve, hold, cue: [None; 4], foe_delay: VARIANTS[0].0, foe_hp: 1.0, finish: false });
+                out.push(Style { carry, reserve, hold, cue: [None; 4], wait: Default::default(), foe_delay: VARIANTS[0].0, foe_hp: 1.0, finish: false });
             }
         }
     }

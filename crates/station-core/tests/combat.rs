@@ -218,7 +218,7 @@ use station_core::combat::setup::{Attack, Fight, Foe, Shape, Style, Wave};
         quirk: Default::default(),
     };
     let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
-    let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false };
+    let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], wait: Default::default(), foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = who.statics.base_atk;
     let o = Sim::new(&fight, &[who], &f.lib.names, style, true).run();
     let hits: Vec<_> = o.log.iter().map(|l| l.2.clone()).collect();
@@ -268,7 +268,7 @@ fn essai(kit: &str, n: usize) -> (f64, Vec<f64>) {
         quirk: Default::default(),
     };
     let fight = Fight { fiction: false, waves: vec![Wave { boost: [1.0; 2], chip: 0.0, horde: false, foes: vec![foe] }], modes: Vec::new(), limit: 101.0, first: 150.0, renew: false, minions: Vec::new(), guest_atk: 1.0, guest_spd: 1.0, book: None };
-    let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], foe_delay: 1.0, foe_hp: 1.0, finish: false };
+    let style = Style { carry: 0, reserve: 9.0, hold: false, cue: [None; 4], wait: Default::default(), foe_delay: 1.0, foe_hp: 1.0, finish: false };
     let atk = team[0].statics.base_atk;
     let o = Sim::new(&fight, &team, &f.lib.names, style, true).run();
     (atk, o.log.iter().filter_map(|l| l.2.strip_prefix("basic ")?.parse().ok()).collect())
